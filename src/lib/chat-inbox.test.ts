@@ -17,6 +17,9 @@ import {
   groupMessagesByDay,
   highlightSegments,
   initials,
+  isConversationMuted,
+  isConversationUnread,
+  isConversationUnreplied,
   loadChatDrafts,
   loadPinnedConversationIds,
   matchesConversationSearch,
@@ -131,8 +134,49 @@ test('saringan dan pengurutan: sematan lebih dulu, lalu aktivitas terbaru', () =
     ['aktif', 'baru', 'ditutup', 'lama'],
   );
   assert.deepEqual(list.map((item) => item.id), original, 'masukan tidak boleh dimutasi');
-  assert.deepEqual(conversationFilterCounts(list), { all: 4, unread: 2, open: 3, closed: 1 });
-  assert.deepEqual(CHAT_FILTERS.map((item) => item.key), ['all', 'unread', 'open', 'closed']);
+  assert.deepEqual(conversationFilterCounts(list), {
+    all: 4,
+    unread: 2,
+    unreplied: 4,
+    favorite: 0,
+    open: 3,
+    closed: 1,
+    archived: 0,
+  });
+  assert.deepEqual(CHAT_FILTERS.map((item) => item.key), [
+    'all',
+    'unread',
+    'unreplied',
+    'favorite',
+    'open',
+    'closed',
+    'archived',
+  ]);
+
+  const extended = [
+    conv({ id: 'sudah-balas', last_sender: 'studio', unread_count: 0 }),
+    conv({ id: 'belum-balas', last_sender: 'customer', unread_count: 0 }),
+    conv({ id: 'manual-unread', last_sender: 'studio', unread_count: 0, manual_unread: true }),
+    conv({ id: 'favorit', last_sender: 'studio', favorite: true }),
+    conv({ id: 'arsip', last_sender: 'customer', archived: true, unread_count: 3 }),
+  ];
+  assert.equal(isConversationUnread(extended[2]), true);
+  assert.equal(isConversationUnreplied(extended[1]), true);
+  assert.equal(isConversationUnreplied(extended[0]), false);
+  assert.equal(isConversationMuted(conv({ muted_until: new Date(Date.now() + 60_000).toISOString() })), true);
+  assert.equal(isConversationMuted(conv({ muted_until: new Date(Date.now() - 60_000).toISOString() })), false);
+  assert.deepEqual(
+    filterAndSortConversations(extended, { filter: 'unreplied' }).map((c) => c.id),
+    ['belum-balas'],
+  );
+  assert.deepEqual(
+    filterAndSortConversations(extended, { filter: 'favorite' }).map((c) => c.id),
+    ['favorit'],
+  );
+  assert.deepEqual(
+    filterAndSortConversations(extended, { filter: 'archived' }).map((c) => c.id),
+    ['arsip'],
+  );
 });
 
 test('nama tampilan, inisial, dan pratinjau pesan', () => {

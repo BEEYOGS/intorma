@@ -1139,20 +1139,42 @@ export async function fetchGowaAvatarImage(phone: string, full = false): Promise
   }
 }
 
-export async function markGowaChatRead(phoneOrJid: string): Promise<boolean> {
+export async function markGowaChatRead(phoneOrJid: string, read = true): Promise<boolean> {
   const env = getEnv();
   const jid = toWaJid(phoneOrJid);
   if (!isGowaConfigured(env) || !jid) return false;
   try {
     const res = await fetch(`${env.gowaBaseUrl}/chat/${encodeURIComponent(jid)}/read`, {
       method: 'POST',
-      headers: buildGowaHeaders(env),
+      headers: { ...buildGowaHeaders(env), 'content-type': 'application/json' },
+      body: JSON.stringify({ read }),
       signal: AbortSignal.timeout(5_000),
     });
     return res.ok;
   } catch {
     return false;
   }
+}
+
+export async function archiveGowaChat(phoneOrJid: string, archived: boolean): Promise<boolean> {
+  const jid = toWaJid(phoneOrJid);
+  if (!jid) return false;
+  const r = await gowaPostJson(`/chat/${encodeURIComponent(jid)}/archive`, { archived }, 6_000);
+  return r.ok;
+}
+
+export async function muteGowaChat(phoneOrJid: string, muted: boolean): Promise<boolean> {
+  const jid = toWaJid(phoneOrJid);
+  if (!jid) return false;
+  const r = await gowaPostJson(`/chat/${encodeURIComponent(jid)}/mute`, { muted }, 6_000);
+  return r.ok;
+}
+
+export async function pinGowaChat(phoneOrJid: string, pinned: boolean): Promise<boolean> {
+  const jid = toWaJid(phoneOrJid);
+  if (!jid) return false;
+  const r = await gowaPostJson(`/chat/${encodeURIComponent(jid)}/pin`, { pinned }, 6_000);
+  return r.ok;
 }
 
 export async function reactGowaMessage(

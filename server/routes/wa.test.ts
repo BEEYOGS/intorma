@@ -422,3 +422,100 @@ test('Snap/Status WA: webhook status@broadcast masuk, tracking penonton message.
   });
   assert.equal(delRes.status, 200);
 });
+
+test('Logika unread/belum dibalas & menu obrolan WA (meta, manual unread, is_from_me auto-read)', async () => {
+  const sendWebhook = async (payloadObj: Record<string, unknown>) => {
+    const raw = JSON.stringify(payloadObj);
+    const sig = `sha256=${crypto.createHmac('sha256', 'gowa-hmac-test-secret').update(raw).digest('hex')}`;
+    const r = await fetch(`${baseUrl}/api/wa/webhook`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': sig },
+      body: raw,
+    });
+    assert.equal(r.status, 200);
+  };
+
+  await sendWebhook({
+    event: 'message',
+    payload: {
+      id: 'GOWA_LOGIC_1',
+      chat_id: '6281234000999@s.whatsapp.net',
+      from: '6281234000999@s.whatsapp.net',
+      push_name: 'Tes Unread',
+      is_from_me: false,
+      body: 'Halo kak mau cetak',
+    },
+  });
+
+  const login = await fetch(`${baseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ password: 'wa-webhook-test-password' }),
+  });
+  const { token } = (await login.json()) as { token: string };
+  const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+
+  const getConv = async () => {
+    const r = await fetch(`${baseUrl}/api/chat/conversations`, { headers });
+    const d = (await r.json()) as {
+      conversations: Array<{
+        id: string;
+        customer_wa: string;
+        unread_count: number;
+        last_sender: string | null;
+        manual_unread?: boolean;
+        archived?: boolean;
+        favorite?: boolean;
+        list_label?: string;
+        assigned_to?: string;
+      }>;
+    };
+    return d.conversations.find((c) => c.customer_wa === '6281234000999');
+  };
+
+  let conv = await getConv();
+  assert.ok(conv);
+  assert.equal(conv.last_sender, 'customer');
+
+  // Tandai belum dibaca manual & metadata lain
+  const metaRes = await fetch(`${baseUrl}/api/chat/conversations/${conv.id}/meta`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      manualUnread: true,
+      favorite: true,
+      archived: false,
+      listLabel: 'Order Baru',
+      assignedTo: 'Admin CS',
+    }),
+  });
+  assert.equal(metaRes.status, 200);
+  conv = await getConv();
+  assert.equal(conv?.manual_unread, true);
+  assert.equal(conv?.favorite, true);
+  assert.equal(conv?.list_label, 'Order Baru');
+  assert.equal(conv?.assigned_to, 'Admin CS');
+
+  // Balasan keluar dari HP (is_from_me) otomatis membersihkan unread, manual_unread, dan last_sender jadi studio
+  await sendWebhook({
+    event: 'message',
+    payload: {
+      id: 'GOWA_LOGIC_2',
+      chat_id: '6281234000999@s.whatsapp.net',
+      from: '628999999999@s.whatsapp.net',
+      is_from_me: true,
+      body: 'Siap kak, silakan kirim desainnya.',
+    },
+  });
+  conv = await getConv();
+  assert.equal(conv?.last_sender, 'studio');
+  assert.equal(conv?.unread_count, 0);
+  assert.equal(conv?.manual_unread, false);
+
+  // Hapus obrolan uji
+  const del = await fetch(`${baseUrl}/api/chat/conversations/${conv!.id}`, {
+    method: 'DELETE',
+    headers,
+  });
+  assert.equal(del.status, 200);
+});

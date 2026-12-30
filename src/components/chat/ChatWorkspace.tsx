@@ -16,6 +16,7 @@ import {
   ArrowLeft,
   ArrowUp,
   BarChart3,
+  BellOff,
   CalendarDays,
   Camera,
   Check,
@@ -32,11 +33,13 @@ import {
   Eye,
   FileText,
   Headphones,
+  Heart,
   History,
   ImageIcon,
   Info,
   Link2,
   Loader2,
+  LogOut,
   MapPin,
   MessageCircle,
   MessageSquare,
@@ -53,7 +56,9 @@ import {
   StatusRing,
   Sticker,
   StopCircle,
+  Tag,
   Trash2,
+  UserPlus,
   UserRound,
   Users,
   VideoMsg,
@@ -77,7 +82,9 @@ import type {
   WaStatus,
 } from '../../lib/types';
 import {
+  CHAT_ASSIGNEE_PRESETS,
   CHAT_FILTERS,
+  CHAT_LIST_LABELS,
   avatarToneClass,
   canEditMessage,
   chatPrefsScope,
@@ -93,6 +100,9 @@ import {
   groupMessagesByDay,
   highlightSegments,
   initials,
+  isConversationMuted,
+  isConversationUnread,
+  isConversationUnreplied,
   isPlaceholderName,
   loadChatDrafts,
   loadPinnedConversationIds,
@@ -822,6 +832,18 @@ export function ChatWorkspace({
   const [locName, setLocName] = useState('');
   const [locAddress, setLocAddress] = useState('');
   const [locBusy, setLocBusy] = useState(false);
+
+  const [chatMenuId, setChatMenuId] = useState<string | null>(null);
+  const [chatMenuSub, setChatMenuSub] = useState<'none' | 'mute' | 'assign' | 'label'>('none');
+  const [customAssignee, setCustomAssignee] = useState('');
+  const [confirmChatAction, setConfirmChatAction] = useState<{
+    kind: 'clear' | 'delete';
+    conversation: ChatConversation;
+  } | null>(null);
+  const [runningChatAction, setRunningChatAction] = useState(false);
+  const chatMenuWrapRef = useRef<HTMLDivElement>(null);
+  const knownLastMsgRef = useRef<Map<string, string>>(new Map());
+  const firstConvLoadRef = useRef(true);
   const mediaFileInputRef = useRef<HTMLInputElement>(null);
   const audioFileInputRef = useRef<HTMLInputElement>(null);
   const stickerFileInputRef = useRef<HTMLInputElement>(null);
@@ -1012,11 +1034,36 @@ export function ChatWorkspace({
 
   const loadConversations = useCallback(async (): Promise<ChatConversation[]> => {
     const result = await api.chatConversations(authWa);
-    setConversations(result.conversations);
+    const list = result.conversations;
+    // Notifikasi halus bila ada pesan masuk baru dari pelanggan pada obrolan non-aktif & tidak dibisukan.
+    if (!firstConvLoadRef.current && mode === 'admin') {
+      for (const c of list) {
+        const prev = knownLastMsgRef.current.get(c.id);
+        if (
+          c.id !== activeIdRef.current &&
+          c.last_sender === 'customer' &&
+          isConversationUnread(c) &&
+          !isConversationMuted(c) &&
+          prev !== undefined &&
+          c.last_message_at > prev
+        ) {
+          showToast(
+            `Pesan baru dari ${displayConversationName(c, mode)}: ${quoteSnippet(c.last_message || 'Lampiran', 50)}`,
+            'info',
+          );
+          break;
+        }
+      }
+    }
+    const nextMap = new Map<string, string>();
+    for (const c of list) nextMap.set(c.id, c.last_message_at);
+    knownLastMsgRef.current = nextMap;
+    firstConvLoadRef.current = false;
+    setConversations(list);
     setLastSyncedAt(Date.now());
     setSyncFailed(false);
-    return result.conversations;
-  }, [authWa]);
+    return list;
+  }, [authWa, mode, showToast]);
 
   const loadWaContacts = useCallback(
     async (force = false) => {
@@ -2782,17 +2829,121 @@ export function ChatWorkspace({
     }
   }, [conversations, initialConversationId, openConversation]);
 
+  const updateConversationMeta = useCallback(
+    async (
+      conversation: ChatConversation,
+      patch: {
+        archived?: boolean;
+        mutedUntil?: string | null;
+        pinned?: boolean;
+        assignedTo?: string;
+        manualUnread?: boolean;
+        favorite?: boolean;
+        listLabel?: string;
+      },
+      successMsg?: string,
+    ) => {
+      setChatMenuId(null);
+      setChatMenuSub('none');
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === conversation.id
+            ? {
+                ...c,
+                ...(patch.archived !== undefined ? { archived: patch.archived } : {}),
+                ...(patch.mutedUntil !== undefined ? { muted_until: patch.mutedUntil } : {}),
+                ...(patch.pinned !== undefined ? { pinned: patch.pinned } : {}),
+                ...(patch.assignedTo !== undefined ? { assigned_to: patch.assignedTo } : {}),
+                ...(patch.manualUnread !== undefined ? { manual_unread: patch.manualUnread } : {}),
+                ...(patch.favorite !== undefined ? { favorite: patch.favorite } : {}),
+                ...(patch.listLabel !== undefined ? { list_label: patch.listLabel } : {}),
+              }
+            : c,
+        ),
+      );
+      if (patch.pinned !== undefined) {
+        const isLocalPinned = pinnedSet.has(conversation.id);
+        if (patch.pinned !== isLocalPinned) {
+          setPinnedIds((curr) => {
+            const next = togglePinnedId(curr, conversation.id);
+            const storage = getBrowserStorage();
+            if (storage) savePinnedConversationIds(storage, scope, next);
+            return next;
+          });
+        }
+      }
+      if (
+        (patch.manualUnread === true || patch.archived === true) &&
+        activeIdRef.current === conversation.id
+      ) {
+        setActiveId(null);
+        setMobileThread(false);
+      }
+      try {
+        await api.chatUpdateMeta(conversation.id, patch);
+        if (successMsg) showToast(successMsg, 'success');
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'Gagal memperbarui obrolan.', 'error');
+        void loadConversations().catch(() => undefined);
+      }
+    },
+    [loadConversations, pinnedSet, scope, showToast],
+  );
+
+  const runConfirmChatAction = async () => {
+    const target = confirmChatAction;
+    if (!target || runningChatAction) return;
+    setRunningChatAction(true);
+    try {
+      if (target.kind === 'clear') {
+        await api.chatClearMessages(target.conversation.id);
+        if (activeIdRef.current === target.conversation.id) {
+          setMessages([]);
+        }
+        await loadConversations().catch(() => undefined);
+        showToast('Seluruh pesan di obrolan dibersihkan.', 'success');
+      } else {
+        await api.chatDeleteConversation(target.conversation.id);
+        if (activeIdRef.current === target.conversation.id) {
+          setActiveId(null);
+          setMessages([]);
+          setMobileThread(false);
+        }
+        setConversations((prev) => prev.filter((c) => c.id !== target.conversation.id));
+        showToast('Obrolan dihapus dari inbox.', 'success');
+      }
+      setConfirmChatAction(null);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal memproses aksi obrolan.', 'error');
+    } finally {
+      setRunningChatAction(false);
+    }
+  };
+
   useEffect(() => {
-    if (!activeId) return;
+    if (!chatMenuId) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const wrap = chatMenuWrapRef.current;
+      if (wrap && event.target instanceof Node && wrap.contains(event.target)) return;
+      setChatMenuId(null);
+      setChatMenuSub('none');
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [chatMenuId]);
+
+  useEffect(() => {
     let active = true;
-    let cycle = 0;
     let ticking = false;
     const tick = async () => {
       if (document.visibilityState !== 'visible' || ticking) return;
-      const id = activeIdRef.current;
-      if (!id) return;
       ticking = true;
       try {
+        const id = activeIdRef.current;
+        if (!id) {
+          await loadConversations().catch(() => undefined);
+          return;
+        }
         const updates = await api.chatUpdates(id, authWa);
         if (!active || activeIdRef.current !== id) return;
         const freshCount = updates.messages.filter(
@@ -2814,6 +2965,7 @@ export function ChatWorkspace({
               ? {
                   ...conversation,
                   unread_count: 0,
+                  manual_unread: false,
                   last_message: updates.conversation.last_message,
                   last_sender: updates.conversation.last_sender,
                   last_message_at: updates.conversation.last_message_at,
@@ -2828,9 +2980,7 @@ export function ChatWorkspace({
         setLastSyncedAt(Date.now());
         setSyncFailed(false);
         await api.chatMarkRead(id, authWa).catch(() => undefined);
-        cycle += 1;
-        // Segerakkan daftar percakapan (unread & urutan) tiap beberapa siklus saja.
-        if (cycle % 3 === 0) await loadConversations().catch(() => undefined);
+        await loadConversations().catch(() => undefined);
       } catch {
         // Polling bersifat best-effort; thread tetap dapat dikirim/di-refresh manual.
         if (active) setSyncFailed(true);
@@ -3119,6 +3269,15 @@ export function ChatWorkspace({
           setMenuEmojiExpanded(false);
           return;
         }
+        if (chatMenuId) {
+          setChatMenuId(null);
+          setChatMenuSub('none');
+          return;
+        }
+        if (confirmChatAction) {
+          setConfirmChatAction(null);
+          return;
+        }
         if (selectMode) {
           setSelectMode(false);
           setSelectedIds([]);
@@ -3210,6 +3369,8 @@ export function ChatWorkspace({
     mode,
     emojiOpen,
     menuMessageId,
+    chatMenuId,
+    confirmChatAction,
     selectMode,
     replyTarget,
     detailsOpen,
@@ -3335,17 +3496,22 @@ export function ChatWorkspace({
                 onClick={() => {
                   setSidebarTab('chats');
                   setPinnedOnly(false);
-                  setFilter((f) => (f === 'closed' ? 'all' : 'closed'));
+                  setFilter((f) => (f === 'archived' ? 'all' : 'archived'));
                 }}
-                aria-label="Obrolan ditutup"
-                title="Obrolan ditutup / arsip"
-                className={`grid size-10 place-items-center rounded-full transition-colors ${
-                  sidebarTab === 'chats' && filter === 'closed'
+                aria-label="Obrolan diarsipkan"
+                title="Obrolan diarsipkan"
+                className={`relative grid size-10 place-items-center rounded-full transition-colors ${
+                  sidebarTab === 'chats' && filter === 'archived'
                     ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
                     : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
                 }`}
               >
                 <Archive aria-hidden="true" className="size-5" />
+                {filterCounts.archived > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--v2-bg-layer-03)] px-1 font-mono text-[9px] text-[var(--v2-text-muted)]">
+                    {filterCounts.archived}
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -3934,7 +4100,10 @@ export function ChatWorkspace({
                 {visibleConversations.map((conversation) => {
                   const active = conversation.id === activeId;
                   const name = displayConversationName(conversation, mode);
-                  const pinned = pinnedSet.has(conversation.id);
+                  const pinned = Boolean(conversation.pinned) || pinnedSet.has(conversation.id);
+                  const isUnread = isConversationUnread(conversation);
+                  const isUnreplied = mode === 'admin' && isConversationUnreplied(conversation);
+                  const isMuted = isConversationMuted(conversation);
                   const draftBody = drafts[conversation.id]?.body?.trim() ?? '';
                   const preview = draftBody
                     ? `Draft: ${quoteSnippet(draftBody, 64)}`
@@ -3942,6 +4111,7 @@ export function ChatWorkspace({
                   const ownLast =
                     (mode === 'admin' && conversation.last_sender === 'studio') ||
                     (mode === 'customer' && conversation.last_sender === 'customer');
+                  const menuOpen = chatMenuId === conversation.id;
                   return (
                     <li key={conversation.id} className="group relative">
                       {active && (
@@ -3954,7 +4124,7 @@ export function ChatWorkspace({
                         type="button"
                         onClick={() => void openConversation(conversation.id)}
                         aria-current={active ? 'true' : undefined}
-                        className={`flex min-h-[66px] w-full items-center gap-3 px-3 py-2.5 pr-11 text-left transition-colors ${
+                        className={`flex min-h-[68px] w-full items-center gap-3 px-3 py-2.5 pr-11 text-left transition-colors ${
                           active
                             ? 'bg-[var(--v2-bg-layer-02)]'
                             : 'hover:bg-[var(--v2-row-hover)]'
@@ -3965,36 +4135,48 @@ export function ChatWorkspace({
                           src={mode === 'admin' ? conversation.avatar_url : undefined}
                           sizeClass="size-11"
                           textClass="text-[11px]"
-                          highlighted={active || conversation.unread_count > 0}
+                          highlighted={active || isUnread}
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-2">
+                          <span className="flex items-center gap-1.5">
                             <span
                               className={`min-w-0 flex-1 truncate text-[13.5px] tracking-[-0.01em] text-[var(--v2-text-base)] ${
-                                conversation.unread_count > 0 || active
+                                isUnread || active
                                   ? 'font-semibold'
                                   : 'font-medium'
                               }`}
                             >
                               {name}
                             </span>
+                            {conversation.favorite && (
+                              <Heart
+                                aria-label="Favorit"
+                                className="size-3 shrink-0 text-rose-400 [&_path]:fill-current"
+                              />
+                            )}
+                            {isMuted && (
+                              <BellOff
+                                aria-label="Dibisukan"
+                                className="size-3 shrink-0 text-[var(--v2-text-faint)]"
+                              />
+                            )}
                             <span
                               className={`shrink-0 font-mono text-[10px] tabular-nums ${
-                                conversation.unread_count > 0
-                                  ? 'font-semibold text-[var(--v2-text-base)]'
+                                isUnread
+                                  ? 'font-semibold text-[var(--v2-success-fg)]'
                                   : 'text-[var(--v2-text-faint)]'
                               }`}
                             >
                               {relativeTimeLabel(conversation.last_message_at)}
                             </span>
                           </span>
-                          <span className="mt-1 flex items-center gap-2">
+                          <span className="mt-1 flex items-center gap-1.5">
                             <span
                               className={`flex min-w-0 flex-1 items-center gap-1 text-[12px] ${
                                 draftBody
                                   ? 'text-[var(--v2-warning-fg)]'
-                                  : conversation.unread_count > 0
-                                    ? 'font-medium text-[var(--v2-text-base)]/90'
+                                  : isUnread
+                                    ? 'font-medium text-[var(--v2-text-base)]/95'
                                     : 'text-[var(--v2-text-muted)]'
                               }`}
                             >
@@ -4006,21 +4188,394 @@ export function ChatWorkspace({
                               )}
                               <span className="truncate">{preview}</span>
                             </span>
+                            {mode === 'admin' && !isUnread && isUnreplied && (
+                              <span className="shrink-0 rounded-[var(--radius-xs)] border-[0.5px] border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[8px] font-medium text-amber-300">
+                                Blm balas
+                              </span>
+                            )}
                             {conversation.status === 'closed' && (
                               <span className="shrink-0 rounded-[var(--radius-xs)] bg-[var(--v2-bg-layer-01)] px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
                                 Tutup
                               </span>
                             )}
-                            {conversation.unread_count > 0 && (
-                              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--v2-bg-button-contrast)] px-1.5 font-mono text-[10px] font-semibold tabular-nums text-[var(--v2-text-inverse)]">
+                            {conversation.unread_count > 0 ? (
+                              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--v2-success-fg)] px-1.5 font-mono text-[10px] font-bold tabular-nums text-[#080808]">
                                 {conversation.unread_count > 99
                                   ? '99+'
                                   : conversation.unread_count}
                               </span>
+                            ) : (
+                              conversation.manual_unread && (
+                                <span
+                                  aria-label="Ditandai belum dibaca"
+                                  className="size-2.5 shrink-0 rounded-full bg-[var(--v2-success-fg)]"
+                                />
+                              )
                             )}
                           </span>
+                          {(conversation.list_label || conversation.assigned_to) && (
+                            <span className="mt-1 flex flex-wrap items-center gap-1">
+                              {conversation.list_label && (
+                                <span className="inline-flex items-center rounded-[5px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-1.5 py-0.2 font-mono text-[8.5px] text-[var(--v2-text-muted)]">
+                                  {conversation.list_label}
+                                </span>
+                              )}
+                              {conversation.assigned_to && (
+                                <span className="inline-flex items-center rounded-[5px] border-[0.5px] border-sky-500/35 bg-sky-500/10 px-1.5 py-0.2 font-mono text-[8.5px] text-sky-300">
+                                  @{conversation.assigned_to}
+                                </span>
+                              )}
+                            </span>
+                          )}
                         </span>
                       </button>
+
+                      {mode === 'admin' && (
+                        <div
+                          ref={menuOpen ? chatMenuWrapRef : undefined}
+                          className="absolute right-1 top-1 z-20"
+                        >
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              if (menuOpen) {
+                                setChatMenuId(null);
+                                setChatMenuSub('none');
+                              } else {
+                                setChatMenuId(conversation.id);
+                                setChatMenuSub('none');
+                                setCustomAssignee(conversation.assigned_to || '');
+                              }
+                            }}
+                            aria-label={`Menu obrolan ${name}`}
+                            aria-expanded={menuOpen}
+                            title="Menu obrolan"
+                            className={`inline-flex size-7 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-opacity hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)] focus-visible:opacity-100 ${
+                              menuOpen
+                                ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)] opacity-100'
+                                : 'opacity-0 group-hover:opacity-100'
+                            }`}
+                          >
+                            <ChevronDown aria-hidden="true" className="size-3.5" />
+                          </button>
+
+                          {menuOpen && (
+                            <div
+                              role="menu"
+                              aria-label={`Aksi obrolan ${name}`}
+                              onClick={(event) => event.stopPropagation()}
+                              className="absolute right-0 top-full z-50 mt-1 w-56 overflow-hidden rounded-[12px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] py-1 shadow-[var(--v2-elevation-floating)]"
+                            >
+                              {chatMenuSub === 'mute' ? (
+                                <div className="py-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setChatMenuSub('none')}
+                                    className="flex w-full items-center gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] px-3 py-1.5 text-[11px] font-semibold text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]"
+                                  >
+                                    <ChevronLeft className="size-3.5" />
+                                    Bisukan notifikasi
+                                  </button>
+                                  {[
+                                    { label: '8 jam', ms: 8 * 3600_000 },
+                                    { label: '1 minggu', ms: 7 * 86_400_000 },
+                                    { label: 'Selalu', ms: 10 * 365 * 86_400_000 },
+                                  ].map((opt) => (
+                                    <button
+                                      key={opt.label}
+                                      type="button"
+                                      onClick={() =>
+                                        void updateConversationMeta(
+                                          conversation,
+                                          { mutedUntil: new Date(Date.now() + opt.ms).toISOString() },
+                                          `Notifikasi dibisukan (${opt.label}).`,
+                                        )
+                                      }
+                                      className="flex w-full items-center px-3.5 py-2 text-left text-[12.5px] hover:bg-[var(--v2-row-hover)]"
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  ))}
+                                  {isMuted && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void updateConversationMeta(
+                                          conversation,
+                                          { mutedUntil: null },
+                                          'Notifikasi dibunyikan kembali.',
+                                        )
+                                      }
+                                      className="flex w-full items-center border-t-[0.5px] border-[var(--v2-border-muted)] px-3.5 py-2 text-left text-[12.5px] text-[var(--v2-success-fg)] hover:bg-[var(--v2-row-hover)]"
+                                    >
+                                      Bunyikan notifikasi
+                                    </button>
+                                  )}
+                                </div>
+                              ) : chatMenuSub === 'assign' ? (
+                                <div className="p-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setChatMenuSub('none')}
+                                    className="mb-1.5 flex w-full items-center gap-1.5 px-1 py-1 text-[11px] font-semibold text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]"
+                                  >
+                                    <ChevronLeft className="size-3.5" />
+                                    Tugaskan obrolan
+                                  </button>
+                                  <div className="flex flex-wrap gap-1">
+                                    {CHAT_ASSIGNEE_PRESETS.map((preset) => (
+                                      <button
+                                        key={preset}
+                                        type="button"
+                                        onClick={() =>
+                                          void updateConversationMeta(
+                                            conversation,
+                                            { assignedTo: preset },
+                                            `Obrolan ditugaskan ke ${preset}.`,
+                                          )
+                                        }
+                                        className={`rounded-full border-[0.5px] px-2.5 py-1 text-[11px] ${
+                                          conversation.assigned_to === preset
+                                            ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)]'
+                                            : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]'
+                                        }`}
+                                      >
+                                        {preset}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <form
+                                    onSubmit={(ev) => {
+                                      ev.preventDefault();
+                                      void updateConversationMeta(
+                                        conversation,
+                                        { assignedTo: customAssignee.trim() },
+                                        customAssignee.trim()
+                                          ? `Ditugaskan ke ${customAssignee.trim()}.`
+                                          : 'Penugasan dilepas.',
+                                      );
+                                    }}
+                                    className="mt-2 flex gap-1"
+                                  >
+                                    <input
+                                      type="text"
+                                      value={customAssignee}
+                                      onChange={(ev) => setCustomAssignee(ev.target.value)}
+                                      placeholder="Nama operator…"
+                                      className="h-8 min-w-0 flex-1 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2 text-xs focus:outline-none"
+                                    />
+                                    <button
+                                      type="submit"
+                                      className="h-8 rounded-[6px] bg-[var(--v2-bg-button-contrast)] px-2.5 text-[11px] font-semibold text-[var(--v2-text-inverse)]"
+                                    >
+                                      OK
+                                    </button>
+                                  </form>
+                                  {conversation.assigned_to && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void updateConversationMeta(
+                                          conversation,
+                                          { assignedTo: '' },
+                                          'Penugasan dilepas.',
+                                        )
+                                      }
+                                      className="mt-1.5 w-full rounded-[6px] py-1 text-[11px] text-[var(--v2-danger-fg)] hover:bg-[var(--v2-row-hover)]"
+                                    >
+                                      Lepas penugasan
+                                    </button>
+                                  )}
+                                </div>
+                              ) : chatMenuSub === 'label' ? (
+                                <div className="py-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setChatMenuSub('none')}
+                                    className="flex w-full items-center gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] px-3 py-1.5 text-[11px] font-semibold text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]"
+                                  >
+                                    <ChevronLeft className="size-3.5" />
+                                    Ubah daftar / label
+                                  </button>
+                                  {CHAT_LIST_LABELS.map((lbl) => (
+                                    <button
+                                      key={lbl}
+                                      type="button"
+                                      onClick={() =>
+                                        void updateConversationMeta(
+                                          conversation,
+                                          { listLabel: lbl },
+                                          `Label diubah ke "${lbl}".`,
+                                        )
+                                      }
+                                      className={`flex w-full items-center justify-between px-3.5 py-1.5 text-left text-[12.5px] hover:bg-[var(--v2-row-hover)] ${
+                                        conversation.list_label === lbl
+                                          ? 'font-semibold text-[var(--v2-success-fg)]'
+                                          : ''
+                                      }`}
+                                    >
+                                      <span>{lbl}</span>
+                                      {conversation.list_label === lbl && <Check className="size-3.5" />}
+                                    </button>
+                                  ))}
+                                  {conversation.list_label && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void updateConversationMeta(
+                                          conversation,
+                                          { listLabel: '' },
+                                          'Label dihapus.',
+                                        )
+                                      }
+                                      className="flex w-full items-center border-t-[0.5px] border-[var(--v2-border-muted)] px-3.5 py-1.5 text-left text-[12px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]"
+                                    >
+                                      Hapus label
+                                    </button>
+                                  )}
+                                </div>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() =>
+                                      void updateConversationMeta(
+                                        conversation,
+                                        { archived: !conversation.archived },
+                                        conversation.archived
+                                          ? 'Obrolan dikeluarkan dari arsip.'
+                                          : 'Obrolan diarsipkan.',
+                                      )
+                                    }
+                                    className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[12.5px] hover:bg-[var(--v2-row-hover)]"
+                                  >
+                                    <Archive aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />
+                                    {conversation.archived ? 'Batalkan arsip' : 'Arsipkan obrolan'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => setChatMenuSub('mute')}
+                                    className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-[12.5px] hover:bg-[var(--v2-row-hover)]"
+                                  >
+                                    <span className="flex items-center gap-3">
+                                      <BellOff aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />
+                                      {isMuted ? 'Bunyikan notifikasi' : 'Bisukan notifikasi'}
+                                    </span>
+                                    <ChevronRight aria-hidden="true" className="size-3.5 text-[var(--v2-text-faint)]" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() =>
+                                      void updateConversationMeta(
+                                        conversation,
+                                        { pinned: !pinned },
+                                        pinned ? 'Sematan dilepas.' : 'Obrolan disematkan.',
+                                      )
+                                    }
+                                    className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[12.5px] hover:bg-[var(--v2-row-hover)]"
+                                  >
+                                    <Star
+                                      aria-hidden="true"
+                                      className={`size-4 ${pinned ? 'text-[var(--v2-warning-fg)] [&_path]:fill-current' : 'text-[var(--v2-text-muted)]'}`}
+                                    />
+                                    {pinned ? 'Lepas sematan' : 'Sematkan obrolan'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => setChatMenuSub('assign')}
+                                    className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-[12.5px] hover:bg-[var(--v2-row-hover)]"
+                                  >
+                                    <span className="flex items-center gap-3">
+                                      <UserPlus aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />
+                                      Tugaskan obrolan
+                                    </span>
+                                    <ChevronRight aria-hidden="true" className="size-3.5 text-[var(--v2-text-faint)]" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() =>
+                                      void updateConversationMeta(
+                                        conversation,
+                                        { manualUnread: !isUnread },
+                                        isUnread
+                                          ? 'Ditandai sudah dibaca.'
+                                          : 'Ditandai belum dibaca.',
+                                      )
+                                    }
+                                    className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[12.5px] hover:bg-[var(--v2-row-hover)]"
+                                  >
+                                    <MessageCircle aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />
+                                    {isUnread ? 'Tandai sudah dibaca' : 'Tandai belum dibaca'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() =>
+                                      void updateConversationMeta(
+                                        conversation,
+                                        { favorite: !conversation.favorite },
+                                        conversation.favorite
+                                          ? 'Dihapus dari favorit.'
+                                          : 'Ditambahkan ke favorit.',
+                                      )
+                                    }
+                                    className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[12.5px] hover:bg-[var(--v2-row-hover)]"
+                                  >
+                                    <Heart
+                                      aria-hidden="true"
+                                      className={`size-4 ${conversation.favorite ? 'text-rose-400 [&_path]:fill-current' : 'text-[var(--v2-text-muted)]'}`}
+                                    />
+                                    {conversation.favorite ? 'Hapus dari favorit' : 'Tambah ke favorit'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => setChatMenuSub('label')}
+                                    className="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-[12.5px] hover:bg-[var(--v2-row-hover)]"
+                                  >
+                                    <span className="flex items-center gap-3">
+                                      <Tag aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />
+                                      Ubah label / daftar
+                                    </span>
+                                    <ChevronRight aria-hidden="true" className="size-3.5 text-[var(--v2-text-faint)]" />
+                                  </button>
+                                  <div className="my-1 border-t-[0.5px] border-[var(--v2-border-muted)]" />
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setChatMenuId(null);
+                                      setConfirmChatAction({ kind: 'clear', conversation });
+                                    }}
+                                    className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[12.5px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
+                                  >
+                                    <Trash2 aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />
+                                    Bersihkan obrolan
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setChatMenuId(null);
+                                      setConfirmChatAction({ kind: 'delete', conversation });
+                                    }}
+                                    className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[12.5px] text-rose-400 hover:bg-rose-500/10"
+                                  >
+                                    <LogOut aria-hidden="true" className="size-4" />
+                                    Hapus obrolan
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={() => togglePin(conversation.id)}
@@ -7059,6 +7614,52 @@ export function ChatWorkspace({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {confirmChatAction && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={
+            confirmChatAction.kind === 'clear' ? 'Bersihkan obrolan' : 'Hapus obrolan'
+          }
+          onClick={() => setConfirmChatAction(null)}
+          className="fixed inset-0 z-[72] grid place-items-center bg-black/65 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-sm rounded-[14px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+          >
+            <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">
+              {confirmChatAction.kind === 'clear'
+                ? `Bersihkan pesan ${displayConversationName(confirmChatAction.conversation, mode)}?`
+                : `Hapus obrolan ${displayConversationName(confirmChatAction.conversation, mode)}?`}
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
+              {confirmChatAction.kind === 'clear'
+                ? 'Seluruh riwayat pesan di inbox untuk obrolan ini akan dikosongkan, namun kontak tetap ada di daftar.'
+                : 'Obrolan beserta riwayatnya di inbox lokal akan dihapus. Jika pelanggan chat lagi di WhatsApp, obrolan baru akan muncul otomatis.'}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmChatAction(null)}
+                className="inline-flex h-9 items-center rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] px-3 text-xs text-[var(--v2-text-muted)]"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={runningChatAction}
+                onClick={() => void runConfirmChatAction()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-40"
+              >
+                {runningChatAction && <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />}
+                {confirmChatAction.kind === 'clear' ? 'Bersihkan' : 'Hapus'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

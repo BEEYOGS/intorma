@@ -216,6 +216,18 @@ export interface WaStatusStoreRecord {
   expires_at: string;
 }
 
+export interface WaChatMetaStoreRecord {
+  conversation_id: string;
+  archived: boolean;
+  muted_until: string | null;
+  pinned: boolean;
+  assigned_to: string;
+  manual_unread: boolean;
+  favorite: boolean;
+  list_label: string;
+  updated_at: string;
+}
+
 export interface ChatConversationRecord {
   id: string;
   customer_wa: string;
@@ -310,6 +322,7 @@ interface LocalStoreState {
   waContacts?: WaContactStoreRecord[];
   waMessageMeta?: WaMessageMetaStoreRecord[];
   waStatuses?: WaStatusStoreRecord[];
+  waChatMeta?: WaChatMetaStoreRecord[];
   notifications: NotificationRecord[];
   notificationPreferences: Array<
     NotificationPreferences & {
@@ -1317,6 +1330,33 @@ async function ensureWaContactsSchema(sql: PgCompatSql): Promise<void> {
   )`);
   await sql.query(`create index if not exists wa_statuses_expires_idx
     on wa_statuses (expires_at desc)`);
+  await sql.query(`create table if not exists wa_chat_meta (
+    conversation_id text primary key,
+    archived boolean not null default false,
+    muted_until timestamptz,
+    pinned boolean not null default false,
+    assigned_to text not null default '',
+    manual_unread boolean not null default false,
+    favorite boolean not null default false,
+    list_label text not null default '',
+    updated_at timestamptz not null default now()
+  )`);
+  await sql.query(`create index if not exists wa_chat_meta_archived_idx on wa_chat_meta (archived)`);
+  await sql.query(`create index if not exists wa_chat_meta_favorite_idx on wa_chat_meta (favorite)`);
+}
+
+function mapWaChatMetaRow(row: Record<string, unknown>): WaChatMetaStoreRecord {
+  return {
+    conversation_id: String(row.conversation_id ?? ''),
+    archived: Boolean(row.archived),
+    muted_until: row.muted_until ? safeIso(row.muted_until) : null,
+    pinned: Boolean(row.pinned),
+    assigned_to: String(row.assigned_to ?? '').trim(),
+    manual_unread: Boolean(row.manual_unread),
+    favorite: Boolean(row.favorite),
+    list_label: String(row.list_label ?? '').trim(),
+    updated_at: safeIso(row.updated_at ?? new Date().toISOString()),
+  };
 }
 
 function mapWaStatusRow(row: Record<string, unknown>): WaStatusStoreRecord {
@@ -1520,6 +1560,7 @@ function createInitialLocalState(): LocalStoreState {
     waContacts: [],
     waMessageMeta: [],
     waStatuses: [],
+    waChatMeta: [],
     notifications: [],
     notificationPreferences: [],
     quietPushQueue: [],
@@ -1583,6 +1624,7 @@ function readLocalStore(): LocalStoreState {
       waContacts: Array.isArray(parsed.waContacts) ? parsed.waContacts : [],
       waMessageMeta: Array.isArray(parsed.waMessageMeta) ? parsed.waMessageMeta : [],
       waStatuses: Array.isArray(parsed.waStatuses) ? parsed.waStatuses : [],
+      waChatMeta: Array.isArray(parsed.waChatMeta) ? parsed.waChatMeta : [],
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
       notificationPreferences: Array.isArray(parsed.notificationPreferences)
         ? parsed.notificationPreferences
@@ -5534,6 +5576,7 @@ export const storeRepo = {
     const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
+      const chatMetaMap = new Map((store.waChatMeta ?? []).map((m) => [m.conversation_id, m] as const));
       const visible = store.chatConversations
         .filter((conversation) => viewer.role === 'admin' || conversation.customer_wa === viewer.ref)
         .sort((a, b) => b.last_message_at.localeCompare(a.last_message_at))
@@ -5550,6 +5593,7 @@ export const storeRepo = {
             row.member_ref === viewer.ref,
         );
         const since = member?.last_read_at ?? conversation.created_at;
+        const meta = viewer.role === 'admin' ? chatMetaMap.get(conversation.id) : undefined;
         return {
           ...conversation,
           unread_count: messages.filter(
@@ -5560,6 +5604,17 @@ export const storeRepo = {
           ).length,
           last_message: chatLastMessageLabel(last?.body ?? '', last?.attachment ?? null),
           last_sender: last?.sender ?? null,
+          ...(meta
+            ? {
+                archived: meta.archived,
+                muted_until: meta.muted_until,
+                pinned: meta.pinned,
+                assigned_to: meta.assigned_to,
+                manual_unread: meta.manual_unread,
+                favorite: meta.favorite,
+                list_label: meta.list_label,
+              }
+            : {}),
         };
       });
     }
@@ -5590,22 +5645,53 @@ export const storeRepo = {
        limit $5`,
       [sender, memberType, viewer.ref, viewer.role === 'customer' ? viewer.ref : '', max],
     )) as Array<Record<string, unknown>>;
-    return rows.map((row) => ({
-      ...mapChatConversationRow(row),
-      unread_count: Number(row.unread_count ?? 0),
-      last_message: chatLastMessageLabel(
-        String(row.last_message ?? ''),
-        String(row.last_attachment_code ?? '')
+    let chatMetaMap = new Map<string, WaChatMetaStoreRecord>();
+    if (viewer.role === 'admin' && rows.length > 0) {
+      try {
+        const metaRows = (await sql.query(
+          'select * from wa_chat_meta',
+        )) as Array<Record<string, unknown>>;
+        chatMetaMap = new Map(
+          metaRows.map((m) => {
+            const parsed = mapWaChatMetaRow(m);
+            return [parsed.conversation_id, parsed] as const;
+          }),
+        );
+      } catch {
+        // DB migrasi lama sebelum 0032 belum memiliki wa_chat_meta.
+      }
+    }
+    return rows.map((row) => {
+      const convId = String(row.id ?? '');
+      const meta = viewer.role === 'admin' ? chatMetaMap.get(convId) : undefined;
+      return {
+        ...mapChatConversationRow(row),
+        unread_count: Number(row.unread_count ?? 0),
+        last_message: chatLastMessageLabel(
+          String(row.last_message ?? ''),
+          String(row.last_attachment_code ?? '')
+            ? {
+                code: String(row.last_attachment_code),
+                name: String(row.last_attachment_name ?? 'lampiran'),
+                mime: '',
+                size: 0,
+              }
+            : null,
+        ),
+        last_sender: row.last_sender === 'studio' ? 'studio' : row.last_sender ? 'customer' : null,
+        ...(meta
           ? {
-              code: String(row.last_attachment_code),
-              name: String(row.last_attachment_name ?? 'lampiran'),
-              mime: '',
-              size: 0,
+              archived: meta.archived,
+              muted_until: meta.muted_until,
+              pinned: meta.pinned,
+              assigned_to: meta.assigned_to,
+              manual_unread: meta.manual_unread,
+              favorite: meta.favorite,
+              list_label: meta.list_label,
             }
-          : null,
-      ),
-      last_sender: row.last_sender === 'studio' ? 'studio' : row.last_sender ? 'customer' : null,
-    }));
+          : {}),
+      };
+    });
   },
 
   async updateWaPresence(
@@ -6572,6 +6658,10 @@ export const storeRepo = {
           joined_at: now,
         });
       }
+      if (viewer.role === 'admin') {
+        const metaRow = (store.waChatMeta ?? []).find((m) => m.conversation_id === conversationId);
+        if (metaRow) metaRow.manual_unread = false;
+      }
       writeLocalStore(store);
       return before;
     }
@@ -6583,7 +6673,145 @@ export const storeRepo = {
        do update set last_read_at = now()`,
       [conversationId, memberType, viewer.ref],
     );
+    if (viewer.role === 'admin') {
+      try {
+        await sql.query(
+          `update wa_chat_meta set manual_unread = false, updated_at = now()
+           where conversation_id = $1 and manual_unread = true`,
+          [conversationId],
+        );
+      } catch {
+        // DB migrasi lama sebelum 0032 belum memiliki wa_chat_meta.
+      }
+    }
     return before;
+  },
+
+  async upsertWaChatMeta(
+    conversationId: string,
+    patch: {
+      archived?: boolean;
+      mutedUntil?: string | null;
+      pinned?: boolean;
+      assignedTo?: string;
+      manualUnread?: boolean;
+      favorite?: boolean;
+      listLabel?: string;
+    },
+  ): Promise<WaChatMetaStoreRecord> {
+    const now = new Date().toISOString();
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const list = Array.isArray(store.waChatMeta) ? [...store.waChatMeta] : [];
+      let row = list.find((m) => m.conversation_id === conversationId);
+      if (!row) {
+        row = {
+          conversation_id: conversationId,
+          archived: false,
+          muted_until: null,
+          pinned: false,
+          assigned_to: '',
+          manual_unread: false,
+          favorite: false,
+          list_label: '',
+          updated_at: now,
+        };
+        list.push(row);
+      }
+      if (patch.archived !== undefined) row.archived = Boolean(patch.archived);
+      if (patch.mutedUntil !== undefined) row.muted_until = patch.mutedUntil;
+      if (patch.pinned !== undefined) row.pinned = Boolean(patch.pinned);
+      if (patch.assignedTo !== undefined) row.assigned_to = String(patch.assignedTo).trim().slice(0, 60);
+      if (patch.manualUnread !== undefined) row.manual_unread = Boolean(patch.manualUnread);
+      if (patch.favorite !== undefined) row.favorite = Boolean(patch.favorite);
+      if (patch.listLabel !== undefined) row.list_label = String(patch.listLabel).trim().slice(0, 40);
+      row.updated_at = now;
+      store.waChatMeta = list;
+      writeLocalStore(store);
+      return row;
+    }
+    const existingRows = (await sql.query(
+      'select * from wa_chat_meta where conversation_id = $1 limit 1',
+      [conversationId],
+    )) as Array<Record<string, unknown>>;
+    const prev = existingRows[0] ? mapWaChatMetaRow(existingRows[0]) : null;
+    const nextArchived = patch.archived !== undefined ? Boolean(patch.archived) : prev?.archived ?? false;
+    const nextMuted = patch.mutedUntil !== undefined ? patch.mutedUntil : prev?.muted_until ?? null;
+    const nextPinned = patch.pinned !== undefined ? Boolean(patch.pinned) : prev?.pinned ?? false;
+    const nextAssigned =
+      patch.assignedTo !== undefined ? String(patch.assignedTo).trim().slice(0, 60) : prev?.assigned_to ?? '';
+    const nextManualUnread =
+      patch.manualUnread !== undefined ? Boolean(patch.manualUnread) : prev?.manual_unread ?? false;
+    const nextFavorite = patch.favorite !== undefined ? Boolean(patch.favorite) : prev?.favorite ?? false;
+    const nextListLabel =
+      patch.listLabel !== undefined ? String(patch.listLabel).trim().slice(0, 40) : prev?.list_label ?? '';
+    const rows = (await sql.query(
+      `insert into wa_chat_meta
+         (conversation_id, archived, muted_until, pinned, assigned_to, manual_unread, favorite, list_label, updated_at)
+       values ($1, $2, $3::timestamptz, $4, $5, $6, $7, $8, now())
+       on conflict (conversation_id) do update set
+         archived = excluded.archived,
+         muted_until = excluded.muted_until,
+         pinned = excluded.pinned,
+         assigned_to = excluded.assigned_to,
+         manual_unread = excluded.manual_unread,
+         favorite = excluded.favorite,
+         list_label = excluded.list_label,
+         updated_at = now()
+       returning *`,
+      [
+        conversationId,
+        nextArchived,
+        nextMuted,
+        nextPinned,
+        nextAssigned,
+        nextManualUnread,
+        nextFavorite,
+        nextListLabel,
+      ],
+    )) as Array<Record<string, unknown>>;
+    return mapWaChatMetaRow(rows[0] ?? {});
+  },
+
+  async clearChatMessages(conversationId: string): Promise<number> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const before = store.chatMessages.length;
+      store.chatMessages = store.chatMessages.filter((m) => m.conversation_id !== conversationId);
+      store.waMessageMeta = (store.waMessageMeta ?? []).filter((m) => m.conversation_id !== conversationId);
+      writeLocalStore(store);
+      return before - store.chatMessages.length;
+    }
+    const deleted = (await sql.query(
+      'delete from chat_messages where conversation_id::text = $1::text returning id',
+      [conversationId],
+    )) as Array<Record<string, unknown>>;
+    await sql.query('delete from wa_message_meta where conversation_id = $1', [conversationId]);
+    return deleted.length;
+  },
+
+  async deleteChatConversation(conversationId: string): Promise<boolean> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const before = store.chatConversations.length;
+      store.chatConversations = store.chatConversations.filter((c) => c.id !== conversationId);
+      store.chatMessages = store.chatMessages.filter((m) => m.conversation_id !== conversationId);
+      store.chatMembers = store.chatMembers.filter((m) => m.conversation_id !== conversationId);
+      store.waMessageMeta = (store.waMessageMeta ?? []).filter((m) => m.conversation_id !== conversationId);
+      store.waChatMeta = (store.waChatMeta ?? []).filter((m) => m.conversation_id !== conversationId);
+      writeLocalStore(store);
+      return store.chatConversations.length < before;
+    }
+    await sql.query('delete from wa_message_meta where conversation_id = $1', [conversationId]);
+    await sql.query('delete from wa_chat_meta where conversation_id = $1', [conversationId]);
+    const rows = (await sql.query(
+      'delete from chat_conversations where id::text = $1::text returning id',
+      [conversationId],
+    )) as Array<Record<string, unknown>>;
+    return rows.length > 0;
   },
 
   async createNotification(input: {

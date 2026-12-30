@@ -11,6 +11,7 @@ import { getEnv } from '../env';
 import { uploadFileAccessToken } from '../gateways/drive';
 import { deliverPush } from '../gateways/push';
 import {
+  archiveGowaChat,
   cleanWaDisplayName,
   defaultFilenameForWaMedia,
   deleteGowaMessageForMe,
@@ -25,6 +26,8 @@ import {
   isPlaceholderCustomerName,
   markGowaChatRead,
   mimeFromWaMediaType,
+  muteGowaChat,
+  pinGowaChat,
   pinGowaMessage,
   reactGowaMessage,
   revokeGowaMessage,
@@ -757,6 +760,9 @@ export function mountChatRoutes(app: express.Express): void {
           customerName: name,
           subject: 'WhatsApp',
         });
+        if (chat.archived) {
+          await storeRepo.upsertWaChatMeta(conv.id, { archived: true }).catch(() => undefined);
+        }
         chatsSynced += 1;
 
         if (includeMessages && chatsSynced <= 12) {
@@ -1368,10 +1374,85 @@ export function mountChatRoutes(app: express.Express): void {
     if (caller.role === 'admin') {
       const env = getEnv();
       if (env.waProvider === 'gowa' && env.waConfigured) {
-        void markGowaChatRead(conversation.customer_wa).catch(() => false);
+        void markGowaChatRead(conversation.customer_wa, true).catch(() => false);
       }
     }
     res.json({ ok: true, marked });
+  });
+
+  // Manajemen obrolan ala WhatsApp Web: arsip, bisu, semat, penugasan, belum dibaca manual, favorit, label.
+  app.post('/api/chat/conversations/:id/meta', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat mengatur obrolan.');
+    }
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const patch: {
+      archived?: boolean;
+      mutedUntil?: string | null;
+      pinned?: boolean;
+      assignedTo?: string;
+      manualUnread?: boolean;
+      favorite?: boolean;
+      listLabel?: string;
+    } = {};
+    if (typeof body.archived === 'boolean') patch.archived = body.archived;
+    if (body.mutedUntil === null || typeof body.mutedUntil === 'string') {
+      patch.mutedUntil = body.mutedUntil;
+    }
+    if (typeof body.pinned === 'boolean') patch.pinned = body.pinned;
+    if (typeof body.assignedTo === 'string') patch.assignedTo = body.assignedTo;
+    if (typeof body.manualUnread === 'boolean') patch.manualUnread = body.manualUnread;
+    if (typeof body.favorite === 'boolean') patch.favorite = body.favorite;
+    if (typeof body.listLabel === 'string') patch.listLabel = body.listLabel;
+
+    const meta = await storeRepo.upsertWaChatMeta(conversation.id, patch);
+    if (patch.manualUnread === false) {
+      await storeRepo.markChatConversationRead(conversation.id, { role: 'admin', ref: 'studio' });
+    }
+    const env = getEnv();
+    if (env.waProvider === 'gowa' && env.waConfigured) {
+      if (typeof patch.archived === 'boolean') {
+        void archiveGowaChat(conversation.customer_wa, patch.archived).catch(() => false);
+      }
+      if (patch.mutedUntil !== undefined) {
+        const muted = Boolean(patch.mutedUntil && new Date(patch.mutedUntil).getTime() > Date.now());
+        void muteGowaChat(conversation.customer_wa, muted).catch(() => false);
+      }
+      if (typeof patch.pinned === 'boolean') {
+        void pinGowaChat(conversation.customer_wa, patch.pinned).catch(() => false);
+      }
+      if (typeof patch.manualUnread === 'boolean') {
+        void markGowaChatRead(conversation.customer_wa, !patch.manualUnread).catch(() => false);
+      }
+    }
+    res.json({ ok: true, meta });
+  });
+
+  // Bersihkan seluruh isi pesan dalam obrolan tanpa menghapus kontak/percakapan.
+  app.post('/api/chat/conversations/:id/clear', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat membersihkan obrolan.');
+    }
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    const deleted = await storeRepo.clearChatMessages(conversation.id);
+    res.json({ ok: true, deleted });
+  });
+
+  // Hapus obrolan dari daftar inbox.
+  app.delete('/api/chat/conversations/:id', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat menghapus obrolan.');
+    }
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    await storeRepo.deleteChatConversation(conversation.id);
+    res.json({ ok: true });
   });
 
   // Kejadian baru untuk polling ringan saat tab aktif. Realtime terkelola

@@ -10809,6 +10809,32 @@ async function ensureWaContactsSchema(sql) {
   )`);
 	await sql.query(`create index if not exists wa_statuses_expires_idx
     on wa_statuses (expires_at desc)`);
+	await sql.query(`create table if not exists wa_chat_meta (
+    conversation_id text primary key,
+    archived boolean not null default false,
+    muted_until timestamptz,
+    pinned boolean not null default false,
+    assigned_to text not null default '',
+    manual_unread boolean not null default false,
+    favorite boolean not null default false,
+    list_label text not null default '',
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create index if not exists wa_chat_meta_archived_idx on wa_chat_meta (archived)`);
+	await sql.query(`create index if not exists wa_chat_meta_favorite_idx on wa_chat_meta (favorite)`);
+}
+function mapWaChatMetaRow(row) {
+	return {
+		conversation_id: String(row.conversation_id ?? ""),
+		archived: Boolean(row.archived),
+		muted_until: row.muted_until ? safeIso(row.muted_until) : null,
+		pinned: Boolean(row.pinned),
+		assigned_to: String(row.assigned_to ?? "").trim(),
+		manual_unread: Boolean(row.manual_unread),
+		favorite: Boolean(row.favorite),
+		list_label: String(row.list_label ?? "").trim(),
+		updated_at: safeIso(row.updated_at ?? (/* @__PURE__ */ new Date()).toISOString())
+	};
 }
 function mapWaStatusRow(row) {
 	const viewers = (Array.isArray(row.viewers_json) ? row.viewers_json : []).map((v) => {
@@ -10966,6 +10992,7 @@ function createInitialLocalState() {
 		waContacts: [],
 		waMessageMeta: [],
 		waStatuses: [],
+		waChatMeta: [],
 		notifications: [],
 		notificationPreferences: [],
 		quietPushQueue: []
@@ -11022,6 +11049,7 @@ function readLocalStore() {
 			waContacts: Array.isArray(parsed.waContacts) ? parsed.waContacts : [],
 			waMessageMeta: Array.isArray(parsed.waMessageMeta) ? parsed.waMessageMeta : [],
 			waStatuses: Array.isArray(parsed.waStatuses) ? parsed.waStatuses : [],
+			waChatMeta: Array.isArray(parsed.waChatMeta) ? parsed.waChatMeta : [],
 			notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
 			notificationPreferences: Array.isArray(parsed.notificationPreferences) ? parsed.notificationPreferences : [],
 			quietPushQueue: Array.isArray(parsed.quietPushQueue) ? parsed.quietPushQueue : []
@@ -14362,19 +14390,30 @@ var init_store = __esmMin((() => {
 			const sql = await getReadySql();
 			if (!sql) {
 				const store = readLocalStore();
+				const chatMetaMap = new Map((store.waChatMeta ?? []).map((m) => [m.conversation_id, m]));
 				return store.chatConversations.filter((conversation) => viewer.role === "admin" || conversation.customer_wa === viewer.ref).sort((a, b) => b.last_message_at.localeCompare(a.last_message_at)).slice(0, max).map((conversation) => {
 					const messages = store.chatMessages.filter((message) => message.conversation_id === conversation.id).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
 					const last = messages[messages.length - 1];
 					const since = store.chatMembers.find((row) => row.conversation_id === conversation.id && row.member_type === memberType && row.member_ref === viewer.ref)?.last_read_at ?? conversation.created_at;
+					const meta = viewer.role === "admin" ? chatMetaMap.get(conversation.id) : void 0;
 					return {
 						...conversation,
 						unread_count: messages.filter((message) => message.sender !== sender && !(message.client_message_id ?? "").startsWith("ord-") && message.created_at > since).length,
 						last_message: chatLastMessageLabel(last?.body ?? "", last?.attachment ?? null),
-						last_sender: last?.sender ?? null
+						last_sender: last?.sender ?? null,
+						...meta ? {
+							archived: meta.archived,
+							muted_until: meta.muted_until,
+							pinned: meta.pinned,
+							assigned_to: meta.assigned_to,
+							manual_unread: meta.manual_unread,
+							favorite: meta.favorite,
+							list_label: meta.list_label
+						} : {}
 					};
 				});
 			}
-			return (await sql.query(`select c.*,
+			const rows = await sql.query(`select c.*,
          coalesce((
            select count(*) from chat_messages m
            where m.conversation_id::text = c.id::text
@@ -14402,17 +14441,39 @@ var init_store = __esmMin((() => {
 				viewer.ref,
 				viewer.role === "customer" ? viewer.ref : "",
 				max
-			])).map((row) => ({
-				...mapChatConversationRow(row),
-				unread_count: Number(row.unread_count ?? 0),
-				last_message: chatLastMessageLabel(String(row.last_message ?? ""), String(row.last_attachment_code ?? "") ? {
-					code: String(row.last_attachment_code),
-					name: String(row.last_attachment_name ?? "lampiran"),
-					mime: "",
-					size: 0
-				} : null),
-				last_sender: row.last_sender === "studio" ? "studio" : row.last_sender ? "customer" : null
-			}));
+			]);
+			let chatMetaMap = /* @__PURE__ */ new Map();
+			if (viewer.role === "admin" && rows.length > 0) try {
+				const metaRows = await sql.query("select * from wa_chat_meta");
+				chatMetaMap = new Map(metaRows.map((m) => {
+					const parsed = mapWaChatMetaRow(m);
+					return [parsed.conversation_id, parsed];
+				}));
+			} catch {}
+			return rows.map((row) => {
+				const convId = String(row.id ?? "");
+				const meta = viewer.role === "admin" ? chatMetaMap.get(convId) : void 0;
+				return {
+					...mapChatConversationRow(row),
+					unread_count: Number(row.unread_count ?? 0),
+					last_message: chatLastMessageLabel(String(row.last_message ?? ""), String(row.last_attachment_code ?? "") ? {
+						code: String(row.last_attachment_code),
+						name: String(row.last_attachment_name ?? "lampiran"),
+						mime: "",
+						size: 0
+					} : null),
+					last_sender: row.last_sender === "studio" ? "studio" : row.last_sender ? "customer" : null,
+					...meta ? {
+						archived: meta.archived,
+						muted_until: meta.muted_until,
+						pinned: meta.pinned,
+						assigned_to: meta.assigned_to,
+						manual_unread: meta.manual_unread,
+						favorite: meta.favorite,
+						list_label: meta.list_label
+					} : {}
+				};
+			});
 		},
 		async updateWaPresence(waInput, presenceState, lastSeenAt = null) {
 			const wa = normalizeWA(waInput);
@@ -15138,6 +15199,10 @@ var init_store = __esmMin((() => {
 					last_read_at: now,
 					joined_at: now
 				});
+				if (viewer.role === "admin") {
+					const metaRow = (store.waChatMeta ?? []).find((m) => m.conversation_id === conversationId);
+					if (metaRow) metaRow.manual_unread = false;
+				}
 				writeLocalStore(store);
 				return before;
 			}
@@ -15150,7 +15215,107 @@ var init_store = __esmMin((() => {
 				memberType,
 				viewer.ref
 			]);
+			if (viewer.role === "admin") try {
+				await sql.query(`update wa_chat_meta set manual_unread = false, updated_at = now()
+           where conversation_id = $1 and manual_unread = true`, [conversationId]);
+			} catch {}
 			return before;
+		},
+		async upsertWaChatMeta(conversationId, patch) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const list = Array.isArray(store.waChatMeta) ? [...store.waChatMeta] : [];
+				let row = list.find((m) => m.conversation_id === conversationId);
+				if (!row) {
+					row = {
+						conversation_id: conversationId,
+						archived: false,
+						muted_until: null,
+						pinned: false,
+						assigned_to: "",
+						manual_unread: false,
+						favorite: false,
+						list_label: "",
+						updated_at: now
+					};
+					list.push(row);
+				}
+				if (patch.archived !== void 0) row.archived = Boolean(patch.archived);
+				if (patch.mutedUntil !== void 0) row.muted_until = patch.mutedUntil;
+				if (patch.pinned !== void 0) row.pinned = Boolean(patch.pinned);
+				if (patch.assignedTo !== void 0) row.assigned_to = String(patch.assignedTo).trim().slice(0, 60);
+				if (patch.manualUnread !== void 0) row.manual_unread = Boolean(patch.manualUnread);
+				if (patch.favorite !== void 0) row.favorite = Boolean(patch.favorite);
+				if (patch.listLabel !== void 0) row.list_label = String(patch.listLabel).trim().slice(0, 40);
+				row.updated_at = now;
+				store.waChatMeta = list;
+				writeLocalStore(store);
+				return row;
+			}
+			const existingRows = await sql.query("select * from wa_chat_meta where conversation_id = $1 limit 1", [conversationId]);
+			const prev = existingRows[0] ? mapWaChatMetaRow(existingRows[0]) : null;
+			const nextArchived = patch.archived !== void 0 ? Boolean(patch.archived) : prev?.archived ?? false;
+			const nextMuted = patch.mutedUntil !== void 0 ? patch.mutedUntil : prev?.muted_until ?? null;
+			const nextPinned = patch.pinned !== void 0 ? Boolean(patch.pinned) : prev?.pinned ?? false;
+			const nextAssigned = patch.assignedTo !== void 0 ? String(patch.assignedTo).trim().slice(0, 60) : prev?.assigned_to ?? "";
+			const nextManualUnread = patch.manualUnread !== void 0 ? Boolean(patch.manualUnread) : prev?.manual_unread ?? false;
+			const nextFavorite = patch.favorite !== void 0 ? Boolean(patch.favorite) : prev?.favorite ?? false;
+			const nextListLabel = patch.listLabel !== void 0 ? String(patch.listLabel).trim().slice(0, 40) : prev?.list_label ?? "";
+			return mapWaChatMetaRow((await sql.query(`insert into wa_chat_meta
+         (conversation_id, archived, muted_until, pinned, assigned_to, manual_unread, favorite, list_label, updated_at)
+       values ($1, $2, $3::timestamptz, $4, $5, $6, $7, $8, now())
+       on conflict (conversation_id) do update set
+         archived = excluded.archived,
+         muted_until = excluded.muted_until,
+         pinned = excluded.pinned,
+         assigned_to = excluded.assigned_to,
+         manual_unread = excluded.manual_unread,
+         favorite = excluded.favorite,
+         list_label = excluded.list_label,
+         updated_at = now()
+       returning *`, [
+				conversationId,
+				nextArchived,
+				nextMuted,
+				nextPinned,
+				nextAssigned,
+				nextManualUnread,
+				nextFavorite,
+				nextListLabel
+			]))[0] ?? {});
+		},
+		async clearChatMessages(conversationId) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const before = store.chatMessages.length;
+				store.chatMessages = store.chatMessages.filter((m) => m.conversation_id !== conversationId);
+				store.waMessageMeta = (store.waMessageMeta ?? []).filter((m) => m.conversation_id !== conversationId);
+				writeLocalStore(store);
+				return before - store.chatMessages.length;
+			}
+			const deleted = await sql.query("delete from chat_messages where conversation_id::text = $1::text returning id", [conversationId]);
+			await sql.query("delete from wa_message_meta where conversation_id = $1", [conversationId]);
+			return deleted.length;
+		},
+		async deleteChatConversation(conversationId) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const before = store.chatConversations.length;
+				store.chatConversations = store.chatConversations.filter((c) => c.id !== conversationId);
+				store.chatMessages = store.chatMessages.filter((m) => m.conversation_id !== conversationId);
+				store.chatMembers = store.chatMembers.filter((m) => m.conversation_id !== conversationId);
+				store.waMessageMeta = (store.waMessageMeta ?? []).filter((m) => m.conversation_id !== conversationId);
+				store.waChatMeta = (store.waChatMeta ?? []).filter((m) => m.conversation_id !== conversationId);
+				writeLocalStore(store);
+				return store.chatConversations.length < before;
+			}
+			await sql.query("delete from wa_message_meta where conversation_id = $1", [conversationId]);
+			await sql.query("delete from wa_chat_meta where conversation_id = $1", [conversationId]);
+			return (await sql.query("delete from chat_conversations where id::text = $1::text returning id", [conversationId])).length > 0;
 		},
 		async createNotification(input) {
 			const recipientRef = input.recipientType === "customer" ? normalizeWA(input.recipientRef) : input.recipientRef;
@@ -16627,8 +16792,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "3e4af00e",
-		builtAt: "2026-12-30T07:39:55.881Z",
+		commit: "13689212",
+		builtAt: "2026-12-30T07:50:17.098Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -17548,19 +17713,38 @@ async function fetchGowaAvatarImage(phone, full = false) {
 		};
 	}
 }
-async function markGowaChatRead(phoneOrJid) {
+async function markGowaChatRead(phoneOrJid, read = true) {
 	const env = getEnv();
 	const jid = toWaJid(phoneOrJid);
 	if (!isGowaConfigured(env) || !jid) return false;
 	try {
 		return (await fetch(`${env.gowaBaseUrl}/chat/${encodeURIComponent(jid)}/read`, {
 			method: "POST",
-			headers: buildGowaHeaders(env),
+			headers: {
+				...buildGowaHeaders(env),
+				"content-type": "application/json"
+			},
+			body: JSON.stringify({ read }),
 			signal: AbortSignal.timeout(5e3)
 		})).ok;
 	} catch {
 		return false;
 	}
+}
+async function archiveGowaChat(phoneOrJid, archived) {
+	const jid = toWaJid(phoneOrJid);
+	if (!jid) return false;
+	return (await gowaPostJson(`/chat/${encodeURIComponent(jid)}/archive`, { archived }, 6e3)).ok;
+}
+async function muteGowaChat(phoneOrJid, muted) {
+	const jid = toWaJid(phoneOrJid);
+	if (!jid) return false;
+	return (await gowaPostJson(`/chat/${encodeURIComponent(jid)}/mute`, { muted }, 6e3)).ok;
+}
+async function pinGowaChat(phoneOrJid, pinned) {
+	const jid = toWaJid(phoneOrJid);
+	if (!jid) return false;
+	return (await gowaPostJson(`/chat/${encodeURIComponent(jid)}/pin`, { pinned }, 6e3)).ok;
 }
 async function reactGowaMessage(messageId, phoneOrJid, emoji) {
 	const env = getEnv();
@@ -20994,7 +21178,14 @@ function mountWaRoutes(app) {
 					attachment: waMediaAttachment
 				});
 				saved = created.created;
-				if (!parsed.isFromMe) await storeRepo.updateWaPresence(parsed.wa, "", parsed.timestamp ?? (/* @__PURE__ */ new Date()).toISOString()).catch(() => void 0);
+				if (parsed.isFromMe) await storeRepo.markChatConversationRead(conversation.id, {
+					role: "admin",
+					ref: "studio"
+				}).catch(() => void 0);
+				else {
+					if (created.created) await storeRepo.upsertWaChatMeta(conversation.id, { manualUnread: false }).catch(() => void 0);
+					await storeRepo.updateWaPresence(parsed.wa, "", parsed.timestamp ?? (/* @__PURE__ */ new Date()).toISOString()).catch(() => void 0);
+				}
 				if (!parsed.isFromMe && created.created) {
 					if ((await storeRepo.getNotificationPreferences("admin", "studio").catch(() => ({
 						in_app_enabled: true,
@@ -24209,6 +24400,7 @@ function mountChatRoutes(app) {
 					customerName: name,
 					subject: "WhatsApp"
 				});
+				if (chat.archived) await storeRepo.upsertWaChatMeta(conv.id, { archived: true }).catch(() => void 0);
 				chatsSynced += 1;
 				if (includeMessages && chatsSynced <= 12) {
 					const hist = await fetchGowaChatMessages(chat.jid || chat.wa, 25, 0);
@@ -24638,12 +24830,65 @@ function mountChatRoutes(app) {
 		await storeRepo.markCustomerOrderMessagesRead(conversation.customer_wa, caller.role === "admin" ? "studio" : "customer").catch(logger.swallow(0, { msg: "markCustomerOrderMessagesRead failed" }));
 		if (caller.role === "admin") {
 			const env = getEnv();
-			if (env.waProvider === "gowa" && env.waConfigured) markGowaChatRead(conversation.customer_wa).catch(() => false);
+			if (env.waProvider === "gowa" && env.waConfigured) markGowaChatRead(conversation.customer_wa, true).catch(() => false);
 		}
 		res.json({
 			ok: true,
 			marked
 		});
+	});
+	app.post("/api/chat/conversations/:id/meta", writeLimiter(), async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller || caller.role !== "admin") return unauthorized(res, "Hanya admin studio yang dapat mengatur obrolan.");
+		const conversation = await ownedConversation(caller, String(req.params.id));
+		if (!conversation) return notFound(res, "Percakapan tidak ditemukan.");
+		const body = req.body ?? {};
+		const patch = {};
+		if (typeof body.archived === "boolean") patch.archived = body.archived;
+		if (body.mutedUntil === null || typeof body.mutedUntil === "string") patch.mutedUntil = body.mutedUntil;
+		if (typeof body.pinned === "boolean") patch.pinned = body.pinned;
+		if (typeof body.assignedTo === "string") patch.assignedTo = body.assignedTo;
+		if (typeof body.manualUnread === "boolean") patch.manualUnread = body.manualUnread;
+		if (typeof body.favorite === "boolean") patch.favorite = body.favorite;
+		if (typeof body.listLabel === "string") patch.listLabel = body.listLabel;
+		const meta = await storeRepo.upsertWaChatMeta(conversation.id, patch);
+		if (patch.manualUnread === false) await storeRepo.markChatConversationRead(conversation.id, {
+			role: "admin",
+			ref: "studio"
+		});
+		const env = getEnv();
+		if (env.waProvider === "gowa" && env.waConfigured) {
+			if (typeof patch.archived === "boolean") archiveGowaChat(conversation.customer_wa, patch.archived).catch(() => false);
+			if (patch.mutedUntil !== void 0) {
+				const muted = Boolean(patch.mutedUntil && new Date(patch.mutedUntil).getTime() > Date.now());
+				muteGowaChat(conversation.customer_wa, muted).catch(() => false);
+			}
+			if (typeof patch.pinned === "boolean") pinGowaChat(conversation.customer_wa, patch.pinned).catch(() => false);
+			if (typeof patch.manualUnread === "boolean") markGowaChatRead(conversation.customer_wa, !patch.manualUnread).catch(() => false);
+		}
+		res.json({
+			ok: true,
+			meta
+		});
+	});
+	app.post("/api/chat/conversations/:id/clear", writeLimiter(), async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller || caller.role !== "admin") return unauthorized(res, "Hanya admin studio yang dapat membersihkan obrolan.");
+		const conversation = await ownedConversation(caller, String(req.params.id));
+		if (!conversation) return notFound(res, "Percakapan tidak ditemukan.");
+		const deleted = await storeRepo.clearChatMessages(conversation.id);
+		res.json({
+			ok: true,
+			deleted
+		});
+	});
+	app.delete("/api/chat/conversations/:id", writeLimiter(), async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller || caller.role !== "admin") return unauthorized(res, "Hanya admin studio yang dapat menghapus obrolan.");
+		const conversation = await ownedConversation(caller, String(req.params.id));
+		if (!conversation) return notFound(res, "Percakapan tidak ditemukan.");
+		await storeRepo.deleteChatConversation(conversation.id);
+		res.json({ ok: true });
 	});
 	app.get("/api/chat/conversations/:id/updates", async (req, res) => {
 		const caller = resolveChatCaller(req);

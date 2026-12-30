@@ -11,14 +11,61 @@ import { formatWaDisplay, normalizeWA } from './format';
 import type { ChatConversation, ChatMessage } from './types';
 
 export type ChatMode = 'admin' | 'customer';
-export type ChatFilter = 'all' | 'unread' | 'open' | 'closed';
+export type ChatFilter =
+  | 'all'
+  | 'unread'
+  | 'unreplied'
+  | 'favorite'
+  | 'open'
+  | 'closed'
+  | 'archived';
 
 export const CHAT_FILTERS: ReadonlyArray<{ key: ChatFilter; label: string }> = [
   { key: 'all', label: 'Semua' },
   { key: 'unread', label: 'Belum dibaca' },
+  { key: 'unreplied', label: 'Belum dibalas' },
+  { key: 'favorite', label: 'Favorit' },
   { key: 'open', label: 'Aktif' },
   { key: 'closed', label: 'Ditutup' },
+  { key: 'archived', label: 'Arsip' },
 ];
+
+export const CHAT_LIST_LABELS = [
+  'Order Baru',
+  'Desain',
+  'Menunggu Bayar',
+  'Lunas',
+  'Selesai',
+  'VIP',
+] as const;
+
+export const CHAT_ASSIGNEE_PRESETS = [
+  'Owner',
+  'Admin CS',
+  'Desainer',
+  'Kasir',
+] as const;
+
+export function isConversationUnread(
+  conversation: Pick<ChatConversation, 'unread_count' | 'manual_unread'>,
+): boolean {
+  return conversation.unread_count > 0 || Boolean(conversation.manual_unread);
+}
+
+export function isConversationUnreplied(
+  conversation: Pick<ChatConversation, 'last_sender'>,
+): boolean {
+  return conversation.last_sender === 'customer';
+}
+
+export function isConversationMuted(
+  conversation: Pick<ChatConversation, 'muted_until'>,
+  nowMs = Date.now(),
+): boolean {
+  if (!conversation.muted_until) return false;
+  const ts = new Date(conversation.muted_until).getTime();
+  return !Number.isNaN(ts) && ts > nowMs;
+}
 
 export function normalizeSearchText(value: unknown): string {
   return String(value ?? '')
@@ -81,7 +128,15 @@ export function filterAndSortConversations(
   const pinned =
     options.pinnedIds instanceof Set ? options.pinnedIds : new Set(options.pinnedIds ?? []);
   const filtered = conversations.filter((conversation) => {
-    if (filter === 'unread' && conversation.unread_count <= 0) return false;
+    const isArchived = Boolean(conversation.archived);
+    if (filter === 'archived') {
+      if (!isArchived) return false;
+    } else if (isArchived) {
+      return false;
+    }
+    if (filter === 'unread' && !isConversationUnread(conversation)) return false;
+    if (filter === 'unreplied' && !isConversationUnreplied(conversation)) return false;
+    if (filter === 'favorite' && !conversation.favorite) return false;
     if (filter === 'open' && conversation.status !== 'open') return false;
     if (filter === 'closed' && conversation.status !== 'closed') return false;
     return matchesConversationSearch(conversation, options.query ?? '');
@@ -91,8 +146,8 @@ export function filterAndSortConversations(
     return Number.isNaN(value) ? -Infinity : value;
   };
   return [...filtered].sort((a, b) => {
-    const aPinned = pinned.has(a.id) ? 1 : 0;
-    const bPinned = pinned.has(b.id) ? 1 : 0;
+    const aPinned = a.pinned || pinned.has(a.id) ? 1 : 0;
+    const bPinned = b.pinned || pinned.has(b.id) ? 1 : 0;
     if (aPinned !== bPinned) return bPinned - aPinned;
     const byTime = timestamp(b.last_message_at) - timestamp(a.last_message_at);
     if (byTime !== 0) return byTime;
@@ -103,11 +158,15 @@ export function filterAndSortConversations(
 export function conversationFilterCounts(
   conversations: readonly ChatConversation[],
 ): Record<ChatFilter, number> {
+  const active = conversations.filter((c) => !c.archived);
   return {
-    all: conversations.length,
-    unread: conversations.filter((conversation) => conversation.unread_count > 0).length,
-    open: conversations.filter((conversation) => conversation.status === 'open').length,
-    closed: conversations.filter((conversation) => conversation.status === 'closed').length,
+    all: active.length,
+    unread: active.filter((conversation) => isConversationUnread(conversation)).length,
+    unreplied: active.filter((conversation) => isConversationUnreplied(conversation)).length,
+    favorite: active.filter((conversation) => Boolean(conversation.favorite)).length,
+    open: active.filter((conversation) => conversation.status === 'open').length,
+    closed: active.filter((conversation) => conversation.status === 'closed').length,
+    archived: conversations.filter((c) => Boolean(c.archived)).length,
   };
 }
 

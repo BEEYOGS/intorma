@@ -1209,6 +1209,45 @@ adminVerifyDriveFile: (payload: {
       },
     ),
 
+  chatUpdateMeta: (
+    id: string,
+    patch: {
+      archived?: boolean;
+      mutedUntil?: string | null;
+      pinned?: boolean;
+      assignedTo?: string;
+      manualUnread?: boolean;
+      favorite?: boolean;
+      listLabel?: string;
+    },
+  ) =>
+    requestJson<{ ok: boolean; meta: Record<string, unknown> }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/meta`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(patch),
+      },
+    ),
+
+  chatClearMessages: (id: string) =>
+    requestJson<{ ok: boolean; deleted: number }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/clear`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+      },
+    ),
+
+  chatDeleteConversation: (id: string) =>
+    requestJson<{ ok: boolean }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        headers: adminHeaders(),
+      },
+    ),
+
   notifications: (customerWa?: string, before?: string | null) => {
     const query = before ? `?before=${encodeURIComponent(before)}` : '';
     return requestJson<NotificationPage & { preferences: NotificationPreferences }>(

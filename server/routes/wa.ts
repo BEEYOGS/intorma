@@ -447,7 +447,17 @@ export function mountWaRoutes(app: express.Express): void {
           attachment: waMediaAttachment,
         });
         saved = created.created;
-        if (!parsed.isFromMe) {
+        if (parsed.isFromMe) {
+          // Balasan dari HP / WhatsApp (is_from_me) otomatis menandai obrolan sudah dibaca oleh studio.
+          await storeRepo
+            .markChatConversationRead(conversation.id, { role: 'admin', ref: 'studio' })
+            .catch(() => undefined);
+        } else {
+          if (created.created) {
+            await storeRepo
+              .upsertWaChatMeta(conversation.id, { manualUnread: false })
+              .catch(() => undefined);
+          }
           await storeRepo
             .updateWaPresence(parsed.wa, '', parsed.timestamp ?? new Date().toISOString())
             .catch(() => undefined);

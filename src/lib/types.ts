@@ -485,6 +485,14 @@ export interface ChatConversation {
   /** Status presence terkini: 'available' | 'unavailable' | 'composing' | 'recording' | ''. */
   presence_state?: string;
   presence_updated_at?: string | null;
+  /** Metadata manajemen obrolan ala WhatsApp Web (khusus admin). */
+  archived?: boolean;
+  muted_until?: string | null;
+  pinned?: boolean;
+  assigned_to?: string;
+  manual_unread?: boolean;
+  favorite?: boolean;
+  list_label?: string;
 }
 
 export interface WaContact {
