@@ -10,6 +10,12 @@ import path from 'node:path';
 
 interface BloodWasmExports {
   intorma_wa_name_update_code: (currentIsPlaceholder: bigint, candidateIsPlaceholder: bigint) => bigint;
+  intorma_wa_receipt_code: (
+    ackCode: bigint,
+    isPending: bigint,
+    hasWaId: bigint,
+    createdLePeerRead: bigint,
+  ) => bigint;
   intorma_midtrans_402_fallback: (httpStatus: bigint) => bigint;
   intorma_matches_invoice_amt: (
     notificationAmt: bigint,

@@ -460,6 +460,8 @@ export interface OrderConversation {
 /** Percakapan umum pelanggan <-> studio, tidak terikat satu pesanan. */
 export type ChatSender = 'customer' | 'studio';
 
+export type MessageReceiptStatus = 'pending' | 'sent' | 'delivered' | 'read';
+
 export interface ChatConversation {
   id: string;
   customer_wa: string;
@@ -476,6 +478,13 @@ export interface ChatConversation {
   avatar_url?: string;
   /** Nama kontak WhatsApp hasil sinkronisasi buku alamat/push name. */
   wa_name?: string;
+  /** Timestamp baca terakhir pihak lawan (dipakai untuk centang biru akurat). */
+  peer_last_read_at?: string | null;
+  /** Aktivitas / terakhir online nyata dari webhook WA atau pesan masuk. */
+  last_seen_at?: string | null;
+  /** Status presence terkini: 'available' | 'unavailable' | 'composing' | 'recording' | ''. */
+  presence_state?: string;
+  presence_updated_at?: string | null;
 }
 
 export interface WaContact {
@@ -517,6 +526,13 @@ export interface ChatMessage {
   body: string;
   client_message_id: string | null;
   created_at: string;
+  edited_at?: string | null;
+  deleted_at?: string | null;
+  starred?: boolean;
+  pinned?: boolean;
+  reaction?: string;
+  receipt_status?: '' | 'sent' | 'delivered' | 'read';
+  receipt_at?: string | null;
   attachment: ChatMessageAttachment | null;
 }
 

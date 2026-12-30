@@ -183,3 +183,17 @@ pub fn extract_gowa_media_text(content: str, media_type: str, filename: str) -> 
         "[Media WhatsApp: ${media}]"
     }
 }
+
+// Receipt state parity: 0 = pending, 1 = sent (1 grey tick), 2 = delivered (2 grey ticks), 3 = read (2 blue ticks).
+pub fn wa_receipt_code(ack_code: i64, is_pending: bool, has_wa_id: bool, created_le_peer_read: bool) -> i64 {
+    if is_pending {
+        return 0
+    }
+    if ack_code >= 3 || created_le_peer_read {
+        return 3
+    }
+    if ack_code == 2 || has_wa_id {
+        return 2
+    }
+    1
+}

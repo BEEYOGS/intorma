@@ -15,6 +15,7 @@ import {
   cleanWaDisplayName,
   fetchGowaUserInfo,
   isPlaceholderCustomerName,
+  normalizeWaReceiptType,
   parseWaPeerNumber,
   sendWhatsAppMessage,
   verifyGowaWebhookSignature,
@@ -209,6 +210,52 @@ export function mountWaRoutes(app: express.Express): void {
       }
     }
 
+    const rawEvent = String(body?.event ?? '').trim().toLowerCase();
+    // Tangani receipt centang (sent/delivered/read) & presence (online/typing/last_seen) dari GoWA.
+    if (!isCloud && body?.payload && typeof body.payload === 'object') {
+      const p = body.payload as Record<string, any>;
+      if (rawEvent === 'message.ack' || rawEvent === 'message.receipt') {
+        const wa = normalizeWaJid(p.chat_id ?? p.from);
+        const status = normalizeWaReceiptType(p.receipt_type ?? p.ack ?? p.status);
+        const ids = Array.isArray(p.ids)
+          ? p.ids.map((x: unknown) => String(x ?? '')).filter(Boolean)
+          : p.id
+            ? [String(p.id)]
+            : [];
+        const ts = parseWebhookTimestamp(body.timestamp ?? p.timestamp);
+        if (status && (ids.length > 0 || wa)) {
+          await storeRepo
+            .applyWaReceipt(wa, ids, status, ts)
+            .catch(logger.swallow(0, { msg: 'applyWaReceipt failed' }));
+        }
+        return res.json({ ok: true, saved: false, ack: status || null });
+      }
+      if (rawEvent === 'chat_presence' || rawEvent === 'presence') {
+        const wa = normalizeWaJid(p.chat_id ?? p.from ?? p.jid);
+        if (wa) {
+          const rawState = String(p.state ?? '').trim().toLowerCase();
+          const rawMedia = String(p.media ?? '').trim().toLowerCase();
+          const state =
+            rawState === 'composing'
+              ? rawMedia === 'audio'
+                ? 'recording'
+                : 'composing'
+              : rawState === 'paused'
+                ? ''
+                : rawState === 'available'
+                  ? 'available'
+                  : rawState === 'unavailable'
+                    ? 'unavailable'
+                    : '';
+          const lastSeen = parseWebhookTimestamp(p.last_seen ?? (state === 'available' ? body.timestamp : null));
+          await storeRepo
+            .updateWaPresence(wa, state, lastSeen)
+            .catch(logger.swallow(undefined, { msg: 'updateWaPresence failed' }));
+        }
+        return res.json({ ok: true, saved: false, presence: true });
+      }
+    }
+
     const parsed = parseIncomingWaWebhook(body);
     let saved = false;
     if (parsed) {
@@ -270,6 +317,11 @@ export function mountWaRoutes(app: express.Express): void {
           createdAt: parsed.timestamp ?? null,
         });
         saved = created.created;
+        if (!parsed.isFromMe) {
+          await storeRepo
+            .updateWaPresence(parsed.wa, '', parsed.timestamp ?? new Date().toISOString())
+            .catch(() => undefined);
+        }
 
         if (!parsed.isFromMe && created.created) {
           const prefs = await storeRepo

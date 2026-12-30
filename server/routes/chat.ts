@@ -12,15 +12,22 @@ import { uploadFileAccessToken } from '../gateways/drive';
 import { deliverPush } from '../gateways/push';
 import {
   cleanWaDisplayName,
+  deleteGowaMessageForMe,
+  editGowaMessage,
   fetchGowaAvatarImage,
   fetchGowaChatMessages,
   fetchGowaChats,
   fetchGowaContactsDetailed,
   fetchGowaUserInfo,
+  forwardGowaMessage,
   isPlaceholderCustomerName,
   markGowaChatRead,
+  pinGowaMessage,
   reactGowaMessage,
+  revokeGowaMessage,
   sendWhatsAppMessage,
+  starGowaMessage,
+  subscribeGowaPresence,
   verifyWaAvatarAccessToken,
   waAvatarAccessToken,
 } from '../gateways/whatsapp';
@@ -83,14 +90,31 @@ function waAvatarProxyUrl(wa: string): string | undefined {
 }
 
 function enrichConversationWithContact<
-  T extends { customer_wa: string; customer_name: string; avatar_url?: string; wa_name?: string },
+  T extends {
+    customer_wa: string;
+    customer_name: string;
+    avatar_url?: string;
+    wa_name?: string;
+    last_seen_at?: string | null;
+    presence_state?: string;
+    presence_updated_at?: string | null;
+  },
 >(
   conversation: T,
-  contactMap: Map<string, { display_name: string }>,
+  contactMap: Map<
+    string,
+    {
+      display_name: string;
+      last_seen_at?: string | null;
+      presence_state?: string;
+      presence_updated_at?: string | null;
+    }
+  >,
   isAdmin: boolean,
 ): T {
   const wa = normalizeWA(conversation.customer_wa);
-  const waName = cleanWaDisplayName(contactMap.get(wa)?.display_name);
+  const contact = contactMap.get(wa);
+  const waName = cleanWaDisplayName(contact?.display_name);
   const resolvedName =
     isPlaceholderCustomerName(conversation.customer_name) && waName
       ? waName
@@ -100,6 +124,11 @@ function enrichConversationWithContact<
     customer_name: resolvedName,
     ...(waName ? { wa_name: waName } : {}),
     ...(isAdmin ? { avatar_url: waAvatarProxyUrl(wa) } : {}),
+    ...(isAdmin && contact?.last_seen_at ? { last_seen_at: contact.last_seen_at } : {}),
+    ...(isAdmin && contact?.presence_state ? { presence_state: contact.presence_state } : {}),
+    ...(isAdmin && contact?.presence_updated_at
+      ? { presence_updated_at: contact.presence_updated_at }
+      : {}),
   };
 }
 
@@ -418,7 +447,7 @@ export function mountChatRoutes(app: express.Express): void {
     });
   });
 
-  // Kirim reaksi emoji ke pesan WhatsApp melalui GoWA.
+  // Kirim reaksi emoji ke pesan WhatsApp melalui GoWA & simpan ke wa_message_meta.
   app.post('/api/chat/conversations/:id/wa-react', writeLimiter(), async (req, res) => {
     const caller = resolveChatCaller(req);
     if (!caller || caller.role !== 'admin') {
@@ -427,11 +456,156 @@ export function mountChatRoutes(app: express.Express): void {
     const conversation = await ownedConversation(caller, String(req.params.id));
     if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
     const waMessageId = String(req.body?.waMessageId ?? '').trim();
+    const messageId = String(req.body?.messageId ?? '').trim();
     const emoji = String(req.body?.emoji ?? '').trim().slice(0, 8);
-    if (!waMessageId) return badRequest(res, 'ID pesan WhatsApp tidak valid.');
-    const reacted = await reactGowaMessage(waMessageId, conversation.customer_wa, emoji);
-    if (!reacted.ok) return res.status(422).json({ ok: false, error: reacted.error });
-    res.json({ ok: true });
+    if (!waMessageId && !messageId) return badRequest(res, 'ID pesan tidak valid.');
+    if (messageId) {
+      await storeRepo
+        .upsertMessageMeta({
+          messageId,
+          conversationId: conversation.id,
+          waMessageId,
+          reaction: emoji,
+        })
+        .catch(() => undefined);
+    }
+    if (waMessageId) {
+      const env = getEnv();
+      if (env.waProvider === 'gowa' && env.waConfigured) {
+        const reacted = await reactGowaMessage(waMessageId, conversation.customer_wa, emoji);
+        if (!reacted.ok) return res.status(422).json({ ok: false, error: reacted.error });
+      }
+    }
+    res.json({ ok: true, reaction: emoji });
+  });
+
+  // Edit isi pesan sendiri (tersimpan di DB + diteruskan ke GoWA bila pesan WA).
+  app.patch('/api/chat/conversations/:id/messages/:messageId', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller) return unauthorized(res, 'Aktifkan sesi terlebih dahulu.');
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    const messageId = String(req.params.messageId ?? '').trim();
+    const existing = await storeRepo.getChatMessageById(conversation.id, messageId);
+    if (!existing) return notFound(res, 'Pesan tidak ditemukan.');
+    const ownRole = caller.role === 'admin' ? 'studio' : 'customer';
+    if (existing.sender !== ownRole) {
+      return forbidden(res, 'Hanya dapat mengedit pesan milik sendiri.');
+    }
+    const body = normalizeMessageBody(req.body?.body);
+    const bodyError = messageBodyError(body);
+    if (bodyError) return badRequest(res, bodyError);
+    const updated = await storeRepo.editChatMessage(conversation.id, messageId, body);
+    if (!updated) return notFound(res, 'Pesan tidak dapat diedit.');
+    const waId = existing.client_message_id?.startsWith('wa-')
+      ? existing.client_message_id.slice(3)
+      : '';
+    if (waId && caller.role === 'admin') {
+      void editGowaMessage(waId, conversation.customer_wa, body).catch(() => undefined);
+    }
+    res.json({ ok: true, message: withAttachmentUrl(updated) });
+  });
+
+  // Hapus pesan (soft-delete di DB + revoke/delete di GoWA bila pesan WA).
+  app.delete('/api/chat/conversations/:id/messages/:messageId', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller) return unauthorized(res, 'Aktifkan sesi terlebih dahulu.');
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    const messageId = String(req.params.messageId ?? '').trim();
+    const existing = await storeRepo.getChatMessageById(conversation.id, messageId);
+    if (!existing) return notFound(res, 'Pesan tidak ditemukan.');
+    const ownRole = caller.role === 'admin' ? 'studio' : 'customer';
+    if (caller.role !== 'admin' && existing.sender !== ownRole) {
+      return forbidden(res, 'Hanya dapat menghapus pesan milik sendiri.');
+    }
+    const deleted = await storeRepo.deleteChatMessage(conversation.id, messageId);
+    if (!deleted) return notFound(res, 'Pesan tidak ditemukan.');
+    const waId = existing.client_message_id?.startsWith('wa-')
+      ? existing.client_message_id.slice(3)
+      : '';
+    const forEveryone = req.query.forEveryone === '1' && existing.sender === ownRole;
+    if (waId && caller.role === 'admin') {
+      if (forEveryone) {
+        void revokeGowaMessage(waId, conversation.customer_wa).catch(() => undefined);
+      } else {
+        void deleteGowaMessageForMe(waId, conversation.customer_wa).catch(() => undefined);
+      }
+    }
+    res.json({ ok: true, message: withAttachmentUrl(deleted) });
+  });
+
+  // Toggle bintang / semat pesan (+ sinkron ke GoWA bila tersedia).
+  app.post('/api/chat/conversations/:id/messages/:messageId/meta', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller) return unauthorized(res, 'Aktifkan sesi terlebih dahulu.');
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    const messageId = String(req.params.messageId ?? '').trim();
+    const existing = await storeRepo.getChatMessageById(conversation.id, messageId);
+    if (!existing) return notFound(res, 'Pesan tidak ditemukan.');
+    const waId = existing.client_message_id?.startsWith('wa-')
+      ? existing.client_message_id.slice(3)
+      : '';
+    const starred = typeof req.body?.starred === 'boolean' ? req.body.starred : undefined;
+    const pinned = typeof req.body?.pinned === 'boolean' ? req.body.pinned : undefined;
+    const meta = await storeRepo.upsertMessageMeta({
+      messageId,
+      conversationId: conversation.id,
+      waMessageId: waId,
+      starred,
+      pinned,
+    });
+    if (waId && caller.role === 'admin') {
+      if (starred !== undefined) {
+        void starGowaMessage(waId, conversation.customer_wa, starred).catch(() => undefined);
+      }
+      if (pinned !== undefined) {
+        void pinGowaMessage(waId, conversation.customer_wa, pinned).catch(() => undefined);
+      }
+    }
+    res.json({ ok: true, meta });
+  });
+
+  // Teruskan pesan ke percakapan lain (+ forward via GoWA bila tersedia).
+  app.post('/api/chat/conversations/:id/messages/:messageId/forward', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat meneruskan pesan.');
+    }
+    const source = await ownedConversation(caller, String(req.params.id));
+    if (!source) return notFound(res, 'Percakapan asal tidak ditemukan.');
+    const messageId = String(req.params.messageId ?? '').trim();
+    const existing = await storeRepo.getChatMessageById(source.id, messageId);
+    if (!existing || existing.deleted_at) return notFound(res, 'Pesan tidak ditemukan.');
+    const targetConversationId = String(req.body?.targetConversationId ?? '').trim();
+    const target = await ownedConversation(caller, targetConversationId);
+    if (!target) return notFound(res, 'Percakapan tujuan tidak ditemukan.');
+    const text =
+      existing.body ||
+      (existing.attachment ? `Lampiran: ${existing.attachment.name}` : '');
+    if (!text) return badRequest(res, 'Pesan kosong tidak dapat diteruskan.');
+    const forwarded = await storeRepo.createChatMessage({
+      conversationId: target.id,
+      sender: 'studio',
+      senderName: await displayNameFor(caller),
+      body: text,
+      clientMessageId: `fwd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      attachment: existing.attachment,
+    });
+    const env = getEnv();
+    if (env.waProvider === 'gowa' && env.waConfigured) {
+      const waId = existing.client_message_id?.startsWith('wa-')
+        ? existing.client_message_id.slice(3)
+        : '';
+      if (waId) {
+        const fw = await forwardGowaMessage(waId, target.customer_wa);
+        if (!fw.ok) void sendWhatsAppMessage(target.customer_wa, text).catch(() => undefined);
+      } else {
+        void sendWhatsAppMessage(target.customer_wa, text).catch(() => undefined);
+      }
+    }
+    res.status(201).json({ ok: true, message: withAttachmentUrl(forwarded.message) });
   });
 
   // Ubah nama kontak atau buka/tutup percakapan (admin saja).
@@ -595,9 +769,25 @@ export function mountChatRoutes(app: express.Express): void {
       },
     );
     if (!page) return notFound(res, 'Percakapan tidak ditemukan.');
+    if (caller.role === 'admin') {
+      const env = getEnv();
+      if (env.waProvider === 'gowa' && env.waConfigured) {
+        void subscribeGowaPresence(conversation.customer_wa).catch(() => false);
+      }
+    }
+    const contactRows =
+      caller.role === 'admin'
+        ? await storeRepo.listWaContacts(conversation.customer_wa, 5).catch(() => [])
+        : [];
+    const enrichedConv = enrichConversationWithContact(
+      page.conversation,
+      new Map(contactRows.map((c) => [c.wa, c] as const)),
+      caller.role === 'admin',
+    );
     res.set('cache-control', 'no-store');
     res.json({
       ...page,
+      conversation: enrichedConv,
       messages: page.messages.map(withAttachmentUrl),
       viewer: { role: caller.role, name: await displayNameFor(caller) },
     });
@@ -771,9 +961,18 @@ export function mountChatRoutes(app: express.Express): void {
       { role: caller.role, ref: caller.ref },
       { limit: 30 },
     );
+    const contactRows =
+      caller.role === 'admin'
+        ? await storeRepo.listWaContacts(conversation.customer_wa, 5).catch(() => [])
+        : [];
+    const baseConv = page?.conversation ?? { ...conversation, unread_count: 0, last_message: '', last_sender: null };
     res.set('cache-control', 'no-store');
     res.json({
-      conversation: page?.conversation ?? { ...conversation, unread_count: 0, last_message: '', last_sender: null },
+      conversation: enrichConversationWithContact(
+        baseConv,
+        new Map(contactRows.map((c) => [c.wa, c] as const)),
+        caller.role === 'admin',
+      ),
       messages: (page?.messages ?? []).map(withAttachmentUrl),
     });
   });

@@ -1051,13 +1051,64 @@ adminVerifyDriveFile: (payload: {
       },
     ),
 
-  chatWaReact: (id: string, waMessageId: string, emoji: string) =>
-    requestJson<{ ok: boolean; error?: string }>(
+  chatWaReact: (id: string, waMessageId: string, emoji: string, messageId?: string) =>
+    requestJson<{ ok: boolean; error?: string; reaction?: string }>(
       `/api/chat/conversations/${encodeURIComponent(id)}/wa-react`,
       {
         method: 'POST',
         headers: adminHeaders(),
-        body: JSON.stringify({ waMessageId, emoji }),
+        body: JSON.stringify({ waMessageId, emoji, messageId }),
+      },
+    ),
+
+  chatEditMessage: (id: string, messageId: string, body: string, customerWa?: string) =>
+    requestJson<{ ok: boolean; message: ChatMessage }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}`,
+      {
+        method: 'PATCH',
+        headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+        body: JSON.stringify({ body }),
+      },
+    ),
+
+  chatDeleteMessage: (
+    id: string,
+    messageId: string,
+    forEveryone = false,
+    customerWa?: string,
+  ) =>
+    requestJson<{ ok: boolean; message: ChatMessage }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}${
+        forEveryone ? '?forEveryone=1' : ''
+      }`,
+      {
+        method: 'DELETE',
+        headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      },
+    ),
+
+  chatMessageMeta: (
+    id: string,
+    messageId: string,
+    patch: { starred?: boolean; pinned?: boolean },
+    customerWa?: string,
+  ) =>
+    requestJson<{ ok: boolean; meta: { starred: boolean; pinned: boolean } }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/meta`,
+      {
+        method: 'POST',
+        headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+        body: JSON.stringify(patch),
+      },
+    ),
+
+  chatForwardMessage: (id: string, messageId: string, targetConversationId: string) =>
+    requestJson<{ ok: boolean; message: ChatMessage }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/forward`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify({ targetConversationId }),
       },
     ),
 

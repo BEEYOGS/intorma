@@ -175,6 +175,21 @@ export interface WaContactStoreRecord {
   push_name: string;
   business_name: string;
   archived: boolean;
+  last_seen_at?: string | null;
+  presence_state?: string;
+  presence_updated_at?: string | null;
+  updated_at: string;
+}
+
+export interface WaMessageMetaStoreRecord {
+  message_id: string;
+  conversation_id: string;
+  wa_message_id: string;
+  starred: boolean;
+  pinned: boolean;
+  reaction: string;
+  receipt_status: '' | 'sent' | 'delivered' | 'read';
+  receipt_at: string | null;
   updated_at: string;
 }
 
@@ -212,6 +227,13 @@ export interface ChatMessageRecord {
   body: string;
   client_message_id: string | null;
   created_at: string;
+  edited_at?: string | null;
+  deleted_at?: string | null;
+  starred?: boolean;
+  pinned?: boolean;
+  reaction?: string;
+  receipt_status?: '' | 'sent' | 'delivered' | 'read';
+  receipt_at?: string | null;
   /** Metadata berkas terlampir; URL bertanda tangan disusun di route. */
   attachment: ChatMessageAttachmentRecord | null;
 }
@@ -263,6 +285,7 @@ interface LocalStoreState {
   chatMembers: ChatMemberRecord[];
   chatMessages: ChatMessageRecord[];
   waContacts?: WaContactStoreRecord[];
+  waMessageMeta?: WaMessageMetaStoreRecord[];
   notifications: NotificationRecord[];
   notificationPreferences: Array<
     NotificationPreferences & {
@@ -1216,7 +1239,7 @@ async function ensureChatSchema(sql: PgCompatSql): Promise<void> {
     where deleted_at is null`);
 }
 
-/** Tabel kontak WhatsApp (migrasi 0029), di luar blok ensureChatSchema. */
+/** Tabel kontak WhatsApp (migrasi 0029 + 0030), di luar blok ensureChatSchema. */
 async function ensureWaContactsSchema(sql: PgCompatSql): Promise<void> {
   await sql.query(`create table if not exists wa_contacts (
     wa text primary key,
@@ -1226,10 +1249,54 @@ async function ensureWaContactsSchema(sql: PgCompatSql): Promise<void> {
     push_name text not null default '',
     business_name text not null default '',
     archived boolean not null default false,
+    last_seen_at timestamptz,
+    presence_state text not null default '',
+    presence_updated_at timestamptz,
     updated_at timestamptz not null default now()
   )`);
+  await sql.query(`alter table wa_contacts add column if not exists last_seen_at timestamptz`);
+  await sql.query(`alter table wa_contacts add column if not exists presence_state text not null default ''`);
+  await sql.query(`alter table wa_contacts add column if not exists presence_updated_at timestamptz`);
   await sql.query(`create index if not exists wa_contacts_display_name_idx
     on wa_contacts (display_name)`);
+  await sql.query(`create table if not exists wa_message_meta (
+    message_id text primary key,
+    conversation_id text not null,
+    wa_message_id text not null default '',
+    starred boolean not null default false,
+    pinned boolean not null default false,
+    reaction text not null default '',
+    receipt_status text not null default '',
+    receipt_at timestamptz,
+    updated_at timestamptz not null default now()
+  )`);
+  await sql.query(`create index if not exists wa_message_meta_conv_idx
+    on wa_message_meta (conversation_id)`);
+  await sql.query(`create index if not exists wa_message_meta_wa_id_idx
+    on wa_message_meta (wa_message_id)
+    where wa_message_id <> ''`);
+}
+
+function receiptRank(status: '' | 'sent' | 'delivered' | 'read' | string): number {
+  if (status === 'read') return 3;
+  if (status === 'delivered') return 2;
+  if (status === 'sent') return 1;
+  return 0;
+}
+
+function mapWaMessageMetaRow(row: Record<string, unknown>): WaMessageMetaStoreRecord {
+  const rs = String(row.receipt_status ?? '');
+  return {
+    message_id: String(row.message_id ?? ''),
+    conversation_id: String(row.conversation_id ?? ''),
+    wa_message_id: String(row.wa_message_id ?? ''),
+    starred: Boolean(row.starred),
+    pinned: Boolean(row.pinned),
+    reaction: String(row.reaction ?? ''),
+    receipt_status: rs === 'read' || rs === 'delivered' || rs === 'sent' ? rs : '',
+    receipt_at: row.receipt_at ? safeIso(row.receipt_at) : null,
+    updated_at: safeIso(row.updated_at),
+  };
 }
 
 const GENERIC_CHAT_NAMES = new Set([
@@ -1259,6 +1326,9 @@ function mapWaContactRow(row: Record<string, unknown>): WaContactStoreRecord {
     push_name: String(row.push_name ?? ''),
     business_name: String(row.business_name ?? ''),
     archived: Boolean(row.archived),
+    last_seen_at: row.last_seen_at ? safeIso(row.last_seen_at) : null,
+    presence_state: String(row.presence_state ?? ''),
+    presence_updated_at: row.presence_updated_at ? safeIso(row.presence_updated_at) : null,
     updated_at: safeIso(row.updated_at),
   };
 }
@@ -1370,6 +1440,7 @@ function createInitialLocalState(): LocalStoreState {
     chatMembers: [],
     chatMessages: [],
     waContacts: [],
+    waMessageMeta: [],
     notifications: [],
     notificationPreferences: [],
     quietPushQueue: [],
@@ -1431,6 +1502,7 @@ function readLocalStore(): LocalStoreState {
       chatMembers: Array.isArray(parsed.chatMembers) ? parsed.chatMembers : [],
       chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
       waContacts: Array.isArray(parsed.waContacts) ? parsed.waContacts : [],
+      waMessageMeta: Array.isArray(parsed.waMessageMeta) ? parsed.waMessageMeta : [],
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
       notificationPreferences: Array.isArray(parsed.notificationPreferences)
         ? parsed.notificationPreferences
@@ -1597,6 +1669,8 @@ function mapChatMessageRow(row: Record<string, unknown>): ChatMessageRecord {
     body: String(row.body ?? ''),
     client_message_id: row.client_message_id ? String(row.client_message_id) : null,
     created_at: safeIso(row.created_at),
+    edited_at: row.edited_at ? safeIso(row.edited_at) : null,
+    deleted_at: row.deleted_at ? safeIso(row.deleted_at) : null,
     attachment: attachmentCode
       ? {
           code: attachmentCode,
@@ -5454,6 +5528,347 @@ export const storeRepo = {
     }));
   },
 
+  async updateWaPresence(
+    waInput: string,
+    presenceState: string,
+    lastSeenAt: string | null = null,
+  ): Promise<void> {
+    const wa = normalizeWA(waInput);
+    if (!wa) return;
+    const state = String(presenceState ?? '').trim().slice(0, 32);
+    const seenIso = lastSeenAt ? safeIso(lastSeenAt) : new Date().toISOString();
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const list = store.waContacts ?? [];
+      const existing = list.find((c) => c.wa === wa);
+      const now = new Date().toISOString();
+      if (existing) {
+        existing.presence_state = state;
+        existing.presence_updated_at = now;
+        if (lastSeenAt || state === 'available' || state === 'composing' || state === 'recording') {
+          existing.last_seen_at = seenIso;
+        }
+        existing.updated_at = now;
+      } else {
+        list.push({
+          wa,
+          jid: `${wa}@s.whatsapp.net`,
+          display_name: '',
+          full_name: '',
+          push_name: '',
+          business_name: '',
+          archived: false,
+          last_seen_at: seenIso,
+          presence_state: state,
+          presence_updated_at: now,
+          updated_at: now,
+        });
+      }
+      store.waContacts = list;
+      writeLocalStore(store);
+      return;
+    }
+    await sql.query(
+      `insert into wa_contacts (wa, jid, presence_state, presence_updated_at, last_seen_at, updated_at)
+       values ($1, $2, $3, now(), $4::timestamptz, now())
+       on conflict (wa) do update set
+         presence_state = excluded.presence_state,
+         presence_updated_at = now(),
+         last_seen_at = case
+           when $4::timestamptz is not null then greatest(coalesce(wa_contacts.last_seen_at, $4::timestamptz), $4::timestamptz)
+           else wa_contacts.last_seen_at
+         end,
+         updated_at = now()`,
+      [wa, `${wa}@s.whatsapp.net`, state, lastSeenAt || (state === 'available' || state === 'composing' || state === 'recording' ? seenIso : null)],
+    );
+  },
+
+  async getPeerLastReadAt(conversationId: string, viewer: ChatViewer): Promise<string | null> {
+    const peerType = viewer.role === 'admin' ? 'customer' : 'studio';
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const member = store.chatMembers.find(
+        (m) => m.conversation_id === conversationId && m.member_type === peerType,
+      );
+      return member?.last_read_at ?? null;
+    }
+    const rows = (await sql.query(
+      `select last_read_at from chat_conversation_members
+       where conversation_id::text = $1::text and member_type = $2
+       order by last_read_at desc limit 1`,
+      [conversationId, peerType],
+    )) as Array<{ last_read_at: unknown }>;
+    return rows[0]?.last_read_at ? safeIso(rows[0].last_read_at) : null;
+  },
+
+  async getMessageMetaMap(conversationId: string): Promise<Map<string, WaMessageMetaStoreRecord>> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const list = (readLocalStore().waMessageMeta ?? []).filter(
+        (m) => m.conversation_id === conversationId,
+      );
+      return new Map(list.map((m) => [m.message_id, m] as const));
+    }
+    const rows = (await sql.query(
+      `select * from wa_message_meta where conversation_id = $1`,
+      [conversationId],
+    )) as Array<Record<string, unknown>>;
+    return new Map(rows.map((r) => {
+      const m = mapWaMessageMetaRow(r);
+      return [m.message_id, m] as const;
+    }));
+  },
+
+  async upsertMessageMeta(patch: {
+    messageId: string;
+    conversationId: string;
+    waMessageId?: string;
+    starred?: boolean;
+    pinned?: boolean;
+    reaction?: string;
+    receiptStatus?: '' | 'sent' | 'delivered' | 'read';
+    receiptAt?: string | null;
+  }): Promise<WaMessageMetaStoreRecord> {
+    const messageId = String(patch.messageId ?? '').trim();
+    const conversationId = String(patch.conversationId ?? '').trim();
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const list = store.waMessageMeta ?? [];
+      let row = list.find((m) => m.message_id === messageId);
+      const now = new Date().toISOString();
+      if (!row) {
+        row = {
+          message_id: messageId,
+          conversation_id: conversationId,
+          wa_message_id: patch.waMessageId ?? '',
+          starred: Boolean(patch.starred),
+          pinned: Boolean(patch.pinned),
+          reaction: patch.reaction ?? '',
+          receipt_status: patch.receiptStatus ?? '',
+          receipt_at: patch.receiptAt ?? null,
+          updated_at: now,
+        };
+        list.push(row);
+      } else {
+        if (patch.waMessageId !== undefined) row.wa_message_id = patch.waMessageId;
+        if (patch.starred !== undefined) row.starred = patch.starred;
+        if (patch.pinned !== undefined) row.pinned = patch.pinned;
+        if (patch.reaction !== undefined) row.reaction = patch.reaction;
+        if (
+          patch.receiptStatus !== undefined &&
+          receiptRank(patch.receiptStatus) >= receiptRank(row.receipt_status)
+        ) {
+          row.receipt_status = patch.receiptStatus;
+          row.receipt_at = patch.receiptAt ?? now;
+        }
+        row.updated_at = now;
+      }
+      store.waMessageMeta = list;
+      writeLocalStore(store);
+      return row;
+    }
+
+    const existingRows = (await sql.query(
+      'select * from wa_message_meta where message_id = $1 limit 1',
+      [messageId],
+    )) as Array<Record<string, unknown>>;
+    const prev = existingRows[0] ? mapWaMessageMetaRow(existingRows[0]) : null;
+    const nextWaId = patch.waMessageId !== undefined ? patch.waMessageId : prev?.wa_message_id ?? '';
+    const nextStarred = patch.starred !== undefined ? patch.starred : prev?.starred ?? false;
+    const nextPinned = patch.pinned !== undefined ? patch.pinned : prev?.pinned ?? false;
+    const nextReaction = patch.reaction !== undefined ? patch.reaction : prev?.reaction ?? '';
+    const nextStatus =
+      patch.receiptStatus !== undefined &&
+      receiptRank(patch.receiptStatus) >= receiptRank(prev?.receipt_status ?? '')
+        ? patch.receiptStatus
+        : prev?.receipt_status ?? '';
+    const nextReceiptAt =
+      patch.receiptStatus !== undefined &&
+      receiptRank(patch.receiptStatus) >= receiptRank(prev?.receipt_status ?? '')
+        ? patch.receiptAt ?? new Date().toISOString()
+        : prev?.receipt_at ?? null;
+    const rows = (await sql.query(
+      `insert into wa_message_meta
+         (message_id, conversation_id, wa_message_id, starred, pinned, reaction, receipt_status, receipt_at, updated_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz, now())
+       on conflict (message_id) do update set
+         wa_message_id = excluded.wa_message_id,
+         starred = excluded.starred,
+         pinned = excluded.pinned,
+         reaction = excluded.reaction,
+         receipt_status = excluded.receipt_status,
+         receipt_at = excluded.receipt_at,
+         updated_at = now()
+       returning *`,
+      [messageId, conversationId, nextWaId, nextStarred, nextPinned, nextReaction, nextStatus, nextReceiptAt],
+    )) as Array<Record<string, unknown>>;
+    return mapWaMessageMetaRow(rows[0] ?? {});
+  },
+
+  async applyWaReceipt(
+    waInput: string,
+    waMessageIds: string[],
+    status: 'sent' | 'delivered' | 'read',
+    timestampIso?: string | null,
+  ): Promise<number> {
+    const wa = normalizeWA(waInput);
+    const ts = timestampIso ? safeIso(timestampIso) : new Date().toISOString();
+    const clientIds = waMessageIds
+      .map((id) => `wa-${String(id ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 72)}`)
+      .filter((id) => id.length >= 4);
+    const sql = await getReadySql();
+    let updated = 0;
+    if (!sql) {
+      const store = readLocalStore();
+      const conv = wa ? store.chatConversations.find((c) => c.customer_wa === wa) : undefined;
+      for (const m of store.chatMessages) {
+        if (!clientIds.includes(m.client_message_id ?? '') && !(conv && m.conversation_id === conv.id && status === 'read' && m.sender === 'studio' && m.created_at <= ts)) {
+          continue;
+        }
+        const metaList = store.waMessageMeta ?? [];
+        let meta = metaList.find((x) => x.message_id === m.id);
+        if (!meta) {
+          meta = {
+            message_id: m.id,
+            conversation_id: m.conversation_id,
+            wa_message_id: (m.client_message_id ?? '').replace(/^wa-/, ''),
+            starred: false,
+            pinned: false,
+            reaction: '',
+            receipt_status: status,
+            receipt_at: ts,
+            updated_at: ts,
+          };
+          metaList.push(meta);
+          store.waMessageMeta = metaList;
+          updated += 1;
+        } else if (receiptRank(status) >= receiptRank(meta.receipt_status)) {
+          meta.receipt_status = status;
+          meta.receipt_at = ts;
+          meta.updated_at = ts;
+          updated += 1;
+        }
+      }
+      if (status === 'read' && conv) {
+        const mem = store.chatMembers.find(
+          (row) => row.conversation_id === conv.id && row.member_type === 'customer' && row.member_ref === wa,
+        );
+        if (mem && ts > mem.last_read_at) mem.last_read_at = ts;
+      }
+      writeLocalStore(store);
+      if (wa && status === 'read') await this.updateWaPresence(wa, '', ts);
+      return updated;
+    }
+
+    if (clientIds.length > 0) {
+      const rows = (await sql.query(
+        `select id, conversation_id, client_message_id from chat_messages
+         where client_message_id = any($1::text[])`,
+        [clientIds],
+      )) as Array<{ id: unknown; conversation_id: unknown; client_message_id: unknown }>;
+      for (const r of rows) {
+        await this.upsertMessageMeta({
+          messageId: String(r.id),
+          conversationId: String(r.conversation_id),
+          waMessageId: String(r.client_message_id ?? '').replace(/^wa-/, ''),
+          receiptStatus: status,
+          receiptAt: ts,
+        });
+        updated += 1;
+      }
+    }
+    if (status === 'read' && wa) {
+      await sql.query(
+        `update chat_conversation_members m
+         set last_read_at = greatest(m.last_read_at, $2::timestamptz)
+         from chat_conversations c
+         where m.conversation_id = c.id
+           and c.customer_wa = $1
+           and m.member_type = 'customer'`,
+        [wa, ts],
+      );
+      await this.updateWaPresence(wa, '', ts);
+    }
+    return updated;
+  },
+
+  async editChatMessage(
+    conversationId: string,
+    messageId: string,
+    body: string,
+  ): Promise<ChatMessageRecord | null> {
+    const cleanBody = normalizeMessageBody(body).slice(0, MESSAGE_BODY_MAX);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const msg = store.chatMessages.find(
+        (m) => m.id === messageId && m.conversation_id === conversationId,
+      );
+      if (!msg || msg.deleted_at) return null;
+      msg.body = cleanBody;
+      msg.edited_at = new Date().toISOString();
+      writeLocalStore(store);
+      return msg;
+    }
+    const rows = (await sql.query(
+      `update chat_messages
+       set body = $3, edited_at = now()
+       where conversation_id::text = $1::text and id::text = $2::text and deleted_at is null
+       returning *`,
+      [conversationId, messageId, cleanBody],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapChatMessageRow(rows[0]) : null;
+  },
+
+  async deleteChatMessage(
+    conversationId: string,
+    messageId: string,
+  ): Promise<ChatMessageRecord | null> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const msg = store.chatMessages.find(
+        (m) => m.id === messageId && m.conversation_id === conversationId,
+      );
+      if (!msg) return null;
+      msg.deleted_at = new Date().toISOString();
+      msg.body = '';
+      msg.attachment = null;
+      writeLocalStore(store);
+      return msg;
+    }
+    const rows = (await sql.query(
+      `update chat_messages
+       set deleted_at = now(), body = '', attachment_code = null, attachment_name = null, attachment_mime = null, attachment_size = null
+       where conversation_id::text = $1::text and id::text = $2::text
+       returning *`,
+      [conversationId, messageId],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapChatMessageRow(rows[0]) : null;
+  },
+
+  async getChatMessageById(
+    conversationId: string,
+    messageId: string,
+  ): Promise<ChatMessageRecord | null> {
+    const sql = await getReadySql();
+    if (!sql) {
+      return (
+        readLocalStore().chatMessages.find(
+          (m) => m.id === messageId && m.conversation_id === conversationId,
+        ) ?? null
+      );
+    }
+    const rows = (await sql.query(
+      `select * from chat_messages where conversation_id::text = $1::text and id::text = $2::text limit 1`,
+      [conversationId, messageId],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapChatMessageRow(rows[0]) : null;
+  },
+
   async listChatMessages(
     conversationId: string,
     viewer: ChatViewer,
@@ -5463,6 +5878,26 @@ export const storeRepo = {
     if (!conversation) return null;
     const max = Math.max(1, Math.min(60, Math.floor(options.limit ?? 30)));
     const before = String(options.beforeId ?? '').trim();
+    const metaMap = await this.getMessageMetaMap(conversationId).catch(
+      () => new Map<string, WaMessageMetaStoreRecord>(),
+    );
+    const enrichMsg = (m: ChatMessageRecord): ChatMessageRecord => {
+      const meta = metaMap.get(m.id);
+      if (!meta) return m;
+      return {
+        ...m,
+        starred: meta.starred,
+        pinned: meta.pinned,
+        reaction: meta.reaction || undefined,
+        receipt_status: meta.receipt_status || undefined,
+        receipt_at: meta.receipt_at,
+      };
+    };
+    const peerLastReadAt = await this.getPeerLastReadAt(conversationId, viewer).catch(() => null);
+    const enrichedConversation: ChatConversation = {
+      ...conversation,
+      peer_last_read_at: peerLastReadAt,
+    };
     const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
@@ -5472,9 +5907,9 @@ export const storeRepo = {
       const endIndex = before ? ordered.findIndex((message) => message.id === before) : ordered.length;
       const cutoff = endIndex < 0 ? ordered.length : endIndex;
       const start = Math.max(0, cutoff - max);
-      const messages = ordered.slice(start, cutoff);
+      const messages = ordered.slice(start, cutoff).map(enrichMsg);
       return {
-        conversation,
+        conversation: enrichedConversation,
         messages,
         next_cursor: start > 0 ? messages[0]?.id ?? null : null,
         has_more: start > 0,
@@ -5490,9 +5925,9 @@ export const storeRepo = {
     )) as Array<Record<string, unknown>>;
     const hasMore = rows.length > max;
     const selected = rows.slice(0, max).reverse();
-    const messages = selected.map((row) => mapChatMessageRow(row));
+    const messages = selected.map((row) => enrichMsg(mapChatMessageRow(row)));
     return {
-      conversation,
+      conversation: enrichedConversation,
       messages,
       next_cursor: hasMore ? messages[0]?.id ?? null : null,
       has_more: hasMore,

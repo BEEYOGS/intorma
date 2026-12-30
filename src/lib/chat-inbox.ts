@@ -151,6 +151,92 @@ export function waMessageIdFromClientId(clientMessageId: string | null | undefin
   return id || null;
 }
 
+export type ResolvedReceipt = 'pending' | 'sent' | 'delivered' | 'read';
+
+/**
+ * Hitung status centang pesan keluar secara akurat ala WhatsApp:
+ * - `pending`: masih dikirim dari browser
+ * - `read`: centang dua biru (dikonfirmasi GoWA ack `read` atau `created_at <= peer_last_read_at`)
+ * - `delivered`: centang dua abu-abu (dikonfirmasi ack `delivered` atau ID `wa-`)
+ * - `sent`: centang satu abu-abu (tersimpan di server, belum diterima/dibaca)
+ */
+export function resolveMessageReceipt(
+  message: Pick<ChatMessage, 'id' | 'client_message_id' | 'created_at' | 'receipt_status'>,
+  peerLastReadAt: string | null | undefined,
+  pending = false,
+): ResolvedReceipt {
+  if (pending || message.id.startsWith('local-')) return 'pending';
+  if (message.receipt_status === 'read') return 'read';
+  if (peerLastReadAt) {
+    const peerMs = new Date(peerLastReadAt).getTime();
+    const msgMs = new Date(message.created_at).getTime();
+    if (!Number.isNaN(peerMs) && !Number.isNaN(msgMs) && peerMs > 0 && msgMs <= peerMs) {
+      return 'read';
+    }
+  }
+  if (message.receipt_status === 'delivered') return 'delivered';
+  if (waMessageIdFromClientId(message.client_message_id)) return 'delivered';
+  return 'sent';
+}
+
+export interface PresenceDisplay {
+  label: string;
+  tone: 'live' | 'muted' | 'none';
+}
+
+/** Format status online / mengetik / terakhir dilihat (WIB) ala WhatsApp Web. */
+export function formatPresenceStatus(
+  conversation: Pick<
+    ChatConversation,
+    'presence_state' | 'presence_updated_at' | 'last_seen_at'
+  >,
+  now: number = Date.now(),
+): PresenceDisplay {
+  const updatedMs = conversation.presence_updated_at
+    ? new Date(conversation.presence_updated_at).getTime()
+    : NaN;
+  const freshPresence = !Number.isNaN(updatedMs) && now - updatedMs <= 20_000;
+  const onlinePresence = !Number.isNaN(updatedMs) && now - updatedMs <= 120_000;
+  if (freshPresence && conversation.presence_state === 'composing') {
+    return { label: 'mengetik…', tone: 'live' };
+  }
+  if (freshPresence && conversation.presence_state === 'recording') {
+    return { label: 'merekam audio…', tone: 'live' };
+  }
+  if (onlinePresence && conversation.presence_state === 'available') {
+    return { label: 'online', tone: 'live' };
+  }
+  if (!conversation.last_seen_at) return { label: '', tone: 'none' };
+  const seen = new Date(conversation.last_seen_at);
+  if (Number.isNaN(seen.getTime())) return { label: '', tone: 'none' };
+  if (now - seen.getTime() <= 120_000) return { label: 'online', tone: 'live' };
+  const clock = messageClock(conversation.last_seen_at);
+  const nowDate = new Date(now);
+  const today = dayKey(nowDate.toISOString());
+  const yesterday = dayKey(
+    new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate() - 1, 12).toISOString(),
+  );
+  const seenKey = dayKey(conversation.last_seen_at);
+  if (seenKey === today) {
+    return { label: `terakhir dilihat hari ini pukul ${clock}`, tone: 'muted' };
+  }
+  if (seenKey === yesterday) {
+    return { label: `terakhir dilihat kemarin pukul ${clock}`, tone: 'muted' };
+  }
+  const dateLabel = seen.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+  return { label: `terakhir dilihat ${dateLabel} pukul ${clock}`, tone: 'muted' };
+}
+
+export function canEditMessage(
+  message: Pick<ChatMessage, 'created_at' | 'deleted_at' | 'id'>,
+  now: number = Date.now(),
+): boolean {
+  if (message.deleted_at || message.id.startsWith('local-')) return false;
+  const createdMs = new Date(message.created_at).getTime();
+  if (Number.isNaN(createdMs)) return false;
+  return now - createdMs <= 15 * 60_000;
+}
+
 export function displayConversationName(
   conversation: Pick<ChatConversation, 'customer_name' | 'customer_wa' | 'wa_name'>,
   mode: ChatMode,

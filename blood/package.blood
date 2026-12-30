@@ -12,6 +12,7 @@ Package {
             "intorma_midtrans_402_fallback",
             "intorma_matches_invoice_amt",
             "intorma_wa_name_update_code",
+            "intorma_wa_receipt_code",
         ],
     },
 }

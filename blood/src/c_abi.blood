@@ -67,3 +67,8 @@ pub fn c_wa_name_update_code(current_is_placeholder: i64, candidate_is_placehold
     let cand = if candidate_is_placeholder != 0 { WaNameKind.Placeholder } else { WaNameKind.Real }
     wa_name_update_code(cur, cand)
 }
+
+@export("intorma_wa_receipt_code")
+pub fn c_wa_receipt_code(ack_code: i64, is_pending: i64, has_wa_id: i64, created_le_peer_read: i64) -> i64 {
+    wa_receipt_code(ack_code, is_pending != 0, has_wa_id != 0, created_le_peer_read != 0)
+}

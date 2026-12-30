@@ -26,6 +26,8 @@ import {
   parseReplyQuote,
   phoneSearchVariants,
   pinsStorageKey,
+  resolveMessageReceipt,
+  formatPresenceStatus,
   sanitizeQuoteAuthor,
   saveChatDrafts,
   savePinnedConversationIds,
@@ -139,6 +141,14 @@ test('nama tampilan, inisial, dan pratinjau pesan', () => {
   assert.equal(displayConversationName(conv({ wa_name: 'Rina Print' }), 'admin'), 'Rina Print');
   assert.equal(displayConversationName(conv({ customer_name: '  ' }), 'admin'), '+62 838-5325-7768');
   assert.equal(displayConversationName(conv(), 'customer'), 'Tim in.torma');
+  assert.equal(resolveMessageReceipt(msg('m1', '2026-12-30T03:00:00.000Z'), null, true), 'pending');
+  assert.equal(resolveMessageReceipt(msg('m1', '2026-12-30T03:00:00.000Z'), null, false), 'sent');
+  assert.equal(resolveMessageReceipt(msg('m1', '2026-12-30T03:00:00.000Z', { client_message_id: 'wa-ABC123' }), null, false), 'delivered');
+  assert.equal(resolveMessageReceipt(msg('m1', '2026-12-30T03:00:00.000Z'), '2026-12-30T03:05:00.000Z', false), 'read');
+  const now = new Date('2026-12-30T07:00:00.000Z').getTime();
+  assert.equal(formatPresenceStatus({ presence_state: 'composing', presence_updated_at: '2026-12-30T06:59:55.000Z' }, now).label, 'mengetik…');
+  assert.equal(formatPresenceStatus({ presence_state: 'available', presence_updated_at: '2026-12-30T06:59:10.000Z' }, now).label, 'online');
+  assert.match(formatPresenceStatus({ last_seen_at: '2026-12-30T06:00:00.000Z' }, now).label, /^terakhir dilihat hari ini pukul /);
   assert.equal(initials('Pelanggan WA'), 'PW');
   assert.equal(initials('+62 838-5325-7768'), '68');
   assert.equal(initials('  '), 'IN');

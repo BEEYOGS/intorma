@@ -1087,6 +1087,115 @@ export async function reactGowaMessage(
   }
 }
 
+export function normalizeWaReceiptType(raw: unknown): '' | 'sent' | 'delivered' | 'read' {
+  const val = String(raw ?? '').trim().toLowerCase();
+  if (val === 'read' || val === 'read-self' || val === 'played' || val === 'played-self') {
+    return 'read';
+  }
+  if (val === 'delivered' || val === 'delivery') return 'delivered';
+  if (val === 'server' || val === 'sent' || val === 'sender') return 'sent';
+  return '';
+}
+
+async function gowaPostJson(
+  pathSuffix: string,
+  payload: Record<string, unknown>,
+  timeoutMs = 8_000,
+): Promise<{ ok: boolean; error?: string }> {
+  const env = getEnv();
+  if (!isGowaConfigured(env)) return { ok: false, error: 'GoWA belum aktif.' };
+  try {
+    const res = await fetch(`${env.gowaBaseUrl}${pathSuffix}`, {
+      method: 'POST',
+      headers: { ...buildGowaHeaders(env), 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return { ok: false, error: `GoWA HTTP ${res.status}` };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Gagal menghubungi GoWA.' };
+  }
+}
+
+export async function editGowaMessage(
+  messageId: string,
+  phoneOrJid: string,
+  message: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const jid = toWaJid(phoneOrJid);
+  const id = String(messageId ?? '').trim();
+  if (!jid || !id) return { ok: false, error: 'ID pesan atau nomor tidak valid.' };
+  return gowaPostJson(`/message/${encodeURIComponent(id)}/update`, {
+    phone: jid,
+    message: message.slice(0, MAX_LENGTH),
+  });
+}
+
+export async function revokeGowaMessage(
+  messageId: string,
+  phoneOrJid: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const jid = toWaJid(phoneOrJid);
+  const id = String(messageId ?? '').trim();
+  if (!jid || !id) return { ok: false, error: 'ID pesan atau nomor tidak valid.' };
+  return gowaPostJson(`/message/${encodeURIComponent(id)}/revoke`, { phone: jid });
+}
+
+export async function deleteGowaMessageForMe(
+  messageId: string,
+  phoneOrJid: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const jid = toWaJid(phoneOrJid);
+  const id = String(messageId ?? '').trim();
+  if (!jid || !id) return { ok: false, error: 'ID pesan atau nomor tidak valid.' };
+  return gowaPostJson(`/message/${encodeURIComponent(id)}/delete`, { phone: jid });
+}
+
+export async function starGowaMessage(
+  messageId: string,
+  phoneOrJid: string,
+  starred: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  const jid = toWaJid(phoneOrJid);
+  const id = String(messageId ?? '').trim();
+  if (!jid || !id) return { ok: false, error: 'ID pesan atau nomor tidak valid.' };
+  return gowaPostJson(`/message/${encodeURIComponent(id)}/${starred ? 'star' : 'unstar'}`, {
+    phone: jid,
+  });
+}
+
+export async function pinGowaMessage(
+  messageId: string,
+  phoneOrJid: string,
+  pinned: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  const jid = toWaJid(phoneOrJid);
+  const id = String(messageId ?? '').trim();
+  if (!jid || !id) return { ok: false, error: 'ID pesan atau nomor tidak valid.' };
+  return gowaPostJson(
+    `/message/${encodeURIComponent(id)}/${pinned ? 'pin' : 'unpin'}`,
+    pinned ? { phone: jid, duration: 604800 } : { phone: jid },
+  );
+}
+
+export async function forwardGowaMessage(
+  messageId: string,
+  targetPhoneOrJid: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const jid = toWaJid(targetPhoneOrJid);
+  const id = String(messageId ?? '').trim();
+  if (!jid || !id) return { ok: false, error: 'ID pesan atau tujuan tidak valid.' };
+  return gowaPostJson(`/message/${encodeURIComponent(id)}/forward`, { phone: jid });
+}
+
+export async function subscribeGowaPresence(phoneOrJid: string): Promise<boolean> {
+  const jid = toWaJid(phoneOrJid);
+  if (!jid) return false;
+  const r = await gowaPostJson('/user/presence/subscribe', { phone: jid }, 4_000);
+  return r.ok;
+}
+
 /**
  * Verifikasi HMAC-SHA256 webhook GoWA (X-Hub-Signature-256).
  */

@@ -16,6 +16,7 @@ import {
   ArrowUp,
   Check,
   CheckCheck,
+  CheckSquare,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -33,8 +34,9 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sticker,
   Star,
+  Sticker,
+  Trash2,
   Users,
   X,
 } from '../ui/d2-icons';
@@ -54,6 +56,7 @@ import type {
 } from '../../lib/types';
 import {
   CHAT_FILTERS,
+  canEditMessage,
   chatPrefsScope,
   conversationFilterCounts,
   conversationPreview,
@@ -61,6 +64,7 @@ import {
   fileKindLabel,
   filterAndSortConversations,
   formatFileSize,
+  formatPresenceStatus,
   formatReplyQuote,
   getBrowserStorage,
   groupMessagesByDay,
@@ -74,6 +78,7 @@ import {
   messageMatchesQuery,
   parseReplyQuote,
   quoteSnippet,
+  resolveMessageReceipt,
   saveChatDrafts,
   savePinnedConversationIds,
   syncStatusLabel,
@@ -152,7 +157,61 @@ const EMOJI_SET = [
   '⏰', '☕', '📞', '📱', '🔗', '💡', '😅', '🤔',
 ];
 
-const WA_QUICK_REACTIONS = ['❤️', '👍', '😂', '😮', '🙏'];
+const WA_QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+function PinGlyph({ className = 'size-4' }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M12 17v5" />
+      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 0-2H8a1 1 0 0 0 0 2 1 1 0 0 1 1 1z" />
+    </svg>
+  );
+}
+
+function ReplyGlyph({ className = 'size-4' }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M9 17 4 12l5-5" />
+      <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+    </svg>
+  );
+}
+
+function ForwardGlyph({ className = 'size-4' }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="m15 17 5-5-5-5" />
+      <path d="M4 18v-2a4 4 0 0 1 4-4h12" />
+    </svg>
+  );
+}
 
 function WaAvatar({
   name,
@@ -366,6 +425,18 @@ export function ChatWorkspace({
   const [savingName, setSavingName] = useState(false);
   const [togglingStatus, setTogglingStatus] = useState(false);
   const [reactionsByMessageId, setReactionsByMessageId] = useState<Record<string, string>>({});
+  const [menuMessageId, setMenuMessageId] = useState<string | null>(null);
+  const [menuEmojiExpanded, setMenuEmojiExpanded] = useState(false);
+  const [infoMessage, setInfoMessage] = useState<ChatMessage | null>(null);
+  const [forwardMessage, setForwardMessage] = useState<ChatMessage | null>(null);
+  const [forwardingToId, setForwardingToId] = useState<string | null>(null);
+  const [forwardQuery, setForwardQuery] = useState('');
+  const [editingMessage, setEditingMessage] = useState<ChatMessage | null>(null);
+  const [editBody, setEditBody] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [deletingIds, setDeletingIds] = useState<string[]>([]);
   const autoSyncedRef = useRef(false);
   const contactsLoadedAtRef = useRef(0);
   const loadingContactsRef = useRef(false);
@@ -464,6 +535,28 @@ export function ChatWorkspace({
     return mergeMessages(messages, failedMessages);
   }, [messages, activeOutbox]);
   const timeline = useMemo(() => groupMessagesByDay(timelineMessages), [timelineMessages]);
+  const pinnedMessage = useMemo(
+    () => timelineMessages.find((m) => m.pinned && !m.deleted_at) ?? null,
+    [timelineMessages],
+  );
+  const presenceInfo = useMemo(
+    () =>
+      activeConversation && mode === 'admin'
+        ? formatPresenceStatus(activeConversation, Date.now())
+        : { label: '', tone: 'none' as const },
+    [activeConversation, mode, lastSyncedAt],
+  );
+  const forwardTargets = useMemo(() => {
+    const q = forwardQuery.trim().toLowerCase();
+    return conversations.filter((c) => {
+      if (c.id === activeId) return false;
+      if (!q) return true;
+      return (
+        displayConversationName(c, mode).toLowerCase().includes(q) ||
+        c.customer_wa.includes(q.replace(/\D/g, '') || q)
+      );
+    });
+  }, [conversations, activeId, forwardQuery, mode]);
   const threadMatches = useMemo(() => {
     if (!threadQuery.trim()) return [];
     return timelineMessages.filter((message) => messageMatchesQuery(message, threadQuery));
@@ -611,17 +704,26 @@ export function ChatWorkspace({
         setCursor(page.next_cursor);
         setHasMore(page.has_more);
         setViewerName(page.viewer.name);
+        setConversations((current) =>
+          current.map((conversation) =>
+            conversation.id === id
+              ? {
+                  ...conversation,
+                  unread_count: 0,
+                  peer_last_read_at: page.conversation.peer_last_read_at ?? conversation.peer_last_read_at,
+                  last_seen_at: page.conversation.last_seen_at ?? conversation.last_seen_at,
+                  presence_state: page.conversation.presence_state ?? conversation.presence_state,
+                  presence_updated_at: page.conversation.presence_updated_at ?? conversation.presence_updated_at,
+                }
+              : conversation,
+          ),
+        );
         setLastSyncedAt(Date.now());
         setSyncFailed(false);
         stickToBottom.current = true;
         setAtBottom(true);
         await api.chatMarkRead(id, authWa).catch(() => undefined);
         if (seq !== openSeqRef.current) return;
-        setConversations((current) =>
-          current.map((conversation) =>
-            conversation.id === id ? { ...conversation, unread_count: 0 } : conversation,
-          ),
-        );
         announceNotificationsChanged();
         requestAnimationFrame(() => {
           const element = scrollRef.current;
@@ -1121,21 +1223,172 @@ export function ChatWorkspace({
   };
 
   const sendWaReaction = async (message: ChatMessage, emoji: string) => {
-    const waId = waMessageIdFromClientId(message.client_message_id);
-    if (!waId || !activeIdRef.current) return;
-    setReactionsByMessageId((prev) => ({ ...prev, [message.id]: emoji }));
+    const waId = waMessageIdFromClientId(message.client_message_id) ?? '';
+    if (!activeIdRef.current) return;
+    const prevEmoji = reactionsByMessageId[message.id] ?? message.reaction ?? '';
+    const nextEmoji = prevEmoji === emoji ? '' : emoji;
+    setReactionsByMessageId((prev) => ({ ...prev, [message.id]: nextEmoji }));
+    setMessages((current) =>
+      current.map((m) => (m.id === message.id ? { ...m, reaction: nextEmoji } : m)),
+    );
+    setMenuMessageId(null);
+    setMenuEmojiExpanded(false);
     setActionMessageId(null);
     try {
-      await api.chatWaReact(activeIdRef.current, waId, emoji);
-      showToast(`Reaksi ${emoji} terkirim ke WhatsApp.`, 'success');
+      if (mode === 'admin') {
+        await api.chatWaReact(activeIdRef.current, waId, nextEmoji, message.id);
+        showToast(
+          nextEmoji ? `Reaksi ${nextEmoji} disimpan & dikirim ke WhatsApp.` : 'Reaksi dihapus.',
+          'success',
+        );
+      }
     } catch (error) {
-      setReactionsByMessageId((prev) => {
-        const next = { ...prev };
-        delete next[message.id];
-        return next;
-      });
+      setReactionsByMessageId((prev) => ({ ...prev, [message.id]: prevEmoji }));
+      setMessages((current) =>
+        current.map((m) => (m.id === message.id ? { ...m, reaction: prevEmoji } : m)),
+      );
       showToast(error instanceof Error ? error.message : 'Gagal mengirim reaksi WA.', 'error');
     }
+  };
+
+  const toggleMessageStar = async (message: ChatMessage) => {
+    if (!activeIdRef.current) return;
+    const next = !message.starred;
+    setMenuMessageId(null);
+    setMessages((current) =>
+      current.map((m) => (m.id === message.id ? { ...m, starred: next } : m)),
+    );
+    try {
+      await api.chatMessageMeta(activeIdRef.current, message.id, { starred: next }, authWa);
+      showToast(next ? 'Pesan dibintangi.' : 'Bintang dihapus.', 'success');
+    } catch (error) {
+      setMessages((current) =>
+        current.map((m) => (m.id === message.id ? { ...m, starred: !next } : m)),
+      );
+      showToast(error instanceof Error ? error.message : 'Gagal memperbarui bintang.', 'error');
+    }
+  };
+
+  const toggleMessagePin = async (message: ChatMessage) => {
+    if (!activeIdRef.current) return;
+    const next = !message.pinned;
+    setMenuMessageId(null);
+    setMessages((current) =>
+      current.map((m) => (m.id === message.id ? { ...m, pinned: next } : m)),
+    );
+    try {
+      await api.chatMessageMeta(activeIdRef.current, message.id, { pinned: next }, authWa);
+      showToast(next ? 'Pesan disematkan di atas obrolan.' : 'Sematan pesan dilepas.', 'success');
+    } catch (error) {
+      setMessages((current) =>
+        current.map((m) => (m.id === message.id ? { ...m, pinned: !next } : m)),
+      );
+      showToast(error instanceof Error ? error.message : 'Gagal menyematkan pesan.', 'error');
+    }
+  };
+
+  const handleSaveEdit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!editingMessage || !activeIdRef.current || savingEdit) return;
+    const trimmed = editBody.trim();
+    if (trimmed.length < 2) {
+      showToast('Pesan minimal 2 karakter.', 'error');
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const res = await api.chatEditMessage(
+        activeIdRef.current,
+        editingMessage.id,
+        trimmed,
+        authWa,
+      );
+      setMessages((current) =>
+        current.map((m) => (m.id === editingMessage.id ? { ...m, ...res.message } : m)),
+      );
+      setEditingMessage(null);
+      setEditBody('');
+      showToast('Pesan diperbarui.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal mengedit pesan.', 'error');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteMessage = async (message: ChatMessage, forEveryone: boolean) => {
+    if (!activeIdRef.current) return;
+    setMenuMessageId(null);
+    setDeletingIds((prev) => [...prev, message.id]);
+    try {
+      const res = await api.chatDeleteMessage(
+        activeIdRef.current,
+        message.id,
+        forEveryone,
+        authWa,
+      );
+      setMessages((current) =>
+        current.map((m) => (m.id === message.id ? { ...m, ...res.message } : m)),
+      );
+      showToast(
+        forEveryone ? 'Pesan ditarik untuk semua orang.' : 'Pesan dihapus.',
+        'success',
+      );
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal menghapus pesan.', 'error');
+    } finally {
+      setDeletingIds((prev) => prev.filter((id) => id !== message.id));
+    }
+  };
+
+  const handleForwardTo = async (targetConversationId: string) => {
+    if (!forwardMessage || !activeIdRef.current || forwardingToId) return;
+    setForwardingToId(targetConversationId);
+    try {
+      await api.chatForwardMessage(
+        activeIdRef.current,
+        forwardMessage.id,
+        targetConversationId,
+      );
+      setForwardMessage(null);
+      setForwardQuery('');
+      await loadConversations();
+      showToast('Pesan diteruskan.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal meneruskan pesan.', 'error');
+    } finally {
+      setForwardingToId(null);
+    }
+  };
+
+  const toggleSelectMessage = (messageId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(messageId) ? prev.filter((id) => id !== messageId) : [...prev, messageId],
+    );
+  };
+
+  const copySelectedMessages = async () => {
+    const picked = timelineMessages
+      .filter((m) => selectedIds.includes(m.id) && !m.deleted_at)
+      .map((m) => m.body)
+      .filter(Boolean)
+      .join('\n\n');
+    if (!picked) return;
+    const res = await copyText(picked);
+    if (res.ok) showToast(`${selectedIds.length} pesan disalin.`, 'success');
+    else showToast(copyFailureMessage('menyalin pesan terpilih', res), 'error');
+    setSelectMode(false);
+    setSelectedIds([]);
+  };
+
+  const deleteSelectedMessages = async () => {
+    if (!activeIdRef.current || selectedIds.length === 0) return;
+    const targets = timelineMessages.filter((m) => selectedIds.includes(m.id));
+    for (const msg of targets) {
+      await handleDeleteMessage(msg, msg.sender === senderRole);
+    }
+    setSelectMode(false);
+    setSelectedIds([]);
   };
 
   const startReply = (message: ChatMessage) => {
@@ -1357,6 +1610,10 @@ export function ChatWorkspace({
                   last_message: updates.conversation.last_message,
                   last_sender: updates.conversation.last_sender,
                   last_message_at: updates.conversation.last_message_at,
+                  peer_last_read_at: updates.conversation.peer_last_read_at ?? conversation.peer_last_read_at,
+                  last_seen_at: updates.conversation.last_seen_at ?? conversation.last_seen_at,
+                  presence_state: updates.conversation.presence_state ?? conversation.presence_state,
+                  presence_updated_at: updates.conversation.presence_updated_at ?? conversation.presence_updated_at,
                 }
               : conversation,
           ),
@@ -1427,6 +1684,18 @@ export function ChatWorkspace({
   }, [threadSearchOpen]);
 
   useEffect(() => {
+    if (!menuMessageId) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('[role="menu"]') || target?.closest('[aria-label="Menu pesan"]')) return;
+      setMenuMessageId(null);
+      setMenuEmojiExpanded(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [menuMessageId]);
+
+  useEffect(() => {
     if (!emojiOpen) return;
     const onPointerDown = (event: PointerEvent) => {
       const wrap = emojiWrapRef.current;
@@ -1458,6 +1727,16 @@ export function ChatWorkspace({
       if (event.key === 'Escape') {
         // Dialog modal (mis. palet perintah) menutup dirinya sendiri lebih dulu.
         if (document.querySelector('[aria-modal="true"]')) return;
+        if (menuMessageId) {
+          setMenuMessageId(null);
+          setMenuEmojiExpanded(false);
+          return;
+        }
+        if (selectMode) {
+          setSelectMode(false);
+          setSelectedIds([]);
+          return;
+        }
         if (emojiOpen) {
           setEmojiOpen(false);
           return;
@@ -1506,6 +1785,8 @@ export function ChatWorkspace({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     emojiOpen,
+    menuMessageId,
+    selectMode,
     replyTarget,
     detailsOpen,
     threadSearchOpen,
@@ -2076,28 +2357,46 @@ export function ChatWorkspace({
                       <span className="block truncate text-[14px] font-semibold tracking-[-0.015em] text-[var(--v2-text-base)]">
                         {displayConversationName(activeConversation, mode)}
                       </span>
-                      <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-[var(--v2-text-faint)]">
-                        <span
-                          aria-hidden="true"
-                          className={`size-1.5 shrink-0 rounded-full ${
-                            syncFailed
-                              ? 'bg-[var(--v2-warning-fg)]'
-                              : lastSyncedAt
-                                ? 'bg-[var(--v2-success-fg)]'
-                                : 'bg-[var(--v2-text-faint)]'
-                          }`}
-                        />
-                        {mode === 'admin' && (
-                          <span className="truncate">
-                            {formatWaDisplay(activeConversation.customer_wa)}
+                      <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px]">
+                        {presenceInfo.tone === 'live' ? (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="size-1.5 shrink-0 rounded-full bg-[var(--v2-success-fg)]"
+                            />
+                            <span className="truncate font-medium text-[var(--v2-success-fg)]">
+                              {presenceInfo.label}
+                            </span>
+                          </>
+                        ) : presenceInfo.tone === 'muted' ? (
+                          <span className="truncate text-[var(--v2-text-faint)]">
+                            {presenceInfo.label}
                           </span>
+                        ) : (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className={`size-1.5 shrink-0 rounded-full ${
+                                syncFailed
+                                  ? 'bg-[var(--v2-warning-fg)]'
+                                  : lastSyncedAt
+                                    ? 'bg-[var(--v2-success-fg)]'
+                                    : 'bg-[var(--v2-text-faint)]'
+                              }`}
+                            />
+                            {mode === 'admin' && (
+                              <span className="truncate text-[var(--v2-text-faint)]">
+                                {formatWaDisplay(activeConversation.customer_wa)}
+                              </span>
+                            )}
+                            <span aria-hidden="true" className="hidden text-[var(--v2-text-faint)] sm:inline">
+                              ·
+                            </span>
+                            <span className="hidden truncate text-[var(--v2-text-faint)] sm:inline">
+                              {syncStatusLabel(lastSyncedAt, Date.now(), syncFailed)}
+                            </span>
+                          </>
                         )}
-                        <span aria-hidden="true" className="hidden sm:inline">
-                          ·
-                        </span>
-                        <span className="hidden truncate sm:inline">
-                          {syncStatusLabel(lastSyncedAt, Date.now(), syncFailed)}
-                        </span>
                       </span>
                     </span>
                   </button>
@@ -2158,6 +2457,33 @@ export function ChatWorkspace({
                     <Info aria-hidden="true" className="size-4" />
                   </button>
                 </header>
+
+                {pinnedMessage && (
+                  <div className="flex shrink-0 items-center gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-3 py-1.5 sm:px-4">
+                    <PinGlyph className="size-3.5 shrink-0 text-[var(--v2-text-accent)]" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const node = scrollRef.current?.querySelector<HTMLElement>(
+                          `[data-message-id="${pinnedMessage.id}"]`,
+                        );
+                        node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      }}
+                      className="min-w-0 flex-1 truncate text-left text-[12px] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]"
+                    >
+                      <span className="mr-1.5 font-medium text-[var(--v2-text-base)]">Disematkan:</span>
+                      {pinnedMessage.body || pinnedMessage.attachment?.name || 'Lampiran'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void toggleMessagePin(pinnedMessage)}
+                      aria-label="Lepas sematan pesan"
+                      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[var(--v2-text-faint)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                    >
+                      <X aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </div>
+                )}
 
                 {threadSearchOpen && (
                   <div className="flex shrink-0 items-center gap-1.5 border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-2 py-2 sm:px-4">
@@ -2323,6 +2649,19 @@ export function ChatWorkspace({
                                     : true;
                                   const activeMatch = activeMatchId === message.id;
                                   const actionsVisible = actionMessageId === message.id;
+                                  const menuOpen = menuMessageId === message.id;
+                                  const isDeleted = Boolean(message.deleted_at);
+                                  const isSelected = selectedIds.includes(message.id);
+                                  const receipt = resolveMessageReceipt(
+                                    message,
+                                    activeConversation.peer_last_read_at,
+                                    pending,
+                                  );
+                                  const reactionEmoji =
+                                    reactionsByMessageId[message.id] !== undefined
+                                      ? reactionsByMessageId[message.id]
+                                      : message.reaction ?? '';
+                                  const canEdit = own && canEditMessage(message);
                                   const retrying = failed
                                     ? retryingIds.includes(failed.clientMessageId)
                                     : false;
@@ -2334,187 +2673,431 @@ export function ChatWorkspace({
                                         own ? 'items-end' : 'items-start'
                                       } ${item.firstInGroup ? 'pt-2.5 first:pt-0' : ''} ${
                                         searching && !matched ? 'opacity-35' : ''
-                                      }`}
+                                      } ${reactionEmoji ? 'pb-2' : ''}`}
                                     >
-                                      <div
-                                        className={`relative flex w-fit max-w-[88%] flex-col sm:max-w-[74%] ${
-                                          own ? 'items-end' : 'items-start'
-                                        }`}
-                                      >
-                                        {item.firstInGroup && !own && (
-                                          <p className="mb-1 px-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
-                                            {mode === 'admin'
-                                              ? message.sender_name || 'Pelanggan'
-                                              : 'Tim in.torma'}
-                                          </p>
+                                      <div className="flex w-full items-center gap-2">
+                                        {selectMode && (
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleSelectMessage(message.id)}
+                                            aria-label={isSelected ? 'Batal pilih pesan' : 'Pilih pesan'}
+                                            aria-pressed={isSelected}
+                                            className={`inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] border transition-colors ${
+                                              isSelected
+                                                ? 'border-[var(--v2-text-accent)] bg-[var(--v2-text-accent)] text-[#080808]'
+                                                : 'border-[var(--v2-border-strong)] bg-transparent'
+                                            }`}
+                                          >
+                                            {isSelected && <Check aria-hidden="true" className="size-3.5" />}
+                                          </button>
                                         )}
                                         <div
-                                          onClick={(event) =>
-                                            handleBubbleClick(event, message.id)
-                                          }
-                                          className={`relative max-w-full rounded-[var(--radius-lg)] border-[0.5px] px-3 py-2 ${
-                                            own
-                                              ? `border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] ${item.firstInGroup ? 'rounded-tr-[4px]' : ''}`
-                                              : `border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] ${item.firstInGroup ? 'rounded-tl-[4px]' : ''}`
-                                          } ${
-                                            failed
-                                              ? 'border-[var(--v2-danger-border)]'
-                                              : ''
-                                          } ${
-                                            activeMatch
-                                              ? 'ring-2 ring-[var(--v2-border-focus)]'
-                                              : ''
+                                          className={`relative flex w-fit max-w-[88%] flex-col sm:max-w-[74%] ${
+                                            own ? 'ml-auto items-end' : 'items-start'
                                           }`}
                                         >
-                                          {parsedQuote && (
-                                            <div className="mb-1.5 rounded-[var(--radius-sm)] border-l-2 border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] px-2 py-1.5">
-                                              <p className="truncate text-[10px] font-semibold text-[var(--v2-text-muted)]">
-                                                {parsedQuote.author}
-                                              </p>
-                                              <p className="line-clamp-2 text-[11px] leading-snug text-[var(--v2-text-muted)]">
-                                                <HighlightedText
-                                                  text={parsedQuote.text}
-                                                  query={threadQuery}
-                                                />
-                                              </p>
-                                            </div>
-                                          )}
-                                          {displayBody && (
-                                            <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--v2-text-base)]">
-                                              <HighlightedText
-                                                text={displayBody}
-                                                query={threadQuery}
-                                              />
+                                          {item.firstInGroup && !own && (
+                                            <p className="mb-1 px-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                                              {mode === 'admin'
+                                                ? message.sender_name || 'Pelanggan'
+                                                : 'Tim in.torma'}
                                             </p>
                                           )}
-                                          {message.attachment && (
-                                            <MessageAttachmentCard
-                                              attachment={message.attachment}
-                                            />
-                                          )}
                                           <div
-                                            className={`mt-1 flex items-center justify-end gap-1 font-mono text-[9px] ${
-                                              failed
-                                                ? 'text-[var(--v2-danger-fg)]'
-                                                : 'text-[var(--v2-text-faint)]'
-                                            }`}
-                                          >
-                                            {failed && (
-                                              <AlertCircle
-                                                aria-hidden="true"
-                                                className="size-3"
-                                              />
-                                            )}
-                                            {own &&
-                                              (pending ? (
-                                                <Loader2
-                                                  aria-label="Mengirim"
-                                                  className="size-2.5 animate-spin"
-                                                />
-                                              ) : (
-                                                <CheckCheck
-                                                  aria-label="Terkirim"
-                                                  className="size-3 text-[var(--v2-text-accent)]"
-                                                />
-                                              ))}
-                                            <span>{messageClock(message.created_at)}</span>
-                                          </div>
-                                          {reactionsByMessageId[message.id] && (
-                                            <span
-                                              aria-label={`Reaksi ${reactionsByMessageId[message.id]}`}
-                                              className={`absolute -bottom-2.5 inline-flex h-5 items-center rounded-full border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)] px-1.5 text-[11px] leading-none shadow-sm ${
-                                                own ? 'left-2' : 'right-2'
-                                              }`}
-                                            >
-                                              {reactionsByMessageId[message.id]}
-                                            </span>
-                                          )}
-                                        </div>
-
-                                        {!failed && (
-                                          <div
-                                            role="group"
-                                            aria-label="Aksi pesan"
-                                            className={`z-20 mt-1.5 items-center gap-3 rounded-full border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)] px-0.5 py-0.5 shadow-[var(--v2-elevation-floating)] transition-opacity sm:absolute sm:top-1/2 sm:mt-0 sm:-translate-y-1/2 ${
+                                            onClick={(event) => {
+                                              if (selectMode) {
+                                                event.stopPropagation();
+                                                toggleSelectMessage(message.id);
+                                                return;
+                                              }
+                                              handleBubbleClick(event, message.id);
+                                            }}
+                                            onContextMenu={(event) => {
+                                              if (failed || isDeleted) return;
+                                              event.preventDefault();
+                                              setMenuMessageId(menuOpen ? null : message.id);
+                                              setMenuEmojiExpanded(false);
+                                            }}
+                                            className={`relative max-w-full rounded-[14px] border-[0.5px] px-3 py-1.5 ${
                                               own
-                                                ? 'sm:right-full sm:mr-1.5'
-                                                : 'sm:left-full sm:ml-1.5'
+                                                ? `border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] ${item.firstInGroup ? 'rounded-tr-[4px]' : ''}`
+                                                : `border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] ${item.firstInGroup ? 'rounded-tl-[4px]' : ''}`
                                             } ${
-                                              actionsVisible
-                                                ? 'flex opacity-100'
-                                                : 'pointer-events-none hidden opacity-0 sm:flex sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100'
-                                            }`}
+                                              failed ? 'border-[var(--v2-danger-border)]' : ''
+                                            } ${
+                                              activeMatch ? 'ring-2 ring-[var(--v2-border-focus)]' : ''
+                                            } ${isSelected ? 'ring-1 ring-[var(--v2-text-accent)]' : ''}`}
                                           >
-                                            <button
-                                              type="button"
-                                              onClick={() => void copyMessage(message)}
-                                              aria-label="Salin pesan"
-                                              title="Salin pesan"
-                                              className="relative inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                                            {!failed && !isDeleted && !selectMode && (
+                                              <button
+                                                type="button"
+                                                onClick={(event) => {
+                                                  event.stopPropagation();
+                                                  setMenuMessageId(menuOpen ? null : message.id);
+                                                  setMenuEmojiExpanded(false);
+                                                }}
+                                                aria-label="Menu pesan"
+                                                title="Menu pesan"
+                                                className={`absolute right-1 top-1 z-10 inline-flex size-6 items-center justify-center rounded-full bg-[var(--v2-bg-layer-03)]/90 text-[var(--v2-text-muted)] transition-opacity hover:text-[var(--v2-text-base)] ${
+                                                  menuOpen
+                                                    ? 'opacity-100'
+                                                    : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                                                }`}
+                                              >
+                                                <ChevronDown aria-hidden="true" className="size-3.5" />
+                                              </button>
+                                            )}
+                                            {!isDeleted && parsedQuote && (
+                                              <div className="mb-1.5 rounded-[var(--radius-sm)] border-l-2 border-[var(--v2-text-accent)] bg-[var(--v2-bg-deep)]/80 px-2 py-1.5">
+                                                <p className="truncate text-[10px] font-semibold text-[var(--v2-text-accent)]">
+                                                  {parsedQuote.author}
+                                                </p>
+                                                <p className="line-clamp-2 text-[11px] leading-snug text-[var(--v2-text-muted)]">
+                                                  <HighlightedText
+                                                    text={parsedQuote.text}
+                                                    query={threadQuery}
+                                                  />
+                                                </p>
+                                              </div>
+                                            )}
+                                            {isDeleted ? (
+                                              <p className="flex items-center gap-1.5 pr-1 text-[12.5px] italic text-[var(--v2-text-faint)]">
+                                                <span>Pesan ini telah dihapus</span>
+                                                <span className="ml-2 font-mono text-[9px] not-italic">
+                                                  {messageClock(message.created_at)}
+                                                </span>
+                                              </p>
+                                            ) : (
+                                              <>
+                                                {message.attachment && (
+                                                  <MessageAttachmentCard
+                                                    attachment={message.attachment}
+                                                  />
+                                                )}
+                                                <div className="text-[13px] leading-[1.45] text-[var(--v2-text-base)]">
+                                                  {displayBody && (
+                                                    <span className="whitespace-pre-wrap break-words">
+                                                      <HighlightedText
+                                                        text={displayBody}
+                                                        query={threadQuery}
+                                                      />
+                                                    </span>
+                                                  )}
+                                                  <span
+                                                    className={`float-right ml-2.5 mt-1 inline-flex items-center gap-1 font-mono text-[9.5px] leading-none ${
+                                                      failed
+                                                        ? 'text-[var(--v2-danger-fg)]'
+                                                        : 'text-[var(--v2-text-faint)]'
+                                                    }`}
+                                                  >
+                                                    {message.pinned && (
+                                                      <PinGlyph className="size-2.5 text-[var(--v2-text-accent)]" />
+                                                    )}
+                                                    {message.starred && (
+                                                      <Star
+                                                        aria-label="Berbintang"
+                                                        className="size-2.5 text-[var(--v2-warning-fg)] [&_path]:fill-current"
+                                                      />
+                                                    )}
+                                                    {message.edited_at && (
+                                                      <span className="font-sans text-[9px] italic">
+                                                        diedit
+                                                      </span>
+                                                    )}
+                                                    <span>{messageClock(message.created_at)}</span>
+                                                    {failed && (
+                                                      <AlertCircle
+                                                        aria-hidden="true"
+                                                        className="size-3"
+                                                      />
+                                                    )}
+                                                    {own &&
+                                                      !failed &&
+                                                      (receipt === 'pending' ? (
+                                                        <Loader2
+                                                          aria-label="Mengirim"
+                                                          className="size-2.5 animate-spin"
+                                                        />
+                                                      ) : receipt === 'read' ? (
+                                                        <CheckCheck
+                                                          aria-label="Dibaca"
+                                                          className="size-3.5 text-[#53bdeb]"
+                                                        />
+                                                      ) : receipt === 'delivered' ? (
+                                                        <CheckCheck
+                                                          aria-label="Terkirim"
+                                                          className="size-3.5 text-[var(--v2-text-faint)]"
+                                                        />
+                                                      ) : (
+                                                        <Check
+                                                          aria-label="Terkirim ke server"
+                                                          className="size-3 text-[var(--v2-text-faint)]"
+                                                        />
+                                                      ))}
+                                                  </span>
+                                                </div>
+                                              </>
+                                            )}
+                                            {reactionEmoji && !isDeleted && (
+                                              <button
+                                                type="button"
+                                                onClick={(event) => {
+                                                  event.stopPropagation();
+                                                  void sendWaReaction(message, reactionEmoji);
+                                                }}
+                                                title="Klik untuk hapus reaksi"
+                                                aria-label={`Reaksi ${reactionEmoji}`}
+                                                className={`absolute -bottom-2.5 inline-flex h-5 items-center rounded-full border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)] px-1.5 text-[11px] leading-none shadow-sm hover:bg-[var(--v2-row-hover)] ${
+                                                  own ? 'left-2' : 'right-2'
+                                                }`}
+                                              >
+                                                {reactionEmoji}
+                                              </button>
+                                            )}
+                                          </div>
+
+                                          {!failed && !isDeleted && menuOpen && (
+                                            <div
+                                              role="menu"
+                                              aria-label="Opsi pesan"
+                                              onClick={(event) => event.stopPropagation()}
+                                              className={`absolute z-40 flex flex-col gap-1.5 ${
+                                                own ? 'right-0' : 'left-0'
+                                              } bottom-full mb-1.5`}
                                             >
-                                              <Copy aria-hidden="true" className="size-3.5" />
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() => startReply(message)}
-                                              aria-label="Balas pesan"
-                                              title="Balas pesan"
-                                              className="relative inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
-                                            >
-                                              <MessageSquareQuote
-                                                aria-hidden="true"
-                                                className="size-3.5"
-                                              />
-                                            </button>
-                                            {mode === 'admin' &&
-                                              waMessageIdFromClientId(message.client_message_id) && (
-                                                <div className="flex items-center gap-0.5 border-l-[0.5px] border-[var(--v2-border-muted)] pl-1">
-                                                  {WA_QUICK_REACTIONS.map((emoji) => (
+                                              <div className="flex items-center gap-0.5 rounded-full border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] px-1.5 py-1 shadow-[var(--v2-elevation-floating)]">
+                                                {WA_QUICK_REACTIONS.map((emoji) => (
+                                                  <button
+                                                    key={emoji}
+                                                    type="button"
+                                                    onClick={() => void sendWaReaction(message, emoji)}
+                                                    aria-label={`Reaksi ${emoji}`}
+                                                    className={`inline-flex size-8 items-center justify-center rounded-full text-[17px] leading-none transition-transform hover:scale-115 hover:bg-[var(--v2-row-hover)] ${
+                                                      reactionEmoji === emoji
+                                                        ? 'bg-[var(--v2-bg-layer-03)]'
+                                                        : ''
+                                                    }`}
+                                                  >
+                                                    {emoji}
+                                                  </button>
+                                                ))}
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setMenuEmojiExpanded((prev) => !prev)
+                                                  }
+                                                  aria-label="Emoji lainnya"
+                                                  className="inline-flex size-8 items-center justify-center rounded-full bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]"
+                                                >
+                                                  <Plus aria-hidden="true" className="size-4" />
+                                                </button>
+                                              </div>
+                                              {menuEmojiExpanded && (
+                                                <div className="grid max-h-36 w-56 grid-cols-6 gap-0.5 overflow-y-auto rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] p-1.5 shadow-[var(--v2-elevation-floating)]">
+                                                  {EMOJI_SET.map((emoji) => (
                                                     <button
                                                       key={emoji}
                                                       type="button"
-                                                      onClick={() => void sendWaReaction(message, emoji)}
-                                                      aria-label={`Reaksi ${emoji}`}
-                                                      title={`Reaksi ${emoji} di WhatsApp`}
-                                                      className="inline-flex size-7 items-center justify-center rounded-full text-xs leading-none transition-transform hover:scale-110 hover:bg-[var(--v2-row-hover)]"
+                                                      onClick={() =>
+                                                        void sendWaReaction(message, emoji)
+                                                      }
+                                                      className="inline-flex size-8 items-center justify-center rounded-[var(--radius-sm)] text-base hover:bg-[var(--v2-row-hover)]"
                                                     >
                                                       {emoji}
                                                     </button>
                                                   ))}
                                                 </div>
                                               )}
-                                          </div>
-                                        )}
+                                              <div className="w-48 overflow-hidden rounded-[12px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] py-1 shadow-[var(--v2-elevation-floating)]">
+                                                <button
+                                                  type="button"
+                                                  role="menuitem"
+                                                  onClick={() => {
+                                                    setInfoMessage(message);
+                                                    setMenuMessageId(null);
+                                                  }}
+                                                  className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
+                                                >
+                                                  <Info aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />
+                                                  Info pesan
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  role="menuitem"
+                                                  onClick={() => {
+                                                    setMenuMessageId(null);
+                                                    startReply(message);
+                                                  }}
+                                                  className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
+                                                >
+                                                  <ReplyGlyph className="size-4 text-[var(--v2-text-muted)]" />
+                                                  Balas
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  role="menuitem"
+                                                  onClick={() => {
+                                                    setMenuMessageId(null);
+                                                    void copyMessage(message);
+                                                  }}
+                                                  className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
+                                                >
+                                                  <Copy aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />
+                                                  Salin
+                                                </button>
+                                                {mode === 'admin' && (
+                                                  <button
+                                                    type="button"
+                                                    role="menuitem"
+                                                    onClick={() => {
+                                                      setForwardMessage(message);
+                                                      setForwardQuery('');
+                                                      setMenuMessageId(null);
+                                                    }}
+                                                    className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
+                                                  >
+                                                    <ForwardGlyph className="size-4 text-[var(--v2-text-muted)]" />
+                                                    Teruskan
+                                                  </button>
+                                                )}
+                                                <button
+                                                  type="button"
+                                                  role="menuitem"
+                                                  onClick={() => void toggleMessagePin(message)}
+                                                  className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
+                                                >
+                                                  <PinGlyph className="size-4 text-[var(--v2-text-muted)]" />
+                                                  {message.pinned ? 'Lepas sematan' : 'Sematkan'}
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  role="menuitem"
+                                                  onClick={() => void toggleMessageStar(message)}
+                                                  className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
+                                                >
+                                                  <Star
+                                                    aria-hidden="true"
+                                                    className={`size-4 ${
+                                                      message.starred
+                                                        ? 'text-[var(--v2-warning-fg)] [&_path]:fill-current'
+                                                        : 'text-[var(--v2-text-muted)]'
+                                                    }`}
+                                                  />
+                                                  {message.starred ? 'Hapus bintang' : 'Bintangi'}
+                                                </button>
+                                                {canEdit && (
+                                                  <button
+                                                    type="button"
+                                                    role="menuitem"
+                                                    onClick={() => {
+                                                      setEditingMessage(message);
+                                                      setEditBody(message.body);
+                                                      setMenuMessageId(null);
+                                                    }}
+                                                    className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
+                                                  >
+                                                    <Pencil aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />
+                                                    Edit
+                                                  </button>
+                                                )}
+                                                <div className="my-1 border-t-[0.5px] border-[var(--v2-border-muted)]" />
+                                                <button
+                                                  type="button"
+                                                  role="menuitem"
+                                                  onClick={() => {
+                                                    setSelectMode(true);
+                                                    setSelectedIds([message.id]);
+                                                    setMenuMessageId(null);
+                                                  }}
+                                                  className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
+                                                >
+                                                  <CheckSquare aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />
+                                                  Pilih
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  role="menuitem"
+                                                  disabled={deletingIds.includes(message.id)}
+                                                  onClick={() =>
+                                                    void handleDeleteMessage(message, own)
+                                                  }
+                                                  className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] text-[var(--v2-danger-fg)] hover:bg-[var(--v2-danger-bg)]/50 disabled:opacity-50"
+                                                >
+                                                  <Trash2 aria-hidden="true" className="size-4" />
+                                                  Hapus
+                                                </button>
+                                              </div>
+                                            </div>
+                                          )}
 
-                                        {failed && (
-                                          <div className="mt-1 flex w-full flex-wrap items-center gap-1.5 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-2 py-1 text-[10px] text-[var(--v2-danger-fg)]">
-                                            <span className="min-w-0 flex-1 basis-28">
-                                              Gagal terkirim: {failed.error}
-                                            </span>
-                                            <button
-                                              type="button"
-                                              onClick={() => void retryOutboxItem(failed)}
-                                              disabled={retrying}
-                                              className="inline-flex min-h-11 items-center gap-1 rounded-[var(--radius-sm)] px-2.5 font-semibold text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-50"
+                                          {!failed && !isDeleted && !selectMode && (
+                                            <div
+                                              role="group"
+                                              aria-label="Aksi pesan"
+                                              className={`z-20 mt-1.5 items-center gap-3 rounded-full border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)] px-0.5 py-0.5 shadow-[var(--v2-elevation-floating)] transition-opacity sm:absolute sm:top-1/2 sm:mt-0 sm:-translate-y-1/2 ${
+                                                own
+                                                  ? 'sm:right-full sm:mr-1.5'
+                                                  : 'sm:left-full sm:ml-1.5'
+                                              } ${
+                                                actionsVisible
+                                                  ? 'flex opacity-100'
+                                                  : 'pointer-events-none hidden opacity-0 sm:flex sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100'
+                                              }`}
                                             >
-                                              {retrying && (
-                                                <Loader2
+                                              <button
+                                                type="button"
+                                                onClick={() => void copyMessage(message)}
+                                                aria-label="Salin pesan"
+                                                title="Salin pesan"
+                                                className="relative inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                                              >
+                                                <Copy aria-hidden="true" className="size-3.5" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => startReply(message)}
+                                                aria-label="Balas pesan"
+                                                title="Balas pesan"
+                                                className="relative inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                                              >
+                                                <MessageSquareQuote
                                                   aria-hidden="true"
-                                                  className="size-3 animate-spin"
+                                                  className="size-3.5"
                                                 />
-                                              )}
-                                              Coba lagi
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() => dismissOutboxItem(failed)}
-                                              disabled={retrying}
-                                              className="inline-flex min-h-11 items-center rounded-[var(--radius-sm)] px-2.5 font-medium transition-colors hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-50"
-                                            >
-                                              Hapus
-                                            </button>
-                                          </div>
-                                        )}
+                                              </button>
+                                            </div>
+                                          )}
+
+                                          {failed && (
+                                            <div className="mt-1 flex w-full flex-wrap items-center gap-1.5 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-2 py-1 text-[10px] text-[var(--v2-danger-fg)]">
+                                              <span className="min-w-0 flex-1 basis-28">
+                                                Gagal terkirim: {failed.error}
+                                              </span>
+                                              <button
+                                                type="button"
+                                                onClick={() => void retryOutboxItem(failed)}
+                                                disabled={retrying}
+                                                className="inline-flex min-h-11 items-center gap-1 rounded-[var(--radius-sm)] px-2.5 font-semibold text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-50"
+                                              >
+                                                {retrying && (
+                                                  <Loader2
+                                                    aria-hidden="true"
+                                                    className="size-3 animate-spin"
+                                                  />
+                                                )}
+                                                Coba lagi
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => dismissOutboxItem(failed)}
+                                                disabled={retrying}
+                                                className="inline-flex min-h-11 items-center rounded-[var(--radius-sm)] px-2.5 font-medium transition-colors hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-50"
+                                              >
+                                                Hapus
+                                              </button>
+                                            </div>
+                                          )}
+                                        </div>
                                       </div>
                                     </li>
                                   );
@@ -2544,7 +3127,43 @@ export function ChatWorkspace({
                 </div>
 
                 <div className="shrink-0 border-t-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-3">
-                  {activeConversation.status === 'closed' ? (
+                  {selectMode ? (
+                    <div className="flex items-center justify-between gap-2 rounded-[14px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 py-2">
+                      <span className="text-xs font-medium text-[var(--v2-text-base)]">
+                        {selectedIds.length} pesan dipilih
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={selectedIds.length === 0}
+                          onClick={() => void copySelectedMessages()}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-3 text-xs font-medium text-[var(--v2-text-base)] hover:bg-[var(--v2-bg-layer-03)] disabled:opacity-40"
+                        >
+                          <Copy aria-hidden="true" className="size-3.5" />
+                          Salin
+                        </button>
+                        <button
+                          type="button"
+                          disabled={selectedIds.length === 0}
+                          onClick={() => void deleteSelectedMessages()}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 text-xs font-medium text-[var(--v2-danger-fg)] disabled:opacity-40"
+                        >
+                          <Trash2 aria-hidden="true" className="size-3.5" />
+                          Hapus
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectMode(false);
+                            setSelectedIds([]);
+                          }}
+                          className="inline-flex h-9 items-center justify-center rounded-[var(--radius-md)] px-2.5 text-xs text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    </div>
+                  ) : activeConversation.status === 'closed' ? (
                     <div className="flex items-center justify-center gap-2 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-3 py-2.5 text-center text-xs text-[var(--v2-text-muted)]">
                       <Info aria-hidden="true" className="size-3.5 shrink-0" />
                       Percakapan ditutup. Hubungi studio melalui WhatsApp untuk topik baru.
@@ -3093,6 +3712,190 @@ export function ChatWorkspace({
           )}
         </div>
       </div>
+
+      {infoMessage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Info pesan"
+          onClick={() => setInfoMessage(null)}
+          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-sm rounded-[14px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b-[0.5px] border-[var(--v2-border-muted)]">
+              <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">Info pesan</h3>
+              <button
+                type="button"
+                onClick={() => setInfoMessage(null)}
+                aria-label="Tutup info pesan"
+                className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <div className="mt-3 rounded-[12px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] p-3 text-[13px] text-[var(--v2-text-base)]">
+              <p className="whitespace-pre-wrap break-words">
+                {infoMessage.body || infoMessage.attachment?.name || 'Lampiran'}
+              </p>
+            </div>
+            <dl className="mt-3 divide-y divide-[var(--v2-border-muted)] text-[12px]">
+              <div className="flex items-center justify-between py-2">
+                <dt className="text-[var(--v2-text-faint)]">Pengirim</dt>
+                <dd className="font-medium text-[var(--v2-text-base)]">
+                  {infoMessage.sender_name || (infoMessage.sender === 'studio' ? 'Studio' : 'Pelanggan')}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between py-2">
+                <dt className="text-[var(--v2-text-faint)]">Status</dt>
+                <dd className="inline-flex items-center gap-1.5 font-medium text-[var(--v2-text-base)]">
+                  {(() => {
+                    const r = resolveMessageReceipt(infoMessage, activeConversation?.peer_last_read_at);
+                    if (r === 'read') return <><CheckCheck aria-hidden="true" className="size-3.5 text-[#53bdeb]" /> Dibaca</>;
+                    if (r === 'delivered') return <><CheckCheck aria-hidden="true" className="size-3.5 text-[var(--v2-text-muted)]" /> Diterima</>;
+                    return <><Check aria-hidden="true" className="size-3.5 text-[var(--v2-text-muted)]" /> Terkirim</>;
+                  })()}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between py-2">
+                <dt className="text-[var(--v2-text-faint)]">Dikirim</dt>
+                <dd className="font-mono text-[11px] text-[var(--v2-text-base)]">
+                  {formatDateLong(infoMessage.created_at)} · {messageClock(infoMessage.created_at)}
+                </dd>
+              </div>
+              {infoMessage.receipt_at && (
+                <div className="flex items-center justify-between py-2">
+                  <dt className="text-[var(--v2-text-faint)]">Tanda terima WA</dt>
+                  <dd className="font-mono text-[11px] text-[var(--v2-text-base)]">
+                    {messageClock(infoMessage.receipt_at)}
+                  </dd>
+                </div>
+              )}
+              {infoMessage.edited_at && (
+                <div className="flex items-center justify-between py-2">
+                  <dt className="text-[var(--v2-text-faint)]">Diedit</dt>
+                  <dd className="font-mono text-[11px] text-[var(--v2-text-base)]">
+                    {messageClock(infoMessage.edited_at)}
+                  </dd>
+                </div>
+              )}
+              {waMessageIdFromClientId(infoMessage.client_message_id) && (
+                <div className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-[var(--v2-text-faint)]">ID WhatsApp</dt>
+                  <dd className="max-w-44 truncate font-mono text-[10px] text-[var(--v2-text-muted)]">
+                    {waMessageIdFromClientId(infoMessage.client_message_id)}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        </div>
+      )}
+
+      {editingMessage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Edit pesan"
+          onClick={() => setEditingMessage(null)}
+          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={(event) => void handleSaveEdit(event)}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-md rounded-[14px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+          >
+            <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">Edit pesan</h3>
+            <textarea
+              autoFocus
+              rows={3}
+              value={editBody}
+              onChange={(event) => setEditBody(event.target.value)}
+              maxLength={MESSAGE_BODY_MAX}
+              className="mt-3 w-full resize-none rounded-[10px] border-[0.5px] border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-01)] p-3 text-sm text-[var(--v2-text-base)] focus:outline-none"
+            />
+            <div className="mt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingMessage(null)}
+                className="inline-flex h-9 items-center rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] px-3 text-xs text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit || editBody.trim().length < 2}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-40"
+              >
+                {savingEdit ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : null}
+                Simpan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {forwardMessage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Teruskan pesan"
+          onClick={() => setForwardMessage(null)}
+          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="flex max-h-[80%] w-full max-w-sm flex-col rounded-[14px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2">
+              <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">Teruskan pesan</h3>
+              <button
+                type="button"
+                onClick={() => setForwardMessage(null)}
+                aria-label="Tutup teruskan"
+                className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <input
+              type="search"
+              value={forwardQuery}
+              onChange={(event) => setForwardQuery(event.target.value)}
+              placeholder="Cari obrolan tujuan…"
+              className="mb-2 h-9 w-full rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:border-[var(--v2-border-focus)] focus:outline-none"
+            />
+            <ul className="min-h-0 flex-1 divide-y divide-[var(--v2-border-muted)]/60 overflow-y-auto">
+              {forwardTargets.map((target) => {
+                const tName = displayConversationName(target, mode);
+                return (
+                  <li key={target.id}>
+                    <button
+                      type="button"
+                      disabled={Boolean(forwardingToId)}
+                      onClick={() => void handleForwardTo(target.id)}
+                      className="flex w-full items-center gap-2.5 px-2 py-2 text-left hover:bg-[var(--v2-row-hover)] disabled:opacity-50"
+                    >
+                      <WaAvatar name={tName} src={target.avatar_url} sizeClass="size-8" textClass="text-[10px]" />
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--v2-text-base)]">
+                        {tName}
+                      </span>
+                      <ForwardGlyph className="size-4 shrink-0 text-[var(--v2-text-faint)]" />
+                    </button>
+                  </li>
+                );
+              })}
+              {forwardTargets.length === 0 && (
+                <li className="py-6 text-center text-xs text-[var(--v2-text-faint)]">
+                  Tidak ada obrolan tujuan lain.
+                </li>
+              )}
+            </ul>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

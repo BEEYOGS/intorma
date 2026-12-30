@@ -722,4 +722,10 @@ test "parity: GoWA kontak, nama placeholder, media label, dan proteksi nama" {
     assert extract_gowa_media_text("", "image", "logo.png") == "[Gambar WhatsApp: logo.png]"
     assert extract_gowa_media_text("", "ptt", "") == "[Pesan suara WhatsApp]"
     assert extract_gowa_media_text("Halo kak", "image", "logo.png") == "Halo kak"
+    assert wa_receipt_code(0, true, false, false) == 0
+    assert wa_receipt_code(0, false, false, false) == 1
+    assert wa_receipt_code(0, false, true, false) == 2
+    assert wa_receipt_code(2, false, false, false) == 2
+    assert wa_receipt_code(3, false, false, false) == 3
+    assert wa_receipt_code(0, false, true, true) == 3
 }
