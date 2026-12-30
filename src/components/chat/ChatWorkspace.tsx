@@ -6891,19 +6891,28 @@ export function ChatWorkspace({
           </div>
 
           <div
-            onClick={(event) => event.stopPropagation()}
-            className="relative grid min-h-0 flex-1 place-items-center overflow-auto"
+            onClick={() => {
+              setLightboxMessageId(null);
+              setLightboxZoom(1);
+            }}
+            onWheel={(event) => {
+              if (!lightboxItem.attachment?.mime.startsWith('image/')) return;
+              const delta = event.deltaY < 0 ? 0.15 : -0.15;
+              setLightboxZoom((z) => Math.max(0.5, Math.min(3, Number((z + delta).toFixed(2)))));
+            }}
+            className="relative grid min-h-0 flex-1 place-items-center overflow-auto p-6 sm:p-10"
           >
             {mediaItems.length > 1 && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={(event) => {
+                  event.stopPropagation();
                   const prev = (lightboxIndex - 1 + mediaItems.length) % mediaItems.length;
                   setLightboxMessageId(mediaItems[prev].id);
                   setLightboxZoom(1);
                 }}
                 aria-label="Media sebelumnya"
-                className="absolute left-2 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                className="absolute left-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
               >
                 <ChevronLeft aria-hidden="true" className="size-5" />
               </button>
@@ -6913,26 +6922,29 @@ export function ChatWorkspace({
                 src={lightboxItem.attachment.url}
                 controls
                 autoPlay
-                className="max-h-full max-w-full rounded-[8px]"
+                onClick={(event) => event.stopPropagation()}
+                className="max-h-[70vh] max-w-[min(780px,80vw)] rounded-[12px] shadow-2xl"
               />
             ) : (
               <img
                 src={lightboxItem.attachment.url}
                 alt={lightboxItem.body || lightboxItem.attachment.name || 'Gambar'}
+                onClick={(event) => event.stopPropagation()}
                 style={{ transform: `scale(${lightboxZoom})` }}
-                className="max-h-full max-w-full rounded-[8px] object-contain transition-transform duration-150"
+                className="max-h-[70vh] max-w-[min(780px,80vw)] rounded-[12px] object-contain shadow-2xl transition-transform duration-150"
               />
             )}
             {mediaItems.length > 1 && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={(event) => {
+                  event.stopPropagation();
                   const next = (lightboxIndex + 1) % mediaItems.length;
                   setLightboxMessageId(mediaItems[next].id);
                   setLightboxZoom(1);
                 }}
                 aria-label="Media berikutnya"
-                className="absolute right-2 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                className="absolute right-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
               >
                 <ChevronRight aria-hidden="true" className="size-5" />
               </button>
@@ -7218,7 +7230,14 @@ export function ChatWorkspace({
               </button>
             </div>
           </div>
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
+          <div
+            onWheel={(event) => {
+              if (!profilePhoto.avatarUrl || profilePhotoFailed) return;
+              const delta = event.deltaY < 0 ? 0.15 : -0.15;
+              setProfilePhotoZoom((z) => Math.max(0.5, Math.min(3, Number((z + delta).toFixed(2)))));
+            }}
+            className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-6 sm:p-10"
+          >
             {profilePhoto.avatarUrl && !profilePhotoFailed ? (
               <img
                 src={fullAvatarUrl(profilePhoto.avatarUrl)}
@@ -7226,7 +7245,7 @@ export function ChatWorkspace({
                 onClick={(event) => event.stopPropagation()}
                 onError={() => setProfilePhotoFailed(true)}
                 style={{ transform: `scale(${profilePhotoZoom})` }}
-                className="max-h-full max-w-full rounded-[12px] object-contain shadow-2xl transition-transform"
+                className="max-h-[65vh] max-w-[min(480px,78vw)] rounded-[14px] object-contain shadow-2xl transition-transform duration-150"
               />
             ) : (
               <div
