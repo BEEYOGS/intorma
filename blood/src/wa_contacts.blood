@@ -1,0 +1,185 @@
+namespace intorma_core
+
+// Exact parity port of GoWA v10 contact & name protection logic from:
+// - server/gateways/whatsapp.ts (isPlaceholderCustomerName, cleanWaDisplayName, extractGowaMessageText)
+// - server/store.ts (getOrCreateChatConversation / upsertWaContacts non-overwrite rule)
+// - src/lib/chat-inbox.ts (displayConversationName, waMessageIdFromClientId)
+
+pub struct WaContactNames {
+    full_name: str,
+    first_name: str,
+    business_name: str,
+    push_name: str,
+    fallback_name: str,
+}
+
+fn is_phone_only_byte(b: u8) -> bool {
+    (b >= 48u8 && b <= 57u8)
+        || b == 43u8
+        || b == 32u8
+        || b == 9u8
+        || b == 45u8
+        || b == 40u8
+        || b == 41u8
+        || b == 46u8
+}
+
+fn collapse_spaces(raw: str) -> str {
+    let trimmed = raw.trim()
+    let out = ""
+    let prev_space = false
+    let i: u64 = 0
+    while i < trimmed.len() {
+        let b = trimmed.byte(i)
+        let is_sp = b == 32u8 || b == 9u8 || b == 10u8 || b == 13u8
+        if is_sp {
+            if !prev_space {
+                out.push(" ")
+                prev_space = true
+            }
+        } else {
+            out.push(trimmed[i..i + 1u64])
+            prev_space = false
+        }
+        i = i + 1u64
+    }
+    out
+}
+
+pub fn is_placeholder_customer_name(raw: str) -> bool {
+    let trimmed = raw.trim()
+    if trimmed.is_empty() {
+        return true
+    }
+    let lower = ascii_lower_str(trimmed)
+    if lower == "pelanggan"
+        || lower == "pelanggan wa"
+        || lower == "tanpa nama"
+        || lower == "unknown"
+        || lower == "customer"
+        || lower == "kontak wa"
+    {
+        return true
+    }
+    if lower.ends_with("@s.whatsapp.net")
+        || lower.ends_with("@lid")
+        || lower.ends_with("@g.us")
+        || lower.ends_with("@c.us")
+        || lower.ends_with("@newsletter")
+    {
+        return true
+    }
+    let all_phone = true
+    let i: u64 = 0
+    while i < trimmed.len() {
+        if !is_phone_only_byte(trimmed.byte(i)) {
+            all_phone = false
+            break
+        }
+        i = i + 1u64
+    }
+    all_phone
+}
+
+pub fn clean_wa_display_name(raw: str) -> str {
+    let collapsed = collapse_spaces(raw)
+    let cap = std.text.floor_char_boundary(collapsed, 80u64)
+    let clipped = collapsed[0u64..cap].clone()
+    if is_placeholder_customer_name(clipped) { "" } else { clipped }
+}
+
+pub fn is_gowa_dm_jid(raw: str) -> bool {
+    !normalize_wa_jid(raw).is_empty()
+}
+
+pub fn resolve_wa_contact_display_name(c: view WaContactNames) -> str {
+    let full = clean_wa_display_name(c.full_name)
+    if !full.is_empty() { return full }
+    let first = clean_wa_display_name(c.first_name)
+    if !first.is_empty() { return first }
+    let biz = clean_wa_display_name(c.business_name)
+    if !biz.is_empty() { return biz }
+    let push = clean_wa_display_name(c.push_name)
+    if !push.is_empty() { return push }
+    clean_wa_display_name(c.fallback_name)
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum WaNameKind {
+    Placeholder,
+    Real,
+}
+
+// Decision code shared by C-ABI & WASM:
+// 0 = keep current, 1 = upgrade placeholder -> candidate, 2 = replace real name -> new real name.
+pub fn wa_name_update_code(current: WaNameKind, candidate: WaNameKind) -> i64 {
+    match candidate {
+        WaNameKind.Placeholder => 0,
+        WaNameKind.Real => match current {
+            WaNameKind.Placeholder => 1,
+            WaNameKind.Real => 2,
+        },
+    }
+}
+
+pub fn should_replace_conversation_name(current_name: str, candidate_name: str) -> bool {
+    let cur_clean = clean_wa_display_name(current_name)
+    let cand_clean = clean_wa_display_name(candidate_name)
+    if cand_clean.is_empty() {
+        return false
+    }
+    if cur_clean.is_empty() {
+        return true
+    }
+    cur_clean != cand_clean
+}
+
+pub fn wa_display_name_or_phone(wa_name: str, customer_name: str, formatted_phone: str) -> str {
+    let from_wa = clean_wa_display_name(wa_name)
+    if !from_wa.is_empty() { return from_wa }
+    let from_conv = clean_wa_display_name(customer_name)
+    if !from_conv.is_empty() { return from_conv }
+    let phone = formatted_phone.trim().clone()
+    if !phone.is_empty() { phone } else { "Pelanggan" }
+}
+
+pub fn wa_message_id_from_client_id(client_message_id: str) -> str {
+    let clean = client_message_id.trim()
+    if !clean.starts_with("wa-") {
+        return ""
+    }
+    clean[3u64..clean.len()].trim().clone()
+}
+
+pub fn extract_gowa_media_text(content: str, media_type: str, filename: str) -> str {
+    let raw = content.trim()
+    if !raw.is_empty() {
+        return raw.clone()
+    }
+    let media = ascii_lower_str(media_type.trim())
+    if media.is_empty() {
+        return ""
+    }
+    let fname_trim = filename.trim()
+    let fname_cap = std.text.floor_char_boundary(fname_trim, 80u64)
+    let fname = fname_trim[0u64..fname_cap]
+    if media == "image" {
+        if fname.is_empty() { "[Gambar WhatsApp]" } else { "[Gambar WhatsApp: ${fname}]" }
+    } else if media == "video" {
+        if fname.is_empty() { "[Video WhatsApp]" } else { "[Video WhatsApp: ${fname}]" }
+    } else if media == "audio" || media == "ptt" {
+        "[Pesan suara WhatsApp]"
+    } else if media == "document" {
+        if fname.is_empty() { "[Dokumen WhatsApp]" } else { "[Dokumen WhatsApp: ${fname}]" }
+    } else if media == "sticker" {
+        "[Stiker WhatsApp]"
+    } else if media == "location" {
+        "[Lokasi WhatsApp]"
+    } else if media == "contact" || media == "vcard" {
+        "[Kontak WhatsApp]"
+    } else if media == "call" {
+        "[Panggilan WhatsApp]"
+    } else {
+        "[Media WhatsApp: ${media}]"
+    }
+}

@@ -14,12 +14,14 @@ import { messageSnippet } from '../../src/lib/messages';
 import {
   cleanWaDisplayName,
   fetchGowaUserInfo,
+  isPlaceholderCustomerName,
   parseWaPeerNumber,
   sendWhatsAppMessage,
   verifyGowaWebhookSignature,
   verifyMetaSignature,
   verifyWebhookSecret,
 } from '../gateways/whatsapp';
+import { bloodWaNameUpdateCode } from '../lib/blood-wasm';
 import { webhookLimiter } from '../lib/rate-limit';
 
 export interface ParsedWaWebhookMessage {
@@ -226,11 +228,14 @@ export function mountWaRoutes(app: express.Express): void {
             ])
             .catch(() => undefined);
         }
-        let customerName =
-          cleanWaDisplayName(profile?.name) ||
-          cleanWaDisplayName(savedContact?.full_name) ||
-          cleanWaDisplayName(savedContact?.display_name) ||
-          webhookName;
+        const existingConvName = cleanWaDisplayName(savedContact?.full_name) || cleanWaDisplayName(savedContact?.display_name);
+        const candidateName =
+          cleanWaDisplayName(profile?.name) || existingConvName || webhookName;
+        const nameDecision = await bloodWaNameUpdateCode(
+          isPlaceholderCustomerName(existingConvName),
+          isPlaceholderCustomerName(candidateName),
+        );
+        let customerName = nameDecision.code === 0 ? existingConvName : candidateName;
         if (!customerName && parsed.provider === 'gowa' && env.waConfigured) {
           const info = await fetchGowaUserInfo(parsed.wa).catch(() => null);
           if (info?.name) {

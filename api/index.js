@@ -16103,8 +16103,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "cc106d9b",
-		builtAt: "2026-12-30T06:53:45.718Z",
+		commit: "5852c77d",
+		builtAt: "2026-12-30T06:57:47.377Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -19725,6 +19725,67 @@ async function drainQuietQueue(now = /* @__PURE__ */ new Date()) {
 	}
 	return result;
 }
+// server/lib/blood-wasm.ts
+/**
+* Runtime bridge ke modul WebAssembly hasil kompilasi Blood Lang
+* (`blood/` -> `public/wasm/intorma_core.wasm`, 5.3 KB).
+*
+* Berjalan di sisi server Node.js sehingga CSP browser (`script-src 'self'`)
+* tetap ketat tanpa `'wasm-unsafe-eval'`.
+*/
+var cachedExports;
+var loadPromise = null;
+function findWasmPath() {
+	const candidates = [path.resolve(process.cwd(), "public", "wasm", "intorma_core.wasm"), path.resolve(process.cwd(), "dist", "wasm", "intorma_core.wasm")];
+	for (const candidate of candidates) if (fs.existsSync(candidate)) return candidate;
+	return null;
+}
+async function loadBloodWasm() {
+	if (cachedExports !== void 0) return cachedExports;
+	if (loadPromise) return loadPromise;
+	loadPromise = (async () => {
+		try {
+			const filePath = findWasmPath();
+			if (!filePath) {
+				cachedExports = null;
+				return null;
+			}
+			const bytes = fs.readFileSync(filePath);
+			const { instance } = await WebAssembly.instantiate(bytes, {});
+			const exportsObj = instance.exports;
+			if (typeof exportsObj.intorma_wa_name_update_code !== "function") {
+				cachedExports = null;
+				return null;
+			}
+			cachedExports = exportsObj;
+			return cachedExports;
+		} catch {
+			cachedExports = null;
+			return null;
+		}
+	})();
+	return loadPromise;
+}
+/**
+* Keputusan pembaruan nama kontak WA lewat modul Blood WASM:
+* - `0`: pertahankan nama sekarang (kandidat placeholder/kosong)
+* - `1`: upgrade nama placeholder menjadi nama asli
+* - `2`: perbarui nama asli dengan nama asli baru
+*/
+async function bloodWaNameUpdateCode(currentIsPlaceholder, candidateIsPlaceholder) {
+	const wasm = await loadBloodWasm();
+	if (wasm) {
+		const code = Number(wasm.intorma_wa_name_update_code(currentIsPlaceholder ? 1n : 0n, candidateIsPlaceholder ? 1n : 0n));
+		return {
+			code: code === 1 ? 1 : code === 2 ? 2 : 0,
+			engine: "blood-wasm"
+		};
+	}
+	return {
+		code: candidateIsPlaceholder ? 0 : currentIsPlaceholder ? 1 : 2,
+		engine: "ts-fallback"
+	};
+}
 // server/routes/wa.ts
 init_env();
 init_store();
@@ -19860,7 +19921,9 @@ function mountWaRoutes(app) {
 					pushName: webhookName,
 					displayName: webhookName
 				}]).catch(() => void 0);
-				let customerName = cleanWaDisplayName(profile?.name) || cleanWaDisplayName(savedContact?.full_name) || cleanWaDisplayName(savedContact?.display_name) || webhookName;
+				const existingConvName = cleanWaDisplayName(savedContact?.full_name) || cleanWaDisplayName(savedContact?.display_name);
+				const candidateName = cleanWaDisplayName(profile?.name) || existingConvName || webhookName;
+				let customerName = (await bloodWaNameUpdateCode(isPlaceholderCustomerName(existingConvName), isPlaceholderCustomerName(candidateName))).code === 0 ? existingConvName : candidateName;
 				if (!customerName && parsed.provider === "gowa" && env.waConfigured) {
 					const info = await fetchGowaUserInfo(parsed.wa).catch(() => null);
 					if (info?.name) {

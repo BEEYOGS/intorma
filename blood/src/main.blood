@@ -208,7 +208,20 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
             let settled = is_midtrans_settled("capture", "accept")
             let failed = is_midtrans_failed("expire")
             let inv_ok = matches_midtrans_invoice("INT-301226001-P1", "INT-301226001-P1", 75000, 75000, 75000, 75000)
-            "Gateway: wa=${wa_summary} | midtrans=${midtrans_action_label(act)} snap_ok=${std.text.show(snap_ok)} settled=${std.text.show(settled)} failed=${std.text.show(failed)} inv_ok=${std.text.show(inv_ok)} hint=${hint}\n"
+            let sample_contact = WaContactNames {
+                full_name: "",
+                first_name: "",
+                business_name: "",
+                push_name: "Abid Samantha",
+                fallback_name: "Pelanggan WA",
+            }
+            let c_name = resolve_wa_contact_display_name(sample_contact)
+            let c_disp = wa_display_name_or_phone(c_name, "Pelanggan WA", "+62 838-5325-7768")
+            let c_rep = should_replace_conversation_name("Pelanggan WA", c_disp)
+            let c_dm = is_gowa_dm_jid("6283853257768@s.whatsapp.net")
+            let c_mid = wa_message_id_from_client_id("wa-GOWA_MSG_001")
+            let c_media = extract_gowa_media_text("", "image", "logo.png")
+            "Gateway: wa=${wa_summary} | wa_contact=${c_disp} rep=${std.text.show(c_rep)} dm=${std.text.show(c_dm)} mid=${c_mid} media=${c_media} | midtrans=${midtrans_action_label(act)} snap_ok=${std.text.show(snap_ok)} settled=${std.text.show(settled)} failed=${std.text.show(failed)} inv_ok=${std.text.show(inv_ok)} hint=${hint}\n"
         } else {
             let sp = build_spanduk_flexi_service()
             let sp_empty = Vec.new<SelectionEntry>()

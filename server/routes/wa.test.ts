@@ -303,3 +303,14 @@ test('webhook is_from_me tidak menimpa nama asli dengan placeholder dan kontak b
   });
   assert.equal(openRes.status, 201);
 });
+
+test('modul WebAssembly hasil kompilasi Blood (intorma_core.wasm) memuat dan menegakkan proteksi nama WA', async () => {
+  const { bloodWaNameUpdateCode } = await import('../lib/blood-wasm');
+  const upgrade = await bloodWaNameUpdateCode(true, false);
+  const keepReal = await bloodWaNameUpdateCode(false, true);
+  const replace = await bloodWaNameUpdateCode(false, false);
+  assert.equal(upgrade.engine, 'blood-wasm');
+  assert.equal(upgrade.code, 1);
+  assert.equal(keepReal.code, 0);
+  assert.equal(replace.code, 2);
+});

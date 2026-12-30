@@ -11,6 +11,7 @@ Package {
             "intorma_runway_tenths",
             "intorma_midtrans_402_fallback",
             "intorma_matches_invoice_amt",
+            "intorma_wa_name_update_code",
         ],
     },
 }

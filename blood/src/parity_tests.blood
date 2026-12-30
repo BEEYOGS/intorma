@@ -678,3 +678,48 @@ test "parity: Midtrans 402 fallback, safe redirect URL, settlement, and invoice 
     assert !matches_midtrans_invoice("INT-301226001-P1", "INT-301226001-P2", 75000, 75000, 75000, 75000)
     assert !matches_midtrans_invoice("INT-301226001-P1", "INT-301226001-P1", 74000, 75000, 75000, 75000)
 }
+
+test "parity: GoWA kontak, nama placeholder, media label, dan proteksi nama" {
+    assert is_placeholder_customer_name("")
+    assert is_placeholder_customer_name("Pelanggan WA")
+    assert is_placeholder_customer_name("pelanggan")
+    assert is_placeholder_customer_name("+62 838-5325-7768")
+    assert is_placeholder_customer_name("6283853257768@s.whatsapp.net")
+    assert !is_placeholder_customer_name("Abid Samantha")
+
+    assert clean_wa_display_name("Pelanggan WA") == ""
+    assert clean_wa_display_name("  Dewi   Cetak  ") == "Dewi Cetak"
+
+    let c1 = WaContactNames {
+        full_name: "Raka Desain",
+        first_name: "Raka",
+        business_name: "Raka Print",
+        push_name: "raka_p",
+        fallback_name: "Pelanggan WA",
+    }
+    assert resolve_wa_contact_display_name(c1) == "Raka Desain"
+
+    let c2 = WaContactNames {
+        full_name: "",
+        first_name: "",
+        business_name: "",
+        push_name: "Toko Makmur",
+        fallback_name: "",
+    }
+    assert resolve_wa_contact_display_name(c2) == "Toko Makmur"
+
+    assert wa_name_update_code(WaNameKind.Placeholder, WaNameKind.Real) == 1
+    assert wa_name_update_code(WaNameKind.Real, WaNameKind.Placeholder) == 0
+    assert wa_name_update_code(WaNameKind.Real, WaNameKind.Real) == 2
+    assert !should_replace_conversation_name("Abid Samantha", "Pelanggan WA")
+    assert should_replace_conversation_name("Pelanggan WA", "Abid Samantha")
+    assert wa_display_name_or_phone("", "Pelanggan WA", "+62 838-5325-7768") == "+62 838-5325-7768"
+    assert wa_display_name_or_phone("Rina Print", "Pelanggan WA", "+62 838-5325-7768") == "Rina Print"
+    assert wa_message_id_from_client_id("wa-3EB0ABC") == "3EB0ABC"
+    assert wa_message_id_from_client_id("ord-123") == ""
+    assert is_gowa_dm_jid("6283853257768@s.whatsapp.net")
+    assert !is_gowa_dm_jid("120363001@g.us")
+    assert extract_gowa_media_text("", "image", "logo.png") == "[Gambar WhatsApp: logo.png]"
+    assert extract_gowa_media_text("", "ptt", "") == "[Pesan suara WhatsApp]"
+    assert extract_gowa_media_text("Halo kak", "image", "logo.png") == "Halo kak"
+}

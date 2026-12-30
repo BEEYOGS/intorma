@@ -1,0 +1,88 @@
+/**
+ * Runtime bridge ke modul WebAssembly hasil kompilasi Blood Lang
+ * (`blood/` -> `public/wasm/intorma_core.wasm`, 5.3 KB).
+ *
+ * Berjalan di sisi server Node.js sehingga CSP browser (`script-src 'self'`)
+ * tetap ketat tanpa `'wasm-unsafe-eval'`.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+interface BloodWasmExports {
+  intorma_wa_name_update_code: (currentIsPlaceholder: bigint, candidateIsPlaceholder: bigint) => bigint;
+  intorma_midtrans_402_fallback: (httpStatus: bigint) => bigint;
+  intorma_matches_invoice_amt: (
+    notificationAmt: bigint,
+    transactionAmt: bigint,
+    invoiceAmt: bigint,
+    orderAmt: bigint,
+  ) => bigint;
+}
+
+let cachedExports: BloodWasmExports | null | undefined;
+let loadPromise: Promise<BloodWasmExports | null> | null = null;
+
+function findWasmPath(): string | null {
+  const candidates = [
+    path.resolve(process.cwd(), 'public', 'wasm', 'intorma_core.wasm'),
+    path.resolve(process.cwd(), 'dist', 'wasm', 'intorma_core.wasm'),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+export async function loadBloodWasm(): Promise<BloodWasmExports | null> {
+  if (cachedExports !== undefined) return cachedExports;
+  if (loadPromise) return loadPromise;
+  loadPromise = (async () => {
+    try {
+      const filePath = findWasmPath();
+      if (!filePath) {
+        cachedExports = null;
+        return null;
+      }
+      const bytes = fs.readFileSync(filePath);
+      const { instance } = await WebAssembly.instantiate(bytes, {});
+      const exportsObj = instance.exports as unknown as Partial<BloodWasmExports>;
+      if (typeof exportsObj.intorma_wa_name_update_code !== 'function') {
+        cachedExports = null;
+        return null;
+      }
+      cachedExports = exportsObj as BloodWasmExports;
+      return cachedExports;
+    } catch {
+      cachedExports = null;
+      return null;
+    }
+  })();
+  return loadPromise;
+}
+
+/**
+ * Keputusan pembaruan nama kontak WA lewat modul Blood WASM:
+ * - `0`: pertahankan nama sekarang (kandidat placeholder/kosong)
+ * - `1`: upgrade nama placeholder menjadi nama asli
+ * - `2`: perbarui nama asli dengan nama asli baru
+ */
+export async function bloodWaNameUpdateCode(
+  currentIsPlaceholder: boolean,
+  candidateIsPlaceholder: boolean,
+): Promise<{ code: 0 | 1 | 2; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const wasm = await loadBloodWasm();
+  if (wasm) {
+    const code = Number(
+      wasm.intorma_wa_name_update_code(
+        currentIsPlaceholder ? 1n : 0n,
+        candidateIsPlaceholder ? 1n : 0n,
+      ),
+    );
+    return {
+      code: (code === 1 ? 1 : code === 2 ? 2 : 0) as 0 | 1 | 2,
+      engine: 'blood-wasm',
+    };
+  }
+  const fallback: 0 | 1 | 2 = candidateIsPlaceholder ? 0 : currentIsPlaceholder ? 1 : 2;
+  return { code: fallback, engine: 'ts-fallback' };
+}
