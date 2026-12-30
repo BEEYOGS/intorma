@@ -240,3 +240,30 @@ test('inbox: gulir otomatis, pil pesan baru, dan muat pesan lama', () => {
   assert.match(source, /groupMessagesByDay\(timelineMessages\)/);
   assert.match(source, /day\.label/);
 });
+
+test('inbox: teks pesan dirender dengan format WhatsApp dan tautan aman', () => {
+  const block = sliceBetween('function FormattedText(', 'function shortenQuickReply(');
+  assert.match(block, /parseWaText\(text\)/, 'FormattedText wajib memakai parser murni parseWaText');
+  assert.match(block, /highlightSegments\(segment\.text, query\)/, 'penyorotan pencarian tetap bekerja di segmen berformat');
+  assert.match(block, /segment\.bold[\s\S]{0,120}<strong/, 'tebal dirender sebagai <strong>');
+  assert.match(block, /segment\.italic[\s\S]{0,120}<em/, 'miring dirender sebagai <em>');
+  assert.match(block, /segment\.strike[\s\S]{0,120}<s>/, 'coret dirender sebagai <s>');
+  assert.match(block, /segment\.mono[\s\S]{0,160}<code/, 'mono dirender sebagai <code>');
+  assert.match(
+    block,
+    /href=\{segment\.href\}[\s\S]{0,260}?target="_blank"[\s\S]{0,120}?rel="noopener noreferrer"/,
+    'tautan hanya memakai href dari parser dan membuka tab aman',
+  );
+  assert.match(
+    source,
+    /<FormattedText\s+text=\{displayBody\}\s+query=\{threadQuery\}/,
+    'gelembung pesan wajib memakai FormattedText pada isi pesan',
+  );
+  assert.match(
+    source,
+    /infoMessage\.body \? \(\s*<FormattedText text=\{infoMessage\.body\} query="" \/>/,
+    'modal Info pesan juga menampilkan format yang sama',
+  );
+  assert.doesNotMatch(source, /dangerouslySetInnerHTML/, 'format WhatsApp tidak boleh memakai HTML mentah');
+  assert.match(source, /Format teks WhatsApp/, 'daftar pintasan menjelaskan penanda format WhatsApp');
+});

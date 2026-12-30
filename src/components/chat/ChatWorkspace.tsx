@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -120,6 +121,7 @@ import {
   messageClock,
   messageMatchesQuery,
   parseReplyQuote,
+  parseWaText,
   quoteSnippet,
   resolveMessageReceipt,
   saveChatDrafts,
@@ -720,7 +722,7 @@ function WaStickerCard({
           alt={attachment.name || 'Stiker WhatsApp'}
           loading="lazy"
           onError={() => setPreviewBroken(true)}
-          className="block max-h-[176px] w-auto max-w-[176px] select-none object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)] sm:max-h-[188px] sm:max-w-[188px]"
+          className="block max-h-[176px] w-auto max-w-[176px] select-none object-contain [filter:drop-shadow(0_2px_10px_rgba(0,0,0,0.35))] sm:max-h-[188px] sm:max-w-[188px]"
         />
         {(hasSoundBadge || probing) && (
           <span
@@ -758,17 +760,14 @@ function WaStickerCard({
 }
 
 /** Kartu lampiran pada bubble pesan: stiker, gambar, video, audio/voice note, atau dokumen. */
-function MessageAttachmentCard({
-  attachment,
-  onOpenLightbox,
-  onOpenStickerPreview,
-  onInfoToast,
-}: {
+type MessageAttachmentCardProps = {
   attachment: ChatMessageAttachment;
   onOpenLightbox?: () => void;
   onOpenStickerPreview?: () => void;
   onInfoToast?: (message: string) => void;
-}) {
+};
+
+function MessageAttachmentCard({ attachment, onOpenLightbox, onOpenStickerPreview, onInfoToast }: MessageAttachmentCardProps) {
   const [previewBroken, setPreviewBroken] = useState(false);
   useEffect(() => setPreviewBroken(false), [attachment.url]);
   const mime = String(attachment.mime || '').toLowerCase();
@@ -863,7 +862,7 @@ function MessageAttachmentCard({
     <div className="mb-1 first:mt-0">
       {(isImage || isVideo || isAudio) && previewBroken && (
         <p className="mb-1 text-[11px] text-[var(--v2-text-faint)]">
-          Pratinjau belum tersedia — buka atau unduh berkasnya.
+          Pratinjau tidak tersedia — buka atau unduh berkasnya.
         </p>
       )}
       <a
@@ -909,6 +908,63 @@ function HighlightedText({ text, query }: { text: string; query: string }) {
           <span key={index}>{segment.text}</span>
         ),
       )}
+    </>
+  );
+}
+
+/**
+ * Render teks pesan dengan format WhatsApp (`*tebal*`, `_miring_`,
+ * `~coret~`, ```mono```) dan tautan http/https, tetap aman karena semua
+ * segmen dirender sebagai node teks React (tanpa HTML mentah).
+ */
+function FormattedText({ text, query }: { text: string; query: string }) {
+  const segments = parseWaText(text);
+  const searching = Boolean(query.trim());
+  return (
+    <>
+      {segments.map((segment, index) => {
+        const inner = searching ? (
+          highlightSegments(segment.text, query).map((part, partIndex) =>
+            part.match ? (
+              <mark
+                key={partIndex}
+                className="rounded-[2px] bg-[var(--v2-warning-bg)] px-0.5 text-[var(--v2-text-base)]"
+              >
+                {part.text}
+              </mark>
+            ) : (
+              <Fragment key={partIndex}>{part.text}</Fragment>
+            ),
+          )
+        ) : (
+          segment.text
+        );
+        let node = <>{inner}</>;
+        if (segment.mono) {
+          node = (
+            <code className="rounded-[3px] bg-[var(--v2-bg-layer-03)] px-1 py-0.5 font-mono text-[0.92em]">
+              {node}
+            </code>
+          );
+        }
+        if (segment.strike) node = <s>{node}</s>;
+        if (segment.italic) node = <em>{node}</em>;
+        if (segment.bold) node = <strong className="font-semibold">{node}</strong>;
+        if (segment.href) {
+          node = (
+            <a
+              href={segment.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(event) => event.stopPropagation()}
+              className="break-all text-[var(--v2-text-accent)] underline decoration-[var(--v2-text-accent)]/50 underline-offset-2 hover:decoration-current"
+            >
+              {node}
+            </a>
+          );
+        }
+        return <Fragment key={index}>{node}</Fragment>;
+      })}
     </>
   );
 }
@@ -3982,7 +4038,7 @@ export function ChatWorkspace({
         viewMode === 'minimized'
           ? 'hidden'
           : viewMode === 'maximized'
-            ? 'fixed inset-0 z-[55] h-dvh w-screen overflow-hidden rounded-none border-0 bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-2xl'
+            ? 'fixed inset-0 z-[55] h-dvh w-screen overflow-hidden rounded-none border-0 bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-floating)]'
             : `relative overflow-hidden rounded-[var(--radius-lg)] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ${className}`
       }
     >
@@ -4984,7 +5040,7 @@ export function ChatWorkspace({
                                       value={customAssignee}
                                       onChange={(ev) => setCustomAssignee(ev.target.value)}
                                       placeholder="Nama operator…"
-                                      className="h-8 min-w-0 flex-1 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2 text-xs focus:outline-none"
+                                      className="h-8 min-w-0 flex-1 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
                                     />
                                     <button
                                       type="submit"
@@ -5741,7 +5797,7 @@ export function ChatWorkspace({
                                                 >
                                                   {displayBody && (
                                                     <span className="whitespace-pre-wrap break-words">
-                                                      <HighlightedText
+                                                      <FormattedText
                                                         text={displayBody}
                                                         query={threadQuery}
                                                       />
@@ -5817,7 +5873,7 @@ export function ChatWorkspace({
                                                 }}
                                                 title="Klik untuk hapus reaksi"
                                                 aria-label={`Reaksi ${reactionEmoji}`}
-                                                className={`absolute -bottom-2.5 inline-flex h-5 items-center rounded-full border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)] px-1.5 text-[11px] leading-none shadow-sm hover:bg-[var(--v2-row-hover)] ${
+                                                className={`absolute -bottom-2.5 inline-flex h-5 items-center rounded-full border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)] px-1.5 text-[11px] leading-none shadow-[var(--v2-elevation-raised)] hover:bg-[var(--v2-row-hover)] ${
                                                   own ? 'left-2' : 'right-2'
                                                 }`}
                                               >
@@ -6360,7 +6416,7 @@ export function ChatWorkspace({
                                 },
                                 {
                                   label: 'Audio',
-                                  color: 'text-[#f97316]',
+                                  color: 'text-[var(--v2-warning-fg)]',
                                   icon: <Headphones aria-hidden="true" className="size-4" />,
                                   action: () => {
                                     setAttachMenuOpen(false);
@@ -6877,7 +6933,7 @@ export function ChatWorkspace({
                               onChange={(event) => setDraftName(event.target.value)}
                               maxLength={80}
                               placeholder="Nama kontak"
-                              className="h-9 min-w-0 flex-1 rounded-[var(--radius-sm)] border-[0.5px] border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-01)] px-2.5 text-xs text-[var(--v2-text-base)] focus:outline-none"
+                              className="h-9 min-w-0 flex-1 rounded-[var(--radius-sm)] border-[0.5px] border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-01)] px-2.5 text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
                             />
                             <button
                               type="submit"
@@ -7193,7 +7249,7 @@ export function ChatWorkspace({
                 type="button"
                 onClick={clearWaMediaDraft}
                 aria-label="Tutup pratinjau media"
-                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[rgba(255,255,255,0.1)] text-white hover:bg-[rgba(255,255,255,0.2)]"
               >
                 <X aria-hidden="true" className="size-4" />
               </button>
@@ -7214,7 +7270,7 @@ export function ChatWorkspace({
                     <img
                       src={waMediaDraft.previewUrl}
                       alt={waMediaDraft.name}
-                      className="max-h-44 max-w-44 object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
+                      className="max-h-44 max-w-44 object-contain [filter:drop-shadow(0_2px_10px_rgba(0,0,0,0.45))]"
                     />
                   </div>
                   <div className="w-full max-w-sm rounded-[12px] border-[0.5px] border-white/15 bg-[var(--v2-bg-layer-01)] p-3 text-white">
@@ -7270,7 +7326,7 @@ export function ChatWorkspace({
                         <button
                           type="button"
                           onClick={() => stickerAudioInputRef.current?.click()}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 text-xs font-medium text-white hover:bg-white/10"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 bg-[rgba(255,255,255,0.05)] px-3 text-xs font-medium text-white hover:bg-[rgba(255,255,255,0.1)]"
                         >
                           <Headphones aria-hidden="true" className="size-3.5" />
                           Pilih Audio
@@ -7281,7 +7337,7 @@ export function ChatWorkspace({
                           className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                             stickerRecActive
                               ? 'bg-rose-500 text-white hover:bg-rose-600'
-                              : 'border border-white/20 bg-white/5 text-white hover:bg-white/10'
+                              : 'border border-white/20 bg-[rgba(255,255,255,0.05)] text-white hover:bg-[rgba(255,255,255,0.1)]'
                           }`}
                         >
                           {stickerRecActive ? (
@@ -7338,7 +7394,7 @@ export function ChatWorkspace({
                     )
                   }
                   placeholder="Tambah keterangan…"
-                  className="h-11 min-w-0 flex-1 rounded-full border-[0.5px] border-white/20 bg-[var(--v2-bg-layer-01)] px-4 text-sm text-white placeholder:text-white/45 focus:border-[var(--v2-border-focus)] focus:outline-none"
+                  className="h-11 min-w-0 flex-1 rounded-full border-[0.5px] border-white/20 bg-[var(--v2-bg-layer-01)] px-4 text-sm text-white placeholder:text-white/45 focus:border-[var(--v2-border-focus)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
                 />
               )}
               <button
@@ -7373,7 +7429,7 @@ export function ChatWorkspace({
         >
           <div
             onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-[320px] rounded-[16px] border-[0.5px] border-white/15 bg-[var(--v2-bg-base)] p-4 text-white shadow-2xl"
+            className="w-full max-w-[320px] rounded-[16px] border-[0.5px] border-white/15 bg-[var(--v2-bg-base)] p-4 text-white shadow-[var(--v2-elevation-floating)]"
           >
             <div className="flex items-center justify-between gap-2 pb-3">
               <div className="min-w-0">
@@ -7391,7 +7447,7 @@ export function ChatWorkspace({
                 type="button"
                 onClick={() => setStickerPreviewMessage(null)}
                 aria-label="Tutup pratinjau stiker"
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[rgba(255,255,255,0.1)] text-white hover:bg-[rgba(255,255,255,0.2)]"
               >
                 <X aria-hidden="true" className="size-4" />
               </button>
@@ -7409,14 +7465,14 @@ export function ChatWorkspace({
               <img
                 src={stickerPreviewMessage.attachment.url}
                 alt={stickerPreviewMessage.attachment.name || 'Stiker WhatsApp'}
-                className="max-h-[220px] max-w-[220px] object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
+                className="max-h-[220px] max-w-[220px] object-contain [filter:drop-shadow(0_2px_10px_rgba(0,0,0,0.45))]"
               />
             </div>
             <div className="mt-3 flex items-center justify-between gap-2">
               <a
                 href={stickerPreviewMessage.attachment.url}
                 download={stickerPreviewMessage.attachment.name || 'stiker.webp'}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-xs font-medium text-white hover:bg-white/20"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[rgba(255,255,255,0.1)] px-3.5 text-xs font-medium text-white hover:bg-[rgba(255,255,255,0.2)]"
               >
                 <Download aria-hidden="true" className="size-3.5" />
                 Simpan WebP
@@ -7469,14 +7525,14 @@ export function ChatWorkspace({
                     type="button"
                     onClick={() => setLightboxZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
                     aria-label="Perkecil"
-                    className="inline-flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                    className="inline-flex size-9 items-center justify-center rounded-full bg-[rgba(255,255,255,0.1)] text-white hover:bg-[rgba(255,255,255,0.2)]"
                   >
                     <ZoomOut aria-hidden="true" className="size-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setLightboxZoom(1)}
-                    className="rounded-full bg-white/10 px-2.5 py-1 font-mono text-[10px] text-white hover:bg-white/20"
+                    className="rounded-full bg-[rgba(255,255,255,0.1)] px-2.5 py-1 font-mono text-[10px] text-white hover:bg-[rgba(255,255,255,0.2)]"
                   >
                     {Math.round(lightboxZoom * 100)}%
                   </button>
@@ -7484,7 +7540,7 @@ export function ChatWorkspace({
                     type="button"
                     onClick={() => setLightboxZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))}
                     aria-label="Perbesar"
-                    className="inline-flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                    className="inline-flex size-9 items-center justify-center rounded-full bg-[rgba(255,255,255,0.1)] text-white hover:bg-[rgba(255,255,255,0.2)]"
                   >
                     <ZoomIn aria-hidden="true" className="size-4" />
                   </button>
@@ -7496,7 +7552,7 @@ export function ChatWorkspace({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Unduh media"
-                className="inline-flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                className="inline-flex size-9 items-center justify-center rounded-full bg-[rgba(255,255,255,0.1)] text-white hover:bg-[rgba(255,255,255,0.2)]"
               >
                 <Download aria-hidden="true" className="size-4" />
               </a>
@@ -7507,7 +7563,7 @@ export function ChatWorkspace({
                   setLightboxZoom(1);
                 }}
                 aria-label="Tutup penampil media"
-                className="inline-flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                className="inline-flex size-9 items-center justify-center rounded-full bg-[rgba(255,255,255,0.1)] text-white hover:bg-[rgba(255,255,255,0.2)]"
               >
                 <X aria-hidden="true" className="size-4" />
               </button>
@@ -7536,7 +7592,7 @@ export function ChatWorkspace({
                   setLightboxZoom(1);
                 }}
                 aria-label="Media sebelumnya"
-                className="absolute left-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                className="absolute left-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-[rgba(255,255,255,0.15)] text-white hover:bg-[rgba(255,255,255,0.25)]"
               >
                 <ChevronLeft aria-hidden="true" className="size-5" />
               </button>
@@ -7547,7 +7603,7 @@ export function ChatWorkspace({
                 controls
                 autoPlay
                 onClick={(event) => event.stopPropagation()}
-                className="max-h-[70vh] max-w-[min(780px,80vw)] rounded-[12px] shadow-2xl"
+                className="max-h-[70vh] max-w-[min(780px,80vw)] rounded-[12px] shadow-[var(--v2-elevation-floating)]"
               />
             ) : (
               <img
@@ -7555,7 +7611,7 @@ export function ChatWorkspace({
                 alt={lightboxItem.body || lightboxItem.attachment.name || 'Gambar'}
                 onClick={(event) => event.stopPropagation()}
                 style={{ transform: `scale(${lightboxZoom})` }}
-                className="max-h-[70vh] max-w-[min(780px,80vw)] rounded-[12px] object-contain shadow-2xl transition-transform duration-150"
+                className="max-h-[70vh] max-w-[min(780px,80vw)] rounded-[12px] object-contain shadow-[var(--v2-elevation-floating)] transition-transform duration-150"
               />
             )}
             {mediaItems.length > 1 && (
@@ -7568,7 +7624,7 @@ export function ChatWorkspace({
                   setLightboxZoom(1);
                 }}
                 aria-label="Media berikutnya"
-                className="absolute right-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                className="absolute right-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-[rgba(255,255,255,0.15)] text-white hover:bg-[rgba(255,255,255,0.25)]"
               >
                 <ChevronRight aria-hidden="true" className="size-5" />
               </button>
@@ -7647,7 +7703,7 @@ export function ChatWorkspace({
               value={contactPickQuery}
               onChange={(event) => setContactPickQuery(event.target.value)}
               placeholder="Cari nama atau nomor…"
-              className="mb-2 h-9 w-full rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+              className="mb-2 h-9 w-full rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
             />
             <ul className="min-h-0 flex-1 divide-y divide-[var(--v2-border-muted)]/60 overflow-y-auto">
               {waContacts
@@ -7706,7 +7762,7 @@ export function ChatWorkspace({
               value={pollQuestion}
               onChange={(event) => setPollQuestion(event.target.value)}
               placeholder="Pertanyaan polling…"
-              className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+              className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
             />
             <div className="mt-2.5 space-y-1.5">
               {pollOptions.map((opt, idx) => (
@@ -7718,7 +7774,7 @@ export function ChatWorkspace({
                     setPollOptions((prev) => prev.map((v, i) => (i === idx ? event.target.value : v)))
                   }
                   placeholder={`Opsi ${idx + 1}`}
-                  className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+                  className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
                 />
               ))}
               {pollOptions.length < 6 && (
@@ -7770,9 +7826,9 @@ export function ChatWorkspace({
           >
             <h3 className="pb-3 text-sm font-semibold text-[var(--v2-text-base)]">Buat Acara</h3>
             <div className="space-y-2">
-              <input type="text" required value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} placeholder="Judul acara / pengambilan" className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none" />
-              <input type="text" value={eventDate} onChange={(e) => setEventDate(e.target.value)} placeholder="Tanggal & jam (mis. Kamis 14:00)" className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none" />
-              <input type="text" value={eventLocation} onChange={(e) => setEventLocation(e.target.value)} placeholder="Lokasi / tautan (opsional)" className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none" />
+              <input type="text" required value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} placeholder="Judul acara / pengambilan" className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]" />
+              <input type="text" value={eventDate} onChange={(e) => setEventDate(e.target.value)} placeholder="Tanggal & jam (mis. Kamis 14:00)" className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]" />
+              <input type="text" value={eventLocation} onChange={(e) => setEventLocation(e.target.value)} placeholder="Lokasi / tautan (opsional)" className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]" />
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setEventModalOpen(false)} className="inline-flex h-9 items-center rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] px-3 text-xs text-[var(--v2-text-muted)]">
@@ -7816,7 +7872,7 @@ export function ChatWorkspace({
                     type="button"
                     onClick={() => setProfilePhotoZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}
                     aria-label="Perkecil foto profil"
-                    className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                    className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-[rgba(255,255,255,0.1)] hover:text-white"
                   >
                     <ZoomOut aria-hidden="true" className="size-4" />
                   </button>
@@ -7827,7 +7883,7 @@ export function ChatWorkspace({
                     type="button"
                     onClick={() => setProfilePhotoZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))}
                     aria-label="Perbesar foto profil"
-                    className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                    className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-[rgba(255,255,255,0.1)] hover:text-white"
                   >
                     <ZoomIn aria-hidden="true" className="size-4" />
                   </button>
@@ -7835,7 +7891,7 @@ export function ChatWorkspace({
                     href={fullAvatarUrl(profilePhoto.avatarUrl)}
                     download={`profil-${profilePhoto.wa || 'kontak'}.jpg`}
                     aria-label="Unduh foto profil"
-                    className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                    className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-[rgba(255,255,255,0.1)] hover:text-white"
                   >
                     <Download aria-hidden="true" className="size-4" />
                   </a>
@@ -7848,7 +7904,7 @@ export function ChatWorkspace({
                   setProfilePhotoZoom(1);
                 }}
                 aria-label="Tutup foto profil"
-                className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-[rgba(255,255,255,0.1)] hover:text-white"
               >
                 <X aria-hidden="true" className="size-5" />
               </button>
@@ -7869,7 +7925,7 @@ export function ChatWorkspace({
                 onClick={(event) => event.stopPropagation()}
                 onError={() => setProfilePhotoFailed(true)}
                 style={{ transform: `scale(${profilePhotoZoom})` }}
-                className="max-h-[65vh] max-w-[min(480px,78vw)] rounded-[14px] object-contain shadow-2xl transition-transform duration-150"
+                className="max-h-[65vh] max-w-[min(480px,78vw)] rounded-[14px] object-contain shadow-[var(--v2-elevation-floating)] transition-transform duration-150"
               />
             ) : (
               <div
@@ -7952,7 +8008,7 @@ export function ChatWorkspace({
                       onChange={(event) => setStatusText(event.target.value.slice(0, 700))}
                       placeholder="Tulis update status studio…"
                       rows={4}
-                      className="w-full resize-none bg-transparent text-center text-lg font-semibold leading-snug text-white placeholder:text-white/50 focus:outline-none"
+                      className="w-full resize-none bg-transparent text-center text-lg font-semibold leading-snug text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
                     />
                   </div>
                   <div className="mt-3 flex items-center gap-2">
@@ -8016,7 +8072,7 @@ export function ChatWorkspace({
                           )
                         }
                         placeholder="Tambah caption (opsional)…"
-                        className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+                        className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
                       />
                     </div>
                   ) : (
@@ -8068,7 +8124,7 @@ export function ChatWorkspace({
             <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-4 pt-3">
               <div className="flex gap-1">
                 {statusViewer.items.map((item, idx) => (
-                  <span key={item.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+                  <span key={item.id} className="h-1 flex-1 overflow-hidden rounded-full bg-[rgba(255,255,255,0.25)]">
                     <span
                       style={{
                         width:
@@ -8078,7 +8134,7 @@ export function ChatWorkspace({
                               ? `${currentSnap.media_kind === 'video' ? 100 : statusProgress}%`
                               : '0%',
                       }}
-                      className="block h-full bg-white transition-[width] duration-100"
+                      className="block h-full bg-[rgba(255,255,255,1)] transition-[width] duration-100"
                     />
                   </span>
                 ))}
@@ -8116,7 +8172,7 @@ export function ChatWorkspace({
                     setStatusViewer((prev) => (prev ? { ...prev, paused: !prev.paused } : null))
                   }
                   aria-label={statusViewer.paused ? 'Putar Snap' : 'Jeda Snap'}
-                  className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10"
+                  className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-[rgba(255,255,255,0.1)]"
                 >
                   {statusViewer.paused ? <Play aria-hidden="true" className="size-4" /> : <Pause aria-hidden="true" className="size-4" />}
                 </button>
@@ -8126,7 +8182,7 @@ export function ChatWorkspace({
                     disabled={deletingStatusId === currentSnap.id}
                     onClick={() => void handleDeleteStatus(currentSnap)}
                     aria-label="Hapus Snap"
-                    className="inline-flex size-9 items-center justify-center rounded-full text-rose-300 hover:bg-white/10 disabled:opacity-40"
+                    className="inline-flex size-9 items-center justify-center rounded-full text-rose-300 hover:bg-[rgba(255,255,255,0.1)] disabled:opacity-40"
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                   </button>
@@ -8135,7 +8191,7 @@ export function ChatWorkspace({
                   type="button"
                   onClick={() => setStatusViewer(null)}
                   aria-label="Tutup penampil Snap"
-                  className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10"
+                  className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-[rgba(255,255,255,0.1)]"
                 >
                   <X aria-hidden="true" className="size-5" />
                 </button>
@@ -8153,7 +8209,7 @@ export function ChatWorkspace({
                       prev ? { ...prev, index: Math.max(0, prev.index - 1), showViewers: false } : null,
                     );
                   }}
-                  className="absolute left-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                  className="absolute left-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-[rgba(255,255,255,0.1)] text-white hover:bg-[rgba(255,255,255,0.2)]"
                 >
                   <ChevronLeft aria-hidden="true" className="size-5" />
                 </button>
@@ -8170,7 +8226,7 @@ export function ChatWorkspace({
                         : null,
                     );
                   }}
-                  className="absolute right-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                  className="absolute right-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-[rgba(255,255,255,0.1)] text-white hover:bg-[rgba(255,255,255,0.2)]"
                 >
                   <ChevronRight aria-hidden="true" className="size-5" />
                 </button>
@@ -8179,7 +8235,7 @@ export function ChatWorkspace({
               {currentSnap.media_kind === 'text' ? (
                 <div
                   style={{ backgroundColor: currentSnap.bg_color, color: currentSnap.text_color }}
-                  className="grid h-full max-h-[68vh] w-full max-w-md place-items-center rounded-[18px] p-8 text-center shadow-2xl"
+                  className="grid h-full max-h-[68vh] w-full max-w-md place-items-center rounded-[18px] p-8 text-center shadow-[var(--v2-elevation-floating)]"
                 >
                   <p className="whitespace-pre-wrap break-words text-2xl font-semibold leading-snug">
                     {currentSnap.body}
@@ -8207,7 +8263,7 @@ export function ChatWorkspace({
                   {currentSnap.body && <p className="max-w-md text-center text-sm text-white/90">{currentSnap.body}</p>}
                 </div>
               ) : currentSnap.media_kind === 'audio' ? (
-                <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-[18px] bg-white/10 p-6">
+                <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-[18px] bg-[rgba(255,255,255,0.1)] p-6">
                   {currentSnap.media_url ? (
                     <audio src={currentSnap.media_url} controls className="w-full" />
                   ) : (
@@ -8221,7 +8277,7 @@ export function ChatWorkspace({
                     <img
                       src={currentSnap.media_url}
                       alt={currentSnap.body || 'Snap WhatsApp'}
-                      className="max-h-[64vh] w-full rounded-[14px] object-contain shadow-2xl"
+                      className="max-h-[64vh] w-full rounded-[14px] object-contain shadow-[var(--v2-elevation-floating)]"
                     />
                   ) : (
                     <p className="text-xs text-white/65">Pratinjau gambar Snap tidak tersedia.</p>
@@ -8233,13 +8289,13 @@ export function ChatWorkspace({
 
             <div className="mx-auto w-full max-w-md px-4 pb-5">
               {currentSnap.is_own ? (
-                <div className="overflow-hidden rounded-[12px] border border-white/15 bg-white/5">
+                <div className="overflow-hidden rounded-[12px] border border-white/15 bg-[rgba(255,255,255,0.05)]">
                   <button
                     type="button"
                     onClick={() =>
                       setStatusViewer((prev) => (prev ? { ...prev, showViewers: !prev.showViewers } : null))
                     }
-                    className="flex w-full items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-white/90 hover:bg-white/10"
+                    className="flex w-full items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-white/90 hover:bg-[rgba(255,255,255,0.1)]"
                   >
                     <Eye aria-hidden="true" className="size-4" />
                     Dilihat oleh {currentSnap.viewers.length} orang
@@ -8274,7 +8330,7 @@ export function ChatWorkspace({
                     value={statusReplyDraft}
                     onChange={(event) => setStatusReplyDraft(event.target.value)}
                     placeholder={`Balas Snap ${currentSnap.author_name}…`}
-                    className="h-10 min-w-0 flex-1 rounded-full border border-white/20 bg-white/10 px-4 text-xs text-white placeholder:text-white/55 focus:border-white/50 focus:outline-none"
+                    className="h-10 min-w-0 flex-1 rounded-full border border-white/20 bg-[rgba(255,255,255,0.1)] px-4 text-xs text-white placeholder:text-white/55 focus:border-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
                   />
                   <button
                     type="submit"
@@ -8337,7 +8393,7 @@ export function ChatWorkspace({
                     className="transition-[stroke-dashoffset] duration-300"
                   />
                 </svg>
-                <div className="size-[228px] overflow-hidden rounded-full bg-black shadow-xl">
+                <div className="size-[228px] overflow-hidden rounded-full bg-black shadow-[var(--v2-elevation-floating)]">
                   {videoNoteStatus === 'preview' && videoNotePreviewUrl ? (
                     <video
                       src={videoNotePreviewUrl}
@@ -8460,7 +8516,7 @@ export function ChatWorkspace({
                 value={locLat}
                 onChange={(e) => setLocLat(e.target.value)}
                 placeholder="Latitude (mis. -0.502)"
-                className="h-9 rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 font-mono text-xs text-[var(--v2-text-base)] focus:outline-none"
+                className="h-9 rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 font-mono text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
               />
               <input
                 type="text"
@@ -8468,7 +8524,7 @@ export function ChatWorkspace({
                 value={locLng}
                 onChange={(e) => setLocLng(e.target.value)}
                 placeholder="Longitude (mis. 117.153)"
-                className="h-9 rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 font-mono text-xs text-[var(--v2-text-base)] focus:outline-none"
+                className="h-9 rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 font-mono text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
               />
             </div>
             <div className="mt-2 space-y-2">
@@ -8477,14 +8533,14 @@ export function ChatWorkspace({
                 value={locName}
                 onChange={(e) => setLocName(e.target.value)}
                 placeholder="Nama tempat (opsional)"
-                className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+                className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
               />
               <input
                 type="text"
                 value={locAddress}
                 onChange={(e) => setLocAddress(e.target.value)}
                 placeholder="Alamat lengkap (opsional)"
-                className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+                className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
               />
             </div>
             <div className="mt-4 flex justify-end gap-2">
@@ -8593,6 +8649,7 @@ export function ChatWorkspace({
                 ['Ctrl + Alt + M', 'Maksimalkan / normal layar'],
                 ['↑ (saat input kosong)', 'Edit pesan terakhir Anda'],
                 ['Enter / Shift + Enter', 'Kirim / baris baru'],
+                ['*tebal* _miring_ ~coret~ ```mono```', 'Format teks WhatsApp'],
                 ['?', 'Tampilkan daftar pintasan ini'],
               ].map(([keys, desc]) => (
                 <div key={keys} className="flex items-center justify-between gap-3 py-2">
@@ -8632,7 +8689,11 @@ export function ChatWorkspace({
             </div>
             <div className="mt-3 rounded-[12px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] p-3 text-[13px] text-[var(--v2-text-base)]">
               <p className="whitespace-pre-wrap break-words">
-                {infoMessage.body || infoMessage.attachment?.name || 'Lampiran'}
+                {infoMessage.body ? (
+                  <FormattedText text={infoMessage.body} query="" />
+                ) : (
+                  infoMessage.attachment?.name || 'Lampiran'
+                )}
               </p>
             </div>
             <dl className="mt-3 divide-y divide-[var(--v2-border-muted)] text-[12px]">
@@ -8708,7 +8769,7 @@ export function ChatWorkspace({
               value={editBody}
               onChange={(event) => setEditBody(event.target.value)}
               maxLength={MESSAGE_BODY_MAX}
-              className="mt-3 w-full resize-none rounded-[10px] border-[0.5px] border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-01)] p-3 text-sm text-[var(--v2-text-base)] focus:outline-none"
+              className="mt-3 w-full resize-none rounded-[10px] border-[0.5px] border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-01)] p-3 text-sm text-[var(--v2-text-base)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
             />
             <div className="mt-3 flex justify-end gap-2">
               <button
@@ -8759,7 +8820,7 @@ export function ChatWorkspace({
               value={forwardQuery}
               onChange={(event) => setForwardQuery(event.target.value)}
               placeholder="Cari obrolan tujuan…"
-              className="mb-2 h-9 w-full rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:border-[var(--v2-border-focus)] focus:outline-none"
+              className="mb-2 h-9 w-full rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:border-[var(--v2-border-focus)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
             />
             <ul className="min-h-0 flex-1 divide-y divide-[var(--v2-border-muted)]/60 overflow-y-auto">
               {forwardTargets.map((target) => {

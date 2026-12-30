@@ -92,3 +92,44 @@ export async function bloodWaNameUpdateCode(
   const fallback: 0 | 1 | 2 = candidateIsPlaceholder ? 0 : currentIsPlaceholder ? 1 : 2;
   return { code: fallback, engine: 'ts-fallback' };
 }
+
+export type BloodReceiptCode = 0 | 1 | 2 | 3;
+
+/**
+ * Keputusan status centang pesan keluar lewat modul Blood WASM (paritas
+ * `resolveMessageReceipt` di klien):
+ * - `0`: pending (belum terkirim)
+ * - `1`: sent (satu centang abu-abu)
+ * - `2`: delivered (dua centang abu-abu)
+ * - `3`: read (dua centang biru)
+ */
+export async function bloodWaReceiptCode(
+  ackCode: number,
+  isPending: boolean,
+  hasWaId: boolean,
+  createdLePeerRead: boolean,
+): Promise<{ code: BloodReceiptCode; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const ack = Number.isFinite(ackCode) ? Math.trunc(ackCode) : 0;
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_wa_receipt_code === 'function') {
+    const raw = Number(
+      wasm.intorma_wa_receipt_code(
+        BigInt(ack),
+        isPending ? 1n : 0n,
+        hasWaId ? 1n : 0n,
+        createdLePeerRead ? 1n : 0n,
+      ),
+    );
+    if (raw >= 0 && raw <= 3) {
+      return { code: raw as BloodReceiptCode, engine: 'blood-wasm' };
+    }
+  }
+  const fallback: BloodReceiptCode = isPending
+    ? 0
+    : ack >= 3 || createdLePeerRead
+      ? 3
+      : ack === 2 || hasWaId
+        ? 2
+        : 1;
+  return { code: fallback, engine: 'ts-fallback' };
+}

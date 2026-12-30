@@ -238,3 +238,21 @@ test "property: is_safe_midtrans_redirect_url rejects userinfo and untrusted hos
     assert !is_safe_midtrans_redirect_url("https://app.midtrans.com@evil.example/${std.text.show(id)}")
     assert !is_safe_midtrans_redirect_url("http://app.midtrans.com/snap/v2/vtweb/${std.text.show(id)}")
 }
+
+test "property: wa_receipt_code pendings win, peer read wins, and codes stay 0..3" (seed: u64, mut t: std.Tape) {
+    let ack = t.pick(5u64).to_i64()
+    let pending = t.pick(2u64) == 1u64
+    let has_wa_id = t.pick(2u64) == 1u64
+    let peer_read = t.pick(2u64) == 1u64
+    let code = wa_receipt_code(ack, pending, has_wa_id, peer_read)
+    assert code >= 0 && code <= 3
+    if pending {
+        assert code == 0
+    } else if ack >= 3 || peer_read {
+        assert code == 3
+    } else if ack == 2 || has_wa_id {
+        assert code == 2
+    } else {
+        assert code == 1
+    }
+}

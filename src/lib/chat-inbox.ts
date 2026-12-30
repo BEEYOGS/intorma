@@ -372,7 +372,7 @@ export function conversationPreview(
   const raw = String(conversation.last_message ?? '').trim();
   if (!raw) return 'Belum ada pesan';
   const parsed = parseReplyQuote(raw);
-  const text = flattenPreview(parsed ? parsed.body || parsed.text : raw);
+  const text = flattenPreview(stripWaFormatting(parsed ? parsed.body || parsed.text : raw));
   return text || 'Belum ada pesan';
 }
 
@@ -528,6 +528,216 @@ export function parseReplyQuote(body: string): ParsedReplyQuote | null {
     text: match[2].trim(),
     body: (match[3] ?? '').trim(),
   };
+}
+
+/**
+ * Satu potongan teks WhatsApp yang sudah diformat. Semua isi dikembalikan
+ * sebagai teks biasa (bukan HTML) agar React tetap meng-escape teks pengguna.
+ */
+export interface WaTextSegment {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+  strike: boolean;
+  mono: boolean;
+  href?: string;
+}
+
+type WaInlineMark = '*' | '_' | '~';
+
+const WA_INLINE_MARKS = new Set<string>(['*', '_', '~']);
+const WA_WORD_CHAR = /[A-Za-z0-9]/;
+const WA_URL_PATTERN = /(https?:\/\/[^\s<>"'`]+|www\.[^\s<>"'`]+)/gi;
+
+type WaInlineFlags = Pick<WaTextSegment, 'bold' | 'italic' | 'strike'>;
+
+function makeWaSegment(
+  text: string,
+  flags: Pick<WaTextSegment, 'bold' | 'italic' | 'strike' | 'mono'>,
+  href?: string,
+): WaTextSegment {
+  const segment: WaTextSegment = { text, ...flags };
+  if (href) segment.href = href;
+  return segment;
+}
+
+function sameWaFlags(a: WaTextSegment, b: WaTextSegment): boolean {
+  return (
+    a.bold === b.bold &&
+    a.italic === b.italic &&
+    a.strike === b.strike &&
+    a.mono === b.mono &&
+    (a.href ?? '') === (b.href ?? '')
+  );
+}
+
+function pushWaSegment(out: WaTextSegment[], segment: WaTextSegment): void {
+  if (!segment.text) return;
+  const prev = out[out.length - 1];
+  if (prev && sameWaFlags(prev, segment)) {
+    prev.text += segment.text;
+    return;
+  }
+  out.push(segment);
+}
+
+function parseWaInline(text: string, base: WaInlineFlags): WaTextSegment[] {
+  if (!text) return [];
+  const out: WaTextSegment[] = [];
+  let plain = '';
+  const flushPlain = () => {
+    if (!plain) return;
+    pushWaSegment(out, makeWaSegment(plain, { ...base, mono: false }));
+    plain = '';
+  };
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i] as string;
+    if (!WA_INLINE_MARKS.has(ch)) {
+      plain += ch;
+      i += 1;
+      continue;
+    }
+    const prev = i > 0 ? (text[i - 1] as string) : '';
+    const next = i + 1 < text.length ? (text[i + 1] as string) : '';
+    const canOpen =
+      Boolean(next) && !/\s/.test(next) && next !== ch && (!prev || !WA_WORD_CHAR.test(prev));
+    if (!canOpen) {
+      plain += ch;
+      i += 1;
+      continue;
+    }
+    const marker = ch as WaInlineMark;
+    let close = -1;
+    for (let j = i + 1; j < text.length; j += 1) {
+      if (text[j] !== marker) continue;
+      const before = text[j - 1] as string;
+      const after = j + 1 < text.length ? (text[j + 1] as string) : '';
+      if (!before || /\s/.test(before) || before === marker) continue;
+      if (after && WA_WORD_CHAR.test(after)) continue;
+      close = j;
+      break;
+    }
+    if (close < 0) {
+      // Penanda tanpa pasangan tetap ditampilkan apa adanya (seperti WhatsApp).
+      plain += ch;
+      i += 1;
+      continue;
+    }
+    flushPlain();
+    const innerFlags: WaInlineFlags = {
+      ...base,
+      bold: base.bold || marker === '*',
+      italic: base.italic || marker === '_',
+      strike: base.strike || marker === '~',
+    };
+    for (const segment of parseWaInline(text.slice(i + 1, close), innerFlags)) {
+      pushWaSegment(out, segment);
+    }
+    i = close + 1;
+  }
+  flushPlain();
+  return out;
+}
+
+/** Urai format teks WhatsApp: `*tebal*`, `_miring_`, `~coret~`, dan ```mono```. */
+export function parseWaFormatting(text: string): WaTextSegment[] {
+  const source = String(text ?? '');
+  if (!source) return [];
+  const out: WaTextSegment[] = [];
+  let inline = '';
+  let cursor = 0;
+  const flushInline = () => {
+    if (!inline) return;
+    for (const segment of parseWaInline(inline, { bold: false, italic: false, strike: false })) {
+      pushWaSegment(out, segment);
+    }
+    inline = '';
+  };
+  while (cursor < source.length) {
+    const fence = source.indexOf('```', cursor);
+    if (fence < 0) {
+      inline += source.slice(cursor);
+      break;
+    }
+    const close = source.indexOf('```', fence + 3);
+    const content = close >= 0 ? source.slice(fence + 3, close) : '';
+    if (close < 0 || !content.trim()) {
+      inline += source.slice(cursor, fence + 3);
+      cursor = fence + 3;
+      continue;
+    }
+    inline += source.slice(cursor, fence);
+    flushInline();
+    pushWaSegment(out, makeWaSegment(content, { bold: false, italic: false, strike: false, mono: true }));
+    cursor = close + 3;
+  }
+  flushInline();
+  return out;
+}
+
+function trimUrlTail(raw: string): string {
+  let url = raw;
+  for (;;) {
+    let next = url.replace(/[.,;:!?]+$/u, '');
+    const closer = next.endsWith(')') ? ')' : next.endsWith(']') ? ']' : next.endsWith('}') ? '}' : '';
+    if (closer) {
+      const open = closer === ')' ? '(' : closer === ']' ? '[' : '{';
+      const opens = next.split(open).length - 1;
+      const closes = next.split(closer).length - 1;
+      if (closes > opens) next = next.slice(0, -1);
+    }
+    if (next === url) return next;
+    url = next;
+  }
+}
+
+function linkifyWaSegment(segment: WaTextSegment): WaTextSegment[] {
+  if (segment.mono || !segment.text) return [segment];
+  const out: WaTextSegment[] = [];
+  const flags = {
+    bold: segment.bold,
+    italic: segment.italic,
+    strike: segment.strike,
+    mono: segment.mono,
+  };
+  const re = new RegExp(WA_URL_PATTERN.source, WA_URL_PATTERN.flags);
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(segment.text)) !== null) {
+    const raw = match[0];
+    const url = trimUrlTail(raw);
+    if (!url) continue;
+    const start = match.index;
+    if (start > last) {
+      pushWaSegment(out, makeWaSegment(segment.text.slice(last, start), flags));
+    }
+    const href = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    pushWaSegment(out, makeWaSegment(url, flags, href));
+    const rest = raw.slice(url.length);
+    if (rest) pushWaSegment(out, makeWaSegment(rest, flags));
+    last = start + raw.length;
+  }
+  if (last < segment.text.length) {
+    pushWaSegment(out, makeWaSegment(segment.text.slice(last), flags));
+  }
+  return out;
+}
+
+/** Urai teks WhatsApp lengkap: format inline, blok mono, dan tautan yang aman (http/https). */
+export function parseWaText(text: string): WaTextSegment[] {
+  const out: WaTextSegment[] = [];
+  for (const segment of parseWaFormatting(text)) {
+    for (const part of linkifyWaSegment(segment)) pushWaSegment(out, part);
+  }
+  return out;
+}
+
+/** Teks tampilan tanpa penanda format — dipakai pratinjau daftar percakapan. */
+export function stripWaFormatting(text: string): string {
+  return parseWaText(text)
+    .map((segment) => segment.text)
+    .join('');
 }
 
 export function formatFileSize(bytes: number): string {

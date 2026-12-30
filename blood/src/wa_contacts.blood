@@ -185,7 +185,8 @@ pub fn extract_gowa_media_text(content: str, media_type: str, filename: str) -> 
 }
 
 // Receipt state parity: 0 = pending, 1 = sent (1 grey tick), 2 = delivered (2 grey ticks), 3 = read (2 blue ticks).
-pub fn wa_receipt_code(ack_code: i64, is_pending: bool, has_wa_id: bool, created_le_peer_read: bool) -> i64 {
+// Helper internal: dipanggil C-ABI `c_wa_receipt_code` dan tes namespace yang sama.
+priv fn wa_receipt_code(ack_code: i64, is_pending: bool, has_wa_id: bool, created_le_peer_read: bool) -> i64 {
     if is_pending {
         return 0
     }

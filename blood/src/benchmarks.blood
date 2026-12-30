@@ -99,3 +99,18 @@ pub fn bench_cashflow_runway(mut b: std.perf.Bencher) -> u64 {
     }
     acc.black_box()
 }
+
+pub fn bench_wa_receipt(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    let step: i64 = 0
+    while b.step() {
+        let s = step.black_box()
+        let ack = s % 4
+        let pending = (s % 5) == 0
+        let has_wa_id = (s % 3) == 0
+        let peer_read = (s % 7) == 0
+        acc = acc.wrapping_add(wa_receipt_code(ack, pending, has_wa_id, peer_read).to_u64())
+        step = step + 1
+    }
+    acc.black_box()
+}

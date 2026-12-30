@@ -315,6 +315,41 @@ test('modul WebAssembly hasil kompilasi Blood (intorma_core.wasm) memuat dan men
   assert.equal(replace.code, 2);
 });
 
+test('bloodWaReceiptCode (wasm) setara resolveMessageReceipt di seluruh kombinasi status', async () => {
+  const { bloodWaReceiptCode } = await import('../lib/blood-wasm');
+  const { resolveMessageReceipt } = await import('../../src/lib/chat-inbox');
+  const expectedCode = { pending: 0, sent: 1, delivered: 2, read: 3 } as const;
+  const statuses = ['', 'sent', 'delivered', 'read'] as const;
+  const created = '2026-12-30T10:00:00.000Z';
+  const peerRead = '2026-12-30T10:05:00.000Z';
+  for (const pending of [false, true]) {
+    for (const receipt of statuses) {
+      for (const hasWaId of [false, true]) {
+        for (const createdLePeerRead of [false, true]) {
+          const resolved = resolveMessageReceipt(
+            {
+              id: pending ? 'local-1' : 'm1',
+              client_message_id: hasWaId ? 'wa-3EB0ABC' : 'local-id',
+              created_at: created,
+              receipt_status: receipt,
+            },
+            createdLePeerRead ? peerRead : null,
+            pending,
+          );
+          const ackCode = receipt === 'read' ? 3 : receipt === 'delivered' ? 2 : receipt === 'sent' ? 1 : 0;
+          const blood = await bloodWaReceiptCode(ackCode, pending, hasWaId, createdLePeerRead);
+          assert.equal(blood.engine, 'blood-wasm');
+          assert.equal(
+            blood.code,
+            expectedCode[resolved],
+            `pending=${pending} receipt=${receipt || '-'} hasWaId=${hasWaId} peerRead=${createdLePeerRead}`,
+          );
+        }
+      }
+    }
+  }
+});
+
 test('media WA: token HMAC, MIME resolver, dan ekstraksi gambar/video dengan caption', async () => {
   const {
     defaultFilenameForWaMedia,

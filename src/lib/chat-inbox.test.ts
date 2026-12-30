@@ -30,6 +30,8 @@ import {
   messageClock,
   messageMatchesQuery,
   parseReplyQuote,
+  parseWaFormatting,
+  parseWaText,
   phoneSearchVariants,
   pinsStorageKey,
   resolveMessageReceipt,
@@ -37,6 +39,7 @@ import {
   sanitizeQuoteAuthor,
   saveChatDrafts,
   savePinnedConversationIds,
+  stripWaFormatting,
   syncStatusLabel,
   togglePinnedId,
   withChatDraft,
@@ -445,4 +448,77 @@ test('deteksi stiker dan stiker suara WhatsApp memisahkan WebP stiker dari foto 
   );
   assert.equal(fileKindLabel('video/mp4'), 'Video');
   assert.equal(fileKindLabel('audio/ogg'), 'Audio');
+});
+
+test('format teks WhatsApp: tebal, miring, coret, mono, bersarang, dan penanda tanpa pasangan', () => {
+  const mixed = parseWaText('Halo *Abid* dan _Toko_ ~tutup~');
+  assert.deepEqual(
+    mixed.map((s) => [s.text, s.bold, s.italic, s.strike, s.mono]),
+    [
+      ['Halo ', false, false, false, false],
+      ['Abid', true, false, false, false],
+      [' dan ', false, false, false, false],
+      ['Toko', false, true, false, false],
+      [' ', false, false, false, false],
+      ['tutup', false, false, true, false],
+    ],
+  );
+
+  const nested = parseWaText('*_campur_*');
+  assert.equal(nested.length, 1);
+  assert.equal(nested[0].text, 'campur');
+  assert.equal(nested[0].bold, true);
+  assert.equal(nested[0].italic, true);
+
+  const mono = parseWaText('```kode *bukan tebal*\nbaris```');
+  assert.equal(mono.length, 1);
+  assert.equal(mono[0].text, 'kode *bukan tebal*\nbaris');
+  assert.equal(mono[0].mono, true);
+  assert.equal(mono[0].bold, false);
+
+  const unclosed = parseWaText('*tebal');
+  assert.equal(unclosed.length, 1);
+  assert.equal(unclosed[0].text, '*tebal');
+  assert.equal(unclosed[0].bold, false);
+
+  const literal = parseWaText('2 * 3 * 4 dan snake_case_name');
+  assert.equal(literal.length, 1);
+  assert.equal(literal[0].text, '2 * 3 * 4 dan snake_case_name');
+  assert.equal(literal[0].italic, false);
+
+  assert.equal(stripWaFormatting('*Halo* _kak_ ~ok~'), 'Halo kak ok');
+  assert.equal(parseWaFormatting('').length, 0);
+  assert.equal(
+    conversationPreview(conv({ last_message: '*Halo* _semua_ ```kode```' })),
+    'Halo semua kode',
+  );
+});
+
+test('format teks WhatsApp: tautan aman http/https, tanda baca akhir, dan tidak di dalam mono', () => {
+  const plain = parseWaText('Buka https://in-torma.vercel.app/lacak/INT-1, ya');
+  const link = plain.find((s) => s.href);
+  assert.ok(link);
+  assert.equal(link.text, 'https://in-torma.vercel.app/lacak/INT-1');
+  assert.equal(link.href, 'https://in-torma.vercel.app/lacak/INT-1');
+  assert.equal(stripWaFormatting('Buka https://in-torma.vercel.app/lacak/INT-1, ya'), 'Buka https://in-torma.vercel.app/lacak/INT-1, ya');
+
+  const www = parseWaText('Kunjungi www.intorma.id.');
+  const wwwLink = www.find((s) => s.href);
+  assert.equal(wwwLink?.text, 'www.intorma.id');
+  assert.equal(wwwLink?.href, 'https://www.intorma.id');
+
+  const paren = parseWaText('(https://contoh.id/a_(b))');
+  assert.equal(paren.find((s) => s.href)?.href, 'https://contoh.id/a_(b)');
+
+  const boldUrl = parseWaText('*https://contoh.id*');
+  assert.equal(boldUrl[0].bold, true);
+  assert.equal(boldUrl[0].href, 'https://contoh.id');
+
+  const dangerous = parseWaText('javascript:alert(1) data:text/html,x');
+  assert.equal(dangerous.some((s) => s.href), false);
+
+  const inMono = parseWaText('```https://contoh.id```');
+  assert.equal(inMono.length, 1);
+  assert.equal(inMono[0].mono, true);
+  assert.equal(inMono[0].href, undefined);
 });
