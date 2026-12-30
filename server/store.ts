@@ -106,6 +106,8 @@ export interface PaymentRecord {
   qr_string?: string;
   va_number?: string;
   bank?: string;
+  snap_token?: string;
+  redirect_url?: string;
 }
 
 /**
@@ -4698,6 +4700,8 @@ export const storeRepo = {
           qr_string: charge.qr_string,
           va_number: charge.va_number,
           bank: charge.bank,
+          snap_token: charge.snap_token,
+          redirect_url: charge.redirect_url,
         }),
       ],
     );
@@ -4718,7 +4722,9 @@ export const storeRepo = {
               raw->>'expires_at' as expires_at,
               raw->>'qr_string' as qr_string,
               raw->>'va_number' as va_number,
-              raw->>'bank' as bank
+              raw->>'bank' as bank,
+              raw->>'snap_token' as snap_token,
+              raw->>'redirect_url' as redirect_url
        from payments
        where order_id = $1 and provider = 'midtrans' and status = 'pending'
        order by created_at desc limit 1`,
@@ -4737,6 +4743,8 @@ export const storeRepo = {
       qr_string: r.qr_string ? String(r.qr_string) : undefined,
       va_number: r.va_number ? String(r.va_number) : undefined,
       bank: r.bank ? String(r.bank) : undefined,
+      snap_token: r.snap_token ? String(r.snap_token) : undefined,
+      redirect_url: r.redirect_url ? String(r.redirect_url) : undefined,
     };
   },
 

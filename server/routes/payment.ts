@@ -10,6 +10,7 @@ import { storeRepo } from '../store';
 import { logger } from '../logger';
 import { notifyCustomer } from '../gateways/notifications';
 import {
+  MidtransApiError,
   createMidtransCharge,
   getMidtransStatus,
   isMidtransFailed,
@@ -63,11 +64,11 @@ export function mountPaymentRoutes(app: express.Express): void {
         pending.amount === order.price &&
         pending.expires_at &&
         Date.parse(pending.expires_at) > Date.now() + 60_000 &&
-        (method === 'qris' ? pending.qr_string : pending.va_number);
+        (pending.redirect_url || (method === 'qris' ? pending.qr_string : pending.va_number));
       if (pending && reusable) {
         return res.json({
           method,
-          transactionId: pending.order_id_used,
+          transactionId: pending.snap_token || pending.order_id_used,
           orderIdUsed: pending.order_id_used,
           status: 'pending',
           expiresAt: pending.expires_at,
@@ -75,6 +76,9 @@ export function mountPaymentRoutes(app: express.Express): void {
           qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : undefined,
           vaNumber: pending.va_number,
           bank: pending.bank,
+          snapToken: pending.snap_token,
+          redirectUrl: pending.redirect_url,
+          viaSnap: Boolean(pending.redirect_url),
         });
       }
 
@@ -95,12 +99,23 @@ export function mountPaymentRoutes(app: express.Express): void {
         qr_string: charge.qrString,
         va_number: charge.vaNumber,
         bank: charge.bank,
+        snap_token: charge.snapToken,
+        redirect_url: charge.redirectUrl,
       });
-      await storeRepo.addAudit('pelanggan', 'MIDTRANS_CHARGE_CREATED', order.code, `${charge.method} · ${charge.orderIdUsed}`);
+      await storeRepo.addAudit(
+        'pelanggan',
+        charge.viaSnap ? 'MIDTRANS_SNAP_CREATED' : 'MIDTRANS_CHARGE_CREATED',
+        order.code,
+        `${charge.method} · ${charge.orderIdUsed}`,
+      );
       res.json(charge);
     } catch (err) {
-      res.status(502).json({
+      const httpStatus = err instanceof MidtransApiError && err.channelNotActivated ? 422 : 502;
+      res.status(httpStatus).json({
         error: err instanceof Error ? err.message : 'Gagal membuat tagihan Midtrans.',
+        ...(err instanceof MidtransApiError && err.channelNotActivated
+          ? { code: 'MIDTRANS_CHANNEL_NOT_ACTIVATED' }
+          : {}),
       });
     }
   });
@@ -169,6 +184,9 @@ export function mountPaymentRoutes(app: express.Express): void {
       qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : undefined,
       vaNumber: pending.va_number,
       bank: pending.bank,
+      snapToken: pending.snap_token,
+      redirectUrl: pending.redirect_url,
+      viaSnap: Boolean(pending.redirect_url),
     };
 
     res.json({

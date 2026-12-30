@@ -18,6 +18,20 @@ export interface MidtransChargeOutput {
   qrDataUrl?: string;
   vaNumber?: string;
   bank?: string;
+  snapToken?: string;
+  redirectUrl?: string;
+  viaSnap?: boolean;
+}
+
+export class MidtransApiError extends Error {
+  readonly statusCode: string;
+  readonly channelNotActivated: boolean;
+  constructor(message: string, statusCode = '', channelNotActivated = false) {
+    super(message);
+    this.name = 'MidtransApiError';
+    this.statusCode = statusCode;
+    this.channelNotActivated = channelNotActivated;
+  }
 }
 
 export interface MidtransStatusOutput {
@@ -47,6 +61,89 @@ function midtransBaseUrl(): string {
   return env.midtrans.environment === 'production'
     ? 'https://api.midtrans.com'
     : 'https://api.sandbox.midtrans.com';
+}
+
+function midtransSnapUrl(): string {
+  const env = getEnv();
+  return env.midtrans.environment === 'production'
+    ? 'https://app.midtrans.com/snap/v1/transactions'
+    : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+}
+
+export function isSafeMidtransRedirectUrl(raw: string | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw);
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'app.midtrans.com' || parsed.hostname === 'app.sandbox.midtrans.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isChannelNotActivatedError(statusCode: string | undefined, message: string | undefined): boolean {
+  const code = String(statusCode ?? '').trim();
+  const msg = String(message ?? '').toLowerCase();
+  return (
+    code === '402' ||
+    msg.includes('payment channel is not activated') ||
+    msg.includes("merchant doesn't have access for this payment type") ||
+    msg.includes('merchant does not have access for this payment type')
+  );
+}
+
+async function createMidtransSnapFallback(
+  order: { code: string; price: number; name: string; wa: string },
+  method: GatewayPaymentMethod,
+  attempt: number,
+  fallbackOrderId: string,
+): Promise<MidtransChargeOutput | null> {
+  const safeName = (order.name || 'Pelanggan').trim().slice(0, 50) || 'Pelanggan';
+  const safePhone = normalizeWA(order.wa || '');
+  // Snap memakai order_id berbeda agar tidak bentrok dengan permintaan Core API yang ditolak.
+  const snapOrderId = makeUniqueMidtransOrderId(order.code, method, order.price, attempt + 1);
+  const res = await fetch(midtransSnapUrl(), {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json',
+      authorization: midtransAuthHeader(),
+    },
+    body: JSON.stringify({
+      transaction_details: {
+        order_id: snapOrderId,
+        gross_amount: Math.round(order.price),
+      },
+      customer_details: {
+        first_name: safeName,
+        ...(safePhone ? { phone: safePhone } : {}),
+      },
+      expiry: {
+        duration: EXPIRY_MINUTES,
+        unit: 'minute',
+      },
+    }),
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => null);
+
+  if (!res?.ok) return null;
+  const data = (await res.json().catch(() => null)) as {
+    token?: string;
+    redirect_url?: string;
+  } | null;
+  if (!data?.token || !isSafeMidtransRedirectUrl(data.redirect_url)) return null;
+  return {
+    method,
+    transactionId: data.token,
+    orderIdUsed: snapOrderId || fallbackOrderId,
+    status: 'pending',
+    expiresAt: new Date(Date.now() + EXPIRY_MINUTES * 60_000).toISOString(),
+    snapToken: data.token,
+    redirectUrl: data.redirect_url,
+    viaSnap: true,
+  };
 }
 
 function midtransAuthHeader(): string {
@@ -117,7 +214,8 @@ export async function createMidtransCharge(
   };
 
   if (meta.kind === 'qris') {
-    body.qris = { acquirer: 'gopay' };
+    const acquirer = (process.env.MIDTRANS_QRIS_ACQUIRER || 'gopay').trim() || 'gopay';
+    body.qris = { acquirer };
   } else {
     body.bank_transfer = { bank: method.replace('_va', '') };
   }
@@ -149,8 +247,19 @@ export async function createMidtransCharge(
 
   if (!response.ok || !data?.transaction_id || !data.transaction_status) {
     const detail = data?.status_message || data?.status_code || `HTTP ${response.status}`;
+    const notActivated = isChannelNotActivatedError(data?.status_code, detail);
+    if (notActivated) {
+      // Banyak akun Midtrans Production aktif untuk Snap meski channel Core API /v2/charge
+      // belum diaktifkan per-kanal; fallback ke halaman resmi Midtrans Snap agar pelanggan tetap bisa bayar.
+      const snap = await createMidtransSnapFallback(order, method, attempt, orderIdUsed);
+      if (snap) return snap;
+    }
     const hint = diagnoseMidtransError(data?.status_code, detail);
-    throw new Error(`Midtrans menolak permintaan: ${detail}${hint ? ` (${hint})` : ''}`);
+    throw new MidtransApiError(
+      `Midtrans menolak permintaan: ${detail}${hint ? ` (${hint})` : ''}`,
+      String(data?.status_code ?? response.status),
+      notActivated,
+    );
   }
 
   const qrString = data.qr_string;

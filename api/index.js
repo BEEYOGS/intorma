@@ -13747,7 +13747,9 @@ var init_store = __esmMin((() => {
 					expires_at: charge.expires_at,
 					qr_string: charge.qr_string,
 					va_number: charge.va_number,
-					bank: charge.bank
+					bank: charge.bank,
+					snap_token: charge.snap_token,
+					redirect_url: charge.redirect_url
 				})
 			]);
 		},
@@ -13759,7 +13761,9 @@ var init_store = __esmMin((() => {
               raw->>'expires_at' as expires_at,
               raw->>'qr_string' as qr_string,
               raw->>'va_number' as va_number,
-              raw->>'bank' as bank
+              raw->>'bank' as bank,
+              raw->>'snap_token' as snap_token,
+              raw->>'redirect_url' as redirect_url
        from payments
        where order_id = $1 and provider = 'midtrans' and status = 'pending'
        order by created_at desc limit 1`, [order.id]))[0];
@@ -13774,7 +13778,9 @@ var init_store = __esmMin((() => {
 				expires_at: r.expires_at ? String(r.expires_at) : null,
 				qr_string: r.qr_string ? String(r.qr_string) : void 0,
 				va_number: r.va_number ? String(r.va_number) : void 0,
-				bank: r.bank ? String(r.bank) : void 0
+				bank: r.bank ? String(r.bank) : void 0,
+				snap_token: r.snap_token ? String(r.snap_token) : void 0,
+				redirect_url: r.redirect_url ? String(r.redirect_url) : void 0
 			};
 		},
 		async findWebhookEvent(provider, eventKey) {
@@ -15680,8 +15686,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "f46284f0",
-		builtAt: "2026-12-29T09:29:08.832Z",
+		commit: "37b52cd9",
+		builtAt: "2026-12-30T04:16:12.797Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -16141,6 +16147,20 @@ function buildGowaHeaders(env) {
 	if (env.gowaUsername && env.gowaPassword) headers.Authorization = "Basic " + Buffer.from(`${env.gowaUsername}:${env.gowaPassword}`).toString("base64");
 	if (env.gowaDeviceId) headers["X-Device-Id"] = env.gowaDeviceId;
 	return headers;
+}
+/**
+* Verifikasi HMAC-SHA256 webhook GoWA (X-Hub-Signature-256).
+*/
+function verifyGowaWebhookSignature(rawBody, signatureHeader) {
+	const env = getEnv();
+	if (!env.waWebhookSecret || !signatureHeader) return false;
+	const clean = signatureHeader.trim();
+	const expectedHex = crypto.createHmac("sha256", env.waWebhookSecret).update(rawBody).digest("hex");
+	const expectedWithPrefix = `sha256=${expectedHex}`;
+	const candidate = clean.startsWith("sha256=") ? expectedWithPrefix : expectedHex;
+	const a = Buffer.from(clean);
+	const b = Buffer.from(candidate);
+	return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 // src/lib/quiet-hours-window.ts
 init_quiet_hours();
@@ -17901,6 +17921,14 @@ function diagnoseMidtransError(statusCode, message) {
 // server/gateways/midtrans.ts
 init_env();
 init_gateway_config();
+var MidtransApiError = class extends Error {
+	constructor(message, statusCode = "", channelNotActivated = false) {
+		super(message);
+		this.name = "MidtransApiError";
+		this.statusCode = statusCode;
+		this.channelNotActivated = channelNotActivated;
+	}
+};
 var EXPIRY_MINUTES = 60;
 /** Parse waktu kedaluwarsa Midtrans ("yyyy-MM-dd HH:mm:ss" WIB) dengan aman. */
 function parseMidtransExpiry(raw, nowMs = Date.now()) {
@@ -17914,6 +17942,64 @@ function parseMidtransExpiry(raw, nowMs = Date.now()) {
 }
 function midtransBaseUrl() {
 	return getEnv().midtrans.environment === "production" ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
+}
+function midtransSnapUrl() {
+	return getEnv().midtrans.environment === "production" ? "https://app.midtrans.com/snap/v1/transactions" : "https://app.sandbox.midtrans.com/snap/v1/transactions";
+}
+function isSafeMidtransRedirectUrl(raw) {
+	if (!raw) return false;
+	try {
+		const parsed = new URL(raw);
+		return parsed.protocol === "https:" && (parsed.hostname === "app.midtrans.com" || parsed.hostname === "app.sandbox.midtrans.com");
+	} catch {
+		return false;
+	}
+}
+function isChannelNotActivatedError(statusCode, message) {
+	const code = String(statusCode ?? "").trim();
+	const msg = String(message ?? "").toLowerCase();
+	return code === "402" || msg.includes("payment channel is not activated") || msg.includes("merchant doesn't have access for this payment type") || msg.includes("merchant does not have access for this payment type");
+}
+async function createMidtransSnapFallback(order, method, attempt, fallbackOrderId) {
+	const safeName = (order.name || "Pelanggan").trim().slice(0, 50) || "Pelanggan";
+	const safePhone = normalizeWA(order.wa || "");
+	const snapOrderId = makeUniqueMidtransOrderId(order.code, method, order.price, attempt + 1);
+	const res = await fetch(midtransSnapUrl(), {
+		method: "POST",
+		headers: {
+			"content-type": "application/json",
+			accept: "application/json",
+			authorization: midtransAuthHeader()
+		},
+		body: JSON.stringify({
+			transaction_details: {
+				order_id: snapOrderId,
+				gross_amount: Math.round(order.price)
+			},
+			customer_details: {
+				first_name: safeName,
+				...safePhone ? { phone: safePhone } : {}
+			},
+			expiry: {
+				duration: EXPIRY_MINUTES,
+				unit: "minute"
+			}
+		}),
+		signal: AbortSignal.timeout(2e4)
+	}).catch(() => null);
+	if (!res?.ok) return null;
+	const data = await res.json().catch(() => null);
+	if (!data?.token || !isSafeMidtransRedirectUrl(data.redirect_url)) return null;
+	return {
+		method,
+		transactionId: data.token,
+		orderIdUsed: snapOrderId || fallbackOrderId,
+		status: "pending",
+		expiresAt: new Date(Date.now() + EXPIRY_MINUTES * 6e4).toISOString(),
+		snapToken: data.token,
+		redirectUrl: data.redirect_url,
+		viaSnap: true
+	};
 }
 function midtransAuthHeader() {
 	const env = getEnv();
@@ -17957,7 +18043,7 @@ async function createMidtransCharge(order, method, attempt = 1) {
 			unit: "minute"
 		}
 	};
-	if (meta.kind === "qris") body.qris = { acquirer: "gopay" };
+	if (meta.kind === "qris") body.qris = { acquirer: (process.env.MIDTRANS_QRIS_ACQUIRER || "gopay").trim() || "gopay" };
 	else body.bank_transfer = { bank: method.replace("_va", "") };
 	const response = await fetch(`${midtransBaseUrl()}/v2/charge`, {
 		method: "POST",
@@ -17973,8 +18059,13 @@ async function createMidtransCharge(order, method, attempt = 1) {
 	const data = await response.json().catch(() => null);
 	if (!response.ok || !data?.transaction_id || !data.transaction_status) {
 		const detail = data?.status_message || data?.status_code || `HTTP ${response.status}`;
+		const notActivated = isChannelNotActivatedError(data?.status_code, detail);
+		if (notActivated) {
+			const snap = await createMidtransSnapFallback(order, method, attempt, orderIdUsed);
+			if (snap) return snap;
+		}
 		const hint = diagnoseMidtransError(data?.status_code, detail);
-		throw new Error(`Midtrans menolak permintaan: ${detail}${hint ? ` (${hint})` : ""}`);
+		throw new MidtransApiError(`Midtrans menolak permintaan: ${detail}${hint ? ` (${hint})` : ""}`, String(data?.status_code ?? response.status), notActivated);
 	}
 	const qrString = data.qr_string;
 	let qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : void 0;
@@ -18088,17 +18179,20 @@ function mountPaymentRoutes(app) {
 		if (!order.price || order.price < 1e3) return res.status(400).json({ error: "Nominal pesanan belum ditetapkan admin." });
 		try {
 			const pending = await storeRepo.getPendingMidtransCharge(order);
-			const reusable = pending && pending.method === method && pending.amount === order.price && pending.expires_at && Date.parse(pending.expires_at) > Date.now() + 6e4 && (method === "qris" ? pending.qr_string : pending.va_number);
+			const reusable = pending && pending.method === method && pending.amount === order.price && pending.expires_at && Date.parse(pending.expires_at) > Date.now() + 6e4 && (pending.redirect_url || (method === "qris" ? pending.qr_string : pending.va_number));
 			if (pending && reusable) return res.json({
 				method,
-				transactionId: pending.order_id_used,
+				transactionId: pending.snap_token || pending.order_id_used,
 				orderIdUsed: pending.order_id_used,
 				status: "pending",
 				expiresAt: pending.expires_at,
 				qrString: pending.qr_string,
 				qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : void 0,
 				vaNumber: pending.va_number,
-				bank: pending.bank
+				bank: pending.bank,
+				snapToken: pending.snap_token,
+				redirectUrl: pending.redirect_url,
+				viaSnap: Boolean(pending.redirect_url)
 			});
 			const charge = await createMidtransCharge({
 				code: order.code,
@@ -18116,12 +18210,18 @@ function mountPaymentRoutes(app) {
 				expires_at: charge.expiresAt,
 				qr_string: charge.qrString,
 				va_number: charge.vaNumber,
-				bank: charge.bank
+				bank: charge.bank,
+				snap_token: charge.snapToken,
+				redirect_url: charge.redirectUrl
 			});
-			await storeRepo.addAudit("pelanggan", "MIDTRANS_CHARGE_CREATED", order.code, `${charge.method} · ${charge.orderIdUsed}`);
+			await storeRepo.addAudit("pelanggan", charge.viaSnap ? "MIDTRANS_SNAP_CREATED" : "MIDTRANS_CHARGE_CREATED", order.code, `${charge.method} · ${charge.orderIdUsed}`);
 			res.json(charge);
 		} catch (err) {
-			res.status(502).json({ error: err instanceof Error ? err.message : "Gagal membuat tagihan Midtrans." });
+			const httpStatus = err instanceof MidtransApiError && err.channelNotActivated ? 422 : 502;
+			res.status(httpStatus).json({
+				error: err instanceof Error ? err.message : "Gagal membuat tagihan Midtrans.",
+				...err instanceof MidtransApiError && err.channelNotActivated ? { code: "MIDTRANS_CHANNEL_NOT_ACTIVATED" } : {}
+			});
 		}
 	});
 	app.get("/api/payment/status", orderLookupLimiter(), async (req, res) => {
@@ -18197,7 +18297,10 @@ function mountPaymentRoutes(app) {
 			qrString: pending.qr_string,
 			qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : void 0,
 			vaNumber: pending.va_number,
-			bank: pending.bank
+			bank: pending.bank,
+			snapToken: pending.snap_token,
+			redirectUrl: pending.redirect_url,
+			viaSnap: Boolean(pending.redirect_url)
 		};
 		res.json({
 			ok: true,
@@ -18720,6 +18823,89 @@ async function drainQuietQueue(now = /* @__PURE__ */ new Date()) {
 init_env();
 init_store();
 init_gateway_config();
+init_messages();
+function normalizeWaJid(raw) {
+	const value = String(raw ?? "").trim();
+	if (!value) return "";
+	const lower = value.toLowerCase();
+	if (lower.endsWith("@g.us") || lower.endsWith("@newsletter") || lower === "status@broadcast") return "";
+	const withoutDomain = value.split("@")[0] ?? value;
+	return normalizeWA(withoutDomain.split(":")[0] ?? withoutDomain);
+}
+/**
+* Ekstrak pesan 1:1 dari format webhook GoWA v10, Meta Cloud, Fonnte, atau OpenWA.
+* Mengembalikan `null` untuk event non-pesan, grup, status broadcast, atau pesan kosong.
+*/
+function parseIncomingWaWebhook(body) {
+	if (!body || typeof body !== "object") return null;
+	const b = body;
+	if (b.object === "whatsapp_business_account") {
+		const value = b.entry?.[0]?.changes?.[0]?.value;
+		const msg = value?.messages?.[0];
+		if (!msg) return null;
+		const wa = normalizeWaJid(msg.from);
+		if (!wa) return null;
+		const rawText = String(msg.text?.body ?? msg.button?.text ?? msg.interactive?.button_reply?.title ?? "").trim();
+		const fallbackMedia = msg.image ? "[Gambar WhatsApp]" : msg.document ? `[Dokumen WhatsApp${msg.document.filename ? `: ${String(msg.document.filename).slice(0, 80)}` : ""}]` : msg.video ? "[Video WhatsApp]" : msg.audio ? "[Pesan suara WhatsApp]" : "";
+		const text = rawText || fallbackMedia;
+		if (!text) return null;
+		return {
+			wa,
+			senderName: String(value?.contacts?.[0]?.profile?.name ?? "").trim().slice(0, 80),
+			text,
+			messageId: msg.id ? String(msg.id).trim() : null,
+			isFromMe: false,
+			provider: "cloud"
+		};
+	}
+	const event = String(b.event ?? "").trim().toLowerCase();
+	if (event && event !== "message" && event !== "messages.upsert" && event !== "message.created") return null;
+	if (b.payload && typeof b.payload === "object") {
+		const p = b.payload;
+		const isFromMe = Boolean(p.is_from_me ?? p.fromMe ?? p.from_me);
+		const wa = normalizeWaJid(isFromMe ? p.chat_id ?? p.to ?? p.from : p.from ?? p.chat_id ?? p.sender);
+		if (!wa) return null;
+		const rawText = String(p.body ?? p.text ?? p.message?.conversation ?? p.message?.extendedTextMessage?.text ?? "").trim();
+		const fallbackMedia = p.image ? "[Gambar WhatsApp]" : p.document ? "[Dokumen WhatsApp]" : p.video ? "[Video WhatsApp]" : p.audio ? "[Pesan suara WhatsApp]" : p.sticker ? "[Stiker WhatsApp]" : "";
+		const text = rawText || fallbackMedia;
+		if (!text) return null;
+		return {
+			wa,
+			senderName: String(p.from_name ?? p.pushname ?? p.notify_name ?? "").trim().slice(0, 80),
+			text,
+			messageId: p.id ? String(p.id).trim() : null,
+			isFromMe,
+			provider: "gowa"
+		};
+	}
+	if (b.data && typeof b.data === "object") {
+		const d = b.data;
+		const isFromMe = Boolean(d.fromMe ?? d.isFromMe);
+		const wa = normalizeWaJid(isFromMe ? d.to ?? d.chatId ?? d.from : d.from ?? d.chatId);
+		if (!wa) return null;
+		const text = String(d.body ?? d.text ?? "").trim();
+		if (!text) return null;
+		return {
+			wa,
+			senderName: String(d.notifyName ?? d.pushname ?? "").trim().slice(0, 80),
+			text,
+			messageId: d.id ? String(d.id).trim() : null,
+			isFromMe,
+			provider: "openwa"
+		};
+	}
+	const wa = normalizeWaJid(b.sender);
+	const text = String(b.message ?? "").trim() || (b.url ? "[Media WhatsApp]" : "");
+	if (!wa || !text) return null;
+	return {
+		wa,
+		senderName: String(b.name ?? "").trim().slice(0, 80),
+		text,
+		messageId: b.id ? String(b.id).trim() : null,
+		isFromMe: false,
+		provider: "fonnte"
+	};
+}
 function mountWaRoutes(app) {
 	const handleWaWebhookGet = (req, res) => {
 		const env = getEnv();
@@ -18738,24 +18924,72 @@ function mountWaRoutes(app) {
 		} else {
 			const pathSecret = String(req.params.secret ?? "");
 			const headerSecret = String(req.headers["x-webhook-secret"] ?? "");
-			if (!verifyWebhookSecret(pathSecret, env.waWebhookSecret) && !verifyWebhookSecret(headerSecret, env.waWebhookSecret)) return res.status(401).json({ ok: false });
+			const gowaSig = String(req.headers["x-hub-signature-256"] ?? "");
+			if (!verifyWebhookSecret(pathSecret, env.waWebhookSecret) && !verifyWebhookSecret(headerSecret, env.waWebhookSecret) && !verifyGowaWebhookSignature(rawBody, gowaSig)) return res.status(401).json({ ok: false });
 		}
-		const sender = String(body.sender ?? body?.data?.from ?? body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.from ?? "");
-		const text = String(body.message ?? body?.data?.body ?? body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.text?.body ?? "").trim();
-		const codeMatch = /\b(INT-\d{9,12})\b/i.exec(text);
-		if (sender && codeMatch) {
-			const order = await storeRepo.getOrderByCode(codeMatch[1]);
-			if (order) await sendWhatsAppMessage(sender, formatStudioWhatsAppStatusUpdate({
-				code: order.code,
-				name: order.name,
-				status: order.status,
-				price: order.price,
-				paid: order.paid,
-				note: order.admin_note,
-				trackUrl: `${env.siteUrl}/lacak/${order.code}`
-			}));
+		const parsed = parseIncomingWaWebhook(body);
+		let saved = false;
+		if (parsed) {
+			try {
+				const customerName = (await storeRepo.getCustomerProfile(parsed.wa).catch(() => null))?.name || (!parsed.isFromMe ? parsed.senderName : "") || "Pelanggan WA";
+				const conversation = await storeRepo.getOrCreateChatConversation({
+					customerWa: parsed.wa,
+					customerName,
+					subject: "WhatsApp"
+				});
+				const safeId = parsed.messageId ? `wa-${parsed.messageId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 72)}` : null;
+				const created = await storeRepo.createChatMessage({
+					conversationId: conversation.id,
+					sender: parsed.isFromMe ? "studio" : "customer",
+					senderName: parsed.isFromMe ? "Studio (WhatsApp)" : customerName,
+					body: parsed.text,
+					clientMessageId: safeId && safeId.length >= 8 ? safeId : null
+				});
+				saved = created.created;
+				if (!parsed.isFromMe && created.created) {
+					if ((await storeRepo.getNotificationPreferences("admin", "studio").catch(() => ({
+						in_app_enabled: true,
+						push_enabled: true
+					}))).in_app_enabled) await storeRepo.createNotification({
+						recipientType: "admin",
+						recipientRef: "studio",
+						kind: "chat",
+						title: `Pesan WhatsApp dari ${customerName}`,
+						body: messageSnippet(parsed.text, 180),
+						resourceType: "chat",
+						resourceId: conversation.id,
+						dedupeKey: `wa-chat:${created.message.id}:admin:studio`
+					}).catch(logger.swallow(null, { msg: "createNotification failed (wa webhook)" }));
+				}
+			} catch (err) {
+				logger.warn("failed to persist incoming wa message", {
+					provider: parsed.provider,
+					error: err instanceof Error ? err.message.slice(0, 200) : "unknown"
+				});
+			}
+			if (!parsed.isFromMe) {
+				const codeMatch = /\b(INT-\d{9,12})\b/i.exec(parsed.text);
+				if (codeMatch) {
+					const order = await storeRepo.getOrderByCode(codeMatch[1]);
+					if (order) {
+						const reply = formatStudioWhatsAppStatusUpdate({
+							code: order.code,
+							name: order.name,
+							status: order.status,
+							price: order.price,
+							paid: order.paid,
+							note: order.admin_note,
+							trackUrl: `${env.siteUrl}/lacak/${order.code}`
+						});
+						await sendWhatsAppMessage(parsed.wa, reply);
+					}
+				}
+			}
 		}
-		res.json({ ok: true });
+		res.json({
+			ok: true,
+			saved
+		});
 	};
 	app.get("/api/wa/webhook", handleWaWebhookGet);
 	app.get("/api/wa/webhook/:secret", handleWaWebhookGet);

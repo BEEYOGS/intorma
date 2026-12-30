@@ -1,6 +1,6 @@
 /**
  * WhatsApp webhook handler + scheduled reminders cron.
- * - GET/POST /api/wa/webhook[/:secret] — callback dari Fonnte / Meta Cloud / OpenWA
+ * - GET/POST /api/wa/webhook[/:secret] — callback dari GoWA / Fonnte / Meta Cloud / OpenWA
  * - GET/POST /api/cron/reminders — trigger pengingat jatuh tempo & belum bayar
  */
 import express from 'express';
@@ -9,16 +9,150 @@ import { storeRepo } from '../store';
 import { logger } from '../logger';
 import { drainQuietQueue } from '../gateways/quiet-queue';
 import { formatStudioWhatsAppStatusUpdate } from '../../src/lib/gateway-config';
+import { normalizeWA } from '../../src/lib/format';
+import { messageSnippet } from '../../src/lib/messages';
 import {
-  lookupWhatsAppStatus,
   sendWhatsAppMessage,
+  verifyGowaWebhookSignature,
   verifyMetaSignature,
   verifyWebhookSecret,
 } from '../gateways/whatsapp';
 import { webhookLimiter } from '../lib/rate-limit';
 
+export interface ParsedWaWebhookMessage {
+  wa: string;
+  senderName: string;
+  text: string;
+  messageId: string | null;
+  isFromMe: boolean;
+  provider: 'gowa' | 'cloud' | 'fonnte' | 'openwa';
+}
+
+function normalizeWaJid(raw: unknown): string {
+  const value = String(raw ?? '').trim();
+  if (!value) return '';
+  const lower = value.toLowerCase();
+  if (
+    lower.endsWith('@g.us') ||
+    lower.endsWith('@newsletter') ||
+    lower === 'status@broadcast'
+  ) {
+    return '';
+  }
+  const withoutDomain = value.split('@')[0] ?? value;
+  const withoutDevice = withoutDomain.split(':')[0] ?? withoutDomain;
+  return normalizeWA(withoutDevice);
+}
+
+/**
+ * Ekstrak pesan 1:1 dari format webhook GoWA v10, Meta Cloud, Fonnte, atau OpenWA.
+ * Mengembalikan `null` untuk event non-pesan, grup, status broadcast, atau pesan kosong.
+ */
+export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | null {
+  if (!body || typeof body !== 'object') return null;
+  const b = body as Record<string, any>;
+
+  // 1. Meta WhatsApp Cloud API
+  if (b.object === 'whatsapp_business_account') {
+    const value = b.entry?.[0]?.changes?.[0]?.value;
+    const msg = value?.messages?.[0];
+    if (!msg) return null;
+    const wa = normalizeWaJid(msg.from);
+    if (!wa) return null;
+    const rawText = String(msg.text?.body ?? msg.button?.text ?? msg.interactive?.button_reply?.title ?? '').trim();
+    const fallbackMedia = msg.image
+      ? '[Gambar WhatsApp]'
+      : msg.document
+        ? `[Dokumen WhatsApp${msg.document.filename ? `: ${String(msg.document.filename).slice(0, 80)}` : ''}]`
+        : msg.video
+          ? '[Video WhatsApp]'
+          : msg.audio
+            ? '[Pesan suara WhatsApp]'
+            : '';
+    const text = rawText || fallbackMedia;
+    if (!text) return null;
+    return {
+      wa,
+      senderName: String(value?.contacts?.[0]?.profile?.name ?? '').trim().slice(0, 80),
+      text,
+      messageId: msg.id ? String(msg.id).trim() : null,
+      isFromMe: false,
+      provider: 'cloud',
+    };
+  }
+
+  // 2. GoWA v10 ({ event: 'message', payload: { id, chat_id, from, from_name, is_from_me, body } })
+  const event = String(b.event ?? '').trim().toLowerCase();
+  if (event && event !== 'message' && event !== 'messages.upsert' && event !== 'message.created') {
+    return null;
+  }
+  if (b.payload && typeof b.payload === 'object') {
+    const p = b.payload as Record<string, any>;
+    const isFromMe = Boolean(p.is_from_me ?? p.fromMe ?? p.from_me);
+    const peerRaw = isFromMe
+      ? p.chat_id ?? p.to ?? p.from
+      : p.from ?? p.chat_id ?? p.sender;
+    const wa = normalizeWaJid(peerRaw);
+    if (!wa) return null;
+    const rawText = String(p.body ?? p.text ?? p.message?.conversation ?? p.message?.extendedTextMessage?.text ?? '').trim();
+    const fallbackMedia = p.image
+      ? '[Gambar WhatsApp]'
+      : p.document
+        ? '[Dokumen WhatsApp]'
+        : p.video
+          ? '[Video WhatsApp]'
+          : p.audio
+            ? '[Pesan suara WhatsApp]'
+            : p.sticker
+              ? '[Stiker WhatsApp]'
+              : '';
+    const text = rawText || fallbackMedia;
+    if (!text) return null;
+    return {
+      wa,
+      senderName: String(p.from_name ?? p.pushname ?? p.notify_name ?? '').trim().slice(0, 80),
+      text,
+      messageId: p.id ? String(p.id).trim() : null,
+      isFromMe,
+      provider: 'gowa',
+    };
+  }
+
+  // 3. OpenWA ({ data: { id, from, to, body, notifyName, fromMe } })
+  if (b.data && typeof b.data === 'object') {
+    const d = b.data as Record<string, any>;
+    const isFromMe = Boolean(d.fromMe ?? d.isFromMe);
+    const wa = normalizeWaJid(isFromMe ? d.to ?? d.chatId ?? d.from : d.from ?? d.chatId);
+    if (!wa) return null;
+    const text = String(d.body ?? d.text ?? '').trim();
+    if (!text) return null;
+    return {
+      wa,
+      senderName: String(d.notifyName ?? d.pushname ?? '').trim().slice(0, 80),
+      text,
+      messageId: d.id ? String(d.id).trim() : null,
+      isFromMe,
+      provider: 'openwa',
+    };
+  }
+
+  // 4. Fonnte ({ sender, message, name, url })
+  const wa = normalizeWaJid(b.sender);
+  const rawText = String(b.message ?? '').trim();
+  const text = rawText || (b.url ? '[Media WhatsApp]' : '');
+  if (!wa || !text) return null;
+  return {
+    wa,
+    senderName: String(b.name ?? '').trim().slice(0, 80),
+    text,
+    messageId: b.id ? String(b.id).trim() : null,
+    isFromMe: false,
+    provider: 'fonnte',
+  };
+}
+
 export function mountWaRoutes(app: express.Express): void {
-  // WhatsApp Webhook (Fonnte / Meta Cloud / OpenWA)
+  // WhatsApp Webhook (GoWA / Fonnte / Meta Cloud / OpenWA)
   const handleWaWebhookGet = (req: express.Request, res: express.Response) => {
     const env = getEnv();
     const mode = String(req.query['hub.mode'] ?? '');
@@ -44,42 +178,86 @@ export function mountWaRoutes(app: express.Express): void {
     } else {
       const pathSecret = String(req.params.secret ?? '');
       const headerSecret = String(req.headers['x-webhook-secret'] ?? '');
+      const gowaSig = String(req.headers['x-hub-signature-256'] ?? '');
       if (
         !verifyWebhookSecret(pathSecret, env.waWebhookSecret) &&
-        !verifyWebhookSecret(headerSecret, env.waWebhookSecret)
+        !verifyWebhookSecret(headerSecret, env.waWebhookSecret) &&
+        !verifyGowaWebhookSignature(rawBody, gowaSig)
       ) {
         return res.status(401).json({ ok: false });
       }
     }
 
-    const sender = String(
-      body.sender ?? body?.data?.from ?? body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.from ?? '',
-    );
-    const text = String(
-      body.message ??
-        body?.data?.body ??
-        body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.text?.body ??
-        '',
-    ).trim();
-
-    const codeMatch = /\b(INT-\d{9,12})\b/i.exec(text);
-    if (sender && codeMatch) {
-      const order = await storeRepo.getOrderByCode(codeMatch[1]);
-      if (order) {
-        const reply = formatStudioWhatsAppStatusUpdate({
-          code: order.code,
-          name: order.name,
-          status: order.status,
-          price: order.price,
-          paid: order.paid,
-          note: order.admin_note,
-          trackUrl: `${env.siteUrl}/lacak/${order.code}`,
+    const parsed = parseIncomingWaWebhook(body);
+    let saved = false;
+    if (parsed) {
+      try {
+        const profile = await storeRepo.getCustomerProfile(parsed.wa).catch(() => null);
+        const customerName = profile?.name || (!parsed.isFromMe ? parsed.senderName : '') || 'Pelanggan WA';
+        const conversation = await storeRepo.getOrCreateChatConversation({
+          customerWa: parsed.wa,
+          customerName,
+          subject: 'WhatsApp',
         });
-        await sendWhatsAppMessage(sender, reply);
+        const safeId = parsed.messageId
+          ? `wa-${parsed.messageId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 72)}`
+          : null;
+        const created = await storeRepo.createChatMessage({
+          conversationId: conversation.id,
+          sender: parsed.isFromMe ? 'studio' : 'customer',
+          senderName: parsed.isFromMe ? 'Studio (WhatsApp)' : customerName,
+          body: parsed.text,
+          clientMessageId: safeId && safeId.length >= 8 ? safeId : null,
+        });
+        saved = created.created;
+
+        if (!parsed.isFromMe && created.created) {
+          const prefs = await storeRepo
+            .getNotificationPreferences('admin', 'studio')
+            .catch(() => ({ in_app_enabled: true, push_enabled: true }));
+          if (prefs.in_app_enabled) {
+            await storeRepo
+              .createNotification({
+                recipientType: 'admin',
+                recipientRef: 'studio',
+                kind: 'chat',
+                title: `Pesan WhatsApp dari ${customerName}`,
+                body: messageSnippet(parsed.text, 180),
+                resourceType: 'chat',
+                resourceId: conversation.id,
+                dedupeKey: `wa-chat:${created.message.id}:admin:studio`,
+              })
+              .catch(logger.swallow(null, { msg: 'createNotification failed (wa webhook)' }));
+          }
+        }
+      } catch (err) {
+        logger.warn('failed to persist incoming wa message', {
+          provider: parsed.provider,
+          error: err instanceof Error ? err.message.slice(0, 200) : 'unknown',
+        });
+      }
+
+      if (!parsed.isFromMe) {
+        const codeMatch = /\b(INT-\d{9,12})\b/i.exec(parsed.text);
+        if (codeMatch) {
+          const order = await storeRepo.getOrderByCode(codeMatch[1]);
+          if (order) {
+            const reply = formatStudioWhatsAppStatusUpdate({
+              code: order.code,
+              name: order.name,
+              status: order.status,
+              price: order.price,
+              paid: order.paid,
+              note: order.admin_note,
+              trackUrl: `${env.siteUrl}/lacak/${order.code}`,
+            });
+            await sendWhatsAppMessage(parsed.wa, reply);
+          }
+        }
       }
     }
 
-    res.json({ ok: true });
+    res.json({ ok: true, saved });
   };
 
   app.get('/api/wa/webhook', handleWaWebhookGet);

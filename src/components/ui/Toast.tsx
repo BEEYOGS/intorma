@@ -23,7 +23,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3600);
+    }, tone === 'error' ? 7000 : 3600);
   }, []);
 
   const dismiss = useCallback((id: number) => {
@@ -41,19 +41,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={toast.id}
             role="status"
-            className="pointer-events-auto flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--text-primary)] shadow-[var(--v2-elevation-floating)]"
+            className="pointer-events-auto flex items-start justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--text-primary)] shadow-[var(--v2-elevation-floating)]"
           >
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-start gap-2.5 min-w-0">
               {toast.tone === 'success' && (
-                <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-[var(--success)]" />
+                <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--success)]" />
               )}
               {toast.tone === 'error' && (
-                <AlertCircle aria-hidden="true" className="size-4 shrink-0 text-[var(--danger)]" />
+                <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--danger)]" />
               )}
               {toast.tone === 'info' && (
-                <Info aria-hidden="true" className="size-4 shrink-0 text-[var(--accent)]" />
+                <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--accent)]" />
               )}
-              <span className="truncate">{toast.message}</span>
+              <span className="min-w-0 break-words leading-snug">{toast.message}</span>
             </div>
             <button
               type="button"

@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {
+  createMidtransCharge,
   isMidtransFailed,
   isMidtransSettled,
+  isSafeMidtransRedirectUrl,
   makeUniqueMidtransOrderId,
   parseMidtransExpiry,
   verifyMidtransSignature,
@@ -60,4 +62,51 @@ test('verifyMidtransSignature rejects malformed signature and accepts valid serv
   assert.equal(verifyMidtransSignature(orderId, statusCode, grossAmount, signature), true);
   assert.equal(verifyMidtransSignature(orderId, statusCode, grossAmount, 'not-hex'), false);
   assert.equal(verifyMidtransSignature(orderId, statusCode, grossAmount, '00'.repeat(64)), false);
+});
+
+test('isSafeMidtransRedirectUrl hanya mengizinkan domain resmi Midtrans HTTPS', () => {
+  assert.equal(isSafeMidtransRedirectUrl('https://app.midtrans.com/snap/v2/vtweb/abc'), true);
+  assert.equal(isSafeMidtransRedirectUrl('https://app.sandbox.midtrans.com/snap/v2/vtweb/abc'), true);
+  assert.equal(isSafeMidtransRedirectUrl('http://app.midtrans.com/snap/v2/vtweb/abc'), false);
+  assert.equal(isSafeMidtransRedirectUrl('https://evil.example/snap/abc'), false);
+  assert.equal(isSafeMidtransRedirectUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeMidtransRedirectUrl(undefined), false);
+});
+
+test('createMidtransCharge fallback otomatis ke Snap saat Core API mengembalikan 402', async () => {
+  process.env.MIDTRANS_SERVER_KEY = 'SB-Mid-server-TEST';
+  process.env.MIDTRANS_IS_PRODUCTION = 'false';
+  const origFetch = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: URL | RequestInfo) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.includes('/v2/charge')) {
+      return new Response(
+        JSON.stringify({ status_code: '402', status_message: 'Payment channel is not activated.' }),
+        { status: 402, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        token: 'snap-tok-123',
+        redirect_url: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-tok-123',
+      }),
+      { status: 201, headers: { 'content-type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const out = await createMidtransCharge(
+      { code: 'INT-301226001', price: 75000, name: 'Yogi', wa: '081234567890' },
+      'qris',
+      1,
+    );
+    assert.equal(out.viaSnap, true);
+    assert.equal(out.snapToken, 'snap-tok-123');
+    assert.equal(out.redirectUrl, 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-tok-123');
+    assert.equal(calls.length, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

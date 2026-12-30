@@ -196,6 +196,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
   const [payTab, setPayTab] = useState<'gateway' | 'manual'>('manual');
   const [gatewayMethod, setGatewayMethod] = useState<GatewayPaymentMethod>('qris');
   const [midtransCharge, setMidtransCharge] = useState<MidtransChargeResult | null>(null);
+  const [chargeError, setChargeError] = useState('');
   const [chargeLoading, setChargeLoading] = useState(false);
   const [checkingPayment, setCheckingPayment] = useState(false);
 
@@ -443,12 +444,20 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
   const handleCreateMidtransCharge = async () => {
     if (!order) return;
     setChargeLoading(true);
+    setChargeError('');
     try {
       const result = await api.createMidtransCharge(order.code, gatewayMethod, order.wa);
       setMidtransCharge(result);
-      showToast('Tagihan Midtrans berhasil dibuat.', 'success');
+      showToast(
+        result.viaSnap
+          ? 'Tautan pembayaran resmi Midtrans siap dibuka.'
+          : 'Tagihan Midtrans berhasil dibuat.',
+        'success',
+      );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal membuat tagihan Midtrans.', 'error');
+      const msg = err instanceof Error ? err.message : 'Gagal membuat tagihan Midtrans.';
+      setChargeError(msg);
+      showToast(msg, 'error');
     } finally {
       setChargeLoading(false);
     }
@@ -1049,6 +1058,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                         onClick={() => {
                                           setGatewayMethod(m.id);
                                           setMidtransCharge(null);
+                                          setChargeError('');
                                         }}
                                         aria-label={m.label}
                                         title={m.label}
@@ -1120,6 +1130,24 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                     </div>
                                   )}
 
+                                  {midtransCharge.redirectUrl &&
+                                    /^https:\/\/app(?:\.sandbox)?\.midtrans\.com\//i.test(midtransCharge.redirectUrl) && (
+                                      <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3.5 space-y-2.5">
+                                        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                                          Kanal langsung sedang tidak aktif di akun Midtrans. Selesaikan pembayaran lewat halaman resmi Midtrans (semua kanal aktif ditampilkan otomatis).
+                                        </p>
+                                        <a
+                                          href={midtransCharge.redirectUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="btn btn-primary btn-sm w-full justify-center"
+                                        >
+                                          <Zap className="size-3.5" />
+                                          <span>Lanjutkan Pembayaran di Midtrans ({rupiah(order.price)})</span>
+                                        </a>
+                                      </div>
+                                    )}
+
                                   {Date.parse(midtransCharge.expiresAt) <= Date.now() ? (
                                     <Button
                                       type="button"
@@ -1146,16 +1174,33 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                   )}
                                 </div>
                               ) : (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  loading={chargeLoading}
-                                  onClick={handleCreateMidtransCharge}
-                                  className="w-full"
-                                >
-                                  <Zap className="size-3.5" />
-                                  <span>Buat Kode Bayar Otomatis ({rupiah(order.price)})</span>
-                                </Button>
+                                <div className="space-y-2.5">
+                                  {chargeError && (
+                                    <div
+                                      role="alert"
+                                      className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2.5 text-xs leading-relaxed text-[var(--text-primary)] space-y-1.5"
+                                    >
+                                      <p className="break-words">{chargeError}</p>
+                                      <button
+                                        type="button"
+                                        onClick={() => setPayTab('manual')}
+                                        className="font-medium text-[var(--accent)] underline underline-offset-2 cursor-pointer"
+                                      >
+                                        Beralih ke Transfer Manual
+                                      </button>
+                                    </div>
+                                  )}
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    loading={chargeLoading}
+                                    onClick={handleCreateMidtransCharge}
+                                    className="w-full"
+                                  >
+                                    <Zap className="size-3.5" />
+                                    <span>Buat Kode Bayar Otomatis ({rupiah(order.price)})</span>
+                                  </Button>
+                                </div>
                               )}
                             </div>
                           ) : (

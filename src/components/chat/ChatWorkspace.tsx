@@ -14,11 +14,11 @@ import {
 } from '../ui/d2-icons';
 import { api } from '../../lib/api';
 import { formatWaDisplay } from '../../lib/format';
-import { messageTime } from '../../lib/messages';
+import { messageSnippet, messageTime } from '../../lib/messages';
 import { relativeTimeLabel } from '../../lib/live-time';
 import { announceNotificationsChanged } from '../../lib/notifications';
 import { AppLink } from '../../lib/router';
-import type { ChatConversation, ChatMessage, ChatMessageAttachment } from '../../lib/types';
+import type { ChatConversation, ChatMessage, ChatMessageAttachment, InboxThread } from '../../lib/types';
 import { ErrorState, LoadingSkeleton } from '../ui/EmptyState';
 import { useToast } from '../ui/Toast';
 
@@ -167,6 +167,7 @@ export function ChatWorkspace({
   const { showToast } = useToast();
   const authWa = mode === 'customer' ? customerWa : undefined;
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
+  const [orderThreads, setOrderThreads] = useState<InboxThread[]>([]);
   const [activeId, setActiveId] = useState<string | null>(initialConversationId ?? null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [viewerName, setViewerName] = useState(mode === 'admin' ? 'Studio' : 'Anda');
@@ -198,8 +199,12 @@ export function ChatWorkspace({
   const activeConversation = conversations.find((conversation) => conversation.id === activeId) ?? null;
 
   const loadConversations = useCallback(async (): Promise<ChatConversation[]> => {
-    const result = await api.chatConversations(authWa);
+    const [result, inboxResult] = await Promise.all([
+      api.chatConversations(authWa),
+      api.inbox(authWa).catch(() => ({ threads: [] as InboxThread[], totalUnread: 0 })),
+    ]);
     setConversations(result.conversations);
+    setOrderThreads(Array.isArray(inboxResult.threads) ? inboxResult.threads : []);
     return result.conversations;
   }, [authWa]);
 
@@ -245,7 +250,7 @@ export function ChatWorkspace({
       try {
         let list = await loadConversations();
         if (mode === 'customer' && list.length === 0 && customerWa) {
-          await api.chatOpen({ customerWa });
+          await api.chatOpen({ customerWa }).catch(() => undefined);
           list = await loadConversations();
         }
         if (!active) return;
@@ -521,6 +526,14 @@ export function ChatWorkspace({
       .includes(needle);
   });
 
+  const visibleOrderThreads = orderThreads.filter((thread) => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return true;
+    return `${thread.customer_name} ${thread.service_label} ${thread.order_code} ${thread.last_body}`
+      .toLowerCase()
+      .includes(needle);
+  });
+
   const groupedMessages: Array<{ day: string; messages: ChatMessage[] }> = [];
   for (const message of messages) {
     const day = dayLabel(message.created_at);
@@ -623,7 +636,7 @@ export function ChatWorkspace({
               <div className="p-3">
                 <ErrorState description={listError} onRetry={() => void refresh()} />
               </div>
-            ) : visibleConversations.length === 0 ? (
+            ) : visibleConversations.length === 0 && visibleOrderThreads.length === 0 ? (
               <div className="px-5 py-12 text-center">
                 <MessageSquare
                   aria-hidden="true"
@@ -633,7 +646,7 @@ export function ChatWorkspace({
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
                   {mode === 'customer'
                     ? 'Percakapan dibuat otomatis setelah pesanan pertama tercatat.'
-                    : 'Buka percakapan dari nomor pelanggan yang sudah memesan.'}
+                    : 'Buka percakapan dari nomor pelanggan yang sudah memesan atau tunggu pesan WhatsApp masuk.'}
                 </p>
                 {mode === 'customer' && (
                   <AppLink href="/order" className="btn btn-primary btn-sm mt-4">
@@ -642,65 +655,120 @@ export function ChatWorkspace({
                 )}
               </div>
             ) : (
-              <ul className="divide-y divide-[var(--border)]">
-                {visibleConversations.map((conversation) => {
-                  const active = conversation.id === activeId;
-                  const name =
-                    mode === 'admin'
-                      ? conversation.customer_name || formatWaDisplay(conversation.customer_wa)
-                      : 'Tim in.torma';
-                  return (
-                    <li key={conversation.id}>
-                      <button
-                        type="button"
-                        onClick={() => void openConversation(conversation.id)}
-                        aria-current={active ? 'true' : undefined}
-                        className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors ${
-                          active
-                            ? 'bg-[var(--accent-soft)]'
-                            : 'hover:bg-[var(--surface-hover)]'
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-full font-mono text-[10px] font-semibold ${
-                            active
-                              ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
-                              : 'border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                          }`}
-                        >
-                          {initials(name)}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-baseline justify-between gap-2">
-                            <span className="truncate text-[13px] font-semibold">{name}</span>
-                            <span className="shrink-0 font-mono text-[9px] text-[var(--text-muted)]">
-                              {relativeTimeLabel(conversation.last_message_at)}
+              <div>
+                {visibleConversations.length > 0 && (
+                  <ul className="divide-y divide-[var(--border)]">
+                    {visibleConversations.map((conversation) => {
+                      const active = conversation.id === activeId;
+                      const name =
+                        mode === 'admin'
+                          ? conversation.customer_name || formatWaDisplay(conversation.customer_wa)
+                          : 'Tim in.torma';
+                      return (
+                        <li key={conversation.id}>
+                          <button
+                            type="button"
+                            onClick={() => void openConversation(conversation.id)}
+                            aria-current={active ? 'true' : undefined}
+                            className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors ${
+                              active
+                                ? 'bg-[var(--accent-soft)]'
+                                : 'hover:bg-[var(--surface-hover)]'
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-full font-mono text-[10px] font-semibold ${
+                                active
+                                  ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
+                                  : 'border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              {initials(name)}
                             </span>
-                          </span>
-                          <span className="mt-0.5 flex items-center justify-between gap-2">
-                            <span className="truncate text-[11px] text-[var(--text-muted)]">
-                              {conversation.last_message || 'Belum ada pesan'}
-                            </span>
-                            {conversation.unread_count > 0 && (
-                              <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1 font-mono text-[9px] font-semibold text-[var(--on-accent)]">
-                                {conversation.unread_count > 99
-                                  ? '99+'
-                                  : conversation.unread_count}
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-baseline justify-between gap-2">
+                                <span className="truncate text-[13px] font-semibold">{name}</span>
+                                <span className="shrink-0 font-mono text-[9px] text-[var(--text-muted)]">
+                                  {relativeTimeLabel(conversation.last_message_at)}
+                                </span>
                               </span>
-                            )}
-                          </span>
-                          {mode === 'admin' && (
-                            <span className="mt-1 block font-mono text-[9px] text-[var(--text-muted)]">
-                              {formatWaDisplay(conversation.customer_wa)}
+                              <span className="mt-0.5 flex items-center justify-between gap-2">
+                                <span className="truncate text-[11px] text-[var(--text-muted)]">
+                                  {conversation.last_message || 'Belum ada pesan'}
+                                </span>
+                                {conversation.unread_count > 0 && (
+                                  <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1 font-mono text-[9px] font-semibold text-[var(--on-accent)]">
+                                    {conversation.unread_count > 99
+                                      ? '99+'
+                                      : conversation.unread_count}
+                                  </span>
+                                )}
+                              </span>
+                              {mode === 'admin' && (
+                                <span className="mt-1 block font-mono text-[9px] text-[var(--text-muted)]">
+                                  {formatWaDisplay(conversation.customer_wa)}
+                                </span>
+                              )}
                             </span>
-                          )}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {visibleOrderThreads.length > 0 && (
+                  <div className={visibleConversations.length > 0 ? 'border-t border-[var(--border)]' : ''}>
+                    <p className="px-4 py-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)] bg-[var(--bg-subtle)]">
+                      Pesan pesanan ({visibleOrderThreads.length})
+                    </p>
+                    <ul className="divide-y divide-[var(--border)]">
+                      {visibleOrderThreads.map((thread) => (
+                        <li key={thread.order_code}>
+                          <AppLink
+                            href={`/lacak/${encodeURIComponent(thread.order_code)}`}
+                            className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-hover)]"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-[9px] font-semibold text-[var(--text-secondary)]"
+                            >
+                              SPK
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-baseline justify-between gap-2">
+                                <span className="truncate text-[13px] font-semibold">
+                                  {mode === 'admin'
+                                    ? thread.customer_name || thread.order_code
+                                    : thread.service_label || thread.order_code}
+                                </span>
+                                <span className="shrink-0 font-mono text-[9px] text-[var(--text-muted)]">
+                                  {relativeTimeLabel(thread.last_at)}
+                                </span>
+                              </span>
+                              <span className="mt-0.5 flex items-center justify-between gap-2">
+                                <span className="truncate text-[11px] text-[var(--text-muted)]">
+                                  {thread.last_sender === 'studio' ? 'Studio: ' : ''}
+                                  {messageSnippet(thread.last_body, 80)}
+                                </span>
+                                {thread.unread > 0 && (
+                                  <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1 font-mono text-[9px] font-semibold text-[var(--on-accent)]">
+                                    {thread.unread > 99 ? '99+' : thread.unread}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="mt-1 block font-mono text-[9px] text-[var(--text-muted)]">
+                                {thread.order_code}
+                              </span>
+                            </span>
+                          </AppLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </aside>

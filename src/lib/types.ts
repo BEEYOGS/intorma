@@ -694,6 +694,9 @@ export interface MidtransChargeResult {
   qrDataUrl?: string;
   vaNumber?: string;
   bank?: string;
+  snapToken?: string;
+  redirectUrl?: string;
+  viaSnap?: boolean;
 }
 
 export interface DriveVerifyCheck {
