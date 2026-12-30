@@ -7,6 +7,23 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Pemisah Pesan Belum Dibaca ala WhatsApp Web (2026-12-30, lanjutan)
+
+- **Helper murni:** `findUnreadDivider(messages, unreadCount, ownSender)` di `src/lib/chat-inbox.ts` menghitung pesan lawan bicara pertama yang belum terbaca dari jendela pesan yang dimuat; meniru hitungan server (mengabaikan pesan sendiri dan pesan sistem `ord-`), mengurutkan kronologis, dan bila jumlah belum dibaca melebihi pesan lawan bicara yang termuat, pemisah diletakkan sebelum pesan lawan bicara paling awal di jendela (tidak pernah menunjuk pesan sendiri). Mengembalikan `null` untuk hitungan 0/negatif atau tanpa pesan masuk.
+- **UI `ChatWorkspace.tsx`:** saat `GET /api/chat/conversations/:id/messages` dimuat, `page.conversation.unread_count` (diambil sebelum `POST /read` dijalankan) dipakai untuk menyimpan `unreadDivider` berisi `firstUnreadId` + `count` + `conversationId`. Pemisah dirender sebagai `<li role="separator" aria-label="N pesan belum dibaca">` dengan garis & pil token `--v2-success-bg`/`--v2-success-fg`/`--v2-success-border` tepat di atas pesan pertama yang belum dibaca (dibungkus `Fragment key={message.id}`), dan dibersihkan saat berpindah percakapan, mengirim balasan teks, mengirim media WA, atau mengirim ulang outbox.
+- **Tes baru (+2, total 1.525):** 1 tes unit `findUnreadDivider` di `src/lib/chat-inbox.test.ts` (batas pesan, pengecualian `ord-`, pesan sendiri, mode pelanggan, hitungan melebihi jendela, urutan masukan acak); 1 penjaga sumber di `src/lib/chat-inbox-ui.test.ts` (pemakaian helper dengan `unread_count`, role/label aksesibel, token warna, pembersihan saat pindah/kirim, kunci Fragment).
+- **Uji mutasi (M425–M428, semuanya menggigit, `restore-mutations --check` bersih):** M425 filter pengirim diabaikan (`chat-inbox.test.ts` gagal: `own-2` vs `cust-2`); M426 state pemisah selalu `null`; M427 `role="separator"` diubah jadi `role="note"`; M428 `setUnreadDivider(null)` dihapus dari jalur kirim (ketiganya menggagalkan `chat-inbox-ui.test.ts`).
+- **Verifikasi penuh:** `npm run lint` exit 0; `npm test` **1.525/1.525 lulus, 0 gagal**; `npm run build` exit 0 (`api/index.js` 1.019,27 kB); `npm run next:build` exit 0. Commit fitur `c289d0d`, metadata build `1d1ba7f` (`build.commit:"c289d0d8"` di `api/index.js`).
+- **Deploy:** commit fitur + build + dokumen ini akan di-push ke `main`; verifikasi produksi hanya `GET https://in-torma.vercel.app/api/health` (hasil dicatat di addendum setelah push).
+- **Belum terbukti / batasan jujur:**
+  - Pemisah hanya diuji lewat tes unit murni, penjaga sumber, build, dan mutasi; **belum dirender/dibuka di browser nyata** pada 320/390/768/1280 px, jadi posisi visual dan perilaku scroll belum dibuktikan.
+  - Perhitungan bergantung pada `unread_count` respons server saat percakapan dibuka dan jendela 30 pesan terakhir. Bila belum dibaca lebih banyak daripada pesan lawan bicara yang termuat, pemisah diletakkan sebelum pesan lawan bicara paling awal di jendela; setelah "Muat pesan lama" batas tidak dihitung ulang.
+  - Pemisah bertahan sampai pengguna mengirim balasan atau berpindah/menyinkronkan ulang percakapan; tidak hilang otomatis hanya karena menggulir atau setelah `POST /read` selesai. Ini berbeda dari WhatsApp Web asli yang menghilangkan pemisah setelah pesan dibaca.
+  - Paritas WhatsApp Web tetap belum 100%: blokir/laporkan kontak, ekspor obrolan, grup/channel/komunitas/broadcast, mention, pesan hilang sementara, dan lihat sekali belum ada.
+  - Verifikasi produksi terbatas `GET /api/health` (GET-only), tanpa sesi admin atau perubahan data.
+
+---
+
 ## Blood Lang + Format Teks WhatsApp Web + Perbaikan Gerbang Chat (2026-12-30)
 
 - **Konteks repo:** `git pull --ff-only origin main` membawa repo ke `fe380eb`; putaran ini tidak menyentuh `android/`, `skills-lock.json`, maupun cabang `wip/0029-verified-absences`. Catatan: deretan commit WA/Blood sebelumnya (`6f98c7b`, `37b52cd`, `6c54f8c`, `4ea2101`, `5852c77`..`fe380eb`) belum tercatat di dokumen progres; entri ini hanya mengklaim hasil yang benar-benar dijalankan pada putaran ini.
