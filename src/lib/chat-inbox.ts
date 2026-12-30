@@ -1,0 +1,569 @@
+/**
+ * Logika murni untuk inbox percakapan (chat) di sisi klien.
+ *
+ * Semua perilaku yang mudah rusak tanpa terlihat — pencocokan nomor WA dengan
+ * awalan 0/+62, pengurutan sematan, pengelompokan gelembung per hari, kutipan
+ * balasan yang kompatibel WhatsApp, serta penyimpanan draf/sematan — ditulis
+ * di sini agar bisa diuji tanpa browser. Komponen `ChatWorkspace` hanya
+ * merender hasil fungsi-fungsi ini.
+ */
+import { formatWaDisplay, normalizeWA } from './format';
+import type { ChatConversation, ChatMessage } from './types';
+
+export type ChatMode = 'admin' | 'customer';
+export type ChatFilter = 'all' | 'unread' | 'open' | 'closed';
+
+export const CHAT_FILTERS: ReadonlyArray<{ key: ChatFilter; label: string }> = [
+  { key: 'all', label: 'Semua' },
+  { key: 'unread', label: 'Belum dibaca' },
+  { key: 'open', label: 'Aktif' },
+  { key: 'closed', label: 'Ditutup' },
+];
+
+export function normalizeSearchText(value: unknown): string {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Varian digit nomor untuk pencarian: ketikan `0812…`, `+62 812…`, `812…`,
+ * atau `62812…` semuanya harus menemukan percakapan yang tersimpan `62812…`.
+ */
+export function phoneSearchVariants(query: string): string[] {
+  const digits = String(query ?? '').replace(/\D/g, '');
+  if (!digits) return [];
+  const variants = new Set<string>([digits]);
+  if (digits.startsWith('0')) variants.add(`62${digits.slice(1)}`);
+  if (digits.startsWith('8')) variants.add(`62${digits}`);
+  if (digits.startsWith('62')) variants.add(`0${digits.slice(2)}`);
+  const normalized = normalizeWA(digits);
+  if (normalized) variants.add(normalized);
+  return [...variants].filter(Boolean);
+}
+
+export function matchesConversationSearch(
+  conversation: Pick<
+    ChatConversation,
+    'customer_name' | 'customer_wa' | 'subject' | 'last_message'
+  >,
+  query: string,
+): boolean {
+  const needle = normalizeSearchText(query);
+  if (!needle) return true;
+  const haystack = normalizeSearchText(
+    [
+      conversation.customer_name,
+      conversation.customer_wa,
+      formatWaDisplay(conversation.customer_wa),
+      conversation.subject,
+      conversation.last_message,
+    ].join(' '),
+  );
+  if (haystack.includes(needle)) return true;
+  const waDigits = String(conversation.customer_wa ?? '').replace(/\D/g, '');
+  if (!waDigits) return false;
+  return phoneSearchVariants(query).some((variant) => variant.length >= 2 && waDigits.includes(variant));
+}
+
+export interface ConversationQueryOptions {
+  query?: string;
+  filter?: ChatFilter;
+  pinnedIds?: ReadonlySet<string> | readonly string[];
+}
+
+export function filterAndSortConversations(
+  conversations: readonly ChatConversation[],
+  options: ConversationQueryOptions = {},
+): ChatConversation[] {
+  const filter = options.filter ?? 'all';
+  const pinned =
+    options.pinnedIds instanceof Set ? options.pinnedIds : new Set(options.pinnedIds ?? []);
+  const filtered = conversations.filter((conversation) => {
+    if (filter === 'unread' && conversation.unread_count <= 0) return false;
+    if (filter === 'open' && conversation.status !== 'open') return false;
+    if (filter === 'closed' && conversation.status !== 'closed') return false;
+    return matchesConversationSearch(conversation, options.query ?? '');
+  });
+  const timestamp = (iso: string) => {
+    const value = new Date(iso).getTime();
+    return Number.isNaN(value) ? -Infinity : value;
+  };
+  return [...filtered].sort((a, b) => {
+    const aPinned = pinned.has(a.id) ? 1 : 0;
+    const bPinned = pinned.has(b.id) ? 1 : 0;
+    if (aPinned !== bPinned) return bPinned - aPinned;
+    const byTime = timestamp(b.last_message_at) - timestamp(a.last_message_at);
+    if (byTime !== 0) return byTime;
+    return a.id.localeCompare(b.id);
+  });
+}
+
+export function conversationFilterCounts(
+  conversations: readonly ChatConversation[],
+): Record<ChatFilter, number> {
+  return {
+    all: conversations.length,
+    unread: conversations.filter((conversation) => conversation.unread_count > 0).length,
+    open: conversations.filter((conversation) => conversation.status === 'open').length,
+    closed: conversations.filter((conversation) => conversation.status === 'closed').length,
+  };
+}
+
+export function initials(name: string): string {
+  const parts = String(name ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'IN';
+  return parts
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+export function displayConversationName(
+  conversation: Pick<ChatConversation, 'customer_name' | 'customer_wa'>,
+  mode: ChatMode,
+): string {
+  if (mode === 'customer') return 'Tim in.torma';
+  const name = String(conversation.customer_name ?? '').trim();
+  if (name) return name;
+  return formatWaDisplay(conversation.customer_wa) || 'Pelanggan';
+}
+
+export function flattenPreview(value: string, maxLength = 120): string {
+  const flat = String(value ?? '').replace(/\s+/g, ' ').trim();
+  if (!flat) return '';
+  return flat.length > maxLength ? `${flat.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…` : flat;
+}
+
+export function conversationPreview(
+  conversation: Pick<ChatConversation, 'last_message'>,
+): string {
+  const raw = String(conversation.last_message ?? '').trim();
+  if (!raw) return 'Belum ada pesan';
+  const parsed = parseReplyQuote(raw);
+  const text = flattenPreview(parsed ? parsed.body || parsed.text : raw);
+  return text || 'Belum ada pesan';
+}
+
+export function dayKey(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+export function dayLabel(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const todayKey = dayKey(now.toISOString());
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+  const key = dayKey(iso);
+  if (key === todayKey) return 'Hari ini';
+  if (key === dayKey(yesterday.toISOString())) return 'Kemarin';
+  return date.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+  });
+}
+
+export interface TimelineMessage<T extends ChatMessage = ChatMessage> {
+  message: T;
+  firstInGroup: boolean;
+  lastInGroup: boolean;
+}
+
+export interface MessageDayGroup<T extends ChatMessage = ChatMessage> {
+  key: string;
+  label: string;
+  items: Array<TimelineMessage<T>>;
+}
+
+const GROUP_GAP_MS = 5 * 60_000;
+
+/**
+ * Kelompokkan pesan per hari lalu per pengirim berdekatan (maks. 5 menit).
+ * Urutan selalu deterministik berdasarkan waktu kirim lalu id.
+ */
+export function groupMessagesByDay<T extends ChatMessage>(
+  messages: readonly T[],
+  now: Date = new Date(),
+  maxGapMs: number = GROUP_GAP_MS,
+): Array<MessageDayGroup<T>> {
+  const ordered = [...messages].sort(
+    (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+  );
+  const groups: Array<MessageDayGroup<T>> = [];
+  const dateOf = (iso: string) => {
+    const value = new Date(iso).getTime();
+    return Number.isNaN(value) ? null : value;
+  };
+  const sameGroup = (prev: T, next: T): boolean => {
+    if (prev.sender !== next.sender) return false;
+    const a = dateOf(prev.created_at);
+    const b = dateOf(next.created_at);
+    if (a === null || b === null) return false;
+    return Math.abs(b - a) <= maxGapMs;
+  };
+  for (const message of ordered) {
+    const key = dayKey(message.created_at) || 'unknown';
+    let day = groups[groups.length - 1];
+    if (!day || day.key !== key) {
+      day = { key, label: dayLabel(message.created_at, now), items: [] };
+      groups.push(day);
+    }
+    const previous = day.items[day.items.length - 1];
+    const grouped = previous ? sameGroup(previous.message, message) : false;
+    if (previous && grouped) previous.lastInGroup = false;
+    day.items.push({ message, firstInGroup: !grouped, lastInGroup: true });
+  }
+  return groups;
+}
+
+/**
+ * Gabungkan pesan server/optimistic tanpa duplikat. Placeholder lokal
+ * (`local-<clientMessageId>`) digantikan pesan server dengan
+ * `client_message_id` yang sama walau id-nya berbeda.
+ */
+export function mergeMessages(current: readonly ChatMessage[], incoming: readonly ChatMessage[]): ChatMessage[] {
+  const map = new Map<string, ChatMessage>();
+  for (const message of current) map.set(message.id, message);
+  for (const message of incoming) {
+    if (message.client_message_id) {
+      for (const [id, existing] of map) {
+        if (existing.id !== message.id && existing.client_message_id === message.client_message_id) {
+          map.delete(id);
+        }
+      }
+    }
+    map.set(message.id, message);
+  }
+  return [...map.values()].sort(
+    (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+  );
+}
+
+export interface ReplyQuote {
+  author: string;
+  text: string;
+}
+
+export interface ParsedReplyQuote extends ReplyQuote {
+  body: string;
+}
+
+export const REPLY_QUOTE_MAX = 140;
+
+export function quoteSnippet(text: string, maxLength: number = REPLY_QUOTE_MAX): string {
+  const flat = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!flat) return 'Lampiran';
+  return flat.length > maxLength
+    ? `${flat.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…`
+    : flat;
+}
+
+export function sanitizeQuoteAuthor(author: string, fallback: string = 'Pengguna'): string {
+  const flat = String(author ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/:/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return flat.slice(0, 60) || fallback;
+}
+
+/**
+ * Format kutipan yang sama dengan kebiasaan WhatsApp (`> Nama: potongan` lalu
+ * baris kosong dan isi balasan) sehingga pesan tetap terbaca di kanal WA.
+ */
+export function formatReplyQuote(quote: ReplyQuote, body: string): string {
+  const author = sanitizeQuoteAuthor(quote.author);
+  const snippet = quoteSnippet(quote.text);
+  const rest = String(body ?? '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
+  return rest ? `> ${author}: ${snippet}\n\n${rest}` : `> ${author}: ${snippet}`;
+}
+
+export function parseReplyQuote(body: string): ParsedReplyQuote | null {
+  const text = String(body ?? '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
+  const match = /^> ([^\n:]{1,60}): ([^\n]{1,200})(?:\n\n([\s\S]+))?$/.exec(text);
+  if (!match) return null;
+  return {
+    author: match[1].trim(),
+    text: match[2].trim(),
+    body: (match[3] ?? '').trim(),
+  };
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function fileKindLabel(mime: string): string {
+  const value = String(mime ?? '').toLowerCase();
+  if (value.startsWith('image/')) return 'Gambar';
+  if (value === 'application/pdf' || value.startsWith('text/')) return 'Dokumen';
+  return 'Berkas';
+}
+
+export function messageClock(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date
+    .toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })
+    .replace('.', ':');
+}
+
+export function messageMatchesQuery(message: ChatMessage, query: string): boolean {
+  const needle = normalizeSearchText(query);
+  if (!needle) return true;
+  const haystack = normalizeSearchText(
+    [
+      message.body,
+      message.sender_name,
+      message.attachment?.name ?? '',
+    ].join(' '),
+  );
+  return haystack.includes(needle);
+}
+
+export interface HighlightSegment {
+  text: string;
+  match: boolean;
+}
+
+/** Pecah teks menjadi segmen cocok/tidak cocok untuk penyorotan pencarian. */
+export function highlightSegments(text: string, query: string): HighlightSegment[] {
+  const source = String(text ?? '');
+  const needle = String(query ?? '');
+  if (!source) return [];
+  if (!needle.trim()) return [{ text: source, match: false }];
+  const lowerSource = source.toLowerCase();
+  const lowerNeedle = needle.toLowerCase();
+  const segments: HighlightSegment[] = [];
+  let cursor = 0;
+  while (cursor < source.length) {
+    const found = lowerSource.indexOf(lowerNeedle, cursor);
+    if (found < 0) {
+      segments.push({ text: source.slice(cursor), match: false });
+      break;
+    }
+    if (found > cursor) segments.push({ text: source.slice(cursor, found), match: false });
+    segments.push({ text: source.slice(found, found + needle.length), match: true });
+    cursor = found + needle.length;
+  }
+  return segments;
+}
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export interface ChatDraft {
+  body: string;
+  updatedAt: number;
+}
+
+export type ChatDraftMap = Record<string, ChatDraft>;
+
+export const CHAT_PREFS_PREFIX = 'intorma-chat-inbox-v1';
+export const MAX_CHAT_DRAFTS = 100;
+export const MAX_PINNED_CONVERSATIONS = 200;
+const DRAFT_BODY_MAX = 4000;
+
+export function chatPrefsScope(mode: ChatMode, customerWa?: string | null): string {
+  if (mode === 'admin') return 'admin';
+  const wa =
+    normalizeWA(customerWa ?? '') || String(customerWa ?? '').replace(/\D/g, '') || 'tamu';
+  return `customer-${wa}`;
+}
+
+export function pinsStorageKey(scope: string): string {
+  return `${CHAT_PREFS_PREFIX}:pins:${scope}`;
+}
+
+export function draftsStorageKey(scope: string): string {
+  return `${CHAT_PREFS_PREFIX}:drafts:${scope}`;
+}
+
+export function getBrowserStorage(): StorageLike | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function safeGet(storage: StorageLike | null, key: string): string | null {
+  if (!storage) return null;
+  try {
+    return storage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSet(storage: StorageLike | null, key: string, value: string): boolean {
+  if (!storage) return false;
+  try {
+    storage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadPinnedConversationIds(
+  storage: StorageLike | null,
+  scope: string,
+): string[] {
+  const raw = safeGet(storage, pinsStorageKey(scope));
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    for (const item of parsed) {
+      if (typeof item !== 'string') continue;
+      const id = item.trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+      if (ids.length >= MAX_PINNED_CONVERSATIONS) break;
+    }
+    return ids;
+  } catch {
+    return [];
+  }
+}
+
+export function savePinnedConversationIds(
+  storage: StorageLike | null,
+  scope: string,
+  ids: readonly string[],
+): boolean {
+  const clean: string[] = [];
+  const seen = new Set<string>();
+  for (const item of ids) {
+    const id = String(item ?? '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    clean.push(id);
+    if (clean.length >= MAX_PINNED_CONVERSATIONS) break;
+  }
+  if (clean.length === 0) {
+    try {
+      storage?.removeItem(pinsStorageKey(scope));
+      return Boolean(storage);
+    } catch {
+      return false;
+    }
+  }
+  return safeSet(storage, pinsStorageKey(scope), JSON.stringify(clean));
+}
+
+export function togglePinnedId(ids: readonly string[], id: string): string[] {
+  const set = new Set(ids);
+  if (set.has(id)) set.delete(id);
+  else set.add(id);
+  return [...set].slice(0, MAX_PINNED_CONVERSATIONS);
+}
+
+export function loadChatDrafts(storage: StorageLike | null, scope: string): ChatDraftMap {
+  const raw = safeGet(storage, draftsStorageKey(scope));
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const entries: Array<[string, ChatDraft]> = [];
+    for (const [conversationId, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!conversationId || !value || typeof value !== 'object') continue;
+      const record = value as { body?: unknown; updatedAt?: unknown };
+      if (typeof record.body !== 'string' || !record.body.trim()) continue;
+      const updatedAt = Number(record.updatedAt);
+      entries.push([
+        conversationId,
+        { body: record.body.slice(0, DRAFT_BODY_MAX), updatedAt: Number.isFinite(updatedAt) ? updatedAt : 0 },
+      ]);
+    }
+    entries.sort((a, b) => b[1].updatedAt - a[1].updatedAt);
+    const result: ChatDraftMap = {};
+    for (const [id, draft] of entries.slice(0, MAX_CHAT_DRAFTS)) result[id] = draft;
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export function saveChatDrafts(
+  storage: StorageLike | null,
+  scope: string,
+  drafts: ChatDraftMap,
+): boolean {
+  const entries = Object.entries(drafts)
+    .filter(([id, draft]) => Boolean(id) && Boolean(draft?.body?.trim()))
+    .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))
+    .slice(0, MAX_CHAT_DRAFTS);
+  if (entries.length === 0) {
+    try {
+      storage?.removeItem(draftsStorageKey(scope));
+      return Boolean(storage);
+    } catch {
+      return false;
+    }
+  }
+  return safeSet(storage, draftsStorageKey(scope), JSON.stringify(Object.fromEntries(entries)));
+}
+
+/** Kembalikan peta draf baru tanpa memutasi masukan; draf kosong dihapus. */
+export function withChatDraft(
+  drafts: ChatDraftMap,
+  conversationId: string,
+  body: string,
+  now: number = Date.now(),
+): ChatDraftMap {
+  const rest: ChatDraftMap = { ...drafts };
+  const trimmed = String(body ?? '').slice(0, DRAFT_BODY_MAX);
+  if (!trimmed.trim()) {
+    delete rest[conversationId];
+    return rest;
+  }
+  rest[conversationId] = { body: trimmed, updatedAt: now };
+  const entries = Object.entries(rest).sort(
+    (a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0),
+  );
+  return Object.fromEntries(entries.slice(0, MAX_CHAT_DRAFTS));
+}
+
+export function syncStatusLabel(
+  lastSyncedAt: number | null,
+  now: number = Date.now(),
+  failed: boolean = false,
+): string {
+  if (failed) return 'Koneksi tersendat · mencoba lagi';
+  if (!lastSyncedAt) return 'Menyinkronkan…';
+  const diff = Math.max(0, now - lastSyncedAt);
+  if (diff < 5000) return 'Tersinkron';
+  if (diff < 60_000) return `Tersinkron ${Math.floor(diff / 1000)} dtk lalu`;
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 60) return `Tersinkron ${minutes} mnt lalu`;
+  return 'Tersinkron lama';
+}
+
+

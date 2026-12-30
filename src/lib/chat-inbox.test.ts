@@ -1,0 +1,323 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CHAT_FILTERS,
+  chatPrefsScope,
+  conversationFilterCounts,
+  conversationPreview,
+  dayKey,
+  dayLabel,
+  displayConversationName,
+  draftsStorageKey,
+  fileKindLabel,
+  filterAndSortConversations,
+  flattenPreview,
+  formatFileSize,
+  formatReplyQuote,
+  groupMessagesByDay,
+  highlightSegments,
+  initials,
+  loadChatDrafts,
+  loadPinnedConversationIds,
+  matchesConversationSearch,
+  mergeMessages,
+  messageClock,
+  messageMatchesQuery,
+  parseReplyQuote,
+  phoneSearchVariants,
+  pinsStorageKey,
+  sanitizeQuoteAuthor,
+  saveChatDrafts,
+  savePinnedConversationIds,
+  syncStatusLabel,
+  togglePinnedId,
+  withChatDraft,
+  type ChatDraftMap,
+  type StorageLike,
+} from './chat-inbox';
+import type { ChatConversation, ChatMessage } from './types';
+
+function conv(overrides: Partial<ChatConversation> = {}): ChatConversation {
+  return {
+    id: 'c1',
+    customer_wa: '6283853257768',
+    customer_name: 'Pelanggan WA',
+    subject: '',
+    status: 'open',
+    last_message_at: '2026-12-30T03:00:00.000Z',
+    created_at: '2026-12-29T03:00:00.000Z',
+    updated_at: '2026-12-30T03:00:00.000Z',
+    unread_count: 0,
+    last_message: 'Halo',
+    last_sender: 'customer',
+    ...overrides,
+  };
+}
+
+function msg(id: string, createdAt: string, overrides: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    id,
+    conversation_id: 'c1',
+    sender: 'customer',
+    sender_name: 'Pelanggan WA',
+    body: `Pesan ${id}`,
+    client_message_id: null,
+    created_at: createdAt,
+    attachment: null,
+    ...overrides,
+  };
+}
+
+function memoryStorage(): StorageLike & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => {
+      data.set(key, value);
+    },
+    removeItem: (key) => {
+      data.delete(key);
+    },
+  };
+}
+
+function localIso(day: number, hour: number, minute = 0): string {
+  return new Date(2026, 11, day, hour, minute, 0).toISOString();
+}
+
+test('pencarian percakapan mencocokkan nomor WA dalam format 0, +62, 62, dan 8', () => {
+  const item = conv();
+  for (const query of ['0838-5325-7768', '083853257768', '+62 838-5325-7768', '6283853257768', '8385325', 'pelanggan wa']) {
+    assert.equal(matchesConversationSearch(item, query), true, `query ${query} harus cocok`);
+  }
+  assert.equal(matchesConversationSearch(item, 'nomor lain'), false);
+  assert.equal(matchesConversationSearch(item, '   '), true);
+  assert.equal(matchesConversationSearch(conv({ subject: 'Spanduk reuni' }), 'reuni'), true);
+  assert.deepEqual(phoneSearchVariants('abc'), []);
+  const variants = phoneSearchVariants('0812');
+  assert.ok(variants.includes('62812'));
+  assert.ok(variants.includes('0812'));
+});
+
+test('saringan dan pengurutan: sematan lebih dulu, lalu aktivitas terbaru', () => {
+  const list = [
+    conv({ id: 'lama', last_message_at: '2026-12-29T01:00:00.000Z' }),
+    conv({ id: 'baru', last_message_at: '2026-12-30T05:00:00.000Z', unread_count: 2 }),
+    conv({ id: 'ditutup', last_message_at: '2026-12-30T04:00:00.000Z', status: 'closed', unread_count: 1 }),
+    conv({ id: 'aktif', last_message_at: '2026-12-30T03:00:00.000Z' }),
+  ];
+  const original = list.map((item) => item.id);
+  assert.deepEqual(
+    filterAndSortConversations(list, { pinnedIds: ['lama'] }).map((item) => item.id),
+    ['lama', 'baru', 'ditutup', 'aktif'],
+  );
+  assert.deepEqual(
+    filterAndSortConversations(list, { filter: 'unread' }).map((item) => item.id),
+    ['baru', 'ditutup'],
+  );
+  assert.deepEqual(
+    filterAndSortConversations(list, { filter: 'open' }).map((item) => item.id),
+    ['baru', 'aktif', 'lama'],
+  );
+  assert.deepEqual(
+    filterAndSortConversations(list, { filter: 'closed' }).map((item) => item.id),
+    ['ditutup'],
+  );
+  assert.deepEqual(
+    filterAndSortConversations(list, { query: '8385325', pinnedIds: new Set(['aktif']) }).map((item) => item.id),
+    ['aktif', 'baru', 'ditutup', 'lama'],
+  );
+  assert.deepEqual(list.map((item) => item.id), original, 'masukan tidak boleh dimutasi');
+  assert.deepEqual(conversationFilterCounts(list), { all: 4, unread: 2, open: 3, closed: 1 });
+  assert.deepEqual(CHAT_FILTERS.map((item) => item.key), ['all', 'unread', 'open', 'closed']);
+});
+
+test('nama tampilan, inisial, dan pratinjau pesan', () => {
+  assert.equal(displayConversationName(conv(), 'admin'), 'Pelanggan WA');
+  assert.equal(displayConversationName(conv({ customer_name: '  ' }), 'admin'), '+62 838-5325-7768');
+  assert.equal(displayConversationName(conv(), 'customer'), 'Tim in.torma');
+  assert.equal(initials('Pelanggan WA'), 'PW');
+  assert.equal(initials('  '), 'IN');
+  assert.equal(initials('studio'), 'S');
+  assert.equal(conversationPreview(conv({ last_message: 'Halo   semua\napa kabar' })), 'Halo semua apa kabar');
+  assert.equal(conversationPreview(conv({ last_message: '' })), 'Belum ada pesan');
+  const quoted = formatReplyQuote({ author: 'Studio', text: 'Harga sudah dikirim' }, 'Terima kasih');
+  assert.equal(conversationPreview(conv({ last_message: quoted })), 'Terima kasih');
+  assert.equal(flattenPreview('a'.repeat(30), 10).length, 10);
+  assert.equal(flattenPreview('a'.repeat(30), 10).endsWith('…'), true);
+});
+
+test('label hari memakai waktu lokal dan tahun hanya bila berbeda', () => {
+  const now = new Date(2026, 11, 30, 12, 0, 0);
+  assert.equal(dayKey(localIso(30, 9)), '2026-12-30');
+  assert.equal(dayKey('bukan-tanggal'), '');
+  assert.equal(dayLabel(localIso(30, 9), now), 'Hari ini');
+  assert.equal(dayLabel(localIso(29, 23), now), 'Kemarin');
+  const older = dayLabel(new Date(2025, 4, 17, 9, 0, 0).toISOString(), now);
+  assert.match(older, /17/);
+  assert.match(older, /2025/);
+  const sameYear = dayLabel(new Date(2026, 4, 17, 9, 0, 0).toISOString(), now);
+  assert.match(sameYear, /17/);
+  assert.doesNotMatch(sameYear, /2026/);
+  assert.equal(dayLabel('rusak', now), '');
+});
+
+test('pengelompokan hari dan gelembung berurutan per pengirim (maks 5 menit)', () => {
+  const now = new Date(2026, 11, 30, 12, 0, 0);
+  const messages = [
+    msg('m1', localIso(29, 22, 0)),
+    msg('m2', localIso(30, 9, 0)),
+    msg('m3', localIso(30, 9, 3)),
+    msg('m4', localIso(30, 9, 4), { sender: 'studio', sender_name: 'Studio in.torma' }),
+    msg('m5', localIso(30, 9, 20)),
+    msg('m6', localIso(30, 9, 21)),
+  ];
+  const groups = groupMessagesByDay(messages, now);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].label, 'Kemarin');
+  assert.equal(groups[1].label, 'Hari ini');
+  const items = groups[1].items;
+  assert.deepEqual(items.map((item) => item.message.id), ['m2', 'm3', 'm4', 'm5', 'm6']);
+  assert.equal(items[0].firstInGroup, true);
+  assert.equal(items[0].lastInGroup, false);
+  assert.equal(items[1].firstInGroup, false);
+  assert.equal(items[1].lastInGroup, true);
+  assert.equal(items[2].firstInGroup, true, 'pengirim berbeda memulai grup baru');
+  assert.equal(items[3].firstInGroup, true, 'jeda > 5 menit memulai grup baru');
+  assert.equal(items[4].firstInGroup, false);
+});
+
+test('mergeMessages idempoten dan mengganti placeholder lokal dengan pesan server', () => {
+  const a = msg('msg-1', '2026-12-30T01:00:00.000Z');
+  const b = msg('msg-2', '2026-12-30T02:00:00.000Z');
+  const merged = mergeMessages([b], [a, b]);
+  assert.deepEqual(merged.map((item) => item.id), ['msg-1', 'msg-2']);
+  const optimistic = msg('local-abc', '2026-12-30T03:00:00.000Z', {
+    client_message_id: 'abc',
+    body: 'Halo',
+  });
+  const confirmed = msg('msg-9', '2026-12-30T03:00:00.000Z', {
+    client_message_id: 'abc',
+    body: 'Halo',
+  });
+  const replaced = mergeMessages([optimistic], [confirmed]);
+  assert.deepEqual(replaced.map((item) => item.id), ['msg-9']);
+  assert.equal(mergeMessages(replaced, [confirmed]).length, 1);
+});
+
+test('kutipan balasan: format, sanitasi, batas potongan, dan parsing', () => {
+  const quote = { author: '  Studio:\n in.torma ', text: 'Halo   kak\napa kabar?' };
+  assert.equal(sanitizeQuoteAuthor(quote.author), 'Studio in.torma');
+  assert.equal(sanitizeQuoteAuthor(' ::: ', 'Pengguna'), 'Pengguna');
+  assert.equal(formatReplyQuote(quote, 'Baik, terima kasih'), '> Studio in.torma: Halo kak apa kabar?\n\nBaik, terima kasih');
+  const parsed = parseReplyQuote(formatReplyQuote(quote, 'Baik, terima kasih'));
+  assert.deepEqual(parsed, {
+    author: 'Studio in.torma',
+    text: 'Halo kak apa kabar?',
+    body: 'Baik, terima kasih',
+  });
+  const long = formatReplyQuote({ author: 'A', text: 'x'.repeat(300) }, 'balasan');
+  assert.ok(long.split('\n')[0].length <= '> A: '.length + 140);
+  assert.ok(long.includes('…'));
+  assert.equal(parseReplyQuote('pesan biasa'), null);
+  assert.equal(parseReplyQuote('> tanpa titik dua'), null);
+  const quoteOnly = parseReplyQuote(formatReplyQuote({ author: 'A', text: 'teks' }, ''));
+  assert.equal(quoteOnly?.body, '');
+  const multiline = parseReplyQuote(formatReplyQuote({ author: 'A', text: 'teks' }, 'baris 1\nbaris 2'));
+  assert.equal(multiline?.body, 'baris 1\nbaris 2');
+  assert.equal(formatReplyQuote({ author: 'A', text: '' }, 'isi'), '> A: Lampiran\n\nisi');
+});
+
+test('format ukuran, jenis berkas, dan jam pesan', () => {
+  assert.equal(formatFileSize(512), '512 B');
+  assert.equal(formatFileSize(1536), '1.5 KB');
+  assert.equal(formatFileSize(2 * 1024 * 1024), '2.00 MB');
+  assert.equal(formatFileSize(0), '0 B');
+  assert.equal(fileKindLabel('image/png'), 'Gambar');
+  assert.equal(fileKindLabel('application/pdf'), 'Dokumen');
+  assert.equal(fileKindLabel('text/plain'), 'Dokumen');
+  assert.equal(fileKindLabel('application/zip'), 'Berkas');
+  assert.match(messageClock('2026-12-30T03:24:00.000Z'), /^\d{2}:\d{2}$/);
+  assert.equal(messageClock('rusak'), '');
+  assert.equal(messageClock(null), '');
+});
+
+test('pencarian dalam percakapan dan penyorotan teks', () => {
+  const message = msg('m1', '2026-12-30T01:00:00.000Z', {
+    body: 'Halo Kak, file sudah siap',
+    attachment: { code: 'up1', name: 'brief-final.pdf', mime: 'application/pdf', size: 10 },
+  });
+  assert.equal(messageMatchesQuery(message, 'FILE'), true);
+  assert.equal(messageMatchesQuery(message, 'brief-final'), true);
+  assert.equal(messageMatchesQuery(message, 'pelanggan'), true);
+  assert.equal(messageMatchesQuery(message, 'tidak ada'), false);
+  assert.equal(messageMatchesQuery(message, '  '), true);
+  const segments = highlightSegments('Halo halo HALO', 'halo');
+  assert.equal(segments.filter((segment) => segment.match).length, 3);
+  assert.equal(segments.map((segment) => segment.text).join(''), 'Halo halo HALO');
+  assert.deepEqual(highlightSegments('tanpa', 'zzz'), [{ text: 'tanpa', match: false }]);
+  assert.deepEqual(highlightSegments('teks', '  '), [{ text: 'teks', match: false }]);
+  assert.deepEqual(highlightSegments('', 'x'), []);
+});
+
+test('sematan & draf tersimpan per lingkup dengan aman terhadap storage rusak', () => {
+  assert.equal(chatPrefsScope('admin'), 'admin');
+  assert.equal(chatPrefsScope('customer', '0838-5325-7768'), 'customer-6283853257768');
+  assert.equal(chatPrefsScope('customer', ''), 'customer-tamu');
+  assert.match(pinsStorageKey('admin'), /pins:admin$/);
+  assert.match(draftsStorageKey('admin'), /drafts:admin$/);
+
+  const storage = memoryStorage();
+  savePinnedConversationIds(storage, 'admin', ['c2', 'c1', 'c2', '  ']);
+  assert.deepEqual(loadPinnedConversationIds(storage, 'admin'), ['c2', 'c1']);
+  assert.deepEqual(loadPinnedConversationIds(storage, 'customer-628'), []);
+  assert.deepEqual(togglePinnedId(['c1'], 'c2'), ['c1', 'c2']);
+  assert.deepEqual(togglePinnedId(['c1', 'c2'], 'c1'), ['c2']);
+  savePinnedConversationIds(storage, 'admin', []);
+  assert.equal(storage.data.has(pinsStorageKey('admin')), false);
+
+  const broken: StorageLike = {
+    getItem: () => '{bukan json',
+    setItem: () => {
+      throw new Error('penuh');
+    },
+    removeItem: () => {
+      throw new Error('penuh');
+    },
+  };
+  assert.deepEqual(loadPinnedConversationIds(broken, 'admin'), []);
+  assert.deepEqual(loadChatDrafts(broken, 'admin'), {});
+  assert.equal(savePinnedConversationIds(broken, 'admin', ['c1']), false);
+  assert.equal(saveChatDrafts(broken, 'admin', { c1: { body: 'x', updatedAt: 1 } }), false);
+
+  let drafts: ChatDraftMap = {};
+  drafts = withChatDraft(drafts, 'c1', 'Halo', 1000);
+  drafts = withChatDraft(drafts, 'c2', 'Draft kedua', 2000);
+  assert.equal(drafts.c1.body, 'Halo');
+  drafts = withChatDraft(drafts, 'c1', '   ', 3000);
+  assert.equal('c1' in drafts, false, 'draf kosong dihapus');
+  saveChatDrafts(storage, 'admin', drafts);
+  const loaded = loadChatDrafts(storage, 'admin');
+  assert.equal(loaded.c2?.body, 'Draft kedua');
+  saveChatDrafts(storage, 'admin', {});
+  assert.equal(storage.data.has(draftsStorageKey('admin')), false);
+
+  let many: ChatDraftMap = {};
+  for (let i = 0; i < 105; i++) many = withChatDraft(many, `c${i}`, `isi ${i}`, 1000 + i);
+  assert.equal(Object.keys(many).length, 100);
+  assert.equal('c0' in many, false, 'draf tertua dipangkas');
+  assert.equal('c104' in many, true);
+
+  storage.data.set(draftsStorageKey('admin'), JSON.stringify({ c1: { body: '', updatedAt: 1 }, c2: { body: 'ok', updatedAt: 2 }, c3: { body: 5 } }));
+  assert.deepEqual(Object.keys(loadChatDrafts(storage, 'admin')), ['c2']);
+});
+
+test('label status sinkronisasi jujur terhadap kegagalan dan waktu', () => {
+  assert.equal(syncStatusLabel(null, 1000), 'Menyinkronkan…');
+  assert.equal(syncStatusLabel(1000, 1000), 'Tersinkron');
+  assert.equal(syncStatusLabel(1000, 12_000), 'Tersinkron 11 dtk lalu');
+  assert.equal(syncStatusLabel(1000, 121_000), 'Tersinkron 2 mnt lalu');
+  assert.equal(syncStatusLabel(1000, 1000 + 60 * 60_000), 'Tersinkron lama');
+  assert.equal(syncStatusLabel(1000, 2000, true), 'Koneksi tersendat · mencoba lagi');
+});

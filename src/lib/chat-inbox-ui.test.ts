@@ -1,0 +1,206 @@
+/**
+ * Penjaga perilaku inbox percakapan interaktif di `ChatWorkspace`.
+ *
+ * Tes ini mengunci kontrak yang tidak terlihat dari tes murni `chat-inbox.ts`:
+ * pencarian & saringan terhubung ke UI, draf tidak bocor antar percakapan,
+ * balasan memakai kutipan WhatsApp, pesan gagal punya outbox dengan
+ * `clientMessageId` yang sama saat dicoba ulang, polling 10 detik tetap ada,
+ * tombol kirim netral (bukan biru), dan panel detail memakai tautan WA aman.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const sourcePath = path.join(root, 'src', 'components', 'chat', 'ChatWorkspace.tsx');
+const source = fs.readFileSync(sourcePath, 'utf8');
+
+function sliceBetween(startMarker: string, endMarker: string): string {
+  const start = source.indexOf(startMarker);
+  assert.ok(start >= 0, `penanda awal tidak ditemukan: ${startMarker}`);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  assert.ok(end > start, `penanda akhir tidak ditemukan: ${endMarker}`);
+  return source.slice(start, end);
+}
+
+test('inbox: pencarian, saringan, dan sematan terhubung ke helper murni', () => {
+  assert.match(
+    source,
+    /filterAndSortConversations\(conversations,\s*\{\s*query,\s*filter,\s*pinnedIds\s*\}\)/,
+    'daftar percakapan harus memakai filterAndSortConversations(query, filter, pinnedIds)',
+  );
+  assert.match(source, /CHAT_FILTERS\.map/, 'chip saringan harus dirender dari CHAT_FILTERS');
+  assert.match(source, /conversationFilterCounts\(conversations\)/);
+  assert.match(source, /aria-pressed=\{active\}/);
+  assert.match(source, /loadPinnedConversationIds\(storage,\s*scope\)/);
+  assert.match(source, /savePinnedConversationIds\(storage,\s*scope,\s*next\)/);
+  assert.match(source, /togglePinnedId\(pinnedIds,\s*conversationId\)/);
+  assert.match(source, /id="chat-search"/);
+  assert.match(source, /Draft: \$\{quoteSnippet\(draftBody, 64\)\}/);
+});
+
+test('inbox: draf disimpan per percakapan dan dipulihkan saat berpindah', () => {
+  const composer = sliceBetween('const handleComposerChange =', 'const clearDraftFor =');
+  assert.match(
+    composer,
+    /persistDrafts\(withChatDraft\(draftsRef\.current,\s*active,\s*clipped\)\)/,
+    'setiap ketikan harus memperbarui draf percakapan aktif',
+  );
+  assert.match(
+    source,
+    /saveChatDrafts\(storage,\s*scope,\s*next\)/,
+    'draf harus ditulis ke localStorage berlingkup mode/nomor',
+  );
+  const open = sliceBetween('const openConversation = useCallback(', 'const loadOlder = useCallback(');
+  assert.match(
+    open,
+    /const draftBody = draftsRef\.current\[id\]\?\.body \?\? '';/,
+    'membuka percakapan harus memuat draf percakapan itu',
+  );
+  assert.match(open, /composerRef\.current = draftBody;/);
+  assert.match(source, /chatPrefsScope\(mode,\s*customerWa\)/);
+  assert.match(open, /setComposer\(/);
+});
+
+test('inbox: balasan memakai kutipan WhatsApp dan dapat dibatalkan', () => {
+  assert.match(
+    source,
+    /formatReplyQuote\(replyTarget,\s*typedBody \|\| \(pendingAttachment \? 'Lampiran' : ''\)\)/,
+    'pengiriman dengan balasan wajib membentuk kutipan > Nama: potongan',
+  );
+  assert.match(source, /parseReplyQuote\(message\.body\)/, 'gelembung harus mem-parse kutipan');
+  assert.match(source, /<HighlightedText\s+text=\{parsedQuote\.text\}/, 'kutipan ikut disorot pencarian');
+  assert.match(source, /Membalas \{replyTarget\.author\}/);
+  assert.match(source, /aria-label="Batalkan balasan"/);
+  assert.match(source, /onClick=\{\(\) => startReply\(message\)\}/);
+  const reply = sliceBetween('const startReply = (message: ChatMessage)', 'const copyMessage = async');
+  assert.match(
+    reply,
+    /const quoteOverhead = formatReplyQuote\(target, 'x'\)\.length - 1;/,
+    'overhead kutipan harus menyertakan pemisah baris kosong',
+  );
+  assert.match(reply, /MESSAGE_BODY_MAX - quoteOverhead/, 'sisa karakter memperhitungkan kutipan');
+  assert.match(reply, /setReplyTarget\(target\)/);
+});
+
+test('inbox: pesan gagal masuk outbox dan coba lagi memakai clientMessageId sama', () => {
+  assert.match(
+    source,
+    /const result = await api\.chatSend\(\s*item\.conversationId,\s*item\.body,\s*item\.clientMessageId,\s*authWa,\s*item\.attachment\?\.code \?\? null,\s*\)/,
+    'retry wajib memakai id klien yang sama agar idempoten di server',
+  );
+  assert.match(source, /Gagal terkirim: \{failed\.error\}/);
+  assert.match(source, /onClick=\{\(\) => void retryOutboxItem\(failed\)\}/);
+  assert.match(source, /onClick=\{\(\) => dismissOutboxItem\(failed\)\}/);
+  assert.match(source, /Coba lagi/);
+  const send = sliceBetween('const handleSend = async', 'const retryOutboxItem = async');
+  assert.match(send, /clientMessageId,\s*conversationId: targetConversationId,/, 'kegagalan menyimpan id klien');
+  assert.match(send, /setOutbox\(\(current\) => \[/, 'kegagalan mengisi outbox, bukan menghilangkan pesan');
+  assert.match(send, /id: `local-\$\{clientMessageId\}`/);
+  assert.match(send, /crypto\.randomUUID\(\)/);
+});
+
+test('inbox: tombol kirim netral dan lampiran-saja tetap bisa dikirim', () => {
+  assert.match(
+    source,
+    /aria-label="Kirim pesan"[\s\S]{0,220}?bg-\[var\(--v2-bg-button-contrast\)\] text-\[var\(--v2-text-inverse\)\]/,
+    'tombol kirim wajib memakai kontrol kontras netral, bukan Royal Blue',
+  );
+  assert.doesNotMatch(source, /gradient-brand/, 'inbox v2 tidak boleh memakai gradien biru lama');
+  assert.match(
+    source,
+    /disabled=\{\(!composer\.trim\(\) && !attachment\) \|\| attaching \|\| attachingHere\}/,
+    'lampiran tanpa teks tetap dapat dikirim',
+  );
+  assert.match(source, /const typedBody = composerRef\.current\.trim\(\)/);
+  assert.match(source, /if \(!typedBody && !pendingAttachment\) return;/);
+});
+
+test('inbox: balasan cepat, emoji, drag-drop, dan tempel berkas terpasang', () => {
+  assert.match(source, /QUICK_REPLIES\[mode\]\.map/);
+  assert.match(source, /onClick=\{\(\) => applyQuickReply\(template\)\}/);
+  assert.match(source, /EMOJI_SET\.map/);
+  assert.match(source, /onClick=\{\(\) => insertEmoji\(emoji\)\}/);
+  assert.match(source, /aria-label="Sisipkan emoji"/);
+  assert.match(source, /onDragOver=\{handleDragOver\}/);
+  assert.match(source, /onDrop=\{handleDrop\}/);
+  assert.match(source, /onPaste=\{handlePaste\}/);
+  assert.match(source, /Lepaskan berkas untuk melampirkan/);
+  assert.match(source, /src=\{attachment\.previewUrl\}/, 'pratinjau gambar lampiran memakai blob lokal');
+  assert.match(source, /URL\.revokeObjectURL\(/, 'URL blob wajib dibersihkan');
+});
+
+test('inbox: polling 10 detik hanya saat tab terlihat dan menandai dibaca', () => {
+  assert.match(source, /const POLL_INTERVAL_MS = 10_000;/);
+  assert.match(source, /window\.setInterval\(\(\) => void tick\(\), POLL_INTERVAL_MS\)/);
+  assert.match(
+    source,
+    /if \(document\.visibilityState !== 'visible' \|\| ticking\) return;/,
+    'polling wajib berhenti saat tab tersembunyi dan tidak menumpuk',
+  );
+  assert.match(source, /document\.addEventListener\('visibilitychange', onVisible\)/);
+  assert.match(source, /api\.chatUpdates\(id, authWa\)/);
+  assert.match(source, /api\.chatMarkRead\(id, authWa\)/);
+  assert.match(source, /syncStatusLabel\(lastSyncedAt, Date\.now\(\), syncFailed\)/);
+});
+
+test('inbox: pencarian dalam percakapan menyorot dan menggulir ke hasil', () => {
+  assert.match(source, /id="chat-thread-search"/);
+  assert.match(source, /messageMatchesQuery\(message, threadQuery\)/);
+  assert.match(source, /highlightSegments\(text, query\)/);
+  assert.match(source, /<mark\s+key=\{index\}/);
+  assert.match(source, /data-message-id=\{message\.id\}/);
+  assert.match(source, /node\.scrollIntoView\(\{ block: 'center' \}\)/);
+  assert.match(source, /event\.key === 'Enter'[\s\S]{0,120}?stepThreadMatch\(event\.shiftKey \? -1 : 1\)/);
+});
+
+test('inbox: pintasan papan ketik dibatasi berlapis', () => {
+  assert.match(source, /event\.metaKey \|\| event\.ctrlKey\) && !event\.altKey && event\.key\.toLowerCase\(\) === 'k'/);
+  assert.match(
+    source,
+    /if \(document\.querySelector\('\[aria-modal="true"\]'\)\) return;[\s\S]{0,260}?event\.stopImmediatePropagation\(\);/,
+    'Ctrl+K harus menghormati dialog terbuka dan mengklaim pintasan dari palet AdminShell',
+  );
+  assert.match(
+    source,
+    /window\.addEventListener\('keydown', onKeyDown, true\)/,
+    'pintasan inbox wajib di fase capture agar tidak didahului palet perintah AdminShell',
+  );
+  assert.match(source, /listSearchRef\.current\?\.focus\(\)/);
+  assert.match(source, /event\.altKey && \(event\.key === 'ArrowDown' \|\| event\.key === 'ArrowUp'\)/);
+  const escape = sliceBetween("if (event.key === 'Escape') {", "if (event.altKey && (event.key === 'ArrowDown'");
+  for (const closeCall of [
+    'setEmojiOpen(false)',
+    'setReplyTarget(null)',
+    'setDetailsOpen(false)',
+    'setThreadSearchOpen(false)',
+    'setQuery(\'\')',
+  ]) {
+    assert.ok(escape.includes(closeCall), `Escape berlapis harus memanggil ${closeCall}`);
+  }
+});
+
+test('inbox: panel detail memuat tautan WA aman dan menjadi panel statis di xl', () => {
+  assert.match(source, /id="chat-details-panel"/);
+  assert.match(source, /normalizeWA\(activeConversation\.customer_wa\)/);
+  assert.match(source, /`https:\/\/wa\.me\/\$\{activeWaDigits\}`/);
+  assert.match(source, /href=\{waLink\}[\s\S]{0,160}?rel="noopener noreferrer"/);
+  assert.match(source, /xl:static/);
+  assert.match(source, /onClick=\{\(\) => void copyNumber\(activeConversation\.customer_wa\)\}/);
+  assert.match(source, /Salin nomor/);
+  assert.match(source, /aria-expanded=\{detailsOpen\}/);
+  assert.match(source, /Sematan dan draf tersimpan di peramban ini saja/);
+});
+
+test('inbox: gulir otomatis, pil pesan baru, dan muat pesan lama', () => {
+  assert.match(source, /if \(element\.scrollTop < 48 && hasMore && !loadingOlderRef\.current\) void loadOlder\(\);/);
+  assert.match(source, /const distance = element\.scrollHeight - element\.scrollTop - element\.clientHeight;/);
+  assert.match(source, /setUnseenCount\(\(count\) => count \+ freshCount\)/);
+  assert.match(source, /unseenCount > 0 \? `\$\{unseenCount\} pesan baru` : 'Pesan terbaru'/);
+  assert.match(source, /onClick=\{\(\) => scrollToBottom\(true\)\}/);
+  assert.match(source, /Muat pesan lama/);
+  assert.match(source, /groupMessagesByDay\(timelineMessages\)/);
+  assert.match(source, /day\.label/);
+});
