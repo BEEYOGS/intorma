@@ -4898,3 +4898,145 @@ setelah pemulihan: lint exit 0, test 1248 lulus 0 gagal, build exit 0.
   token lokal hasil seed; `/chat/:conversationId` dengan percakapan nyata belum diukur.
 - Layout produksi dengan sesi admin nyata tidak diukur (verifikasi produksi tetap GET-only); bukti
   produksi terbatas pada health check.
+
+---
+
+## Inbox percakapan interaktif + regresi chat SQL 500 (2026-12-30, `842b4f0`..`5c138d5`, build `3b8a7ce`)
+
+### Konteks
+
+- Kegagalan muat inbox admin (`Terjadi kendala memuat data` / `Permintaan gagal (500)`) sudah
+  diperbaiki di commit sebelumnya: `f903807` (perbaikan timestamp `safeIso`) dan `6728112`
+  (cast `uuid::text` pada query chat Postgres). Keduanya sudah terverifikasi di produksi sebelum
+  putaran ini.
+- Putaran ini menulis ulang `ChatWorkspace` menjadi inbox interaktif ala WhatsApp/Discord dengan
+  tetap memakai token Obsidian Geist Nyx v2. Tidak ada migrasi DB baru untuk UI ini.
+- `src/components/payment/MidtransCheckoutPanel.tsx` (commit `0b86cd8`) diselaraskan dengan token
+  v2 (ring pengganti `shadow-[0_...]`, `shadow-2xl` -> elevasi v2, `bg-white` -> token kontras v2)
+  karena `obsidian-geist-v2.test.ts` di `main` gagal tanpanya. Tidak ada perubahan perilaku bayar.
+
+### Perubahan
+
+- **Helper murni baru** `src/lib/chat-inbox.ts`: filter/sortir percakapan (sematan lebih dulu lalu
+  aktivitas terbaru), pencarian nama/nomor WA dengan varian `0`/`+62`/`62`/`8`, hitungan saringan,
+  pengelompokan hari + gelembung per pengirim (jeda maks 5 menit), `mergeMessages` idempoten yang
+  mengganti placeholder `local-<clientMessageId>` dengan pesan server, format/parse kutipan
+  `> Nama: potongan\n\nisi`, pencarian dalam utas + segmen sorotan, sanitasi kutipan, draf & sematan
+  per lingkup di localStorage dengan batas ukuran, serta label status sinkronisasi.
+- **`src/components/chat/ChatWorkspace.tsx`** (ditulis ulang):
+  - Tiga panel: daftar percakapan, utas, dan panel detail yang menjadi saudara statis di `xl` dan
+    overlay + backdrop di bawah `xl`; di ponsel mulai dari daftar (seperti WhatsApp) kecuali ada
+    `?chat=<id>` atau layar `>= 1024px`.
+  - Pencarian daftar (`#chat-search`) + saringan `Semua/Belum dibaca/Aktif/Ditutup` dengan hitungan,
+    sematan, pratinjau draf, pencarian nomor varian WA, dan buka percakapan dari nomor baru.
+  - Utas: gelembung netral obsidian, kutipan balasan, pencarian dalam utas dengan `<mark>` + hitungan
+    `n/m` + Enter/Shift+Enter, pemilih emoji, balasan cepat, lampiran drag-drop/tempel dengan pratinjau
+    blob lokal, kirim lampiran-saja, pil "Pesan terbaru"/`N pesan baru`, muat pesan lama saat gulir ke
+    atas, dan status sinkron.
+  - Outbox gagal: kegagalan jaringan/server menyimpan pesan di outbox dengan tombol `Coba lagi`
+    (memakai `clientMessageId` yang sama agar idempoten) dan `Hapus`.
+  - Polling 10 detik hanya saat tab terlihat, guard `ticking` agar tidak menumpuk, dedupe pesan baru
+    berdasarkan `id`/`client_message_id`, dan pembersihan utas lama saat berpindah percakapan.
+  - Pintasan: `Ctrl/Cmd+K` di fase capture mengklaim fokus pencarian daftar (atau pencarian utas di
+    ponsel) sebelum palet AdminShell dan menghormati `aria-modal`; `Alt+Panah` berpindah percakapan;
+    `Escape` menutup berlapis (emoji -> balasan -> detail -> pencarian utas -> kueri -> aksi).
+  - Target sentuh: tombol aksi gelembung `size-8` + `before:-inset-1.5` (44px) berada di luar
+    gelembung (di samping pada `sm+`, dalam alur saat diketuk di ponsel); sematan `size-9` +
+    `before:-inset-1`; pil `min-h-11`; tombol kembali/cari/detail/kirim `size-11`; chip saringan
+    `h-11`; baris daftar `min-h-[72px]`; tombol detail `min-h-11`.
+- **`src/pages/admin/AdminChatPage.tsx`**: tinggi inbox disesuaikan agar tidak tertutup navigasi bawah
+  ponsel, judul mengecil di layar sempit, dan deskripsi panjang disembunyikan di bawah `md`.
+- **Tes baru**:
+  - `src/lib/chat-inbox.test.ts` (11 tes) untuk seluruh helper murni.
+  - `src/lib/chat-inbox-ui.test.ts` (12 tes) penjaga sumber `ChatWorkspace`: filter/pencarian/draf/
+    kutipan/outbox/polling/pencarian utas/pintasan/panel detail/gulir + tes target 44px dan
+    daftar-dulu di ponsel.
+  - `server/chat-store-pglite.test.ts` (3 tes): menjalankan SQL chat asli terhadap PGlite dengan dua
+    bentuk skema (migrasi: `conversation_id text`; runtime: `uuid`) dan mengunci cast `::text` di
+    `server/store.ts`.
+- `api/index.js` diregenerasi lewat `npm run build` (commit metadata `3b8a7ce`); tidak diedit tangan.
+- `android/` dan `skills-lock.json` tidak disentuh dan tetap untracked; `wip/0029-verified-absences`
+  tidak disentuh.
+
+### Verifikasi yang dijalankan
+
+- **Gerbang penuh setelah pemulihan mutasi**:
+  - `npm run lint` -> exit 0.
+  - `npm test` -> **1511 lulus, 0 gagal** (naik dari 1510; termasuk 12 tes UI dan 3 tes PGlite).
+  - `npm run build` -> exit 0 (web + API, `api/index.js` 875,40 kB).
+  - `npm run next:build` -> exit 0.
+- **Browser CDP Chrome headless** terhadap server dev lokal `http://127.0.0.1:3311` dengan store JSON
+  terisolasi (`db:"local-json"`, dua percakapan seed, 35+ pesan, token HMAC lokal + role OWNER di
+  localStorage): **66/66 pemeriksaan lulus** (`chat-inbox-verify.cjs`, screenshot diperiksa):
+  - Desktop 1280: inbox termuat tanpa error state, panel `#111111` radius 6px hairline, tanpa
+    `scrollWidth - clientWidth`, target sentuh >= 44px, muat pesan lama sampai 35 pesan, cari nama &
+    nomor `0812`, Escape mengosongkan pencarian, saringan `Belum dibaca`/`Ditutup` + reset, pindah
+    percakapan, draf per percakapan tidak bocor saat pindah/kembali, bilah aksi hover 44px tidak
+    meluber, balasan berkutipan tersimpan `> Pelanggan Kedua: ...` di server lokal, hapus draf setelah
+    kirim, pencarian utas fokus + sorotan `<mark>` + hitungan `1/4 -> 2/4`, Escape menutup, emoji
+    masuk ke composer, panel detail statis `xl` dengan tautan `wa.me` `rel="noopener noreferrer"`,
+    kegagalan jaringan paksa masuk outbox, `Coba lagi` memakai `clientMessageId` sama dan tersimpan
+    tepat sekali, `Ctrl+K` memfokuskan `#chat-search`, `Alt+Panah` berpindah percakapan, pil
+    `1 pesan baru` muncul lewat polling 10 detik untuk pesan pelanggan yang dikirim saat tab terlihat,
+    klik pil menggulir ke bawah dan menghapus hitungan, tanpa exception/4xx/5xx (di luar kegagalan
+    jaringan yang sengaja dipaksa).
+  - Ponsel 390: mulai dari daftar, buka utas + tombol kembali, ketuk gelembung menampilkan aksi dalam
+    alur di dalam batas panel, balas pesan, emoji muat viewport, panel detail overlay + backdrop,
+    `Ctrl+K` membuka pencarian utas, kembali ke daftar; semua tanpa overflow dan target >= 44px.
+  - Ponsel 320: daftar/utas/emoji/panel detail/aksi gelembung muat tanpa overflow, tanpa error.
+  - Portal pelanggan `/pesan` 390: daftar & utas "Tim in.torma" termuat, target >= 44px, panel detail
+    tidak membocorkan nomor/aksi admin, tanpa error konsol.
+  - Catatan harness: token admin lokal dibuat dengan HMAC `ADMIN_SECRET` tanpa baris
+    `admin_sessions`; karena itu harness mengisi `intorma-admin-roles` agar `AdminShell` tidak
+    memanggil `/api/admin/me` (yang memang 403 untuk token tanpa sesi tercatat). Alur login admin
+    penuh tidak diuji di browser pada putaran ini.
+- **Uji mutasi** (setelah commit `842b4f0`, `7440301`, `5c138d5`; spesifikasi di luar repo):
+  `scripts/recovery/run-mutation.mjs` memverifikasi target benar-benar berubah dan memulihkan
+  byte-identik di `finally`. **18/18 mutasi menggigit**:
+  - `M419` urutan sematan dibalik -> tes sortir gagal.
+  - `M420` pencarian nomor WA dimatikan -> tes varian nomor gagal.
+  - `M421` placeholder `client_message_id` tidak diganti -> `mergeMessages` gagal.
+  - `M422` kutipan kehilangan baris kosong -> format kutipan gagal.
+  - `M423` parser kutipan tidak mengenali `> ` -> parsing gagal.
+  - `M424` draf kosong tidak dihapus -> tes draf gagal.
+  - `M425` ambang grup 5 -> 50 menit: **awalnya TIDAK menggigit** karena data uji lama mengubah
+    pengirim bersamaan dengan jeda; tes diperkuat (m7 pengirim sama 9 menit kemudian) di commit
+    `5c138d5`, mutasi diulang dan menggigit.
+  - `M426` pencarian pesan peka huruf -> tes `FILE` gagal.
+  - `M427` sorotan peka huruf -> tes 3 sorotan gagal.
+  - `M428` `Coba lagi` membuat `clientMessageId` baru -> penjaga outbox gagal.
+  - `M429` polling tanpa cek `visibilityState` -> penjaga polling gagal.
+  - `M430` tombol kirim kembali biru -> penjaga kontrol netral gagal.
+  - `M431` listener keyboard tanpa fase capture -> penjaga pintasan gagal.
+  - `M432` ponsel dipaksa mulai dari utas -> penjaga daftar-dulu gagal.
+  - `M433` area tombol aksi gelembung 36px -> penjaga 44px gagal.
+  - `M434` area tombol semat menyusut -> penjaga 44px gagal.
+  - `M435` pil pesan terbaru `min-h-10` -> penjaga 44px gagal.
+  - `M436` cast `::text` di `getChatUnreadCount` dilepas -> tes PGlite/penjaga cast gagal.
+  - `node scripts/recovery/restore-mutations.mjs --check` -> bersih; gerbang penuh diulang setelah
+    pemulihan (lihat hasil di atas).
+- **Produksi (GET-only)**: `GET https://in-torma.vercel.app/api/health?cb=...` ->
+  `ok:true, db:"postgres", gateways:{midtrans:true, midtransEnv:"production", wa:true, waProvider:"gowa", drive:true}`,
+  `build.commit:"3b8a7ce3"`, `build.builtAt:"2026-12-30T05:59:33.392Z"`; `GET /admin/pesan` -> HTTP 200
+  dengan elemen `#root`. Tidak ada permintaan non-GET ke produksi.
+
+### Belum terbukti
+
+- **Realtime Ably**: belum ada `ABLY_API_KEY`; realtime WebSocket belum aktif. Baseline jujur tetap
+  polling 10 detik, dan yang diuji hanya satu siklus polling saat tab terlihat di lokal.
+- **Lampiran Drive end-to-end**: server lokal `drive:false`, sehingga unggah berkas nyata melalui
+  `/api/drive/*` tidak dijalankan di browser; yang terverifikasi hanya keberadaan kontrol, guard
+  sumber, dan alur kirim teks/outbox. Unggah nyata di produksi tidak diuji (verifikasi produksi
+  GET-only).
+- **Sesi login admin di browser**: verifikasi browser memakai token HMAC + role lokal, bukan login
+  `/admin/login` yang mencatat `admin_sessions`; panggilan `/api/admin/me` dan logout berbasis sesi
+  belum diuji ulang di browser.
+- **Next `/admin/pesan`**: halaman Next tidak diubah paritasnya pada putaran ini (produksi menyajikan
+  SPA Vite); `next:build` hijau tetapi tampilan Next belum diverifikasi setara.
+- **Perangkat nyata**: semua pengukuran layout/target sentuh di Chrome headless (Blink). Safari/iOS,
+  Firefox, Android fisik, dan pembaca layar belum diuji; drag-drop/tempel berkas nyata dan clipboard
+  fisik belum diuji (salin memo memakai jalur Clipboard API yang di-mock/tidak diuji di perangkat).
+- **WhatsApp nyata**: pengiriman balasan studio ke gateway WA (`wa:true` di health) tidak dikirim
+  pada putaran ini; bukti pesan tersimpan hanya dari server lokal.
+- **Data produksi**: tidak ada verifikasi isi percakapan produksi; bukti produksi terbatas pada health
+  check dan HTML SPA (GET).
