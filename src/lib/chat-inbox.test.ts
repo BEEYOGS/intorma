@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CHAT_FILTERS,
+  buildChatExport,
+  chatExportFilename,
   chatPrefsScope,
   conversationFilterCounts,
   conversationPreview,
@@ -14,6 +16,7 @@ import {
   filterAndSortConversations,
   findUnreadDivider,
   flattenPreview,
+  formatChatExportTime,
   formatFileSize,
   formatReplyQuote,
   groupMessagesByDay,
@@ -570,4 +573,131 @@ test('format teks WhatsApp: tautan aman http/https, tanda baca akhir, dan tidak 
   assert.equal(inMono.length, 1);
   assert.equal(inMono[0].mono, true);
   assert.equal(inMono[0].href, undefined);
+});
+
+test('ekspor obrolan: stempel waktu lokal dan nama berkas aman', () => {
+  const local = new Date(2026, 11, 30, 20, 15, 5);
+  assert.equal(formatChatExportTime(local), '30/12/2026 20.15.05');
+  assert.equal(formatChatExportTime(local.toISOString()), '30/12/2026 20.15.05');
+  assert.equal(formatChatExportTime('bukan-tanggal'), '');
+
+  assert.equal(
+    chatExportFilename(
+      conv({
+        wa_name: 'Toko Maju / Jaya',
+        customer_name: 'Toko Maju',
+        customer_wa: '+62 812-3456-7890',
+      }),
+      'admin',
+      new Date(2026, 11, 30),
+    ),
+    'obrolan-intorma-toko-maju-jaya-6281234567890-2026-12-30.txt',
+  );
+  assert.equal(
+    chatExportFilename(
+      conv({ customer_name: 'Pelanggan WA', wa_name: undefined, customer_wa: '0812-3456-7890' }),
+      'customer',
+      new Date(2026, 0, 2),
+    ),
+    'obrolan-intorma-tim-in-torma-6281234567890-2026-01-02.txt',
+  );
+  assert.doesNotMatch(
+    chatExportFilename(
+      conv({ wa_name: '../..\\jahat:*?"<>|', customer_wa: '6281234567890' }),
+      'admin',
+      new Date(2026, 0, 2),
+    ),
+    /[\\/:*?"<>|]/,
+  );
+});
+
+test('ekspor obrolan: urutan, lampiran, pesan dihapus, dan catatan pemotongan', () => {
+  const conversation = conv({
+    wa_name: 'Toko Maju',
+    customer_name: 'Toko Maju',
+    customer_wa: '6281234567890',
+  });
+  const attachment = (code: string, name: string, mime: string, size: number) => ({
+    code,
+    name,
+    mime,
+    size,
+  });
+  const messages = [
+    msg('m2', localIso(30, 20, 16), {
+      sender: 'studio',
+      sender_name: 'Studio in.torma',
+      body: 'Balasan *tebal*\nbaris dua',
+    }),
+    msg('m1', localIso(30, 20, 15), {
+      sender_name: 'Toko Maju',
+      body: 'Halo kak',
+    }),
+    msg('m3', localIso(30, 20, 17), {
+      sender_name: 'Toko Maju',
+      body: 'rahasia',
+      deleted_at: localIso(30, 20, 17),
+    }),
+    msg('m4', localIso(30, 20, 18), {
+      sender_name: 'Toko Maju',
+      body: '',
+      attachment: attachment('a1', 'faktur.pdf', 'application/pdf', 2048),
+    }),
+    msg('m5', localIso(30, 20, 19), {
+      sender: 'studio',
+      sender_name: 'Studio in.torma',
+      body: 'Kirim desain',
+      attachment: attachment('a2', 'desain.png', 'image/png', 1536),
+    }),
+    msg('m6', localIso(30, 20, 20), {
+      sender_name: '',
+      body: '',
+    }),
+  ];
+  const exported = buildChatExport({
+    conversation,
+    messages,
+    mode: 'admin',
+    exportedAt: new Date(2026, 11, 30, 21, 0, 5),
+    truncated: true,
+  });
+  assert.equal(
+    exported,
+    [
+      'Ekspor obrolan in.torma',
+      'Dengan: Toko Maju (+62 812-3456-7890)',
+      'Tanggal ekspor: 30/12/2026 21.00.05',
+      'Jumlah pesan: 6',
+      'Catatan: masih ada pesan lebih lama yang tidak ikut diekspor.',
+      '---',
+      '[30/12/2026 20.15.00] Toko Maju: Halo kak',
+      '[30/12/2026 20.16.00] Studio in.torma: Balasan *tebal*\nbaris dua',
+      '[30/12/2026 20.17.00] Toko Maju: Pesan ini telah dihapus',
+      '[30/12/2026 20.18.00] Toko Maju: [Lampiran: faktur.pdf (application/pdf, 2.0 KB)]',
+      '[30/12/2026 20.19.00] Studio in.torma: Kirim desain\n[Lampiran: desain.png (image/png, 1.5 KB)]',
+      '[30/12/2026 20.20.00] Pelanggan: (kosong)',
+    ].join('\n'),
+  );
+  assert.doesNotMatch(exported, /rahasia/, 'isi pesan terhapus tidak boleh ikut terekspor');
+
+  const customerView = buildChatExport({
+    conversation,
+    messages: [msg('m1', localIso(30, 20, 15), { sender: 'studio', sender_name: '', body: 'Halo' })],
+    mode: 'customer',
+    exportedAt: new Date(2026, 11, 30, 21, 0, 5),
+  });
+  assert.match(customerView, /^Dengan: Tim in\.torma$/m);
+  assert.match(customerView, /^Jumlah pesan: 1$/m);
+  assert.match(customerView, /\[30\/12\/2026 20\.15\.00\] Studio in\.torma: Halo$/m);
+  assert.doesNotMatch(customerView, /Catatan: masih ada pesan/);
+  assert.doesNotMatch(customerView, /\+62/);
+
+  const empty = buildChatExport({
+    conversation,
+    messages: [],
+    mode: 'admin',
+    exportedAt: new Date(2026, 11, 30, 21, 0, 5),
+  });
+  assert.match(empty, /^Jumlah pesan: 0$/m);
+  assert.match(empty, /\nBelum ada pesan\.$/);
 });

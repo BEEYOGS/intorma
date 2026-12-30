@@ -94,7 +94,9 @@ import {
   CHAT_FILTERS,
   CHAT_LIST_LABELS,
   avatarToneClass,
+  buildChatExport,
   canEditMessage,
+  chatExportFilename,
   chatPrefsScope,
   conversationFilterCounts,
   conversationPreview,
@@ -137,6 +139,7 @@ import {
   type StorageLike,
   type UnreadDividerMarker,
 } from '../../lib/chat-inbox';
+import { unduhBlob } from '../../lib/sticker/zip';
 import { ErrorState, LoadingSkeleton } from '../ui/EmptyState';
 import { useToast } from '../ui/Toast';
 
@@ -181,6 +184,8 @@ const MAX_FILE_BYTES = 200 * 1024 * 1024;
 const DIRECT_WA_MEDIA_MAX_BYTES = Math.floor(3.2 * 1024 * 1024);
 const POLL_INTERVAL_MS = 10_000;
 const TEXTAREA_MAX_HEIGHT = 160;
+const CHAT_EXPORT_PAGE_SIZE = 60;
+const CHAT_EXPORT_MAX_PAGES = 40;
 
 interface WaMediaDraft {
   file: File;
@@ -1058,6 +1063,7 @@ export function ChatWorkspace({
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [syncingWa, setSyncingWa] = useState(false);
   const [syncingThreadWa, setSyncingThreadWa] = useState(false);
+  const [exportingChat, setExportingChat] = useState(false);
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState('');
@@ -1510,6 +1516,62 @@ export function ChatWorkspace({
       setSyncingThreadWa(false);
     }
   }, [mode, syncingThreadWa, loadConversations, showToast]);
+
+  const exportActiveConversation = async () => {
+    const conversation = activeConversationRef.current;
+    const id = activeIdRef.current;
+    if (!conversation || !id || exportingChat) return;
+    setExportingChat(true);
+    try {
+      const all: ChatMessage[] = messagesRef.current.filter(
+        (message) => !message.id.startsWith('local-'),
+      );
+      const seen = new Set(all.map((message) => message.id));
+      let nextCursor = cursor;
+      let remaining = hasMore;
+      let pages = 0;
+      while (remaining && nextCursor && pages < CHAT_EXPORT_MAX_PAGES) {
+        const page = await api.chatMessages(id, {
+          customerWa: authWa,
+          before: nextCursor,
+          limit: CHAT_EXPORT_PAGE_SIZE,
+        });
+        if (activeIdRef.current !== id) return;
+        for (const message of page.messages) {
+          if (seen.has(message.id)) continue;
+          seen.add(message.id);
+          all.push(message);
+        }
+        remaining = page.has_more;
+        nextCursor = page.next_cursor;
+        pages += 1;
+      }
+      if (activeIdRef.current !== id) return;
+      const exportedAt = new Date();
+      const truncated = remaining;
+      const text = buildChatExport({
+        conversation,
+        messages: all,
+        mode,
+        exportedAt,
+        truncated,
+      });
+      unduhBlob(
+        new Blob(['\uFEFF' + text], { type: 'text/plain;charset=utf-8' }),
+        chatExportFilename(conversation, mode, exportedAt),
+      );
+      showToast(
+        truncated
+          ? `Ekspor dibatasi ${all.length.toLocaleString('id-ID')} pesan terbaru.`
+          : `Obrolan diekspor (${all.length.toLocaleString('id-ID')} pesan).`,
+        'success',
+      );
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal mengekspor obrolan.', 'error');
+    } finally {
+      setExportingChat(false);
+    }
+  };
 
   const openConversation = useCallback(
     async (id: string) => {
@@ -7079,6 +7141,21 @@ export function ChatWorkspace({
                         {pinnedSet.has(activeConversation.id)
                           ? 'Lepas sematan'
                           : 'Sematkan percakapan'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => void exportActiveConversation()}
+                        disabled={exportingChat || messages.length === 0}
+                        title="Unduh obrolan sebagai berkas teks"
+                        className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-[11px] font-medium text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-50"
+                      >
+                        {exportingChat ? (
+                          <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                        ) : (
+                          <Download aria-hidden="true" className="size-3.5" />
+                        )}
+                        {exportingChat ? 'Mengekspor…' : 'Ekspor obrolan (.txt)'}
                       </button>
 
                       {mode === 'admin' && (

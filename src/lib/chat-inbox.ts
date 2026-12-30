@@ -1063,6 +1063,95 @@ export function withChatDraft(
   return Object.fromEntries(entries.slice(0, MAX_CHAT_DRAFTS));
 }
 
+/** Format stempel waktu lokal untuk berkas ekspor: `30/12/2026 20.15.05`. */
+export function formatChatExportTime(value: string | Date): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}.${pad(date.getMinutes())}.${pad(date.getSeconds())}`;
+}
+
+/** Nama berkas ekspor obrolan yang aman untuk semua sistem berkas. */
+export function chatExportFilename(
+  conversation: Pick<ChatConversation, 'customer_name' | 'customer_wa' | 'wa_name'>,
+  mode: ChatMode,
+  now: Date = new Date(),
+): string {
+  const slug = displayConversationName(conversation, mode)
+    .normalize('NFKC')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase()
+    .slice(0, 40)
+    .replace(/-+$/g, '');
+  const name = slug || 'obrolan';
+  const wa = normalizeWA(conversation.customer_wa).replace(/\D+/g, '') || 'wa';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return `obrolan-intorma-${name}-${wa}-${date}.txt`;
+}
+
+export interface ChatExportInput {
+  conversation: Pick<ChatConversation, 'customer_name' | 'customer_wa' | 'wa_name'>;
+  messages: readonly ChatMessage[];
+  mode: ChatMode;
+  exportedAt?: Date;
+  /** True bila masih ada pesan lebih lama yang tidak ikut diekspor. */
+  truncated?: boolean;
+}
+
+/** Bangun berkas teks ekspor obrolan (arsip gaya WhatsApp, tanpa HTML mentah). */
+export function buildChatExport(input: ChatExportInput): string {
+  const { conversation, messages, mode, truncated = false } = input;
+  const exportedAt = input.exportedAt ?? new Date();
+  const ordered = [...messages].sort(
+    (a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+  );
+  const name = displayConversationName(conversation, mode);
+  const wa = mode === 'admin' ? normalizeWA(conversation.customer_wa) : '';
+  const lines: string[] = [
+    'Ekspor obrolan in.torma',
+    `Dengan: ${name}${wa ? ` (${formatWaDisplay(conversation.customer_wa)})` : ''}`,
+    `Tanggal ekspor: ${formatChatExportTime(exportedAt)}`,
+    `Jumlah pesan: ${ordered.length}`,
+  ];
+  if (truncated) lines.push('Catatan: masih ada pesan lebih lama yang tidak ikut diekspor.');
+  lines.push('---');
+  if (ordered.length === 0) {
+    lines.push('Belum ada pesan.');
+    return lines.join('\n');
+  }
+  for (const message of ordered) {
+    const time = formatChatExportTime(message.created_at);
+    const sender =
+      String(message.sender_name ?? '').trim() ||
+      (message.sender === 'studio'
+        ? 'Studio in.torma'
+        : mode === 'customer'
+          ? 'Anda'
+          : 'Pelanggan');
+    let body = '';
+    if (message.deleted_at) {
+      body = 'Pesan ini telah dihapus';
+    } else {
+      body = String(message.body ?? '').trim();
+      if (message.attachment) {
+        const meta = [
+          message.attachment.mime,
+          message.attachment.size > 0 ? formatFileSize(message.attachment.size) : '',
+        ]
+          .filter(Boolean)
+          .join(', ');
+        const label = `[Lampiran: ${message.attachment.name || 'berkas'}${meta ? ` (${meta})` : ''}]`;
+        body = body ? `${body}\n${label}` : label;
+      }
+      if (!body) body = '(kosong)';
+    }
+    lines.push(time ? `[${time}] ${sender}: ${body}` : `${sender}: ${body}`);
+  }
+  return lines.join('\n');
+}
+
 export function syncStatusLabel(
   lastSyncedAt: number | null,
   now: number = Date.now(),

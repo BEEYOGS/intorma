@@ -304,3 +304,53 @@ test('inbox: pemisah pesan belum dibaca tampil pada batas pesan pertama', () => 
   );
   assert.match(source, /<Fragment key=\{message\.id\}>/, 'pemisah dan gelembung berbagi kunci stabil');
 });
+
+test('inbox: panel detail mengekspor obrolan lengkap ke berkas teks aman', () => {
+  assert.match(source, /buildChatExport\(/, 'ChatWorkspace wajib memakai buildChatExport');
+  assert.match(source, /chatExportFilename\(/, 'nama berkas ekspor memakai helper aman');
+  assert.match(
+    source,
+    /import \{ unduhBlob \} from '\.\.\/\.\.\/lib\/sticker\/zip';/,
+    'unduhan memakai helper unduhBlob yang sudah teruji',
+  );
+  const block = sliceBetween(
+    'const exportActiveConversation = async () => {',
+    'const openConversation = useCallback(',
+  );
+  assert.match(
+    block,
+    /while \(remaining && nextCursor && pages < CHAT_EXPORT_MAX_PAGES\)/,
+    'ekspor menarik halaman pesan lama sampai batas aman',
+  );
+  assert.match(
+    block,
+    /before: nextCursor[\s\S]{0,80}?limit: CHAT_EXPORT_PAGE_SIZE/,
+    'halaman lama diminta dengan kursor berikutnya',
+  );
+  assert.match(
+    block,
+    /remaining = page\.has_more;[\s\S]{0,80}?nextCursor = page\.next_cursor;/,
+    'status halaman diperbarui dari respons server',
+  );
+  assert.match(
+    block,
+    /if \(activeIdRef\.current !== id\) return;/,
+    'ekspor batal bila pengguna berpindah percakapan',
+  );
+  assert.match(
+    block,
+    /new Blob\(\['\\uFEFF' \+ text\], \{ type: 'text\/plain;charset=utf-8' \}\)/,
+    'berkas diekspor sebagai teks UTF-8 dengan BOM',
+  );
+  assert.match(
+    block,
+    /unduhBlob\([\s\S]{0,200}?chatExportFilename\(conversation, mode, exportedAt\)/,
+    'unduhan memakai nama berkas dari helper',
+  );
+  assert.match(block, /truncated,[\s\S]{0,250}?showToast\(/, 'pemotongan ekspor dilaporkan jujur');
+  const button = sliceBetween('onClick={() => void exportActiveConversation()}', '</button>');
+  assert.match(button, /disabled=\{exportingChat \|\| messages\.length === 0\}/, 'tombol ekspor nonaktif saat mengekspor/kosong');
+  assert.match(button, /min-h-11/, 'tombol ekspor memenuhi target sentuh 44px');
+  assert.match(button, /Ekspor obrolan \(\.txt\)/, 'tombol ekspor berlabel jelas');
+  assert.match(button, /Mengekspor…/, 'tombol menampilkan status mengekspor');
+});
