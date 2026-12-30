@@ -696,11 +696,22 @@ export function ChatWorkspace({
   draftsRef.current = drafts;
   const pinnedSet = useMemo(() => new Set(pinnedIds), [pinnedIds]);
 
-  const [conversations, setConversations] = useState<ChatConversation[]>([]);
+  const [conversations, setConversations] = useState<ChatConversation[]>(() => {
+    try {
+      const raw = window.sessionStorage.getItem(`intorma.chat.cache.v1:${scope}`);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as unknown;
+      return Array.isArray(parsed) ? (parsed as ChatConversation[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const conversationsRef = useRef<ChatConversation[]>(conversations);
+  conversationsRef.current = conversations;
   const [activeId, setActiveId] = useState<string | null>(initialConversationId ?? null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [viewerName, setViewerName] = useState(mode === 'admin' ? 'Studio' : 'Anda');
-  const [loadingList, setLoadingList] = useState(true);
+  const [loadingList, setLoadingList] = useState(() => conversations.length === 0);
   const [loadingThread, setLoadingThread] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -1067,10 +1078,16 @@ export function ChatWorkspace({
     knownLastMsgRef.current = nextMap;
     firstConvLoadRef.current = false;
     setConversations(list);
+    conversationsRef.current = list;
+    try {
+      window.sessionStorage.setItem(`intorma.chat.cache.v1:${scope}`, JSON.stringify(list.slice(0, 80)));
+    } catch {
+      // sessionStorage penuh / diblokir — abaikan.
+    }
     setLastSyncedAt(Date.now());
     setSyncFailed(false);
     return list;
-  }, [authWa, mode, showToast]);
+  }, [authWa, mode, scope, showToast]);
 
   const loadWaContacts = useCallback(
     async (force = false) => {
@@ -1213,13 +1230,17 @@ export function ChatWorkspace({
         setSyncFailed(false);
         stickToBottom.current = true;
         setAtBottom(true);
-        await api.chatMarkRead(id, authWa).catch(() => undefined);
-        if (seq !== openSeqRef.current) return;
-        announceNotificationsChanged();
         requestAnimationFrame(() => {
           const element = scrollRef.current;
           if (element) element.scrollTop = element.scrollHeight;
         });
+        // Non-blocking mark-read agar isi pesan langsung muncul tanpa menunggu POST /read.
+        void api
+          .chatMarkRead(id, authWa)
+          .then(() => {
+            if (seq === openSeqRef.current) announceNotificationsChanged();
+          })
+          .catch(() => undefined);
       } catch (error) {
         if (seq !== openSeqRef.current) return;
         setThreadError(error instanceof Error ? error.message : 'Gagal memuat percakapan.');
@@ -2772,10 +2793,19 @@ export function ChatWorkspace({
           list.some((c) => isPlaceholderName(c.customer_name) && !c.wa_name)
         ) {
           autoSyncedRef.current = true;
-          void api
-            .chatWaSync(false)
-            .then(() => loadConversations())
-            .catch(() => undefined);
+          let alreadyDone = false;
+          try {
+            alreadyDone = window.sessionStorage.getItem('intorma.chat.autosync.done') === '1';
+            if (!alreadyDone) window.sessionStorage.setItem('intorma.chat.autosync.done', '1');
+          } catch {
+            // abaikan
+          }
+          if (!alreadyDone) {
+            void api
+              .chatWaSync(false)
+              .then(() => loadConversations())
+              .catch(() => undefined);
+          }
         }
       } catch (error) {
         if (!active) return;
@@ -2796,7 +2826,13 @@ export function ChatWorkspace({
 
   useEffect(() => {
     if (mode !== 'admin') return;
-    void loadWaStatuses(sidebarTab === 'status');
+    if (sidebarTab === 'status') {
+      void loadWaStatuses(true);
+      return;
+    }
+    // Muat Snap di latar belakang saat waktu luang agar pembukaan Inbox Studio tetap instan.
+    const t = window.setTimeout(() => void loadWaStatuses(false), 4500);
+    return () => window.clearTimeout(t);
   }, [mode, sidebarTab, loadWaStatuses]);
 
   useEffect(() => {
@@ -2953,7 +2989,14 @@ export function ChatWorkspace({
           await loadConversations().catch(() => undefined);
           return;
         }
-        const updates = await api.chatUpdates(id, authWa);
+        const prevConv = conversationsRef.current.find((c) => c.id === id);
+        const wasUnread = Boolean(
+          prevConv && (prevConv.unread_count > 0 || prevConv.manual_unread),
+        );
+        const [updates] = await Promise.all([
+          api.chatUpdates(id, authWa),
+          loadConversations().catch(() => undefined),
+        ]);
         if (!active || activeIdRef.current !== id) return;
         const freshCount = updates.messages.filter(
           (message) =>
@@ -2988,9 +3031,11 @@ export function ChatWorkspace({
         );
         setLastSyncedAt(Date.now());
         setSyncFailed(false);
-        await api.chatMarkRead(id, authWa).catch(() => undefined);
-        announceNotificationsChanged();
-        await loadConversations().catch(() => undefined);
+        // Hanya kirim POST /read & refresh badge ketika memang ada pesan baru atau unread nyata.
+        if (freshCount > 0 || wasUnread || updates.conversation.unread_count > 0) {
+          await api.chatMarkRead(id, authWa).catch(() => undefined);
+          announceNotificationsChanged();
+        }
       } catch {
         // Polling bersifat best-effort; thread tetap dapat dikirim/di-refresh manual.
         if (active) setSyncFailed(true);

@@ -228,21 +228,40 @@ async function sendChatPush(
   }
 }
 
+const ORDER_CHAT_SYNC_TTL_MS = 60_000;
+const orderChatSyncState = new Map<string, { at: number; promise: Promise<number> | null }>();
+
+async function maybeSyncOrderMessages(scopeWa?: string): Promise<void> {
+  const key = scopeWa || '__all__';
+  const now = Date.now();
+  const prev = orderChatSyncState.get(key);
+  if (prev?.promise) {
+    await prev.promise.catch(() => 0);
+    return;
+  }
+  if (prev && now - prev.at < ORDER_CHAT_SYNC_TTL_MS) return;
+  const p = storeRepo
+    .syncOrderMessagesToChat(scopeWa ? { wa: scopeWa } : undefined)
+    .catch(logger.swallow(0, { msg: 'syncOrderMessagesToChat failed (list conversations)' }))
+    .finally(() => {
+      const cur = orderChatSyncState.get(key);
+      if (cur) cur.promise = null;
+    });
+  orderChatSyncState.set(key, { at: now, promise: p });
+  await p;
+}
+
 export function mountChatRoutes(app: express.Express): void {
   app.get('/api/chat/conversations', async (req, res) => {
     const caller = resolveChatCaller(req);
     if (!caller) return unauthorized(res, 'Aktifkan sesi pelanggan atau admin terlebih dahulu.');
-    await storeRepo
-      .syncOrderMessagesToChat(caller.role === 'customer' ? { wa: caller.ref } : undefined)
-      .catch(logger.swallow(0, { msg: 'syncOrderMessagesToChat failed (list conversations)' }));
-    const conversations = await storeRepo.listChatConversations({
-      role: caller.role,
-      ref: caller.ref,
-    });
-    const contacts =
+    await maybeSyncOrderMessages(caller.role === 'customer' ? caller.ref : undefined);
+    const [conversations, contacts] = await Promise.all([
+      storeRepo.listChatConversations({ role: caller.role, ref: caller.ref }),
       caller.role === 'admin'
-        ? await storeRepo.listWaContacts('', 1000).catch(() => [])
-        : [];
+        ? storeRepo.listWaContacts('', 400).catch(() => [])
+        : Promise.resolve([]),
+    ]);
     const contactMap = new Map(contacts.map((c) => [c.wa, c] as const));
     res.set('cache-control', 'no-store');
     res.json({

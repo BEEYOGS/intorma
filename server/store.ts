@@ -5665,42 +5665,40 @@ export const storeRepo = {
       [sender, memberType, viewer.ref, viewer.role === 'customer' ? viewer.ref : '', max],
     )) as Array<Record<string, unknown>>;
     let chatMetaMap = new Map<string, WaChatMetaStoreRecord>();
-    let peerReadMap = new Map<string, string>();
+    const peerReadMap = new Map<string, string>();
     if (viewer.role === 'admin' && rows.length > 0) {
-      try {
-        const metaRows = (await sql.query(
-          'select * from wa_chat_meta',
-        )) as Array<Record<string, unknown>>;
-        chatMetaMap = new Map(
-          metaRows.map((m) => {
-            const parsed = mapWaChatMetaRow(m);
-            return [parsed.conversation_id, parsed] as const;
-          }),
-        );
-      } catch {
-        // DB migrasi lama sebelum 0032 belum memiliki wa_chat_meta.
-      }
-      try {
-        const peerRows = (await sql.query(
-          `select conversation_id::text as cid, max(last_read_at) as ts
-           from chat_conversation_members
-           where member_type = 'customer'
-           group by conversation_id
-           union all
-           select conversation_id::text as cid, max(created_at) as ts
-           from chat_messages
-           where sender = 'customer'
-           group by conversation_id`,
-        )) as Array<{ cid: unknown; ts: unknown }>;
-        for (const p of peerRows) {
-          if (!p.ts) continue;
-          const cid = String(p.cid);
-          const iso = safeIso(p.ts);
-          const prev = peerReadMap.get(cid);
-          if (!prev || iso > prev) peerReadMap.set(cid, iso);
-        }
-      } catch {
-        // Abaikan bila tabel belum memiliki baris pelanggan.
+      const convIds = rows.map((r) => String(r.id ?? '')).filter(Boolean);
+      const [metaRes, peerRes] = await Promise.all([
+        sql
+          .query('select * from wa_chat_meta where conversation_id = any($1::text[])', [convIds])
+          .catch(() => [] as Array<Record<string, unknown>>),
+        sql
+          .query(
+            `select conversation_id::text as cid, max(last_read_at) as ts
+             from chat_conversation_members
+             where member_type = 'customer' and conversation_id::text = any($1::text[])
+             group by conversation_id
+             union all
+             select conversation_id::text as cid, max(created_at) as ts
+             from chat_messages
+             where sender = 'customer' and conversation_id::text = any($1::text[])
+             group by conversation_id`,
+            [convIds],
+          )
+          .catch(() => [] as Array<{ cid: unknown; ts: unknown }>),
+      ]);
+      chatMetaMap = new Map(
+        (metaRes as Array<Record<string, unknown>>).map((m) => {
+          const parsed = mapWaChatMetaRow(m);
+          return [parsed.conversation_id, parsed] as const;
+        }),
+      );
+      for (const p of peerRes as Array<{ cid: unknown; ts: unknown }>) {
+        if (!p.ts) continue;
+        const cid = String(p.cid);
+        const iso = safeIso(p.ts);
+        const prev = peerReadMap.get(cid);
+        if (!prev || iso > prev) peerReadMap.set(cid, iso);
       }
     }
     return rows.map((row) => {

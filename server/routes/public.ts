@@ -62,73 +62,95 @@ export function mountPublicRoutes(app: express.Express): void {
     });
   });
 
-  // Public bootstrap data (privacy-safe)
+  // Public bootstrap data (privacy-safe) — cached in-memory + Edge CDN SWR
+  // agar halaman tidak menunggu belasan query Postgres setiap kali dibuka.
+  let bootstrapCache: { at: number; body: Record<string, unknown> } | null = null;
+  let bootstrapInFlight: Promise<Record<string, unknown>> | null = null;
+
   app.get('/api/bootstrap', async (_req, res) => {
-    const env = getEnv();
-    const [
-      activeServices,
-      settings,
-      approvedReviews,
-      orders,
-      dpMinCfg,
-      slaWarnCfg,
-      slaCritCfg,
-      revQuotaCfg,
-      quietStartCfg,
-      quietEndCfg,
-    ] = await Promise.all([
-      storeRepo.getServices(false),
-      storeRepo.getSettings(),
-      storeRepo.getReviews(true),
-      storeRepo.getOrders(),
-      configRepo.resolveValue('billing.dp_min_percent').catch(() => null),
-      configRepo.resolveValue('order.sla_warning_hours').catch(() => null),
-      configRepo.resolveValue('order.sla_critical_hours').catch(() => null),
-      configRepo.resolveValue('design.default_revision_quota').catch(() => null),
-      configRepo.resolveValue('notifications.quiet_hours_start').catch(() => null),
-      configRepo.resolveValue('notifications.quiet_hours_end').catch(() => null),
-    ]);
+    const now = Date.now();
+    if (bootstrapCache && now - bootstrapCache.at < 30_000) {
+      res.set('cache-control', 'public, max-age=15, s-maxage=60, stale-while-revalidate=300');
+      return res.json(bootstrapCache.body);
+    }
+    if (!bootstrapInFlight) {
+      bootstrapInFlight = (async () => {
+        const env = getEnv();
+        const [
+          activeServices,
+          settings,
+          approvedReviews,
+          orders,
+          dpMinCfg,
+          slaWarnCfg,
+          slaCritCfg,
+          revQuotaCfg,
+          quietStartCfg,
+          quietEndCfg,
+          pushState,
+        ] = await Promise.all([
+          storeRepo.getServices(false),
+          storeRepo.getSettings(),
+          storeRepo.getReviews(true),
+          storeRepo.getOrders(),
+          configRepo.resolveValue('billing.dp_min_percent').catch(() => null),
+          configRepo.resolveValue('order.sla_warning_hours').catch(() => null),
+          configRepo.resolveValue('order.sla_critical_hours').catch(() => null),
+          configRepo.resolveValue('design.default_revision_quota').catch(() => null),
+          configRepo.resolveValue('notifications.quiet_hours_start').catch(() => null),
+          configRepo.resolveValue('notifications.quiet_hours_end').catch(() => null),
+          getPushConfigState(),
+        ]);
 
-    const numOr = (val: unknown, fallback: number): number => {
-      const n = Number(val);
-      return Number.isFinite(n) ? n : fallback;
-    };
-    const strOr = (val: unknown, fallback: string): string =>
-      typeof val === 'string' && val.trim() ? val.trim() : fallback;
+        const numOr = (val: unknown, fallback: number): number => {
+          const n = Number(val);
+          return Number.isFinite(n) ? n : fallback;
+        };
+        const strOr = (val: unknown, fallback: string): string =>
+          typeof val === 'string' && val.trim() ? val.trim() : fallback;
 
-    const publicActivity = orders
-      .filter((o) => o.status !== 'batal')
-      .slice(0, 6)
-      .map((o) => ({
-        id: o.id,
-        service: o.service_label,
-        status: o.status,
-        created_at: o.created_at,
-      }));
+        const publicActivity = orders
+          .filter((o) => o.status !== 'batal')
+          .slice(0, 6)
+          .map((o) => ({
+            id: o.id,
+            service: o.service_label,
+            status: o.status,
+            created_at: o.created_at,
+          }));
 
-    res.json({
-      services: activeServices,
-      settings,
-      reviews: approvedReviews,
-      activity: publicActivity,
-      policies: {
-        dpMinPercent: numOr(dpMinCfg?.value, 50),
-        slaWarningHours: numOr(slaWarnCfg?.value, 48),
-        slaCriticalHours: numOr(slaCritCfg?.value, 12),
-        defaultRevisionQuota: numOr(revQuotaCfg?.value, 2),
-        quietHoursStart: strOr(quietStartCfg?.value, '22:00'),
-        quietHoursEnd: strOr(quietEndCfg?.value, '07:00'),
-      },
-      gateways: {
-        midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
-        midtransEnvironment: env.midtrans.environment,
-        driveEnabled: env.driveEnabled,
-        waProvider: env.waProvider,
-        waConfigured: env.waConfigured,
-        siteUrl: env.siteUrl,
-        vapidPublicKey: (await getPushConfigState()).publicKey,
-      },
-    });
+        const body = {
+          services: activeServices,
+          settings,
+          reviews: approvedReviews,
+          activity: publicActivity,
+          policies: {
+            dpMinPercent: numOr(dpMinCfg?.value, 50),
+            slaWarningHours: numOr(slaWarnCfg?.value, 48),
+            slaCriticalHours: numOr(slaCritCfg?.value, 12),
+            defaultRevisionQuota: numOr(revQuotaCfg?.value, 2),
+            quietHoursStart: strOr(quietStartCfg?.value, '22:00'),
+            quietHoursEnd: strOr(quietEndCfg?.value, '07:00'),
+          },
+          gateways: {
+            midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
+            midtransEnvironment: env.midtrans.environment,
+            driveEnabled: env.driveEnabled,
+            waProvider: env.waProvider,
+            waConfigured: env.waConfigured,
+            siteUrl: env.siteUrl,
+            vapidPublicKey: pushState.publicKey,
+          },
+        };
+        bootstrapCache = { at: Date.now(), body };
+        return body;
+      })().finally(() => {
+        bootstrapInFlight = null;
+      });
+    }
+    const body = await bootstrapInFlight;
+    res.set('cache-control', 'public, max-age=15, s-maxage=60, stale-while-revalidate=300');
+    res.json(body);
   });
 
   // Beban studio untuk konsol admin (agregat, tanpa data pribadi).

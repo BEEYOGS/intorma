@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, MessageSquare } from '../ui/d2-icons';
 import { api, getAdminToken } from '../../lib/api';
 import { AppLink, useApp } from '../../lib/router';
@@ -35,20 +35,31 @@ export function InboxButtons({
   const [chatUnread, setChatUnread] = useState(0);
   const [notificationUnread, setNotificationUnread] = useState(0);
   const enabled = mode === 'admin' ? Boolean(getAdminToken()) : Boolean(customerWa);
+  const inFlightRef = useRef(false);
+  const lastFetchedAtRef = useRef(0);
+  const debounceTimerRef = useRef<number | null>(null);
 
-  const refresh = useCallback(async () => {
-    if (!enabled) return;
-    try {
-      const [chat, notifications] = await Promise.all([
-        api.chatUnread(mode === 'customer' ? customerWa : undefined),
-        api.notificationUnread(mode === 'customer' ? customerWa : undefined),
-      ]);
-      setChatUnread(chat.total);
-      setNotificationUnread(notifications.total);
-    } catch {
-      // Header tidak boleh memunculkan error global hanya karena badge gagal dimuat.
-    }
-  }, [customerWa, enabled, mode]);
+  const refresh = useCallback(
+    async (force = false) => {
+      if (!enabled || inFlightRef.current) return;
+      if (!force && Date.now() - lastFetchedAtRef.current < 2_000) return;
+      inFlightRef.current = true;
+      lastFetchedAtRef.current = Date.now();
+      try {
+        const [chat, notifications] = await Promise.all([
+          api.chatUnread(mode === 'customer' ? customerWa : undefined),
+          api.notificationUnread(mode === 'customer' ? customerWa : undefined),
+        ]);
+        setChatUnread(chat.total);
+        setNotificationUnread(notifications.total);
+      } catch {
+        // Header tidak boleh memunculkan error global hanya karena badge gagal dimuat.
+      } finally {
+        inFlightRef.current = false;
+      }
+    },
+    [customerWa, enabled, mode],
+  );
 
   useEffect(() => {
     if (!enabled) {
@@ -56,18 +67,25 @@ export function InboxButtons({
       setNotificationUnread(0);
       return;
     }
-    void refresh();
-    const onChanged = () => void refresh();
+    void refresh(false);
+    const onChanged = () => {
+      if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = window.setTimeout(() => {
+        debounceTimerRef.current = null;
+        void refresh(true);
+      }, 250);
+    };
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void refresh();
+      if (document.visibilityState === 'visible') void refresh(false);
     };
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void refresh();
+      if (document.visibilityState === 'visible') void refresh(false);
     }, 30_000);
     window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, onChanged);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.clearInterval(timer);
+      if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
       window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, onChanged);
       document.removeEventListener('visibilitychange', onVisible);
     };

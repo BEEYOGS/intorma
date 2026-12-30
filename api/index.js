@@ -14448,33 +14448,29 @@ var init_store = __esmMin((() => {
 				max
 			]);
 			let chatMetaMap = /* @__PURE__ */ new Map();
-			let peerReadMap = /* @__PURE__ */ new Map();
+			const peerReadMap = /* @__PURE__ */ new Map();
 			if (viewer.role === "admin" && rows.length > 0) {
-				try {
-					const metaRows = await sql.query("select * from wa_chat_meta");
-					chatMetaMap = new Map(metaRows.map((m) => {
-						const parsed = mapWaChatMetaRow(m);
-						return [parsed.conversation_id, parsed];
-					}));
-				} catch {}
-				try {
-					const peerRows = await sql.query(`select conversation_id::text as cid, max(last_read_at) as ts
-           from chat_conversation_members
-           where member_type = 'customer'
-           group by conversation_id
-           union all
-           select conversation_id::text as cid, max(created_at) as ts
-           from chat_messages
-           where sender = 'customer'
-           group by conversation_id`);
-					for (const p of peerRows) {
-						if (!p.ts) continue;
-						const cid = String(p.cid);
-						const iso = safeIso(p.ts);
-						const prev = peerReadMap.get(cid);
-						if (!prev || iso > prev) peerReadMap.set(cid, iso);
-					}
-				} catch {}
+				const convIds = rows.map((r) => String(r.id ?? "")).filter(Boolean);
+				const [metaRes, peerRes] = await Promise.all([sql.query("select * from wa_chat_meta where conversation_id = any($1::text[])", [convIds]).catch(() => []), sql.query(`select conversation_id::text as cid, max(last_read_at) as ts
+             from chat_conversation_members
+             where member_type = 'customer' and conversation_id::text = any($1::text[])
+             group by conversation_id
+             union all
+             select conversation_id::text as cid, max(created_at) as ts
+             from chat_messages
+             where sender = 'customer' and conversation_id::text = any($1::text[])
+             group by conversation_id`, [convIds]).catch(() => [])]);
+				chatMetaMap = new Map(metaRes.map((m) => {
+					const parsed = mapWaChatMetaRow(m);
+					return [parsed.conversation_id, parsed];
+				}));
+				for (const p of peerRes) {
+					if (!p.ts) continue;
+					const cid = String(p.cid);
+					const iso = safeIso(p.ts);
+					const prev = peerReadMap.get(cid);
+					if (!prev || iso > prev) peerReadMap.set(cid, iso);
+				}
 			}
 			return rows.map((row) => {
 				const convId = String(row.id ?? "");
@@ -16942,8 +16938,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "d0132bea",
-		builtAt: "2026-12-30T07:58:06.107Z",
+		commit: "cb35bef4",
+		builtAt: "2026-12-30T08:02:14.046Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -16975,54 +16971,72 @@ function mountPublicRoutes(app) {
 			time: (/* @__PURE__ */ new Date()).toISOString()
 		});
 	});
+	let bootstrapCache = null;
+	let bootstrapInFlight = null;
 	app.get("/api/bootstrap", async (_req, res) => {
-		const env = getEnv();
-		const [activeServices, settings, approvedReviews, orders, dpMinCfg, slaWarnCfg, slaCritCfg, revQuotaCfg, quietStartCfg, quietEndCfg] = await Promise.all([
-			storeRepo.getServices(false),
-			storeRepo.getSettings(),
-			storeRepo.getReviews(true),
-			storeRepo.getOrders(),
-			configRepo.resolveValue("billing.dp_min_percent").catch(() => null),
-			configRepo.resolveValue("order.sla_warning_hours").catch(() => null),
-			configRepo.resolveValue("order.sla_critical_hours").catch(() => null),
-			configRepo.resolveValue("design.default_revision_quota").catch(() => null),
-			configRepo.resolveValue("notifications.quiet_hours_start").catch(() => null),
-			configRepo.resolveValue("notifications.quiet_hours_end").catch(() => null)
-		]);
-		const numOr = (val, fallback) => {
-			const n = Number(val);
-			return Number.isFinite(n) ? n : fallback;
-		};
-		const strOr = (val, fallback) => typeof val === "string" && val.trim() ? val.trim() : fallback;
-		const publicActivity = orders.filter((o) => o.status !== "batal").slice(0, 6).map((o) => ({
-			id: o.id,
-			service: o.service_label,
-			status: o.status,
-			created_at: o.created_at
-		}));
-		res.json({
-			services: activeServices,
-			settings,
-			reviews: approvedReviews,
-			activity: publicActivity,
-			policies: {
-				dpMinPercent: numOr(dpMinCfg?.value, 50),
-				slaWarningHours: numOr(slaWarnCfg?.value, 48),
-				slaCriticalHours: numOr(slaCritCfg?.value, 12),
-				defaultRevisionQuota: numOr(revQuotaCfg?.value, 2),
-				quietHoursStart: strOr(quietStartCfg?.value, "22:00"),
-				quietHoursEnd: strOr(quietEndCfg?.value, "07:00")
-			},
-			gateways: {
-				midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
-				midtransEnvironment: env.midtrans.environment,
-				driveEnabled: env.driveEnabled,
-				waProvider: env.waProvider,
-				waConfigured: env.waConfigured,
-				siteUrl: env.siteUrl,
-				vapidPublicKey: (await getPushConfigState()).publicKey
-			}
+		if (bootstrapCache && Date.now() - bootstrapCache.at < 3e4) {
+			res.set("cache-control", "public, max-age=15, s-maxage=60, stale-while-revalidate=300");
+			return res.json(bootstrapCache.body);
+		}
+		if (!bootstrapInFlight) bootstrapInFlight = (async () => {
+			const env = getEnv();
+			const [activeServices, settings, approvedReviews, orders, dpMinCfg, slaWarnCfg, slaCritCfg, revQuotaCfg, quietStartCfg, quietEndCfg, pushState] = await Promise.all([
+				storeRepo.getServices(false),
+				storeRepo.getSettings(),
+				storeRepo.getReviews(true),
+				storeRepo.getOrders(),
+				configRepo.resolveValue("billing.dp_min_percent").catch(() => null),
+				configRepo.resolveValue("order.sla_warning_hours").catch(() => null),
+				configRepo.resolveValue("order.sla_critical_hours").catch(() => null),
+				configRepo.resolveValue("design.default_revision_quota").catch(() => null),
+				configRepo.resolveValue("notifications.quiet_hours_start").catch(() => null),
+				configRepo.resolveValue("notifications.quiet_hours_end").catch(() => null),
+				getPushConfigState()
+			]);
+			const numOr = (val, fallback) => {
+				const n = Number(val);
+				return Number.isFinite(n) ? n : fallback;
+			};
+			const strOr = (val, fallback) => typeof val === "string" && val.trim() ? val.trim() : fallback;
+			const body = {
+				services: activeServices,
+				settings,
+				reviews: approvedReviews,
+				activity: orders.filter((o) => o.status !== "batal").slice(0, 6).map((o) => ({
+					id: o.id,
+					service: o.service_label,
+					status: o.status,
+					created_at: o.created_at
+				})),
+				policies: {
+					dpMinPercent: numOr(dpMinCfg?.value, 50),
+					slaWarningHours: numOr(slaWarnCfg?.value, 48),
+					slaCriticalHours: numOr(slaCritCfg?.value, 12),
+					defaultRevisionQuota: numOr(revQuotaCfg?.value, 2),
+					quietHoursStart: strOr(quietStartCfg?.value, "22:00"),
+					quietHoursEnd: strOr(quietEndCfg?.value, "07:00")
+				},
+				gateways: {
+					midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
+					midtransEnvironment: env.midtrans.environment,
+					driveEnabled: env.driveEnabled,
+					waProvider: env.waProvider,
+					waConfigured: env.waConfigured,
+					siteUrl: env.siteUrl,
+					vapidPublicKey: pushState.publicKey
+				}
+			};
+			bootstrapCache = {
+				at: Date.now(),
+				body
+			};
+			return body;
+		})().finally(() => {
+			bootstrapInFlight = null;
 		});
+		const body = await bootstrapInFlight;
+		res.set("cache-control", "public, max-age=15, s-maxage=60, stale-while-revalidate=300");
+		res.json(body);
 	});
 	app.get("/api/studio/capacity", async (_req, res) => {
 		try {
@@ -24152,16 +24166,36 @@ async function sendChatPush(conversation, recipient, senderName, body) {
 	});
 	if (result.deadEndpoints?.length) await Promise.all(result.deadEndpoints.map((endpoint) => storeRepo.deletePushSubscription(endpoint).catch(() => 0)));
 }
+var ORDER_CHAT_SYNC_TTL_MS = 6e4;
+var orderChatSyncState = /* @__PURE__ */ new Map();
+async function maybeSyncOrderMessages(scopeWa) {
+	const key = scopeWa || "__all__";
+	const now = Date.now();
+	const prev = orderChatSyncState.get(key);
+	if (prev?.promise) {
+		await prev.promise.catch(() => 0);
+		return;
+	}
+	if (prev && now - prev.at < ORDER_CHAT_SYNC_TTL_MS) return;
+	const p = storeRepo.syncOrderMessagesToChat(scopeWa ? { wa: scopeWa } : void 0).catch(logger.swallow(0, { msg: "syncOrderMessagesToChat failed (list conversations)" })).finally(() => {
+		const cur = orderChatSyncState.get(key);
+		if (cur) cur.promise = null;
+	});
+	orderChatSyncState.set(key, {
+		at: now,
+		promise: p
+	});
+	await p;
+}
 function mountChatRoutes(app) {
 	app.get("/api/chat/conversations", async (req, res) => {
 		const caller = resolveChatCaller(req);
 		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
-		await storeRepo.syncOrderMessagesToChat(caller.role === "customer" ? { wa: caller.ref } : void 0).catch(logger.swallow(0, { msg: "syncOrderMessagesToChat failed (list conversations)" }));
-		const conversations = await storeRepo.listChatConversations({
+		await maybeSyncOrderMessages(caller.role === "customer" ? caller.ref : void 0);
+		const [conversations, contacts] = await Promise.all([storeRepo.listChatConversations({
 			role: caller.role,
 			ref: caller.ref
-		});
-		const contacts = caller.role === "admin" ? await storeRepo.listWaContacts("", 1e3).catch(() => []) : [];
+		}), caller.role === "admin" ? storeRepo.listWaContacts("", 400).catch(() => []) : Promise.resolve([])]);
 		const contactMap = new Map(contacts.map((c) => [c.wa, c]));
 		res.set("cache-control", "no-store");
 		res.json({ conversations: conversations.map((c) => enrichConversationWithContact(c, contactMap, caller.role === "admin")) });
