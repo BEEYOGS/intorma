@@ -7,6 +7,7 @@ import {
   conversationPreview,
   dayKey,
   dayLabel,
+  dedupeEchoMessages,
   displayConversationName,
   draftsStorageKey,
   fileKindLabel,
@@ -192,6 +193,33 @@ test('nama tampilan, inisial, dan pratinjau pesan', () => {
   const now = new Date('2026-12-30T07:00:00.000Z').getTime();
   assert.equal(formatPresenceStatus({ presence_state: 'composing', presence_updated_at: '2026-12-30T06:59:55.000Z' }, now).label, 'mengetik…');
   assert.equal(formatPresenceStatus({ presence_state: 'available', presence_updated_at: '2026-12-30T06:59:10.000Z' }, now).label, 'online');
+
+  const deduped = dedupeEchoMessages([
+    msg('dash-uuid', '2026-12-30T07:11:00.000Z', {
+      sender: 'studio',
+      body: 'abid nak k rmh ny mlm klk',
+      client_message_id: '550e8400-e29b-41d4-a716-446655440000',
+    }),
+    msg('wa-echo', '2026-12-30T07:11:02.000Z', {
+      sender: 'studio',
+      body: 'abid nak k rmh ny mlm klk',
+      client_message_id: 'wa-3EB0ECHO1234',
+    }),
+    msg('wa-twin-1', '2026-12-30T07:12:00.000Z', {
+      sender: 'studio',
+      body: 'ok',
+      client_message_id: 'wa-3EB0OK1',
+    }),
+    msg('wa-twin-2', '2026-12-30T07:12:05.000Z', {
+      sender: 'studio',
+      body: 'ok',
+      client_message_id: 'wa-3EB0OK2',
+    }),
+  ]);
+  assert.deepEqual(
+    deduped.map((m) => m.id),
+    ['wa-echo', 'wa-twin-1', 'wa-twin-2'],
+  );
   assert.match(formatPresenceStatus({ last_seen_at: '2026-12-30T06:00:00.000Z' }, now).label, /^terakhir dilihat hari ini pukul /);
   assert.equal(initials('Pelanggan WA'), 'PW');
   assert.equal(initials('+62 838-5325-7768'), '68');

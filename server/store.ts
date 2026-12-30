@@ -5592,6 +5592,24 @@ export const storeRepo = {
             row.member_type === memberType &&
             row.member_ref === viewer.ref,
         );
+        const peerMember =
+          viewer.role === 'admin'
+            ? store.chatMembers.find(
+                (row) =>
+                  row.conversation_id === conversation.id &&
+                  row.member_type === 'customer',
+              )
+            : undefined;
+        const lastCustMsgAt =
+          viewer.role === 'admin'
+            ? [...messages].reverse().find((m) => m.sender === 'customer')?.created_at ?? null
+            : null;
+        const effectivePeerRead =
+          peerMember?.last_read_at && lastCustMsgAt
+            ? peerMember.last_read_at >= lastCustMsgAt
+              ? peerMember.last_read_at
+              : lastCustMsgAt
+            : peerMember?.last_read_at ?? lastCustMsgAt;
         const since = member?.last_read_at ?? conversation.created_at;
         const meta = viewer.role === 'admin' ? chatMetaMap.get(conversation.id) : undefined;
         return {
@@ -5604,6 +5622,7 @@ export const storeRepo = {
           ).length,
           last_message: chatLastMessageLabel(last?.body ?? '', last?.attachment ?? null),
           last_sender: last?.sender ?? null,
+          ...(effectivePeerRead ? { peer_last_read_at: effectivePeerRead } : {}),
           ...(meta
             ? {
                 archived: meta.archived,
@@ -5646,6 +5665,7 @@ export const storeRepo = {
       [sender, memberType, viewer.ref, viewer.role === 'customer' ? viewer.ref : '', max],
     )) as Array<Record<string, unknown>>;
     let chatMetaMap = new Map<string, WaChatMetaStoreRecord>();
+    let peerReadMap = new Map<string, string>();
     if (viewer.role === 'admin' && rows.length > 0) {
       try {
         const metaRows = (await sql.query(
@@ -5660,10 +5680,33 @@ export const storeRepo = {
       } catch {
         // DB migrasi lama sebelum 0032 belum memiliki wa_chat_meta.
       }
+      try {
+        const peerRows = (await sql.query(
+          `select conversation_id::text as cid, max(last_read_at) as ts
+           from chat_conversation_members
+           where member_type = 'customer'
+           group by conversation_id
+           union all
+           select conversation_id::text as cid, max(created_at) as ts
+           from chat_messages
+           where sender = 'customer'
+           group by conversation_id`,
+        )) as Array<{ cid: unknown; ts: unknown }>;
+        for (const p of peerRows) {
+          if (!p.ts) continue;
+          const cid = String(p.cid);
+          const iso = safeIso(p.ts);
+          const prev = peerReadMap.get(cid);
+          if (!prev || iso > prev) peerReadMap.set(cid, iso);
+        }
+      } catch {
+        // Abaikan bila tabel belum memiliki baris pelanggan.
+      }
     }
     return rows.map((row) => {
       const convId = String(row.id ?? '');
       const meta = viewer.role === 'admin' ? chatMetaMap.get(convId) : undefined;
+      const peerLastReadAt = viewer.role === 'admin' ? peerReadMap.get(convId) ?? null : null;
       return {
         ...mapChatConversationRow(row),
         unread_count: Number(row.unread_count ?? 0),
@@ -5679,6 +5722,7 @@ export const storeRepo = {
             : null,
         ),
         last_sender: row.last_sender === 'studio' ? 'studio' : row.last_sender ? 'customer' : null,
+        ...(peerLastReadAt ? { peer_last_read_at: peerLastReadAt } : {}),
         ...(meta
           ? {
               archived: meta.archived,
@@ -5752,19 +5796,30 @@ export const storeRepo = {
 
   async getPeerLastReadAt(conversationId: string, viewer: ChatViewer): Promise<string | null> {
     const peerType = viewer.role === 'admin' ? 'customer' : 'studio';
+    const peerSender = viewer.role === 'admin' ? 'customer' : 'studio';
     const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const member = store.chatMembers.find(
         (m) => m.conversation_id === conversationId && m.member_type === peerType,
       );
-      return member?.last_read_at ?? null;
+      const lastPeerMsg = store.chatMessages
+        .filter((m) => m.conversation_id === conversationId && m.sender === peerSender)
+        .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
+      const a = member?.last_read_at ?? null;
+      const b = lastPeerMsg?.created_at ?? null;
+      if (a && b) return a >= b ? a : b;
+      return a ?? b;
     }
     const rows = (await sql.query(
-      `select last_read_at from chat_conversation_members
-       where conversation_id::text = $1::text and member_type = $2
-       order by last_read_at desc limit 1`,
-      [conversationId, peerType],
+      `select max(ts) as last_read_at from (
+         select max(last_read_at) as ts from chat_conversation_members
+         where conversation_id::text = $1::text and member_type = $2
+         union all
+         select max(created_at) as ts from chat_messages
+         where conversation_id::text = $1::text and sender = $3
+       ) t`,
+      [conversationId, peerType, peerSender],
     )) as Array<{ last_read_at: unknown }>;
     return rows[0]?.last_read_at ? safeIso(rows[0].last_read_at) : null;
   },
@@ -5929,6 +5984,7 @@ export const storeRepo = {
       return updated;
     }
 
+    const rawIds = waMessageIds.map((id) => String(id ?? '').trim()).filter(Boolean);
     if (clientIds.length > 0) {
       const rows = (await sql.query(
         `select id, conversation_id, client_message_id from chat_messages
@@ -5944,6 +6000,27 @@ export const storeRepo = {
           receiptAt: ts,
         });
         updated += 1;
+      }
+    }
+    if (rawIds.length > 0) {
+      try {
+        const metaMatches = (await sql.query(
+          `select message_id, conversation_id, wa_message_id from wa_message_meta
+           where wa_message_id = any($1::text[])`,
+          [rawIds],
+        )) as Array<{ message_id: unknown; conversation_id: unknown; wa_message_id: unknown }>;
+        for (const r of metaMatches) {
+          await this.upsertMessageMeta({
+            messageId: String(r.message_id),
+            conversationId: String(r.conversation_id),
+            waMessageId: String(r.wa_message_id),
+            receiptStatus: status,
+            receiptAt: ts,
+          });
+          updated += 1;
+        }
+      } catch {
+        // Abaikan bila wa_message_meta belum ada di skema migrasi lama.
       }
     }
     if (status === 'read' && wa) {
@@ -6790,6 +6867,110 @@ export const storeRepo = {
     )) as Array<Record<string, unknown>>;
     await sql.query('delete from wa_message_meta where conversation_id = $1', [conversationId]);
     return deleted.length;
+  },
+
+  async findStudioMessageForWaEcho(
+    conversationId: string,
+    waMessageId: string,
+    body: string,
+    timestampIso?: string | null,
+  ): Promise<{ id: string; wa_message_id: string } | null> {
+    const cleanWaId = String(waMessageId ?? '').trim();
+    const cleanBody = normalizeMessageBody(body).trim();
+    const refMs = timestampIso ? new Date(safeIso(timestampIso)).getTime() : Date.now();
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      if (cleanWaId) {
+        const meta = (store.waMessageMeta ?? []).find(
+          (m) => m.conversation_id === conversationId && m.wa_message_id === cleanWaId,
+        );
+        if (meta) return { id: meta.message_id, wa_message_id: meta.wa_message_id };
+      }
+      if (cleanBody) {
+        const hit = store.chatMessages.find((m) => {
+          if (m.conversation_id !== conversationId || m.sender !== 'studio') return false;
+          if ((m.client_message_id ?? '').startsWith('wa-')) return false;
+          if (m.body.trim() !== cleanBody) return false;
+          const t = new Date(m.created_at).getTime();
+          return !Number.isNaN(t) && Math.abs(refMs - t) <= 120_000;
+        });
+        if (hit) return { id: hit.id, wa_message_id: '' };
+      }
+      return null;
+    }
+    if (cleanWaId) {
+      try {
+        const byMeta = (await sql.query(
+          `select message_id, wa_message_id from wa_message_meta
+           where conversation_id = $1 and wa_message_id = $2 limit 1`,
+          [conversationId, cleanWaId],
+        )) as Array<{ message_id: unknown; wa_message_id: unknown }>;
+        if (byMeta[0]) {
+          return {
+            id: String(byMeta[0].message_id),
+            wa_message_id: String(byMeta[0].wa_message_id ?? ''),
+          };
+        }
+      } catch {
+        // Lanjut ke pencocokan isi pesan.
+      }
+    }
+    if (cleanBody) {
+      const windowStart = new Date(refMs - 120_000).toISOString();
+      const windowEnd = new Date(refMs + 120_000).toISOString();
+      const rows = (await sql.query(
+        `select id from chat_messages
+         where conversation_id::text = $1::text
+           and sender = 'studio'
+           and (client_message_id is null or client_message_id not like 'wa-%')
+           and btrim(body) = $2
+           and created_at between $3::timestamptz and $4::timestamptz
+         order by created_at desc
+         limit 1`,
+        [conversationId, cleanBody, windowStart, windowEnd],
+      )) as Array<{ id: unknown }>;
+      if (rows[0]) return { id: String(rows[0].id), wa_message_id: '' };
+    }
+    return null;
+  },
+
+  async advanceCustomerReadAt(
+    conversationId: string,
+    customerWa: string,
+    timestampIso?: string | null,
+  ): Promise<void> {
+    const wa = normalizeWA(customerWa);
+    if (!wa) return;
+    const ts = timestampIso ? safeIso(timestampIso) : new Date().toISOString();
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const mem = store.chatMembers.find(
+        (m) => m.conversation_id === conversationId && m.member_type === 'customer' && m.member_ref === wa,
+      );
+      if (mem) {
+        if (ts > mem.last_read_at) mem.last_read_at = ts;
+      } else {
+        store.chatMembers.push({
+          conversation_id: conversationId,
+          member_type: 'customer',
+          member_ref: wa,
+          last_read_at: ts,
+          joined_at: ts,
+        });
+      }
+      writeLocalStore(store);
+      return;
+    }
+    await sql.query(
+      `insert into chat_conversation_members (conversation_id, member_type, member_ref, last_read_at)
+       select c.id, 'customer', $2, $3::timestamptz
+       from chat_conversations c where c.id::text = $1::text
+       on conflict (conversation_id, member_type, member_ref)
+       do update set last_read_at = greatest(chat_conversation_members.last_read_at, $3::timestamptz)`,
+      [conversationId, wa, ts],
+    );
   },
 
   async deleteChatConversation(conversationId: string): Promise<boolean> {

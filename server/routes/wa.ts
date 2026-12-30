@@ -426,6 +426,33 @@ export function mountWaRoutes(app: express.Express): void {
         const safeId = parsed.messageId
           ? `wa-${parsed.messageId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 72)}`
           : null;
+        // Cegah duplikat pesan ketika balasan dashboard (UUID) ter-echo balik lewat webhook is_from_me GoWA.
+        if (parsed.isFromMe && parsed.provider === 'gowa' && !parsed.media) {
+          const echoMatch = await storeRepo
+            .findStudioMessageForWaEcho(
+              conversation.id,
+              parsed.messageId ?? '',
+              parsed.text,
+              parsed.timestamp,
+            )
+            .catch(() => null);
+          if (echoMatch) {
+            if (parsed.messageId && !echoMatch.wa_message_id) {
+              await storeRepo
+                .upsertMessageMeta({
+                  messageId: echoMatch.id,
+                  conversationId: conversation.id,
+                  waMessageId: parsed.messageId,
+                  receiptStatus: 'delivered',
+                })
+                .catch(() => undefined);
+            }
+            await storeRepo
+              .markChatConversationRead(conversation.id, { role: 'admin', ref: 'studio' })
+              .catch(() => undefined);
+            return res.json({ ok: true, saved: false, deduplicated: true });
+          }
+        }
         const waMediaAttachment =
           parsed.media && parsed.messageId && parsed.provider === 'gowa'
             ? {
@@ -453,6 +480,10 @@ export function mountWaRoutes(app: express.Express): void {
             .markChatConversationRead(conversation.id, { role: 'admin', ref: 'studio' })
             .catch(() => undefined);
         } else {
+          // Bila pelanggan mengirim balasan pada waktu T, berarti seluruh pesan studio <= T telah dibaca.
+          await storeRepo
+            .advanceCustomerReadAt(conversation.id, parsed.wa, parsed.timestamp ?? new Date().toISOString())
+            .catch(() => undefined);
           if (created.created) {
             await storeRepo
               .upsertWaChatMeta(conversation.id, { manualUnread: false })

@@ -237,6 +237,40 @@ export type ResolvedReceipt = 'pending' | 'sent' | 'delivered' | 'read';
  * - `delivered`: centang dua abu-abu (dikonfirmasi ack `delivered` atau ID `wa-`)
  * - `sent`: centang satu abu-abu (tersimpan di server, belum diterima/dibaca)
  */
+/**
+ * Bersihkan duplikat pesan studio lama yang sempat tercatat dua kali saat
+ * balasan dashboard (UUID) ter-echo balik oleh webhook GoWA (`wa-...`).
+ * Pesan WA asli dipertahankan agar status centang biru tetap akurat; pesan
+ * kembar yang sama-sama berasal dari HP (keduanya berawalan `wa-`) tidak dihapus.
+ */
+export function dedupeEchoMessages(messages: readonly ChatMessage[]): ChatMessage[] {
+  const waStudio = messages.filter(
+    (m) =>
+      m.sender === 'studio' &&
+      !m.deleted_at &&
+      Boolean(waMessageIdFromClientId(m.client_message_id)) &&
+      Boolean(m.body.trim()),
+  );
+  if (waStudio.length === 0) return [...messages];
+  const dropIds = new Set<string>();
+  for (const m of messages) {
+    if (m.sender !== 'studio' || m.deleted_at) continue;
+    if (m.id.startsWith('local-')) continue;
+    if (waMessageIdFromClientId(m.client_message_id)) continue;
+    const text = m.body.trim();
+    if (!text) continue;
+    const t = new Date(m.created_at).getTime();
+    if (Number.isNaN(t)) continue;
+    const hasWaTwin = waStudio.some((w) => {
+      if (w.id === m.id || w.body.trim() !== text) return false;
+      const wt = new Date(w.created_at).getTime();
+      return !Number.isNaN(wt) && Math.abs(wt - t) <= 120_000;
+    });
+    if (hasWaTwin) dropIds.add(m.id);
+  }
+  return dropIds.size === 0 ? [...messages] : messages.filter((m) => !dropIds.has(m.id));
+}
+
 export function resolveMessageReceipt(
   message: Pick<ChatMessage, 'id' | 'client_message_id' | 'created_at' | 'receipt_status'>,
   peerLastReadAt: string | null | undefined,

@@ -90,6 +90,7 @@ import {
   chatPrefsScope,
   conversationFilterCounts,
   conversationPreview,
+  dedupeEchoMessages,
   displayConversationName,
   fileKindLabel,
   filterAndSortConversations,
@@ -947,7 +948,7 @@ export function ChatWorkspace({
           }
         : null,
     }));
-    return mergeMessages(messages, failedMessages);
+    return dedupeEchoMessages(mergeMessages(messages, failedMessages));
   }, [messages, activeOutbox]);
   const timeline = useMemo(() => groupMessagesByDay(timelineMessages), [timelineMessages]);
   const mediaItems = useMemo(
@@ -2881,6 +2882,7 @@ export function ChatWorkspace({
       }
       try {
         await api.chatUpdateMeta(conversation.id, patch);
+        announceNotificationsChanged();
         if (successMsg) showToast(successMsg, 'success');
       } catch (error) {
         showToast(error instanceof Error ? error.message : 'Gagal memperbarui obrolan.', 'error');
@@ -2913,6 +2915,7 @@ export function ChatWorkspace({
         showToast('Obrolan dihapus dari inbox.', 'success');
       }
       setConfirmChatAction(null);
+      announceNotificationsChanged();
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Gagal memproses aksi obrolan.', 'error');
     } finally {
@@ -2980,6 +2983,7 @@ export function ChatWorkspace({
         setLastSyncedAt(Date.now());
         setSyncFailed(false);
         await api.chatMarkRead(id, authWa).catch(() => undefined);
+        announceNotificationsChanged();
         await loadConversations().catch(() => undefined);
       } catch {
         // Polling bersifat best-effort; thread tetap dapat dikirim/di-refresh manual.
@@ -4180,12 +4184,23 @@ export function ChatWorkspace({
                                     : 'text-[var(--v2-text-muted)]'
                               }`}
                             >
-                              {!draftBody && ownLast && conversation.last_message && (
-                                <CheckCheck
-                                  aria-hidden="true"
-                                  className="size-3.5 shrink-0 text-[var(--v2-text-accent)]"
-                                />
-                              )}
+                              {!draftBody && ownLast && conversation.last_message && (() => {
+                                const peerMs = conversation.peer_last_read_at
+                                  ? new Date(conversation.peer_last_read_at).getTime()
+                                  : 0;
+                                const lastMs = new Date(conversation.last_message_at).getTime();
+                                const isReadByPeer = peerMs > 0 && !Number.isNaN(lastMs) && lastMs <= peerMs;
+                                return (
+                                  <CheckCheck
+                                    aria-hidden="true"
+                                    className={`size-3.5 shrink-0 ${
+                                      isReadByPeer
+                                        ? 'text-[#53bdeb]'
+                                        : 'text-[var(--v2-text-faint)]'
+                                    }`}
+                                  />
+                                );
+                              })()}
                               <span className="truncate">{preview}</span>
                             </span>
                             {mode === 'admin' && !isUnread && isUnreplied && (

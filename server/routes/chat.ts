@@ -1321,6 +1321,24 @@ export function mountChatRoutes(app: express.Express): void {
       if (env.waConfigured) {
         if (caller.role === 'admin') {
           const r = await sendWhatsAppMessage(conversation.customer_wa, messageText);
+          if (r.ok && r.messageId) {
+            // Simpan wa_message_id agar echo webhook is_from_me tidak membuat duplikat pesan
+            // dan receipt centang biru dari GoWA langsung menempel pada pesan ini.
+            await storeRepo
+              .upsertMessageMeta({
+                messageId: result.message.id,
+                conversationId: conversation.id,
+                waMessageId: r.messageId,
+                receiptStatus: 'sent',
+              })
+              .catch(() => undefined);
+          }
+          await storeRepo
+            .markChatConversationRead(conversation.id, { role: 'admin', ref: 'studio' })
+            .catch(() => undefined);
+          await storeRepo
+            .markChatNotificationsRead(conversation.id, 'admin', 'studio')
+            .catch(() => undefined);
           await storeRepo
             .enqueueWaOutbox(
               conversation.customer_wa,
