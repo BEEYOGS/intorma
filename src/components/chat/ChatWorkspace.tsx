@@ -37,9 +37,11 @@ import {
   Info,
   Link2,
   Loader2,
+  MapPin,
   MessageCircle,
   MessageSquare,
   MessageSquareQuote,
+  Mic,
   Paperclip,
   Pause,
   Pencil,
@@ -50,9 +52,11 @@ import {
   Star,
   StatusRing,
   Sticker,
+  StopCircle,
   Trash2,
   UserRound,
   Users,
+  VideoMsg,
   X,
   ZoomIn,
   ZoomOut,
@@ -187,6 +191,157 @@ const SNAP_BG_PRESETS = [
 function fullAvatarUrl(url?: string): string {
   if (!url) return '';
   return url.includes('full=') ? url : `${url}${url.includes('?') ? '&' : '?'}full=1`;
+}
+
+function formatDuration(seconds: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function waveformBarsForSeed(seed: string, count = 24): number[] {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  const bars: number[] = [];
+  for (let i = 0; i < count; i += 1) {
+    h = Math.imul(h ^ (i + 17), 1664525) + 1013904223;
+    const norm = ((h >>> 0) % 100) / 100;
+    bars.push(24 + Math.round(norm * 68));
+  }
+  return bars;
+}
+
+function pickSupportedMime(candidates: string[]): string {
+  if (typeof MediaRecorder === 'undefined') return '';
+  for (const mime of candidates) {
+    if (MediaRecorder.isTypeSupported(mime)) return mime;
+  }
+  return '';
+}
+
+function WaAudioPlayer({
+  url,
+  seed,
+  label,
+  size,
+  onError,
+}: {
+  url: string;
+  seed: string;
+  label?: string;
+  size?: number;
+  onError?: () => void;
+}) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [rate, setRate] = useState<1 | 1.5 | 2>(1);
+  const bars = useMemo(() => waveformBarsForSeed(seed, 24), [seed]);
+  const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
+
+  const togglePlay = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.paused) {
+      el.playbackRate = rate;
+      void el.play().catch(() => setPlaying(false));
+    } else {
+      el.pause();
+    }
+  };
+
+  const cycleRate = () => {
+    const next: 1 | 1.5 | 2 = rate === 1 ? 1.5 : rate === 1.5 ? 2 : 1;
+    setRate(next);
+    if (audioRef.current) audioRef.current.playbackRate = next;
+  };
+
+  return (
+    <div
+      onClick={(event) => event.stopPropagation()}
+      className="mb-1 flex min-w-[232px] max-w-[300px] items-center gap-2.5 rounded-[12px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]/85 px-2.5 py-2"
+    >
+      <audio
+        ref={audioRef}
+        src={url}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setCurrentTime(0);
+        }}
+        onLoadedMetadata={(event) => {
+          const d = event.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0) setDuration(d);
+        }}
+        onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+        onError={onError}
+        className="hidden"
+      />
+      <button
+        type="button"
+        onClick={togglePlay}
+        aria-label={playing ? 'Jeda pesan suara' : 'Putar pesan suara'}
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--v2-success-fg)] text-[#080808] transition-transform hover:scale-105"
+      >
+        {playing ? (
+          <Pause aria-hidden="true" className="size-4" />
+        ) : (
+          <Play aria-hidden="true" className="size-4 translate-x-[1px]" />
+        )}
+      </button>
+      <div className="min-w-0 flex-1">
+        <div
+          role="slider"
+          aria-label={label || 'Posisi audio'}
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration)}
+          aria-valuenow={Math.round(currentTime)}
+          tabIndex={0}
+          onClick={(event) => {
+            const el = audioRef.current;
+            if (!el || !duration) return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+            el.currentTime = ratio * duration;
+            setCurrentTime(el.currentTime);
+          }}
+          className="flex h-7 cursor-pointer items-center gap-[2px]"
+        >
+          {bars.map((pct, i) => {
+            const filled = (i + 0.5) / bars.length <= progress;
+            return (
+              <span
+                key={i}
+                style={{ height: `${pct}%` }}
+                className={`w-[3px] flex-1 rounded-full transition-colors ${
+                  filled ? 'bg-[var(--v2-success-fg)]' : 'bg-[var(--v2-text-faint)]/45'
+                }`}
+              />
+            );
+          })}
+        </div>
+        <div className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[9.5px] tabular-nums text-[var(--v2-text-faint)]">
+          <span>{formatDuration(playing || currentTime > 0 ? currentTime : duration)}</span>
+          <span className="truncate">{size && size > 0 ? formatFileSize(size) : 'Voice note'}</span>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={cycleRate}
+        aria-label={`Kecepatan putar ${rate}x`}
+        className="shrink-0 rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--v2-text-base)] hover:bg-[var(--v2-bg-layer-03)]"
+      >
+        {rate}x
+      </button>
+    </div>
+  );
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -426,24 +581,15 @@ function MessageAttachmentCard({
     );
   }
 
-  if (isAudio && !previewBroken) {
+  if (isAudio && attachment.url && !previewBroken) {
     return (
-      <div
-        onClick={(event) => event.stopPropagation()}
-        className="mb-1 flex min-w-[220px] max-w-[290px] flex-col gap-1 rounded-[10px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]/80 px-2.5 py-2"
-      >
-        <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[var(--v2-text-faint)]">
-          <span className="truncate">{attachment.name || 'Pesan suara'}</span>
-          {attachment.size > 0 && <span>{formatFileSize(attachment.size)}</span>}
-        </div>
-        <audio
-          src={attachment.url}
-          controls
-          preload="metadata"
-          onError={() => setPreviewBroken(true)}
-          className="h-8 w-full"
-        />
-      </div>
+      <WaAudioPlayer
+        url={attachment.url}
+        seed={`${attachment.code || ''}-${attachment.name || ''}`}
+        label={attachment.name || 'Pesan suara'}
+        size={attachment.size}
+        onError={() => setPreviewBroken(true)}
+      />
     );
   }
 
@@ -597,7 +743,7 @@ export function ChatWorkspace({
   const [sendingWaMedia, setSendingWaMedia] = useState(false);
   const [lightboxMessageId, setLightboxMessageId] = useState<string | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState(1);
-  const [detailsTab, setDetailsTab] = useState<'info' | 'media' | 'docs' | 'links'>('info');
+  const [detailsTab, setDetailsTab] = useState<'info' | 'media' | 'docs' | 'links' | 'starred'>('info');
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraError, setCameraError] = useState('');
@@ -641,6 +787,41 @@ export function ChatWorkspace({
   const [deletingStatusId, setDeletingStatusId] = useState<string | null>(null);
   const statusFileInputRef = useRef<HTMLInputElement>(null);
   const statusLoadedAtRef = useRef(0);
+  const [voiceStatus, setVoiceStatus] = useState<'idle' | 'recording' | 'paused' | 'preview'>('idle');
+  const [voiceSeconds, setVoiceSeconds] = useState(0);
+  const [voiceLevels, setVoiceLevels] = useState<number[]>(() => Array(16).fill(18));
+  const [voicePreviewUrl, setVoicePreviewUrl] = useState('');
+  const [sendingVoice, setSendingVoice] = useState(false);
+  const voiceRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceStreamRef = useRef<MediaStream | null>(null);
+  const voiceChunksRef = useRef<Blob[]>([]);
+  const voiceTimerRef = useRef<number | null>(null);
+  const voiceCtxRef = useRef<AudioContext | null>(null);
+  const voiceRafRef = useRef<number | null>(null);
+  const voiceMimeRef = useRef('audio/webm');
+  const voiceBlobRef = useRef<Blob | null>(null);
+  const voiceFinishModeRef = useRef<'preview' | 'send' | 'discard'>('preview');
+
+  const [videoNoteOpen, setVideoNoteOpen] = useState(false);
+  const [videoNoteStatus, setVideoNoteStatus] = useState<'idle' | 'recording' | 'preview'>('idle');
+  const [videoNoteSeconds, setVideoNoteSeconds] = useState(0);
+  const [videoNotePreviewUrl, setVideoNotePreviewUrl] = useState('');
+  const [videoNoteError, setVideoNoteError] = useState('');
+  const [sendingVideoNote, setSendingVideoNote] = useState(false);
+  const videoNoteLiveRef = useRef<HTMLVideoElement>(null);
+  const videoNoteRecorderRef = useRef<MediaRecorder | null>(null);
+  const videoNoteStreamRef = useRef<MediaStream | null>(null);
+  const videoNoteChunksRef = useRef<Blob[]>([]);
+  const videoNoteTimerRef = useRef<number | null>(null);
+  const videoNoteMimeRef = useRef('video/webm');
+  const videoNoteBlobRef = useRef<Blob | null>(null);
+
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [locLat, setLocLat] = useState('');
+  const [locLng, setLocLng] = useState('');
+  const [locName, setLocName] = useState('');
+  const [locAddress, setLocAddress] = useState('');
+  const [locBusy, setLocBusy] = useState(false);
   const mediaFileInputRef = useRef<HTMLInputElement>(null);
   const audioFileInputRef = useRef<HTMLInputElement>(null);
   const stickerFileInputRef = useRef<HTMLInputElement>(null);
@@ -789,6 +970,10 @@ export function ChatWorkspace({
   const lightboxItem = lightboxIndex >= 0 ? mediaItems[lightboxIndex] : null;
   const pinnedMessage = useMemo(
     () => timelineMessages.find((m) => m.pinned && !m.deleted_at) ?? null,
+    [timelineMessages],
+  );
+  const starredItems = useMemo(
+    () => timelineMessages.filter((m) => m.starred && !m.deleted_at),
     [timelineMessages],
   );
   const presenceInfo = useMemo(
@@ -1857,6 +2042,396 @@ export function ChatWorkspace({
     }
   };
 
+  const stopVoiceMedia = useCallback(() => {
+    if (voiceTimerRef.current) {
+      window.clearInterval(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    if (voiceRafRef.current) {
+      cancelAnimationFrame(voiceRafRef.current);
+      voiceRafRef.current = null;
+    }
+    if (voiceCtxRef.current) {
+      void voiceCtxRef.current.close().catch(() => undefined);
+      voiceCtxRef.current = null;
+    }
+    if (voiceStreamRef.current) {
+      for (const t of voiceStreamRef.current.getTracks()) t.stop();
+      voiceStreamRef.current = null;
+    }
+    const id = activeIdRef.current;
+    if (id) void api.chatSendTyping(id, 'stop').catch(() => undefined);
+  }, []);
+
+  const discardVoice = useCallback(() => {
+    voiceFinishModeRef.current = 'discard';
+    if (voiceRecorderRef.current && voiceRecorderRef.current.state !== 'inactive') {
+      try {
+        voiceRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    stopVoiceMedia();
+    setVoicePreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return '';
+    });
+    voiceBlobRef.current = null;
+    voiceChunksRef.current = [];
+    setVoiceSeconds(0);
+    setVoiceLevels(Array(16).fill(18));
+    setVoiceStatus('idle');
+  }, [stopVoiceMedia]);
+
+  const sendVoiceBlob = useCallback(
+    async (blob: Blob, mimeType: string) => {
+      const targetId = activeIdRef.current;
+      if (!targetId) return;
+      if (blob.size > 3.2 * 1024 * 1024) {
+        showToast('Rekaman terlalu besar (> 3,2 MB). Rekam lebih singkat.', 'error');
+        return;
+      }
+      setSendingVoice(true);
+      try {
+        const ext = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'm4a' : 'webm';
+        const file = new File([blob], `voice-note-${Date.now()}.${ext}`, {
+          type: mimeType || 'audio/webm',
+        });
+        const base64 = await readFileAsBase64(file);
+        const res = await api.chatSendWaMedia(targetId, {
+          base64,
+          filename: file.name,
+          mime: file.type,
+          ptt: true,
+          replyMessageId: replyTarget ? waMessageIdFromClientId(replyTarget.messageId) ?? undefined : undefined,
+        });
+        if (activeIdRef.current === targetId) {
+          setMessages((current) => mergeMessages(current, [res.message]));
+          setReplyTarget(null);
+        }
+        discardVoice();
+        showToast('Voice note terkirim ke WhatsApp!', 'success');
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'Gagal mengirim voice note.', 'error');
+      } finally {
+        setSendingVoice(false);
+      }
+    },
+    [discardVoice, replyTarget, showToast],
+  );
+
+  const startVoiceRecording = async () => {
+    if (!activeIdRef.current || voiceStatus !== 'idle') return;
+    if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      showToast('Browser ini tidak mendukung perekam suara langsung.', 'error');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      voiceStreamRef.current = stream;
+      const mime = pickSupportedMime([
+        'audio/ogg;codecs=opus',
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+      ]);
+      voiceMimeRef.current = mime || 'audio/webm';
+      voiceChunksRef.current = [];
+      voiceFinishModeRef.current = 'preview';
+      const recorder = mime
+        ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 32_000 })
+        : new MediaRecorder(stream);
+      voiceRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) voiceChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const mode = voiceFinishModeRef.current;
+        stopVoiceMedia();
+        if (mode === 'discard') return;
+        const blob = new Blob(voiceChunksRef.current, { type: voiceMimeRef.current });
+        voiceBlobRef.current = blob;
+        if (mode === 'send') {
+          void sendVoiceBlob(blob, voiceMimeRef.current);
+        } else {
+          setVoicePreviewUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return URL.createObjectURL(blob);
+          });
+          setVoiceStatus('preview');
+        }
+      };
+
+      recorder.start(250);
+      setVoiceSeconds(0);
+      setVoiceStatus('recording');
+      if (activeIdRef.current) {
+        void api.chatSendTyping(activeIdRef.current, 'recording').catch(() => undefined);
+      }
+
+      // Analyser gelombang suara langsung (Web Audio API)
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 64;
+          source.connect(analyser);
+          voiceCtxRef.current = ctx;
+          const bins = new Uint8Array(analyser.frequencyBinCount);
+          const tickWave = () => {
+            analyser.getByteFrequencyData(bins);
+            const next: number[] = [];
+            for (let i = 0; i < 16; i += 1) {
+              const v = bins[i % bins.length] ?? 0;
+              next.push(14 + Math.round((v / 255) * 82));
+            }
+            setVoiceLevels(next);
+            voiceRafRef.current = requestAnimationFrame(tickWave);
+          };
+          voiceRafRef.current = requestAnimationFrame(tickWave);
+        }
+      } catch {
+        // Fallback tanpa animasi frekuensi jika AudioContext dibatasi.
+      }
+
+      voiceTimerRef.current = window.setInterval(() => {
+        setVoiceSeconds((s) => s + 1);
+      }, 1000);
+    } catch {
+      stopVoiceMedia();
+      showToast('Akses mikrofon ditolak atau tidak tersedia.', 'error');
+    }
+  };
+
+  const togglePauseVoice = () => {
+    const rec = voiceRecorderRef.current;
+    if (!rec) return;
+    if (rec.state === 'recording') {
+      rec.pause();
+      if (voiceTimerRef.current) {
+        window.clearInterval(voiceTimerRef.current);
+        voiceTimerRef.current = null;
+      }
+      setVoiceStatus('paused');
+    } else if (rec.state === 'paused') {
+      rec.resume();
+      voiceTimerRef.current = window.setInterval(() => {
+        setVoiceSeconds((s) => s + 1);
+      }, 1000);
+      setVoiceStatus('recording');
+    }
+  };
+
+  const finishVoice = (mode: 'preview' | 'send') => {
+    if (voiceStatus === 'preview' && mode === 'send') {
+      if (voiceBlobRef.current) {
+        void sendVoiceBlob(voiceBlobRef.current, voiceMimeRef.current);
+      }
+      return;
+    }
+    voiceFinishModeRef.current = mode;
+    const rec = voiceRecorderRef.current;
+    if (rec && rec.state !== 'inactive') {
+      rec.stop();
+    }
+  };
+
+  const stopVideoNoteStream = useCallback(() => {
+    if (videoNoteTimerRef.current) {
+      window.clearInterval(videoNoteTimerRef.current);
+      videoNoteTimerRef.current = null;
+    }
+    if (videoNoteStreamRef.current) {
+      for (const t of videoNoteStreamRef.current.getTracks()) t.stop();
+      videoNoteStreamRef.current = null;
+    }
+  }, []);
+
+  const closeVideoNote = useCallback(() => {
+    if (videoNoteRecorderRef.current && videoNoteRecorderRef.current.state !== 'inactive') {
+      try {
+        videoNoteRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    stopVideoNoteStream();
+    setVideoNotePreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return '';
+    });
+    videoNoteBlobRef.current = null;
+    videoNoteChunksRef.current = [];
+    setVideoNoteSeconds(0);
+    setVideoNoteStatus('idle');
+    setVideoNoteError('');
+    setVideoNoteOpen(false);
+  }, [stopVideoNoteStream]);
+
+  const openVideoNote = async () => {
+    setAttachMenuOpen(false);
+    setVideoNoteError('');
+    setVideoNoteSeconds(0);
+    setVideoNoteStatus('idle');
+    setVideoNoteOpen(true);
+    if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setVideoNoteError('Browser ini tidak mendukung perekam pesan video singkat.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 480 }, height: { ideal: 480 }, facingMode: 'user' },
+        audio: true,
+      });
+      videoNoteStreamRef.current = stream;
+      if (videoNoteLiveRef.current) {
+        videoNoteLiveRef.current.srcObject = stream;
+        await videoNoteLiveRef.current.play().catch(() => undefined);
+      }
+    } catch {
+      setVideoNoteError('Akses kamera atau mikrofon ditolak.');
+    }
+  };
+
+  const stopVideoNoteRecording = useCallback(() => {
+    if (videoNoteTimerRef.current) {
+      window.clearInterval(videoNoteTimerRef.current);
+      videoNoteTimerRef.current = null;
+    }
+    const rec = videoNoteRecorderRef.current;
+    if (rec && rec.state !== 'inactive') rec.stop();
+  }, []);
+
+  const startVideoNoteRecording = () => {
+    const stream = videoNoteStreamRef.current;
+    if (!stream || videoNoteStatus !== 'idle') return;
+    const mime = pickSupportedMime([
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+      'video/mp4',
+    ]);
+    videoNoteMimeRef.current = mime || 'video/webm';
+    videoNoteChunksRef.current = [];
+    const rec = mime
+      ? new MediaRecorder(stream, {
+          mimeType: mime,
+          videoBitsPerSecond: 380_000,
+          audioBitsPerSecond: 48_000,
+        })
+      : new MediaRecorder(stream);
+    videoNoteRecorderRef.current = rec;
+    rec.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) videoNoteChunksRef.current.push(ev.data);
+    };
+    rec.onstop = () => {
+      stopVideoNoteStream();
+      const blob = new Blob(videoNoteChunksRef.current, { type: videoNoteMimeRef.current });
+      videoNoteBlobRef.current = blob;
+      setVideoNotePreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(blob);
+      });
+      setVideoNoteStatus('preview');
+    };
+    rec.start(250);
+    setVideoNoteSeconds(0);
+    setVideoNoteStatus('recording');
+    videoNoteTimerRef.current = window.setInterval(() => {
+      setVideoNoteSeconds((s) => {
+        const next = s + 1;
+        if (next >= 60) {
+          stopVideoNoteRecording();
+        }
+        return next;
+      });
+    }, 1000);
+  };
+
+  const sendVideoNote = async () => {
+    const targetId = activeIdRef.current;
+    const blob = videoNoteBlobRef.current;
+    if (!targetId || !blob || sendingVideoNote) return;
+    if (blob.size > 3.2 * 1024 * 1024) {
+      showToast('Video terlalu besar (> 3,2 MB). Coba rekam lebih singkat (mis. 15–35 dtk).', 'error');
+      return;
+    }
+    setSendingVideoNote(true);
+    try {
+      const ext = videoNoteMimeRef.current.includes('mp4') ? 'mp4' : 'webm';
+      const file = new File([blob], `video-singkat-${Date.now()}.${ext}`, {
+        type: videoNoteMimeRef.current || 'video/webm',
+      });
+      const base64 = await readFileAsBase64(file);
+      const res = await api.chatSendWaMedia(targetId, {
+        base64,
+        filename: file.name,
+        mime: file.type,
+        replyMessageId: replyTarget ? waMessageIdFromClientId(replyTarget.messageId) ?? undefined : undefined,
+      });
+      if (activeIdRef.current === targetId) {
+        setMessages((current) => mergeMessages(current, [res.message]));
+        setReplyTarget(null);
+      }
+      closeVideoNote();
+      showToast('Pesan video singkat terkirim ke WhatsApp!', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal mengirim video singkat.', 'error');
+    } finally {
+      setSendingVideoNote(false);
+    }
+  };
+
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      showToast('Geolokasi tidak didukung browser ini.', 'error');
+      return;
+    }
+    setLocBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocLat(pos.coords.latitude.toFixed(6));
+        setLocLng(pos.coords.longitude.toFixed(6));
+        if (!locName.trim()) setLocName('Studio in.torma');
+        setLocBusy(false);
+      },
+      () => {
+        showToast('Izin lokasi ditolak atau gagal didapatkan.', 'error');
+        setLocBusy(false);
+      },
+      { timeout: 8000 },
+    );
+  };
+
+  const handleSendLocation = async (event: FormEvent) => {
+    event.preventDefault();
+    const id = activeIdRef.current;
+    if (!id || !locLat.trim() || !locLng.trim() || sendingRich) return;
+    setSendingRich(true);
+    try {
+      const res = await api.chatSendWaLocation(id, {
+        latitude: locLat.trim(),
+        longitude: locLng.trim(),
+        name: locName.trim(),
+        address: locAddress.trim(),
+      });
+      setMessages((current) => mergeMessages(current, [res.message]));
+      setLocationModalOpen(false);
+      setLocLat('');
+      setLocLng('');
+      setLocName('');
+      setLocAddress('');
+      showToast('Pin lokasi terkirim ke WhatsApp.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal mengirim lokasi.', 'error');
+    } finally {
+      setSendingRich(false);
+    }
+  };
+
   const stopCamera = useCallback(() => {
     if (cameraStreamRef.current) {
       for (const t of cameraStreamRef.current.getTracks()) t.stop();
@@ -2344,6 +2919,18 @@ export function ChatWorkspace({
         for (const t of cameraStreamRef.current.getTracks()) t.stop();
         cameraStreamRef.current = null;
       }
+      if (voiceStreamRef.current) {
+        for (const t of voiceStreamRef.current.getTracks()) t.stop();
+        voiceStreamRef.current = null;
+      }
+      if (voiceTimerRef.current) window.clearInterval(voiceTimerRef.current);
+      if (voiceRafRef.current) cancelAnimationFrame(voiceRafRef.current);
+      if (voiceCtxRef.current) void voiceCtxRef.current.close().catch(() => undefined);
+      if (videoNoteStreamRef.current) {
+        for (const t of videoNoteStreamRef.current.getTracks()) t.stop();
+        videoNoteStreamRef.current = null;
+      }
+      if (videoNoteTimerRef.current) window.clearInterval(videoNoteTimerRef.current);
     },
     [],
   );
@@ -2485,6 +3072,18 @@ export function ChatWorkspace({
           stopCamera();
           return;
         }
+        if (videoNoteOpen) {
+          closeVideoNote();
+          return;
+        }
+        if (locationModalOpen) {
+          setLocationModalOpen(false);
+          return;
+        }
+        if (voiceStatus !== 'idle') {
+          discardVoice();
+          return;
+        }
         if (contactModalOpen) {
           setContactModalOpen(false);
           return;
@@ -2619,6 +3218,11 @@ export function ChatWorkspace({
     shortcutsOpen,
     cameraOpen,
     stopCamera,
+    videoNoteOpen,
+    closeVideoNote,
+    locationModalOpen,
+    voiceStatus,
+    discardVoice,
     contactModalOpen,
     pollModalOpen,
     eventModalOpen,
@@ -4555,6 +5159,15 @@ export function ChatWorkspace({
                                   },
                                 },
                                 {
+                                  label: 'Lokasi',
+                                  color: 'text-[#22c55e]',
+                                  icon: <MapPin aria-hidden="true" className="size-4" />,
+                                  action: () => {
+                                    setAttachMenuOpen(false);
+                                    setLocationModalOpen(true);
+                                  },
+                                },
+                                {
                                   label: 'Polling',
                                   color: 'text-[#f59e0b]',
                                   icon: <BarChart3 aria-hidden="true" className="size-4" />,
@@ -4597,6 +5210,79 @@ export function ChatWorkspace({
                           )}
                         </div>
 
+                        {mode === 'admin' && voiceStatus !== 'idle' ? (
+                          <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2">
+                            <button
+                              type="button"
+                              onClick={discardVoice}
+                              aria-label="Batalkan rekaman suara"
+                              title="Hapus rekaman"
+                              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-rose-400 hover:bg-rose-500/10"
+                            >
+                              <Trash2 aria-hidden="true" className="size-4" />
+                            </button>
+                            {voiceStatus === 'preview' && voicePreviewUrl ? (
+                              <audio src={voicePreviewUrl} controls className="h-8 min-w-0 flex-1" />
+                            ) : (
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className={`size-2 shrink-0 rounded-full ${
+                                    voiceStatus === 'recording' ? 'animate-pulse bg-rose-500' : 'bg-amber-400'
+                                  }`}
+                                />
+                                <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--v2-text-base)]">
+                                  {formatDuration(voiceSeconds)}
+                                </span>
+                                <div aria-hidden="true" className="flex h-6 min-w-0 flex-1 items-center gap-[2px] overflow-hidden">
+                                  {voiceLevels.map((pct, i) => (
+                                    <span
+                                      key={i}
+                                      style={{ height: `${voiceStatus === 'paused' ? 20 : pct}%` }}
+                                      className="w-[3px] flex-1 rounded-full bg-[var(--v2-success-fg)]/85 transition-[height] duration-75"
+                                    />
+                                  ))}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={togglePauseVoice}
+                                  aria-label={voiceStatus === 'paused' ? 'Lanjutkan rekaman' : 'Jeda rekaman'}
+                                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]"
+                                >
+                                  {voiceStatus === 'paused' ? (
+                                    <Play aria-hidden="true" className="size-4" />
+                                  ) : (
+                                    <Pause aria-hidden="true" className="size-4" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => finishVoice('preview')}
+                                  aria-label="Hentikan untuk pratinjau"
+                                  title="Dengarkan dulu sebelum kirim"
+                                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]"
+                                >
+                                  <StopCircle aria-hidden="true" className="size-4" />
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              disabled={sendingVoice}
+                              onClick={() => finishVoice('send')}
+                              aria-label="Kirim voice note"
+                              title="Kirim voice note (PTT WhatsApp)"
+                              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--v2-success-fg)] text-[#080808] hover:opacity-90 disabled:opacity-40"
+                            >
+                              {sendingVoice ? (
+                                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                              ) : (
+                                <ArrowUp aria-hidden="true" className="size-4" />
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                        <>
                         <div className="relative min-w-0 flex-1">
                           <label htmlFor="chat-composer" className="sr-only">
                             Tulis pesan
@@ -4661,6 +5347,29 @@ export function ChatWorkspace({
                           </button>
                         </div>
 
+                        {mode === 'admin' && !composer.trim() && !attachment && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void openVideoNote()}
+                              aria-label="Rekam pesan video singkat"
+                              title="Pesan video singkat (maks 60 dtk)"
+                              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]"
+                            >
+                              <VideoMsg aria-hidden="true" className="size-[18px]" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void startVoiceRecording()}
+                              aria-label="Rekam pesan suara"
+                              title="Rekam voice note (PTT)"
+                              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]"
+                            >
+                              <Mic aria-hidden="true" className="size-[18px]" />
+                            </button>
+                          </>
+                        )}
+
                         <button
                           type="submit"
                           disabled={(!composer.trim() && !attachment) || attaching || attachingHere}
@@ -4670,6 +5379,8 @@ export function ChatWorkspace({
                         >
                           <ArrowUp aria-hidden="true" className="size-4" />
                         </button>
+                        </>
+                        )}
 
                         {emojiOpen && (
                           <div className="absolute bottom-full right-0 z-30 mb-2 w-[min(288px,calc(100vw-1rem))] rounded-[var(--radius-lg)] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] p-2 shadow-[var(--v2-elevation-floating)]">
@@ -4751,14 +5462,15 @@ export function ChatWorkspace({
                       <div
                         role="tablist"
                         aria-label="Tab info percakapan"
-                        className="mb-4 grid grid-cols-4 gap-1 rounded-[10px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-1 text-[10px] font-medium"
+                        className="mb-4 grid grid-cols-5 gap-0.5 rounded-[10px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-1 text-[10px] font-medium"
                       >
                         {(
                           [
                             ['info', 'Info'],
-                            ['media', `Media`],
+                            ['media', 'Media'],
                             ['docs', 'Dok'],
                             ['links', 'Link'],
+                            ['starred', '★'],
                           ] as const
                         ).map(([key, label]) => (
                           <button
@@ -4766,6 +5478,7 @@ export function ChatWorkspace({
                             type="button"
                             role="tab"
                             aria-selected={detailsTab === key}
+                            title={key === 'starred' ? 'Pesan berbintang' : label}
                             onClick={() => setDetailsTab(key)}
                             className={`h-7 rounded-[7px] transition-colors ${
                               detailsTab === key
@@ -4777,6 +5490,7 @@ export function ChatWorkspace({
                             {key === 'media' && mediaItems.length > 0 ? ` ${mediaItems.length}` : ''}
                             {key === 'docs' && docItems.length > 0 ? ` ${docItems.length}` : ''}
                             {key === 'links' && linkItems.length > 0 ? ` ${linkItems.length}` : ''}
+                            {key === 'starred' && starredItems.length > 0 ? ` ${starredItems.length}` : ''}
                           </button>
                         ))}
                       </div>
@@ -4844,6 +5558,38 @@ export function ChatWorkspace({
                                   </span>
                                   <Download aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-faint)]" />
                                 </a>
+                              </li>
+                            ))}
+                          </ul>
+                        )
+                      ) : detailsTab === 'starred' ? (
+                        starredItems.length === 0 ? (
+                          <p className="py-10 text-center text-xs text-[var(--v2-text-faint)]">
+                            Belum ada pesan berbintang di obrolan ini.
+                          </p>
+                        ) : (
+                          <ul className="space-y-1.5">
+                            {starredItems.map((item) => (
+                              <li key={item.id}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const el = document.querySelector(`[data-message-id="${item.id}"]`);
+                                    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                  }}
+                                  className="w-full rounded-[10px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-2.5 text-left hover:bg-[var(--v2-bg-layer-02)]"
+                                >
+                                  <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--v2-text-faint)]">
+                                    <span className="flex items-center gap-1 font-medium text-[var(--v2-warning-fg)]">
+                                      <Star aria-hidden="true" className="size-3 [&_path]:fill-current" />
+                                      {item.sender_name}
+                                    </span>
+                                    <span className="font-mono">{relativeTimeLabel(item.created_at)}</span>
+                                  </div>
+                                  <p className="mt-1 line-clamp-2 text-xs text-[var(--v2-text-base)]">
+                                    {item.body || item.attachment?.name || 'Lampiran media'}
+                                  </p>
+                                </button>
                               </li>
                             ))}
                           </ul>
@@ -6099,6 +6845,222 @@ export function ChatWorkspace({
           </div>
         );
       })()}
+
+      {videoNoteOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Rekam pesan video singkat"
+          onClick={closeVideoNote}
+          className="fixed inset-0 z-[66] grid place-items-center bg-black/80 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="flex w-full max-w-sm flex-col items-center rounded-[18px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-5 text-center shadow-[var(--v2-elevation-floating)]"
+          >
+            <div className="flex w-full items-center justify-between pb-3">
+              <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">
+                Pesan Video Singkat
+              </h3>
+              <button
+                type="button"
+                onClick={closeVideoNote}
+                aria-label="Tutup perekam video singkat"
+                className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            {videoNoteError ? (
+              <p className="py-10 text-xs text-[var(--v2-danger-fg)]">{videoNoteError}</p>
+            ) : (
+              <div className="relative grid size-64 place-items-center">
+                <svg viewBox="0 0 120 120" className="pointer-events-none absolute inset-0 size-full -rotate-90">
+                  <circle cx="60" cy="60" r="56" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="4" />
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="56"
+                    fill="none"
+                    stroke="var(--v2-success-fg)"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeDasharray={2 * Math.PI * 56}
+                    strokeDashoffset={
+                      2 * Math.PI * 56 * (1 - Math.min(1, videoNoteSeconds / 60))
+                    }
+                    className="transition-[stroke-dashoffset] duration-300"
+                  />
+                </svg>
+                <div className="size-[228px] overflow-hidden rounded-full bg-black shadow-xl">
+                  {videoNoteStatus === 'preview' && videoNotePreviewUrl ? (
+                    <video
+                      src={videoNotePreviewUrl}
+                      controls
+                      autoPlay
+                      loop
+                      playsInline
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <video
+                      ref={videoNoteLiveRef}
+                      playsInline
+                      muted
+                      className="size-full -scale-x-100 object-cover"
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+            <p className="mt-3 font-mono text-xs tabular-nums text-[var(--v2-text-muted)]">
+              {videoNoteStatus === 'recording' ? (
+                <span className="inline-flex items-center gap-1.5 text-rose-400">
+                  <span className="size-2 animate-pulse rounded-full bg-rose-500" />
+                  Merekam {formatDuration(videoNoteSeconds)} / 1:00
+                </span>
+              ) : videoNoteStatus === 'preview' ? (
+                `Pratinjau (${formatDuration(videoNoteSeconds)})`
+              ) : (
+                'Siap merekam (maks. 60 dtk / 3,2 MB)'
+              )}
+            </p>
+            <div className="mt-4 flex w-full justify-center gap-2">
+              {videoNoteStatus === 'idle' && !videoNoteError && (
+                <button
+                  type="button"
+                  onClick={startVideoNoteRecording}
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-rose-600 px-5 text-xs font-semibold text-white hover:bg-rose-500"
+                >
+                  <VideoMsg aria-hidden="true" className="size-4" />
+                  Mulai Rekam
+                </button>
+              )}
+              {videoNoteStatus === 'recording' && (
+                <button
+                  type="button"
+                  onClick={stopVideoNoteRecording}
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--v2-bg-button-contrast)] px-5 text-xs font-semibold text-[var(--v2-text-inverse)]"
+                >
+                  <StopCircle aria-hidden="true" className="size-4" />
+                  Stop &amp; Pratinjau
+                </button>
+              )}
+              {videoNoteStatus === 'preview' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void openVideoNote()}
+                    className="inline-flex h-10 items-center rounded-full border-[0.5px] border-[var(--v2-border-base)] px-4 text-xs text-[var(--v2-text-muted)]"
+                  >
+                    Ulangi
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sendingVideoNote}
+                    onClick={() => void sendVideoNote()}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--v2-success-fg)] px-5 text-xs font-semibold text-[#080808] disabled:opacity-40"
+                  >
+                    {sendingVideoNote && <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />}
+                    Kirim Video
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {locationModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Kirim lokasi"
+          onClick={() => setLocationModalOpen(false)}
+          className="fixed inset-0 z-[65] grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={(event) => void handleSendLocation(event)}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-sm rounded-[14px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+          >
+            <div className="flex items-center justify-between pb-3">
+              <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">Kirim Pin Lokasi</h3>
+              <button
+                type="button"
+                onClick={() => setLocationModalOpen(false)}
+                aria-label="Tutup modal lokasi"
+                className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={useCurrentLocation}
+              disabled={locBusy}
+              className="mb-3 flex h-9 w-full items-center justify-center gap-2 rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-xs font-medium text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)] disabled:opacity-50"
+            >
+              {locBusy ? (
+                <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+              ) : (
+                <MapPin aria-hidden="true" className="size-3.5 text-[#22c55e]" />
+              )}
+              Gunakan lokasi saya saat ini
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                required
+                value={locLat}
+                onChange={(e) => setLocLat(e.target.value)}
+                placeholder="Latitude (mis. -0.502)"
+                className="h-9 rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 font-mono text-xs text-[var(--v2-text-base)] focus:outline-none"
+              />
+              <input
+                type="text"
+                required
+                value={locLng}
+                onChange={(e) => setLocLng(e.target.value)}
+                placeholder="Longitude (mis. 117.153)"
+                className="h-9 rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 font-mono text-xs text-[var(--v2-text-base)] focus:outline-none"
+              />
+            </div>
+            <div className="mt-2 space-y-2">
+              <input
+                type="text"
+                value={locName}
+                onChange={(e) => setLocName(e.target.value)}
+                placeholder="Nama tempat (opsional)"
+                className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={locAddress}
+                onChange={(e) => setLocAddress(e.target.value)}
+                placeholder="Alamat lengkap (opsional)"
+                className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+              />
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setLocationModalOpen(false)}
+                className="inline-flex h-9 items-center rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] px-3 text-xs text-[var(--v2-text-muted)]"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={sendingRich || !locLat.trim() || !locLng.trim()}
+                className="inline-flex h-9 items-center rounded-[var(--radius-md)] bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-40"
+              >
+                Kirim Lokasi
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {shortcutsOpen && (
         <div

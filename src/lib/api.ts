@@ -1121,6 +1121,7 @@ adminVerifyDriveFile: (payload: {
       caption?: string;
       replyMessageId?: string;
       asSticker?: boolean;
+      ptt?: boolean;
     },
   ) =>
     requestJson<{ ok: boolean; message: ChatMessage; error?: string }>(

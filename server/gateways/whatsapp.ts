@@ -1398,6 +1398,7 @@ export async function sendGowaMediaBuffer(input: {
   mime: string;
   caption?: string;
   replyMessageId?: string;
+  ptt?: boolean;
 }): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const env = getEnv();
   const jid =
@@ -1429,6 +1430,9 @@ export async function sendGowaMediaBuffer(input: {
   form.append('phone', jid);
   if (input.caption && input.kind !== 'audio' && input.kind !== 'sticker') {
     form.append('caption', input.caption.slice(0, 1000));
+  }
+  if (input.kind === 'audio' && input.ptt) {
+    form.append('ptt', 'true');
   }
   if (input.replyMessageId) {
     form.append('reply_message_id', input.replyMessageId);

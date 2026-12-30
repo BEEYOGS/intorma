@@ -183,9 +183,12 @@ export {
 } from '@icons-d2/react/vadivam';
 
 export {
+  ChatRoundVideoLinear as VideoMsg,
   FlipHorizontalLinear as FlipHorizontal2,
   HeadphonesRoundLinear as Headphones,
+  MicrophoneLinear as Mic,
   PauseLinear as Pause,
   PlayLinear as Play,
   RecordCircleLinear as StatusRing,
+  StopCircleLinear as StopCircle,
 } from '@icons-d2/react';

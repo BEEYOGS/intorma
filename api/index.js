@@ -16627,8 +16627,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "9add84c3",
-		builtAt: "2026-12-30T07:35:32.692Z",
+		commit: "3e4af00e",
+		builtAt: "2026-12-30T07:39:55.881Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -17802,6 +17802,7 @@ async function sendGowaMediaBuffer(input) {
 	const form = new FormData();
 	form.append("phone", jid);
 	if (input.caption && input.kind !== "audio" && input.kind !== "sticker") form.append("caption", input.caption.slice(0, 1e3));
+	if (input.kind === "audio" && input.ptt) form.append("ptt", "true");
 	if (input.replyMessageId) form.append("reply_message_id", input.replyMessageId);
 	const blob = new Blob([new Uint8Array(input.buffer)], { type: input.mime || "application/octet-stream" });
 	form.append(fieldName, blob, input.filename || "media");
@@ -23991,7 +23992,9 @@ function mountChatRoutes(app) {
 		const cleanB64 = rawBase64.includes(",") ? rawBase64.slice(rawBase64.indexOf(",") + 1) : rawBase64;
 		const buffer = Buffer.from(cleanB64, "base64");
 		if (buffer.length === 0 || buffer.length > 3670016) return badRequest(res, "Ukuran media langsung maksimal 3,5 MB (gunakan Google Drive untuk file besar).");
-		const kind = Boolean(req.body?.asSticker) && mime.startsWith("image/") ? "sticker" : mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "document";
+		const forcedSticker = Boolean(req.body?.asSticker);
+		const ptt = Boolean(req.body?.ptt);
+		const kind = forcedSticker && mime.startsWith("image/") ? "sticker" : mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "document";
 		const sent = await sendGowaMediaBuffer({
 			to: conversation.customer_wa,
 			kind,
@@ -23999,7 +24002,8 @@ function mountChatRoutes(app) {
 			filename,
 			mime,
 			caption,
-			replyMessageId
+			replyMessageId,
+			ptt
 		});
 		if (!sent.ok) return res.status(422).json({
 			ok: false,

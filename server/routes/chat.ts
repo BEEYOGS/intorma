@@ -487,6 +487,7 @@ export function mountChatRoutes(app: express.Express): void {
       return badRequest(res, 'Ukuran media langsung maksimal 3,5 MB (gunakan Google Drive untuk file besar).');
     }
     const forcedSticker = Boolean(req.body?.asSticker);
+    const ptt = Boolean(req.body?.ptt);
     const kind: 'image' | 'video' | 'audio' | 'document' | 'sticker' =
       forcedSticker && mime.startsWith('image/')
         ? 'sticker'
@@ -505,6 +506,7 @@ export function mountChatRoutes(app: express.Express): void {
       mime,
       caption,
       replyMessageId,
+      ptt,
     });
     if (!sent.ok) {
       return res.status(422).json({ ok: false, error: sent.error || 'Gagal mengirim media ke WhatsApp.' });
