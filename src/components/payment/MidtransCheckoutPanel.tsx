@@ -195,11 +195,11 @@ export function MidtransCheckoutPanel({
                 aria-pressed={active}
                 className={`group flex items-center gap-2.5 rounded-[6px] border px-3 py-2.5 text-left transition-all cursor-pointer ${
                   active
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-[0_0_0_1px_var(--accent)]'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]'
                     : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]'
                 }`}
               >
-                <span className="flex h-7 w-12 shrink-0 items-center justify-center rounded-[4px] bg-white px-1.5">
+                <span className="flex h-7 w-12 shrink-0 items-center justify-center rounded-[4px] bg-[var(--v2-bg-button-contrast)] px-1.5">
                   {logo ? (
                     <img src={logo} alt="" className="max-h-4 w-auto max-w-full object-contain" />
                   ) : (
@@ -309,7 +309,7 @@ export function MidtransCheckoutPanel({
             {/* Mode Core API QRIS */}
             {midtransCharge.qrDataUrl && (
               <div className="flex flex-col items-center gap-3 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-4">
-                <div className="rounded-[8px] border border-[var(--border)] bg-white p-3 shadow-[var(--v2-elevation-raised)]">
+                <div className="rounded-[8px] border border-[var(--border)] bg-[var(--v2-bg-button-contrast)] p-3 shadow-[var(--v2-elevation-raised)]">
                   <img
                     src={midtransCharge.qrDataUrl}
                     alt={`QRIS ${order.code}`}
@@ -515,7 +515,7 @@ export function MidtransCheckoutPanel({
             if (e.target === e.currentTarget) setSnapModalOpen(false);
           }}
         >
-          <div className="flex h-[92dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-[14px] border border-[var(--border-strong)] bg-[#0b0b0d] shadow-2xl sm:h-[min(740px,90dvh)] sm:rounded-[12px]">
+          <div className="flex h-[92dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-[14px] border border-[var(--border-strong)] bg-[#0b0b0d] shadow-[var(--v2-elevation-floating)] sm:h-[min(740px,90dvh)] sm:rounded-[12px]">
             {/* Top bar Obsidian branded */}
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[#0e0e11] px-4 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
@@ -556,7 +556,7 @@ export function MidtransCheckoutPanel({
             </div>
 
             {/* Area checkout Midtrans embedded */}
-            <div className="relative flex-1 bg-white">
+            <div className="relative flex-1 bg-[var(--v2-bg-layer-01)]">
               {frameLoading && (
                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0b0b0d] text-xs text-[var(--text-muted)]">
                   <RefreshCw className="size-5 animate-spin text-[var(--accent)]" />
