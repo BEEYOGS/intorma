@@ -27,6 +27,7 @@ import { tanggalJam } from '../../lib/format';
 import { Button } from './Button';
 import { Textarea } from './Input';
 import { useToast } from './Toast';
+import { AppLink } from '../../lib/router';
 
 interface OrderConversationProps {
   order: Order;
@@ -375,8 +376,14 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
             </div>
             <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
               {viewer === 'studio'
-                ? `Balas ${order.name} soal brief, revisi, atau file pesanan ${order.code}.`
-                : 'Diskusikan brief, revisi, dan file langsung dengan studio. Balasan juga dikirim ke WhatsApp Anda.'}
+                ? `Balas ${order.name} soal brief, revisi, atau file pesanan ${order.code}. `
+                : 'Diskusikan brief, revisi, dan file langsung dengan studio. Balasan juga dikirim ke WhatsApp Anda. '}
+              <AppLink
+                href={viewer === 'studio' ? '/admin/pesan' : '/pesan'}
+                className="font-medium text-[var(--accent)] underline underline-offset-2"
+              >
+                {viewer === 'studio' ? 'Buka semua di Pesan pelanggan' : 'Buka di Pesan studio'}
+              </AppLink>
             </p>
           </div>
         </div>

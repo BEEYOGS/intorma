@@ -380,6 +380,9 @@ export function mountOrderRoutes(app: express.Express): void {
     if (!message.body && !message.attachment) {
       return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
     }
+    await storeRepo.syncOrderMessagesToChat({ wa: existing.wa }).catch(
+      logger.swallow(0, { msg: 'syncOrderMessagesToChat failed (post order message)', fields: { code } }),
+    );
     const messageText = message.body || (message.attachment ? `Lampiran: ${message.attachment.name}` : '');
 
     await storeRepo.addAudit(

@@ -5031,6 +5031,7 @@ export const storeRepo = {
         (message) =>
           message.conversation_id === conversationId &&
           message.sender !== sender &&
+          !(message.client_message_id ?? '').startsWith('ord-') &&
           message.created_at > since,
       ).length;
     }
@@ -5039,6 +5040,7 @@ export const storeRepo = {
        from chat_messages m
        where m.conversation_id = $1
          and m.sender <> $2
+         and (m.client_message_id is null or m.client_message_id not like 'ord-%')
          and m.created_at > coalesce(
            (select last_read_at from chat_conversation_members
             where conversation_id = $1 and member_type = $3 and member_ref = $4),
@@ -5068,7 +5070,7 @@ export const storeRepo = {
     } else {
       const rows = (await sql.query(
         `select body, sender, attachment_code, attachment_name from chat_messages
-         where conversation_id = $1 order by id desc limit 1`,
+         where conversation_id = $1 order by created_at desc, id desc limit 1`,
         [conversation.id],
       )) as Array<{ body: string; sender: string; attachment_code: string | null; attachment_name: string | null }>;
       lastMessage = chatLastMessageLabel(
@@ -5118,7 +5120,10 @@ export const storeRepo = {
         return {
           ...conversation,
           unread_count: messages.filter(
-            (message) => message.sender !== sender && message.created_at > since,
+            (message) =>
+              message.sender !== sender &&
+              !(message.client_message_id ?? '').startsWith('ord-') &&
+              message.created_at > since,
           ).length,
           last_message: chatLastMessageLabel(last?.body ?? '', last?.attachment ?? null),
           last_sender: last?.sender ?? null,
@@ -5132,6 +5137,7 @@ export const storeRepo = {
            select count(*) from chat_messages m
            where m.conversation_id::text = c.id::text
              and m.sender <> $1
+             and (m.client_message_id is null or m.client_message_id not like 'ord-%')
              and m.created_at > coalesce((
                select mem.last_read_at from chat_conversation_members mem
                where mem.conversation_id = c.id and mem.member_type = $2 and mem.member_ref = $3
@@ -5144,7 +5150,7 @@ export const storeRepo = {
        from chat_conversations c
        left join lateral (
          select body, sender, attachment_code, attachment_name from chat_messages
-         where conversation_id::text = c.id::text order by id desc limit 1
+         where conversation_id::text = c.id::text order by created_at desc, id desc limit 1
        ) lm on true
        where ($4 = '' or c.customer_wa = $4)
        order by c.last_message_at desc
@@ -5200,7 +5206,7 @@ export const storeRepo = {
     const rows = (await sql.query(
       `select * from chat_messages
        where conversation_id = $1 and ($2::bigint is null or id < $2::bigint)
-       order by id desc limit $3`,
+       order by created_at desc, id desc limit $3`,
       [conversationId, beforeNumeric, max + 1],
     )) as Array<Record<string, unknown>>;
     const hasMore = rows.length > max;
@@ -5307,6 +5313,194 @@ export const storeRepo = {
       );
       return { message: mapChatMessageRow(rows[0]), created: true };
     });
+  },
+
+  async markCustomerOrderMessagesRead(
+    customerWa: string,
+    viewer: 'studio' | 'customer',
+  ): Promise<number> {
+    const wa = normalizeWA(customerWa);
+    if (!wa) return 0;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const orderCodes = new Set(
+        (store.orders ?? [])
+          .filter((o) => normalizeWA(o.wa) === wa)
+          .map((o) => o.code),
+      );
+      if (orderCodes.size === 0) return 0;
+      const now = new Date().toISOString();
+      let updated = 0;
+      for (const m of store.orderMessages ?? []) {
+        if (!orderCodes.has(m.order_code)) continue;
+        if (viewer === 'studio' && m.sender === 'customer' && !m.read_by_studio_at) {
+          m.read_by_studio_at = now;
+          updated += 1;
+        }
+        if (viewer === 'customer' && m.sender === 'studio' && !m.read_by_customer_at) {
+          m.read_by_customer_at = now;
+          updated += 1;
+        }
+      }
+      if (updated > 0) writeLocalStore(store);
+      return updated;
+    }
+    const col = viewer === 'studio' ? 'read_by_studio_at' : 'read_by_customer_at';
+    const targetSender = viewer === 'studio' ? 'customer' : 'studio';
+    const rows = (await sql.query(
+      `update order_messages m
+       set ${col} = now()
+       from orders o
+       where m.order_code = o.code
+         and o.wa = $1
+         and m.sender = $2
+         and m.${col} is null
+       returning m.id`,
+      [wa, targetSender],
+    )) as Array<{ id: unknown }>;
+    return rows.length;
+  },
+
+  /**
+   * Sinkronisasi idempoten dari `order_messages` ke percakapan terpadu
+   * (`chat_conversations` / `chat_messages`) agar riwayat pesanan dan WhatsApp
+   * tampil bersama di `/pesan` dan `/admin/pesan`. Baris cermin memakai
+   * `client_message_id = 'ord-<id>'` sehingga tidak pernah dihitung ganda di badge.
+   */
+  async syncOrderMessagesToChat(scope: { wa?: string } = {}): Promise<number> {
+    const filterWa = scope.wa ? normalizeWA(scope.wa) : '';
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const ordersByCode = new Map((store.orders ?? []).map((o) => [o.code, o]));
+      let inserted = 0;
+      for (const m of store.orderMessages ?? []) {
+        const order = ordersByCode.get(m.order_code);
+        if (!order) continue;
+        const wa = normalizeWA(order.wa);
+        if (!wa || (filterWa && wa !== filterWa)) continue;
+        const clientId = `ord-${String(m.id).slice(0, 70)}`;
+        let conv = store.chatConversations.find((c) => c.customer_wa === wa);
+        if (!conv) {
+          const ts = safeIso(m.created_at);
+          conv = {
+            id: crypto.randomUUID(),
+            customer_wa: wa,
+            customer_name: String(order.name ?? 'Pelanggan').trim().slice(0, 80) || 'Pelanggan',
+            subject: order.code,
+            status: 'open',
+            last_message_at: ts,
+            created_at: ts,
+            updated_at: ts,
+          };
+          store.chatConversations.push(conv);
+          for (const member of [
+            { member_type: 'customer' as const, member_ref: wa },
+            { member_type: 'studio' as const, member_ref: 'studio' },
+          ]) {
+            store.chatMembers.push({
+              conversation_id: conv.id,
+              ...member,
+              last_read_at: new Date(0).toISOString(),
+              joined_at: ts,
+            });
+          }
+        }
+        const exists = store.chatMessages.some(
+          (cm) => cm.conversation_id === conv!.id && cm.client_message_id === clientId,
+        );
+        if (exists) continue;
+        const ts = safeIso(m.created_at);
+        store.chatMessages.push({
+          id: `msg-ord-${m.id}`,
+          conversation_id: conv.id,
+          sender: m.sender === 'studio' ? 'studio' : 'customer',
+          sender_name:
+            m.sender === 'studio'
+              ? 'Studio in.torma'
+              : String(order.name ?? 'Pelanggan').trim().slice(0, 80) || 'Pelanggan',
+          body: String(m.body ?? ''),
+          client_message_id: clientId,
+          created_at: ts,
+          attachment: m.attachment ?? null,
+        });
+        if (ts > conv.last_message_at) {
+          conv.last_message_at = ts;
+          conv.updated_at = ts;
+        }
+        inserted += 1;
+      }
+      if (inserted > 0) writeLocalStore(store);
+      return inserted;
+    }
+
+    const rows = (await sql.query(
+      `select m.id, m.order_code, m.sender, m.body, m.created_at,
+              m.attachment_code, m.attachment_name, m.attachment_mime, m.attachment_size,
+              o.wa, o.name as customer_name
+       from order_messages m
+       join orders o on o.code = m.order_code
+       where ($1 = '' or o.wa = $1)
+       order by m.created_at asc, m.id asc
+       limit 200`,
+      [filterWa],
+    )) as Array<Record<string, unknown>>;
+
+    let inserted = 0;
+    const convByWa = new Map<string, ChatConversationRecord>();
+    for (const row of rows) {
+      const wa = normalizeWA(String(row.wa ?? ''));
+      if (!wa) continue;
+      const existingConv = convByWa.get(wa);
+      const conv =
+        existingConv ??
+        (await this.getOrCreateChatConversation({
+          customerWa: wa,
+          customerName: String(row.customer_name ?? 'Pelanggan'),
+          subject: String(row.order_code ?? ''),
+        }));
+      if (!existingConv) convByWa.set(wa, conv);
+      const clientId = `ord-${String(row.id).slice(0, 70)}`;
+      const sender = row.sender === 'studio' ? 'studio' : 'customer';
+      const senderName =
+        sender === 'studio'
+          ? 'Studio in.torma'
+          : String(row.customer_name ?? 'Pelanggan').trim().slice(0, 80) || 'Pelanggan';
+      const createdIso = safeIso(row.created_at);
+      const res = (await sql.query(
+        `insert into chat_messages
+           (conversation_id, sender, sender_name, body, client_message_id,
+            attachment_code, attachment_name, attachment_mime, attachment_size, created_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::timestamptz)
+         on conflict (conversation_id, client_message_id)
+           where client_message_id is not null do nothing
+         returning id`,
+        [
+          conv.id,
+          sender,
+          senderName,
+          String(row.body ?? ''),
+          clientId,
+          row.attachment_code ? String(row.attachment_code) : null,
+          row.attachment_name ? String(row.attachment_name) : null,
+          row.attachment_mime ? String(row.attachment_mime) : null,
+          row.attachment_size != null ? Number(row.attachment_size) || 0 : null,
+          createdIso,
+        ],
+      )) as Array<{ id: unknown }>;
+      if (res.length > 0) {
+        inserted += 1;
+        await sql.query(
+          `update chat_conversations
+           set last_message_at = greatest(last_message_at, $2::timestamptz),
+               updated_at = greatest(updated_at, $2::timestamptz)
+           where id = $1`,
+          [conv.id, createdIso],
+        );
+      }
+    }
+    return inserted;
   },
 
   async markChatConversationRead(

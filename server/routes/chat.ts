@@ -7,8 +7,10 @@
 import express from 'express';
 import { normalizeWA } from '../../src/lib/format';
 import { messageBodyError, messageSnippet, normalizeMessageBody } from '../../src/lib/messages';
+import { getEnv } from '../env';
 import { uploadFileAccessToken } from '../gateways/drive';
 import { deliverPush } from '../gateways/push';
+import { sendWhatsAppMessage } from '../gateways/whatsapp';
 import { isConversationId, resolveChatCaller, type ChatCaller } from '../lib/chat-auth';
 import { badRequest, forbidden, notFound, unauthorized } from '../lib/responses';
 import { writeLimiter } from '../lib/rate-limit';
@@ -95,6 +97,9 @@ export function mountChatRoutes(app: express.Express): void {
   app.get('/api/chat/conversations', async (req, res) => {
     const caller = resolveChatCaller(req);
     if (!caller) return unauthorized(res, 'Aktifkan sesi pelanggan atau admin terlebih dahulu.');
+    await storeRepo
+      .syncOrderMessagesToChat(caller.role === 'customer' ? { wa: caller.ref } : undefined)
+      .catch(logger.swallow(0, { msg: 'syncOrderMessagesToChat failed (list conversations)' }));
     const conversations = await storeRepo.listChatConversations({
       role: caller.role,
       ref: caller.ref,
@@ -263,6 +268,36 @@ export function mountChatRoutes(app: express.Express): void {
       await sendChatPush(conversation, recipient, senderName, messageText).catch(
         logger.swallow(undefined, { msg: 'sendChatPush failed' }),
       );
+
+      // Teruskan balasan langsung ke WhatsApp agar percakapan web <-> WA sinkron dua arah.
+      const env = getEnv();
+      if (env.waConfigured) {
+        if (caller.role === 'admin') {
+          const r = await sendWhatsAppMessage(conversation.customer_wa, messageText);
+          await storeRepo
+            .enqueueWaOutbox(
+              conversation.customer_wa,
+              messageText,
+              `chat-admin-${conversation.id}-${result.message.id}`,
+              r.ok,
+              r.error,
+            )
+            .catch(logger.swallow(undefined, { msg: 'enqueueWaOutbox failed (chat admin)' }));
+        } else if (env.adminWaNumber && env.adminWaNumber !== conversation.customer_wa) {
+          const snippet = messageSnippet(messageText, 260);
+          const adminMsg = `Pesan baru dari ${conversation.customer_name || 'Pelanggan'} (+${conversation.customer_wa}):\n"${snippet}"\n\nBalas di: ${env.siteUrl}/admin/pesan?chat=${conversation.id}`;
+          const r = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
+          await storeRepo
+            .enqueueWaOutbox(
+              env.adminWaNumber,
+              adminMsg,
+              `chat-cust-${conversation.id}-${result.message.id}`,
+              r.ok,
+              r.error,
+            )
+            .catch(logger.swallow(undefined, { msg: 'enqueueWaOutbox failed (chat customer)' }));
+        }
+      }
     }
 
     res.status(201).json({
@@ -283,6 +318,12 @@ export function mountChatRoutes(app: express.Express): void {
     await storeRepo
       .markChatNotificationsRead(conversation.id, caller.role, caller.ref)
       .catch(logger.swallow(0, { msg: 'markChatNotificationsRead failed' }));
+    await storeRepo
+      .markCustomerOrderMessagesRead(
+        conversation.customer_wa,
+        caller.role === 'admin' ? 'studio' : 'customer',
+      )
+      .catch(logger.swallow(0, { msg: 'markCustomerOrderMessagesRead failed' }));
     res.json({ ok: true, marked });
   });
 

@@ -346,3 +346,55 @@ test('lampiran chat: kepemilikan berkas, pesan lampiran-saja, dan URL bertanda t
   assert.equal(adminAttach.status, 201);
   assert.equal(adminAttach.body.message?.attachment?.code, 'uOWN0001');
 });
+
+test('pesan pesanan tersinkron otomatis ke /api/chat tanpa double-count unread dan ikut terbaca', async () => {
+  const wa = '081200000099';
+  const orderCode = await createOrder('Pelanggan Sync', wa);
+
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'chat-integration-password' }),
+  });
+  const adminHeaders = { authorization: `Bearer ${login.body.token}` };
+
+  // Ukur unread sebelum mengirim pesan pesanan (tes sebelumnya berbagi dataDir).
+  const beforeUnreadRes = await fetch(`${baseUrl}/api/chat/unread`, { headers: adminHeaders });
+  const beforeUnread = (await beforeUnreadRes.json()) as { total: number; chat: number; order: number };
+
+  // Pesan dikirim lewat jalur lama /api/orders/:code/messages
+  const orderMsg = await call(`/api/orders/${orderCode}/messages`, {
+    method: 'POST',
+    headers: { 'x-customer-wa': wa },
+    body: JSON.stringify({ body: 'Halo dari ruang kerja pesanan!' }),
+  });
+  assert.equal(orderMsg.status, 201);
+
+  // Harus langsung muncul di daftar chat admin (tanpa loncat ke /lacak)
+  const adminList = await call('/api/chat/conversations', { headers: adminHeaders });
+  const conv = adminList.body.conversations?.find((c) => c.customer_wa === '6281200000099');
+  assert.ok(conv, 'percakapan dari pesan pesanan harus tampil di /admin/pesan');
+  assert.equal(conv.last_message, 'Halo dari ruang kerja pesanan!');
+  assert.equal(conv.unread_count, 0, 'baris cermin ord- tidak boleh dihitung ganda di chat unread');
+
+  // Unread total naik tepat +1 (hanya dari order_messages, bukan ganda di chat)
+  const adminUnread = await fetch(`${baseUrl}/api/chat/unread`, { headers: adminHeaders });
+  const unreadJson = (await adminUnread.json()) as { total: number; chat: number; order: number };
+  assert.equal(unreadJson.chat, beforeUnread.chat);
+  assert.equal(unreadJson.order, beforeUnread.order + 1);
+  assert.equal(unreadJson.total, beforeUnread.total + 1);
+
+  // Isi thread chat berisi pesan pesanan tersebut
+  const msgs = await call(`/api/chat/conversations/${conv.id}/messages`, { headers: adminHeaders });
+  assert.ok(msgs.body.messages?.some((m) => m.body === 'Halo dari ruang kerja pesanan!'));
+
+  // Membaca thread di /admin/pesan ikut menandai order_messages sebagai terbaca
+  const read = await call(`/api/chat/conversations/${conv.id}/read`, {
+    method: 'POST',
+    headers: adminHeaders,
+  });
+  assert.equal(read.status, 200);
+  const inboxAfter = await fetch(`${baseUrl}/api/inbox`, { headers: adminHeaders });
+  const inboxJson = (await inboxAfter.json()) as { threads: Array<{ order_code: string; unread: number }> };
+  const thread = inboxJson.threads.find((t) => t.order_code === orderCode);
+  assert.equal(thread?.unread, 0, 'pesan pesanan harus ikut terbaca saat chat dibuka');
+});
