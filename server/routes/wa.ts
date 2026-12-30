@@ -13,8 +13,10 @@ import { normalizeWA } from '../../src/lib/format';
 import { messageSnippet } from '../../src/lib/messages';
 import {
   cleanWaDisplayName,
+  defaultFilenameForWaMedia,
   fetchGowaUserInfo,
   isPlaceholderCustomerName,
+  mimeFromWaMediaType,
   normalizeWaReceiptType,
   parseWaPeerNumber,
   sendWhatsAppMessage,
@@ -33,6 +35,12 @@ export interface ParsedWaWebhookMessage {
   isFromMe: boolean;
   provider: 'gowa' | 'cloud' | 'fonnte' | 'openwa';
   timestamp?: string | null;
+  media?: {
+    kind: string;
+    name: string;
+    mime: string;
+    size: number;
+  } | null;
 }
 
 function normalizeWaJid(raw: unknown): string {
@@ -109,19 +117,56 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
     const wa = normalizeWaJid(peerRaw);
     if (!wa) return null;
     const rawText = String(p.body ?? p.text ?? p.message?.conversation ?? p.message?.extendedTextMessage?.text ?? '').trim();
-    const fallbackMedia = p.image
-      ? '[Gambar WhatsApp]'
-      : p.document
-        ? '[Dokumen WhatsApp]'
-        : p.video
-          ? '[Video WhatsApp]'
-          : p.audio
-            ? '[Pesan suara WhatsApp]'
+    const mediaInfo = p.media_info && typeof p.media_info === 'object' ? (p.media_info as Record<string, any>) : null;
+    const detectedMediaKind = p.image
+      ? 'image'
+      : p.video
+        ? 'video'
+        : p.audio
+          ? 'audio'
+          : p.document
+            ? 'document'
             : p.sticker
-              ? '[Stiker WhatsApp]'
-              : '';
+              ? 'sticker'
+              : typeof mediaInfo?.mime_type === 'string'
+                ? mediaInfo.mime_type.startsWith('image/')
+                  ? 'image'
+                  : mediaInfo.mime_type.startsWith('video/')
+                    ? 'video'
+                    : mediaInfo.mime_type.startsWith('audio/')
+                      ? 'audio'
+                      : 'document'
+                : typeof p.media_type === 'string'
+                  ? String(p.media_type).toLowerCase()
+                  : '';
+    const fallbackMedia =
+      detectedMediaKind === 'image'
+        ? '[Gambar WhatsApp]'
+        : detectedMediaKind === 'document'
+          ? '[Dokumen WhatsApp]'
+          : detectedMediaKind === 'video'
+            ? '[Video WhatsApp]'
+            : detectedMediaKind === 'audio' || detectedMediaKind === 'ptt'
+              ? '[Pesan suara WhatsApp]'
+              : detectedMediaKind === 'sticker'
+                ? '[Stiker WhatsApp]'
+                : '';
     const text = rawText || fallbackMedia;
     if (!text) return null;
+    const mediaObj = detectedMediaKind
+      ? {
+          kind: detectedMediaKind,
+          name: defaultFilenameForWaMedia(
+            detectedMediaKind,
+            p.filename ?? mediaInfo?.filename ?? p.document?.filename,
+          ),
+          mime:
+            typeof mediaInfo?.mime_type === 'string' && mediaInfo.mime_type
+              ? mediaInfo.mime_type
+              : mimeFromWaMediaType(detectedMediaKind, p.filename ?? mediaInfo?.filename),
+          size: Number(mediaInfo?.file_length ?? p.file_length ?? 0) || 0,
+        }
+      : null;
     return {
       wa,
       senderName: cleanWaDisplayName(
@@ -137,6 +182,7 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
       isFromMe,
       provider: 'gowa',
       ...(parseWebhookTimestamp(p.timestamp) ? { timestamp: parseWebhookTimestamp(p.timestamp) } : {}),
+      ...(mediaObj ? { media: mediaObj } : {}),
     };
   }
 
@@ -308,13 +354,25 @@ export function mountWaRoutes(app: express.Express): void {
         const safeId = parsed.messageId
           ? `wa-${parsed.messageId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 72)}`
           : null;
+        const waMediaAttachment =
+          parsed.media && parsed.messageId && parsed.provider === 'gowa'
+            ? {
+                code: `wamedia-${parsed.messageId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 56)}`,
+                name: parsed.media.name,
+                mime: parsed.media.mime,
+                size: parsed.media.size,
+              }
+            : null;
         const created = await storeRepo.createChatMessage({
           conversationId: conversation.id,
           sender: parsed.isFromMe ? 'studio' : 'customer',
           senderName: parsed.isFromMe ? 'Studio (WhatsApp)' : displaySender,
-          body: parsed.text,
+          body: waMediaAttachment && /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker) WhatsApp/.test(parsed.text)
+            ? ''
+            : parsed.text,
           clientMessageId: safeId && safeId.length >= 8 ? safeId : null,
           createdAt: parsed.timestamp ?? null,
+          attachment: waMediaAttachment,
         });
         saved = created.created;
         if (!parsed.isFromMe) {

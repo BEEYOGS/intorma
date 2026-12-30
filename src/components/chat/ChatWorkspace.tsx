@@ -18,6 +18,8 @@ import {
   CheckCheck,
   CheckSquare,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Copy,
   Download,
@@ -25,6 +27,7 @@ import {
   FileText,
   History,
   Info,
+  Link2,
   Loader2,
   MessageCircle,
   MessageSquare,
@@ -39,6 +42,8 @@ import {
   Trash2,
   Users,
   X,
+  ZoomIn,
+  ZoomOut,
 } from '../ui/d2-icons';
 import { api } from '../../lib/api';
 import { copyFailureMessage, copyText } from '../../lib/clipboard';
@@ -131,8 +136,31 @@ interface ReplyTarget {
 }
 
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
+const DIRECT_WA_MEDIA_MAX_BYTES = Math.floor(3.2 * 1024 * 1024);
 const POLL_INTERVAL_MS = 10_000;
 const TEXTAREA_MAX_HEIGHT = 160;
+
+interface WaMediaDraft {
+  file: File;
+  base64: string;
+  name: string;
+  mime: string;
+  size: number;
+  previewUrl: string;
+  caption: string;
+}
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result);
+      else reject(new Error('Gagal membaca berkas.'));
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca berkas.'));
+    reader.readAsDataURL(file);
+  });
+}
 
 const QUICK_REPLIES: Record<Mode, string[]> = {
   customer: [
@@ -282,44 +310,130 @@ function putFileToDrive(
   });
 }
 
-/** Kartu lampiran pada bubble pesan: pratinjau gambar + tautan unduh. */
-function MessageAttachmentCard({ attachment }: { attachment: ChatMessageAttachment }) {
-  // Pratinjau bisa gagal: berkasnya belum ada di Drive (Drive belum
-  // dikonfigurasi), sesinya kedaluwarsa, atau Drive membalas 5xx. Dulu <img>
-  // tetap dirender sehingga alt "Pratinjau <nama>" muncul sebagai teks rusak
-  // dengan garis cookie berwarna aksen — sudah terlihat di render 390px.
-  // Sekarang pratinjau disembunyikan dan hanya tautan unduh yang tampil.
+/** Kartu lampiran pada bubble pesan: gambar, video, audio/voice note, atau dokumen. */
+function MessageAttachmentCard({
+  attachment,
+  onOpenLightbox,
+}: {
+  attachment: ChatMessageAttachment;
+  onOpenLightbox?: () => void;
+}) {
   const [previewBroken, setPreviewBroken] = useState(false);
   useEffect(() => setPreviewBroken(false), [attachment.url]);
-  const isImage = Boolean(attachment.url) && attachment.mime.startsWith('image/');
-  return (
-    <div className="mt-1.5 first:mt-0">
-      {isImage && !previewBroken && (
-        <img
+  const mime = String(attachment.mime || '').toLowerCase();
+  const isImage = Boolean(attachment.url) && mime.startsWith('image/');
+  const isVideo = Boolean(attachment.url) && mime.startsWith('video/');
+  const isAudio = Boolean(attachment.url) && mime.startsWith('audio/');
+
+  if (isImage && !previewBroken) {
+    return (
+      <div className="mb-1 first:mt-0">
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            if (onOpenLightbox) onOpenLightbox();
+          }}
+          className="group/media relative block overflow-hidden rounded-[10px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] focus-visible:outline-2 focus-visible:outline-[var(--v2-border-focus)]"
+          title="Klik untuk memperbesar"
+        >
+          <img
+            src={attachment.url}
+            alt={attachment.name || 'Gambar WhatsApp'}
+            loading="lazy"
+            onError={() => setPreviewBroken(true)}
+            className="max-h-72 w-auto max-w-[260px] object-cover transition-transform duration-150 group-hover/media:scale-[1.015] sm:max-w-[300px]"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-black/55 text-white opacity-0 transition-opacity group-hover/media:opacity-100"
+          >
+            <ZoomIn className="size-3.5" />
+          </span>
+        </button>
+      </div>
+    );
+  }
+
+  if (isVideo && !previewBroken) {
+    return (
+      <div className="relative mb-1 max-w-[280px] overflow-hidden rounded-[10px] border-[0.5px] border-[var(--v2-border-base)] bg-black sm:max-w-[320px]">
+        <video
           src={attachment.url}
-          alt={`Pratinjau ${attachment.name}`}
-          loading="lazy"
+          controls
+          preload="metadata"
+          playsInline
           onError={() => setPreviewBroken(true)}
-          className="max-h-48 w-auto max-w-full rounded-[var(--radius-md)] border border-[var(--border)] object-contain"
+          onClick={(event) => event.stopPropagation()}
+          className="max-h-72 w-full object-contain"
         />
-      )}
-      {isImage && previewBroken && (
-        <p className="mb-1 text-[11px] text-[var(--text-muted)]">
-          Pratinjau tidak tersedia — buka berkasnya untuk melihat.
+        {onOpenLightbox && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenLightbox();
+            }}
+            aria-label="Perbesar video"
+            title="Buka di layar penuh"
+            className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-black/65 text-white hover:bg-black/85"
+          >
+            <ZoomIn aria-hidden="true" className="size-3.5" />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (isAudio && !previewBroken) {
+    return (
+      <div
+        onClick={(event) => event.stopPropagation()}
+        className="mb-1 flex min-w-[220px] max-w-[290px] flex-col gap-1 rounded-[10px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]/80 px-2.5 py-2"
+      >
+        <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[var(--v2-text-faint)]">
+          <span className="truncate">{attachment.name || 'Pesan suara'}</span>
+          {attachment.size > 0 && <span>{formatFileSize(attachment.size)}</span>}
+        </div>
+        <audio
+          src={attachment.url}
+          controls
+          preload="metadata"
+          onError={() => setPreviewBroken(true)}
+          className="h-8 w-full"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-1 first:mt-0">
+      {(isImage || isVideo || isAudio) && previewBroken && (
+        <p className="mb-1 text-[11px] text-[var(--v2-text-faint)]">
+          Pratinjau belum tersedia — buka atau unduh berkasnya.
         </p>
       )}
       <a
         href={attachment.url || undefined}
         target="_blank"
         rel="noopener noreferrer"
-        className="relative mt-1.5 inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)]"
+        onClick={(event) => event.stopPropagation()}
+        className="relative inline-flex min-h-11 max-w-full items-center gap-2.5 rounded-[10px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]/80 px-3 py-1.5 text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-03)]"
         title={`Unduh ${attachment.name}`}
       >
-        <Download aria-hidden="true" className="size-3.5 shrink-0 text-[var(--text-muted)]" />
-        <span className="max-w-40 truncate text-[11px] font-medium">{attachment.name}</span>
-        <span className="shrink-0 font-mono text-[9px] text-[var(--text-muted)]">
-          {formatFileSize(attachment.size)}
+        <span className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]">
+          <FileText aria-hidden="true" className="size-4" />
         </span>
+        <span className="min-w-0 flex-1">
+          <span className="block max-w-44 truncate text-[12px] font-medium">
+            {attachment.name || 'Dokumen'}
+          </span>
+          <span className="block font-mono text-[9.5px] text-[var(--v2-text-faint)]">
+            {fileKindLabel(attachment.mime)}
+            {attachment.size > 0 ? ` · ${formatFileSize(attachment.size)}` : ''}
+          </span>
+        </span>
+        <Download aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-muted)]" />
       </a>
     </div>
   );
@@ -438,6 +552,13 @@ export function ChatWorkspace({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deletingIds, setDeletingIds] = useState<string[]>([]);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [waMediaDraft, setWaMediaDraft] = useState<WaMediaDraft | null>(null);
+  const [sendingWaMedia, setSendingWaMedia] = useState(false);
+  const [lightboxMessageId, setLightboxMessageId] = useState<string | null>(null);
+  const [lightboxZoom, setLightboxZoom] = useState(1);
+  const [detailsTab, setDetailsTab] = useState<'info' | 'media' | 'docs' | 'links'>('info');
+  const typingTimerRef = useRef<number | null>(null);
+  const lastTypingSentRef = useRef(0);
   const autoSyncedRef = useRef(false);
   const contactsLoadedAtRef = useRef(0);
   const loadingContactsRef = useRef(false);
@@ -536,6 +657,46 @@ export function ChatWorkspace({
     return mergeMessages(messages, failedMessages);
   }, [messages, activeOutbox]);
   const timeline = useMemo(() => groupMessagesByDay(timelineMessages), [timelineMessages]);
+  const mediaItems = useMemo(
+    () =>
+      timelineMessages.filter((m) => {
+        const mime = m.attachment?.mime?.toLowerCase() ?? '';
+        return Boolean(m.attachment?.url) && !m.deleted_at && (mime.startsWith('image/') || mime.startsWith('video/'));
+      }),
+    [timelineMessages],
+  );
+  const docItems = useMemo(
+    () =>
+      timelineMessages.filter((m) => {
+        const mime = m.attachment?.mime?.toLowerCase() ?? '';
+        return (
+          Boolean(m.attachment?.url) &&
+          !m.deleted_at &&
+          !mime.startsWith('image/') &&
+          !mime.startsWith('video/')
+        );
+      }),
+    [timelineMessages],
+  );
+  const linkItems = useMemo(() => {
+    const out: Array<{ id: string; url: string; body: string; created_at: string }> = [];
+    const seen = new Set<string>();
+    for (const m of timelineMessages) {
+      if (m.deleted_at || !m.body) continue;
+      const matches = m.body.match(/https?:\/\/[^\s<>"')]+/gi) ?? [];
+      for (const url of matches) {
+        if (seen.has(url)) continue;
+        seen.add(url);
+        out.push({ id: `${m.id}-${url}`, url, body: m.body, created_at: m.created_at });
+      }
+    }
+    return out;
+  }, [timelineMessages]);
+  const lightboxIndex = useMemo(
+    () => (lightboxMessageId ? mediaItems.findIndex((m) => m.id === lightboxMessageId) : -1),
+    [lightboxMessageId, mediaItems],
+  );
+  const lightboxItem = lightboxIndex >= 0 ? mediaItems[lightboxIndex] : null;
   const pinnedMessage = useMemo(
     () => timelineMessages.find((m) => m.pinned && !m.deleted_at) ?? null,
     [timelineMessages],
@@ -814,6 +975,17 @@ export function ChatWorkspace({
     composerRef.current = clipped;
     setComposer(clipped);
     if (active) persistDrafts(withChatDraft(draftsRef.current, active, clipped));
+    if (mode === 'admin' && active && clipped.trim()) {
+      const now = Date.now();
+      if (now - lastTypingSentRef.current > 4000) {
+        lastTypingSentRef.current = now;
+        void api.chatSendTyping(active, 'start').catch(() => undefined);
+      }
+      if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = window.setTimeout(() => {
+        if (activeIdRef.current) void api.chatSendTyping(activeIdRef.current, 'stop').catch(() => undefined);
+      }, 4500);
+    }
   };
 
   const clearDraftFor = useCallback(
@@ -836,6 +1008,49 @@ export function ChatWorkspace({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const clearWaMediaDraft = () => {
+    if (waMediaDraft) URL.revokeObjectURL(waMediaDraft.previewUrl);
+    setWaMediaDraft(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleSendWaMedia = async (event?: FormEvent) => {
+    event?.preventDefault();
+    const targetConversationId = activeIdRef.current;
+    if (!waMediaDraft || !targetConversationId || sendingWaMedia) return;
+    setSendingWaMedia(true);
+    try {
+      const res = await api.chatSendWaMedia(targetConversationId, {
+        base64: waMediaDraft.base64,
+        filename: waMediaDraft.name,
+        mime: waMediaDraft.mime,
+        caption: waMediaDraft.caption.trim(),
+        replyMessageId: replyTarget ? waMessageIdFromClientId(replyTarget.messageId) ?? undefined : undefined,
+      });
+      if (activeIdRef.current === targetConversationId) {
+        setMessages((current) => mergeMessages(current, [res.message]));
+        stickToBottom.current = true;
+        setAtBottom(true);
+      }
+      patchConversationAfterSend(
+        targetConversationId,
+        res.message.body,
+        res.message.sender,
+        res.message.created_at,
+        res.message.attachment?.name,
+      );
+      URL.revokeObjectURL(waMediaDraft.previewUrl);
+      setWaMediaDraft(null);
+      setReplyTarget(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      showToast('Media terkirim ke WhatsApp.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal mengirim media.', 'error');
+    } finally {
+      setSendingWaMedia(false);
+    }
+  };
+
   const handleAttachFile = async (file: File | null) => {
     if (!file) return;
     const targetConversationId = activeIdRef.current;
@@ -849,6 +1064,27 @@ export function ChatWorkspace({
     if (file.size > MAX_FILE_BYTES) {
       showToast('Ukuran berkas maksimal 200 MB.', 'error');
       return;
+    }
+    // Admin mengirim file <= 3.2 MB langsung ke WhatsApp GoWA (pratinjau + caption instan).
+    if (mode === 'admin' && file.size <= DIRECT_WA_MEDIA_MAX_BYTES) {
+      try {
+        const base64 = await readFileAsBase64(file);
+        if (waMediaDraft) URL.revokeObjectURL(waMediaDraft.previewUrl);
+        setWaMediaDraft({
+          file,
+          base64,
+          name: file.name || 'media',
+          mime: file.type || 'application/octet-stream',
+          size: file.size,
+          previewUrl: URL.createObjectURL(file),
+          caption: composerRef.current.trim(),
+        });
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Gagal membaca berkas.', 'error');
+        return;
+      }
     }
     setAttaching(true);
     setAttachingName(file.name);
@@ -1803,6 +2039,15 @@ export function ChatWorkspace({
         return;
       }
       if (event.key === 'Escape') {
+        if (lightboxMessageId) {
+          setLightboxMessageId(null);
+          setLightboxZoom(1);
+          return;
+        }
+        if (waMediaDraft) {
+          clearWaMediaDraft();
+          return;
+        }
         if (shortcutsOpen) {
           setShortcutsOpen(false);
           return;
@@ -1869,6 +2114,16 @@ export function ChatWorkspace({
         }
         return;
       }
+      if (lightboxMessageId && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        event.preventDefault();
+        if (mediaItems.length > 0 && lightboxIndex >= 0) {
+          const delta = event.key === 'ArrowRight' ? 1 : -1;
+          const next = (lightboxIndex + delta + mediaItems.length) % mediaItems.length;
+          setLightboxMessageId(mediaItems[next].id);
+          setLightboxZoom(1);
+        }
+        return;
+      }
       if (event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
         if (!visibleConversations.length) return;
         event.preventDefault();
@@ -1900,6 +2155,10 @@ export function ChatWorkspace({
     threadSearchOpen,
     newChatOpen,
     shortcutsOpen,
+    lightboxMessageId,
+    lightboxIndex,
+    mediaItems,
+    waMediaDraft,
     infoMessage,
     editingMessage,
     forwardMessage,
@@ -2886,6 +3145,16 @@ export function ChatWorkspace({
                                                 {message.attachment && (
                                                   <MessageAttachmentCard
                                                     attachment={message.attachment}
+                                                    onOpenLightbox={
+                                                      message.attachment.url &&
+                                                      (message.attachment.mime.startsWith('image/') ||
+                                                        message.attachment.mime.startsWith('video/'))
+                                                        ? () => {
+                                                            setLightboxMessageId(message.id);
+                                                            setLightboxZoom(1);
+                                                          }
+                                                        : undefined
+                                                    }
                                                   />
                                                 )}
                                                 <div className="text-[13px] leading-[1.45] text-[var(--v2-text-base)]">
@@ -3569,6 +3838,132 @@ export function ChatWorkspace({
                       </button>
                     </div>
                     <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                      <div
+                        role="tablist"
+                        aria-label="Tab info percakapan"
+                        className="mb-4 grid grid-cols-4 gap-1 rounded-[10px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-1 text-[10px] font-medium"
+                      >
+                        {(
+                          [
+                            ['info', 'Info'],
+                            ['media', `Media`],
+                            ['docs', 'Dok'],
+                            ['links', 'Link'],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            role="tab"
+                            aria-selected={detailsTab === key}
+                            onClick={() => setDetailsTab(key)}
+                            className={`h-7 rounded-[7px] transition-colors ${
+                              detailsTab === key
+                                ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+                                : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+                            }`}
+                          >
+                            {label}
+                            {key === 'media' && mediaItems.length > 0 ? ` ${mediaItems.length}` : ''}
+                            {key === 'docs' && docItems.length > 0 ? ` ${docItems.length}` : ''}
+                            {key === 'links' && linkItems.length > 0 ? ` ${linkItems.length}` : ''}
+                          </button>
+                        ))}
+                      </div>
+
+                      {detailsTab === 'media' ? (
+                        mediaItems.length === 0 ? (
+                          <p className="py-10 text-center text-xs text-[var(--v2-text-faint)]">
+                            Belum ada foto atau video di obrolan ini.
+                          </p>
+                        ) : (
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {mediaItems.map((m) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => {
+                                  setLightboxMessageId(m.id);
+                                  setLightboxZoom(1);
+                                }}
+                                className="relative aspect-square overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] hover:opacity-90"
+                                title={m.body || m.attachment?.name || 'Media'}
+                              >
+                                {m.attachment?.mime.startsWith('video/') ? (
+                                  <video
+                                    src={m.attachment.url}
+                                    muted
+                                    preload="metadata"
+                                    className="size-full object-cover"
+                                  />
+                                ) : (
+                                  <img
+                                    src={m.attachment?.url}
+                                    alt={m.attachment?.name || 'Media'}
+                                    loading="lazy"
+                                    className="size-full object-cover"
+                                  />
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        )
+                      ) : detailsTab === 'docs' ? (
+                        docItems.length === 0 ? (
+                          <p className="py-10 text-center text-xs text-[var(--v2-text-faint)]">
+                            Belum ada dokumen di obrolan ini.
+                          </p>
+                        ) : (
+                          <ul className="space-y-1.5">
+                            {docItems.map((m) => (
+                              <li key={m.id}>
+                                <a
+                                  href={m.attachment?.url || undefined}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center gap-2.5 rounded-[10px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-2.5 hover:bg-[var(--v2-bg-layer-02)]"
+                                >
+                                  <FileText aria-hidden="true" className="size-4 shrink-0 text-[var(--v2-text-muted)]" />
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-xs font-medium text-[var(--v2-text-base)]">
+                                      {m.attachment?.name}
+                                    </span>
+                                    <span className="block font-mono text-[9.5px] text-[var(--v2-text-faint)]">
+                                      {formatFileSize(m.attachment?.size ?? 0)} · {messageClock(m.created_at)}
+                                    </span>
+                                  </span>
+                                  <Download aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-faint)]" />
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        )
+                      ) : detailsTab === 'links' ? (
+                        linkItems.length === 0 ? (
+                          <p className="py-10 text-center text-xs text-[var(--v2-text-faint)]">
+                            Belum ada tautan yang dibagikan.
+                          </p>
+                        ) : (
+                          <ul className="space-y-1.5">
+                            {linkItems.map((link) => (
+                              <li key={link.id}>
+                                <a
+                                  href={link.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center gap-2.5 rounded-[10px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-2.5 hover:bg-[var(--v2-bg-layer-02)]"
+                                >
+                                  <Link2 aria-hidden="true" className="size-4 shrink-0 text-[var(--v2-text-accent)]" />
+                                  <span className="min-w-0 flex-1 truncate text-xs text-[var(--v2-text-accent)]">
+                                    {link.url}
+                                  </span>
+                                </a>
+                              </li>
+                            ))}
+                          </ul>
+                        )
+                      ) : (
+                      <>
                       <div className="flex flex-col items-center text-center">
                         <WaAvatar
                           name={displayConversationName(activeConversation, mode)}
@@ -3768,6 +4163,8 @@ export function ChatWorkspace({
                           ? 'Sematan dan draf tersimpan di peramban ini saja. Pesan tetap tersimpan di server studio.'
                           : 'Sematan dan draf tersimpan di peramban ini saja. Balasan studio juga dikirim ke WhatsApp Anda bila nomor terdaftar.'}
                       </p>
+                      </>
+                      )}
                     </div>
                   </aside>
                 </>
@@ -3857,6 +4254,228 @@ export function ChatWorkspace({
           )}
         </div>
       </div>
+
+      {waMediaDraft && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pratinjau media sebelum kirim"
+          onClick={clearWaMediaDraft}
+          className="absolute inset-0 z-50 flex flex-col bg-black/85 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="mx-auto flex h-full w-full max-w-2xl flex-col"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white">{waMediaDraft.name}</p>
+                <p className="font-mono text-[10px] text-white/60">
+                  {fileKindLabel(waMediaDraft.mime)} · {formatFileSize(waMediaDraft.size)} · Kirim langsung ke WhatsApp
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={clearWaMediaDraft}
+                aria-label="Tutup pratinjau media"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <div className="grid min-h-0 flex-1 place-items-center overflow-hidden rounded-[14px] border-[0.5px] border-white/15 bg-[#080808] p-3">
+              {waMediaDraft.mime.startsWith('image/') ? (
+                <img
+                  src={waMediaDraft.previewUrl}
+                  alt={waMediaDraft.name}
+                  className="max-h-full max-w-full rounded-[8px] object-contain"
+                />
+              ) : waMediaDraft.mime.startsWith('video/') ? (
+                <video
+                  src={waMediaDraft.previewUrl}
+                  controls
+                  autoPlay={false}
+                  className="max-h-full max-w-full rounded-[8px]"
+                />
+              ) : waMediaDraft.mime.startsWith('audio/') ? (
+                <audio src={waMediaDraft.previewUrl} controls className="w-full max-w-md" />
+              ) : (
+                <div className="text-center text-white">
+                  <FileText aria-hidden="true" className="mx-auto size-12 text-white/60" />
+                  <p className="mt-2 text-sm font-medium">{waMediaDraft.name}</p>
+                  <p className="text-xs text-white/60">{formatFileSize(waMediaDraft.size)}</p>
+                </div>
+              )}
+            </div>
+            <form
+              onSubmit={(event) => void handleSendWaMedia(event)}
+              className="mt-3 flex items-center gap-2"
+            >
+              <input
+                type="text"
+                autoFocus
+                value={waMediaDraft.caption}
+                onChange={(event) =>
+                  setWaMediaDraft((prev) =>
+                    prev ? { ...prev, caption: event.target.value.slice(0, 1000) } : null,
+                  )
+                }
+                placeholder="Tambah keterangan…"
+                className="h-11 min-w-0 flex-1 rounded-full border-[0.5px] border-white/20 bg-[var(--v2-bg-layer-01)] px-4 text-sm text-white placeholder:text-white/45 focus:border-[var(--v2-border-focus)] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={sendingWaMedia}
+                aria-label="Kirim media ke WhatsApp"
+                className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-[var(--v2-bg-button-contrast)] px-5 text-xs font-semibold text-[var(--v2-text-inverse)] hover:bg-[var(--v2-bg-button-contrast-hover)] disabled:opacity-50"
+              >
+                {sendingWaMedia ? (
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                ) : (
+                  <ArrowUp aria-hidden="true" className="size-4" />
+                )}
+                Kirim
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {lightboxItem && lightboxItem.attachment?.url && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Penampil media"
+          onClick={() => {
+            setLightboxMessageId(null);
+            setLightboxZoom(1);
+          }}
+          className="fixed inset-0 z-50 flex flex-col bg-black/92 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="flex items-center justify-between gap-3 pb-3"
+          >
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-white">
+                {lightboxItem.sender_name || 'Media WhatsApp'}
+              </p>
+              <p className="font-mono text-[10px] text-white/60">
+                {formatDateLong(lightboxItem.created_at)} · {messageClock(lightboxItem.created_at)}
+                {mediaItems.length > 1 ? ` · ${lightboxIndex + 1}/${mediaItems.length}` : ''}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {lightboxItem.attachment.mime.startsWith('image/') && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+                    aria-label="Perkecil"
+                    className="inline-flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                  >
+                    <ZoomOut aria-hidden="true" className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxZoom(1)}
+                    className="rounded-full bg-white/10 px-2.5 py-1 font-mono text-[10px] text-white hover:bg-white/20"
+                  >
+                    {Math.round(lightboxZoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))}
+                    aria-label="Perbesar"
+                    className="inline-flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                  >
+                    <ZoomIn aria-hidden="true" className="size-4" />
+                  </button>
+                </>
+              )}
+              <a
+                href={lightboxItem.attachment.url}
+                download={lightboxItem.attachment.name || 'media'}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Unduh media"
+                className="inline-flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              >
+                <Download aria-hidden="true" className="size-4" />
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setLightboxMessageId(null);
+                  setLightboxZoom(1);
+                }}
+                aria-label="Tutup penampil media"
+                className="inline-flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="relative grid min-h-0 flex-1 place-items-center overflow-auto"
+          >
+            {mediaItems.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const prev = (lightboxIndex - 1 + mediaItems.length) % mediaItems.length;
+                  setLightboxMessageId(mediaItems[prev].id);
+                  setLightboxZoom(1);
+                }}
+                aria-label="Media sebelumnya"
+                className="absolute left-2 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                <ChevronLeft aria-hidden="true" className="size-5" />
+              </button>
+            )}
+            {lightboxItem.attachment.mime.startsWith('video/') ? (
+              <video
+                src={lightboxItem.attachment.url}
+                controls
+                autoPlay
+                className="max-h-full max-w-full rounded-[8px]"
+              />
+            ) : (
+              <img
+                src={lightboxItem.attachment.url}
+                alt={lightboxItem.body || lightboxItem.attachment.name || 'Gambar'}
+                style={{ transform: `scale(${lightboxZoom})` }}
+                className="max-h-full max-w-full rounded-[8px] object-contain transition-transform duration-150"
+              />
+            )}
+            {mediaItems.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = (lightboxIndex + 1) % mediaItems.length;
+                  setLightboxMessageId(mediaItems[next].id);
+                  setLightboxZoom(1);
+                }}
+                aria-label="Media berikutnya"
+                className="absolute right-2 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                <ChevronRight aria-hidden="true" className="size-5" />
+              </button>
+            )}
+          </div>
+
+          {lightboxItem.body && (
+            <p
+              onClick={(event) => event.stopPropagation()}
+              className="mx-auto mt-3 max-w-xl text-center text-sm text-white/90"
+            >
+              {lightboxItem.body}
+            </p>
+          )}
+        </div>
+      )}
 
       {shortcutsOpen && (
         <div

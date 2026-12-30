@@ -1112,6 +1112,32 @@ adminVerifyDriveFile: (payload: {
       },
     ),
 
+  chatSendWaMedia: (
+    id: string,
+    payload: {
+      base64: string;
+      filename: string;
+      mime: string;
+      caption?: string;
+      replyMessageId?: string;
+    },
+  ) =>
+    requestJson<{ ok: boolean; message: ChatMessage; error?: string }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/wa-media`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  chatSendTyping: (id: string, action: 'start' | 'recording' | 'stop') =>
+    requestJson<{ ok: boolean }>(`/api/chat/conversations/${encodeURIComponent(id)}/typing`, {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ action }),
+    }),
+
   notifications: (customerWa?: string, before?: string | null) => {
     const query = before ? `?before=${encodeURIComponent(before)}` : '';
     return requestJson<NotificationPage & { preferences: NotificationPreferences }>(

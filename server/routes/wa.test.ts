@@ -314,3 +314,36 @@ test('modul WebAssembly hasil kompilasi Blood (intorma_core.wasm) memuat dan men
   assert.equal(keepReal.code, 0);
   assert.equal(replace.code, 2);
 });
+
+test('media WA: token HMAC, MIME resolver, dan ekstraksi gambar/video dengan caption', async () => {
+  const {
+    defaultFilenameForWaMedia,
+    mimeFromWaMediaType,
+    verifyWaMediaAccessToken,
+    waMediaAccessToken,
+  } = await import('../gateways/whatsapp');
+  assert.equal(mimeFromWaMediaType('image', 'dpn.jpg'), 'image/jpeg');
+  assert.equal(mimeFromWaMediaType('video', ''), 'video/mp4');
+  assert.equal(mimeFromWaMediaType('ptt', ''), 'audio/ogg');
+  assert.equal(defaultFilenameForWaMedia('image', ''), 'gambar-wa.jpg');
+  const tok = waMediaAccessToken('0838-5325-7768', 'MSG_IMG_1');
+  assert.equal(verifyWaMediaAccessToken('6283853257768', 'MSG_IMG_1', tok), true);
+  assert.equal(verifyWaMediaAccessToken('6283853257768', 'MSG_IMG_2', tok), false);
+
+  const img = parseIncomingWaWebhook({
+    event: 'message',
+    payload: {
+      id: 'MSG_IMG_DPN',
+      chat_id: '6283853257768@s.whatsapp.net',
+      from: '6283853257768@s.whatsapp.net',
+      is_from_me: true,
+      body: 'Dpn',
+      image: true,
+      media_info: { mime_type: 'image/jpeg', file_length: 12345 },
+    },
+  });
+  assert.equal(img?.text, 'Dpn');
+  assert.equal(img?.media?.kind, 'image');
+  assert.equal(img?.media?.mime, 'image/jpeg');
+  assert.equal(img?.media?.size, 12345);
+});

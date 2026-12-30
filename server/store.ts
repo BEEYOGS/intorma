@@ -5869,6 +5869,45 @@ export const storeRepo = {
     return rows[0] ? mapChatMessageRow(rows[0]) : null;
   },
 
+  async backfillChatMessageAttachment(
+    conversationId: string,
+    clientMessageId: string,
+    attachment: ChatMessageAttachmentRecord,
+  ): Promise<boolean> {
+    if (!clientMessageId || !attachment?.code) return false;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const target = store.chatMessages.find(
+        (m) =>
+          m.conversation_id === conversationId &&
+          m.client_message_id === clientMessageId &&
+          !m.attachment,
+      );
+      if (!target) return false;
+      target.attachment = attachment;
+      writeLocalStore(store);
+      return true;
+    }
+    const rows = (await sql.query(
+      `update chat_messages
+       set attachment_code = $3, attachment_name = $4, attachment_mime = $5, attachment_size = $6
+       where conversation_id::text = $1::text
+         and client_message_id = $2
+         and attachment_code is null
+       returning id`,
+      [
+        conversationId,
+        clientMessageId,
+        attachment.code.slice(0, 64),
+        attachment.name.slice(0, 160),
+        attachment.mime.slice(0, 120),
+        Math.max(0, Math.floor(Number(attachment.size) || 0)),
+      ],
+    )) as Array<{ id: unknown }>;
+    return rows.length > 0;
+  },
+
   async listChatMessages(
     conversationId: string,
     viewer: ChatViewer,

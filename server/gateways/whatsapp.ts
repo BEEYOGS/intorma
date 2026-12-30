@@ -83,6 +83,67 @@ export function verifyWaAvatarAccessToken(wa: string, token: unknown): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+/** Token HMAC same-origin untuk proxy media WA (`/api/chat/wa/media/:wa/:msgId?t=...`). */
+export function waMediaAccessToken(wa: string, waMessageId: string): string {
+  const env = getEnv();
+  const cleanWa = normalizeWA(wa);
+  const cleanId = String(waMessageId ?? '').trim();
+  return crypto
+    .createHmac('sha256', env.uploadSecret)
+    .update(`wa-media.${cleanWa}.${cleanId}`)
+    .digest('hex')
+    .slice(0, 32);
+}
+
+export function verifyWaMediaAccessToken(
+  wa: string,
+  waMessageId: string,
+  token: unknown,
+): boolean {
+  const cleanWa = normalizeWA(wa);
+  const cleanId = String(waMessageId ?? '').trim();
+  const given = String(token ?? '').trim();
+  if (!cleanWa || !cleanId || !given) return false;
+  const expected = waMediaAccessToken(cleanWa, cleanId);
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export function mimeFromWaMediaType(mediaType: unknown, filename?: unknown): string {
+  const name = String(filename ?? '').toLowerCase();
+  if (name.endsWith('.png')) return 'image/png';
+  if (name.endsWith('.webp')) return 'image/webp';
+  if (name.endsWith('.gif')) return 'image/gif';
+  if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+  if (name.endsWith('.mp4')) return 'video/mp4';
+  if (name.endsWith('.webm')) return 'video/webm';
+  if (name.endsWith('.mov')) return 'video/quicktime';
+  if (name.endsWith('.ogg') || name.endsWith('.opus')) return 'audio/ogg';
+  if (name.endsWith('.mp3')) return 'audio/mpeg';
+  if (name.endsWith('.m4a')) return 'audio/mp4';
+  if (name.endsWith('.pdf')) return 'application/pdf';
+  const m = String(mediaType ?? '').trim().toLowerCase();
+  if (m === 'image') return 'image/jpeg';
+  if (m === 'sticker') return 'image/webp';
+  if (m === 'video') return 'video/mp4';
+  if (m === 'audio' || m === 'ptt') return 'audio/ogg';
+  if (m === 'document') return 'application/octet-stream';
+  return 'application/octet-stream';
+}
+
+export function defaultFilenameForWaMedia(mediaType: unknown, existing?: unknown): string {
+  const clean = String(existing ?? '').trim().slice(0, 140);
+  if (clean) return clean;
+  const m = String(mediaType ?? '').trim().toLowerCase();
+  if (m === 'image') return 'gambar-wa.jpg';
+  if (m === 'sticker') return 'stiker-wa.webp';
+  if (m === 'video') return 'video-wa.mp4';
+  if (m === 'audio' || m === 'ptt') return 'suara-wa.ogg';
+  if (m === 'document') return 'dokumen-wa';
+  return 'media-wa';
+}
+
 export interface WaStatusResult {
   configured: boolean;
   provider: 'fonnte' | 'cloud' | 'openwa' | 'gowa';
@@ -1194,6 +1255,170 @@ export async function subscribeGowaPresence(phoneOrJid: string): Promise<boolean
   if (!jid) return false;
   const r = await gowaPostJson('/user/presence/subscribe', { phone: jid }, 4_000);
   return r.ok;
+}
+
+export async function sendGowaChatPresence(
+  phoneOrJid: string,
+  action: 'start' | 'recording' | 'stop',
+): Promise<boolean> {
+  const jid = toWaJid(phoneOrJid);
+  if (!jid) return false;
+  const r = await gowaPostJson('/send/chat-presence', { phone: jid, action }, 4_000);
+  return r.ok;
+}
+
+/**
+ * Unduh & dekripsi media pesan WhatsApp dari GoWA v10 (`GET /message/:id/download?phone=...`).
+ * Mendukung respons JSON `{ results: { file_url, file_path, media_type, filename } }`
+ * maupun stream biner langsung. Hanya mengambil URL dari origin `GOWA_BASE_URL` (anti-SSRF).
+ */
+export async function fetchGowaMessageMedia(
+  phoneOrJid: string,
+  waMessageId: string,
+): Promise<{
+  ok: boolean;
+  contentType?: string;
+  filename?: string;
+  body?: Buffer;
+  status: number;
+}> {
+  const env = getEnv();
+  const jid = toWaJid(phoneOrJid);
+  const cleanId = String(waMessageId ?? '').trim();
+  if (!isGowaConfigured(env) || !jid || !cleanId) return { ok: false, status: 404 };
+  try {
+    const res = await fetch(
+      `${env.gowaBaseUrl}/message/${encodeURIComponent(cleanId)}/download?phone=${encodeURIComponent(jid)}`,
+      {
+        method: 'GET',
+        headers: buildGowaHeaders(env),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    if (!res.ok) return { ok: false, status: res.status };
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) {
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length === 0 || buf.length > 20 * 1024 * 1024) return { ok: false, status: 413 };
+      return { ok: true, contentType: ct || 'application/octet-stream', body: buf, status: 200 };
+    }
+    const json = (await res.json().catch(() => null)) as {
+      results?: {
+        media_type?: string;
+        filename?: string;
+        file_path?: string;
+        file_url?: string;
+      };
+    } | null;
+    const r = json?.results;
+    if (!r) return { ok: false, status: 404 };
+    const gowaOrigin = new URL(env.gowaBaseUrl).origin;
+    let targetUrl = '';
+    if (r.file_url) {
+      try {
+        const parsed = new URL(r.file_url);
+        if (parsed.origin === gowaOrigin) targetUrl = parsed.toString();
+      } catch {
+        targetUrl = '';
+      }
+    }
+    if (!targetUrl && r.file_path) {
+      const rel = String(r.file_path).replace(/^\/+/, '');
+      if (rel && !rel.includes('..')) targetUrl = `${env.gowaBaseUrl}/${rel}`;
+    }
+    if (!targetUrl) return { ok: false, status: 404 };
+    const fileRes = await fetch(targetUrl, {
+      method: 'GET',
+      headers: buildGowaHeaders(env),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!fileRes.ok) return { ok: false, status: fileRes.status };
+    const buf = Buffer.from(await fileRes.arrayBuffer());
+    if (buf.length === 0 || buf.length > 20 * 1024 * 1024) return { ok: false, status: 413 };
+    const rawFileCt = fileRes.headers.get('content-type') || '';
+    const resolvedCt =
+      rawFileCt && !rawFileCt.includes('octet-stream')
+        ? rawFileCt
+        : mimeFromWaMediaType(r.media_type, r.filename);
+    return {
+      ok: true,
+      contentType: resolvedCt,
+      filename: defaultFilenameForWaMedia(r.media_type, r.filename),
+      body: buf,
+      status: 200,
+    };
+  } catch {
+    return { ok: false, status: 502 };
+  }
+}
+
+export async function sendGowaMediaBuffer(input: {
+  to: string;
+  kind: 'image' | 'video' | 'audio' | 'document';
+  buffer: Buffer;
+  filename: string;
+  mime: string;
+  caption?: string;
+  replyMessageId?: string;
+}): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  const env = getEnv();
+  const jid = toWaJid(input.to);
+  if (!isGowaConfigured(env) || !jid) {
+    return { ok: false, error: 'GoWA belum aktif atau nomor tidak valid.' };
+  }
+  const endpoint =
+    input.kind === 'image'
+      ? '/send/image'
+      : input.kind === 'video'
+        ? '/send/video'
+        : input.kind === 'audio'
+          ? '/send/audio'
+          : '/send/file';
+  const fieldName =
+    input.kind === 'image'
+      ? 'image'
+      : input.kind === 'video'
+        ? 'video'
+        : input.kind === 'audio'
+          ? 'audio'
+          : 'file';
+  const form = new FormData();
+  form.append('phone', jid);
+  if (input.caption && input.kind !== 'audio') {
+    form.append('caption', input.caption.slice(0, 1000));
+  }
+  if (input.replyMessageId) {
+    form.append('reply_message_id', input.replyMessageId);
+  }
+  const blob = new Blob([new Uint8Array(input.buffer)], {
+    type: input.mime || 'application/octet-stream',
+  });
+  form.append(fieldName, blob, input.filename || 'media');
+  try {
+    const res = await fetch(`${env.gowaBaseUrl}${endpoint}`, {
+      method: 'POST',
+      headers: buildGowaHeaders(env),
+      body: form,
+      signal: AbortSignal.timeout(25_000),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      code?: string;
+      message?: string;
+      results?: { message_id?: string };
+    } | null;
+    const ok = res.ok && (!data?.code || data.code.toUpperCase() === 'SUCCESS');
+    return {
+      ok,
+      messageId:
+        typeof data?.results?.message_id === 'string' ? data.results.message_id.trim() : undefined,
+      error: ok ? undefined : data?.message || `GoWA HTTP ${res.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal mengirim media ke GoWA.',
+    };
+  }
 }
 
 /**

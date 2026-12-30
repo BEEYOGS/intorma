@@ -14614,6 +14614,31 @@ var init_store = __esmMin((() => {
 			const rows = await sql.query(`select * from chat_messages where conversation_id::text = $1::text and id::text = $2::text limit 1`, [conversationId, messageId]);
 			return rows[0] ? mapChatMessageRow(rows[0]) : null;
 		},
+		async backfillChatMessageAttachment(conversationId, clientMessageId, attachment) {
+			if (!clientMessageId || !attachment?.code) return false;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const target = store.chatMessages.find((m) => m.conversation_id === conversationId && m.client_message_id === clientMessageId && !m.attachment);
+				if (!target) return false;
+				target.attachment = attachment;
+				writeLocalStore(store);
+				return true;
+			}
+			return (await sql.query(`update chat_messages
+       set attachment_code = $3, attachment_name = $4, attachment_mime = $5, attachment_size = $6
+       where conversation_id::text = $1::text
+         and client_message_id = $2
+         and attachment_code is null
+       returning id`, [
+				conversationId,
+				clientMessageId,
+				attachment.code.slice(0, 64),
+				attachment.name.slice(0, 160),
+				attachment.mime.slice(0, 120),
+				Math.max(0, Math.floor(Number(attachment.size) || 0))
+			])).length > 0;
+		},
 		async listChatMessages(conversationId, viewer, options = {}) {
 			const conversation = await this.getChatConversationSummary(conversationId, viewer);
 			if (!conversation) return null;
@@ -16421,8 +16446,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "2040709f",
-		builtAt: "2026-12-30T07:21:19.471Z",
+		commit: "d1f18458",
+		builtAt: "2026-12-30T07:24:53.856Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -16605,6 +16630,55 @@ function verifyWaAvatarAccessToken(wa, token) {
 	const a = Buffer.from(given);
 	const b = Buffer.from(expected);
 	return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+/** Token HMAC same-origin untuk proxy media WA (`/api/chat/wa/media/:wa/:msgId?t=...`). */
+function waMediaAccessToken(wa, waMessageId) {
+	const env = getEnv();
+	const cleanWa = normalizeWA(wa);
+	const cleanId = String(waMessageId ?? "").trim();
+	return crypto.createHmac("sha256", env.uploadSecret).update(`wa-media.${cleanWa}.${cleanId}`).digest("hex").slice(0, 32);
+}
+function verifyWaMediaAccessToken(wa, waMessageId, token) {
+	const cleanWa = normalizeWA(wa);
+	const cleanId = String(waMessageId ?? "").trim();
+	const given = String(token ?? "").trim();
+	if (!cleanWa || !cleanId || !given) return false;
+	const expected = waMediaAccessToken(cleanWa, cleanId);
+	const a = Buffer.from(given);
+	const b = Buffer.from(expected);
+	return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function mimeFromWaMediaType(mediaType, filename) {
+	const name = String(filename ?? "").toLowerCase();
+	if (name.endsWith(".png")) return "image/png";
+	if (name.endsWith(".webp")) return "image/webp";
+	if (name.endsWith(".gif")) return "image/gif";
+	if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "image/jpeg";
+	if (name.endsWith(".mp4")) return "video/mp4";
+	if (name.endsWith(".webm")) return "video/webm";
+	if (name.endsWith(".mov")) return "video/quicktime";
+	if (name.endsWith(".ogg") || name.endsWith(".opus")) return "audio/ogg";
+	if (name.endsWith(".mp3")) return "audio/mpeg";
+	if (name.endsWith(".m4a")) return "audio/mp4";
+	if (name.endsWith(".pdf")) return "application/pdf";
+	const m = String(mediaType ?? "").trim().toLowerCase();
+	if (m === "image") return "image/jpeg";
+	if (m === "sticker") return "image/webp";
+	if (m === "video") return "video/mp4";
+	if (m === "audio" || m === "ptt") return "audio/ogg";
+	if (m === "document") return "application/octet-stream";
+	return "application/octet-stream";
+}
+function defaultFilenameForWaMedia(mediaType, existing) {
+	const clean = String(existing ?? "").trim().slice(0, 140);
+	if (clean) return clean;
+	const m = String(mediaType ?? "").trim().toLowerCase();
+	if (m === "image") return "gambar-wa.jpg";
+	if (m === "sticker") return "stiker-wa.webp";
+	if (m === "video") return "video-wa.mp4";
+	if (m === "audio" || m === "ptt") return "suara-wa.ogg";
+	if (m === "document") return "dokumen-wa";
+	return "media-wa";
 }
 var FONNTE_BASE = "https://api.fonnte.com";
 var META_GRAPH_BASE = "https://graph.facebook.com";
@@ -17416,6 +17490,137 @@ async function subscribeGowaPresence(phoneOrJid) {
 	const jid = toWaJid(phoneOrJid);
 	if (!jid) return false;
 	return (await gowaPostJson("/user/presence/subscribe", { phone: jid }, 4e3)).ok;
+}
+async function sendGowaChatPresence(phoneOrJid, action) {
+	const jid = toWaJid(phoneOrJid);
+	if (!jid) return false;
+	return (await gowaPostJson("/send/chat-presence", {
+		phone: jid,
+		action
+	}, 4e3)).ok;
+}
+/**
+* Unduh & dekripsi media pesan WhatsApp dari GoWA v10 (`GET /message/:id/download?phone=...`).
+* Mendukung respons JSON `{ results: { file_url, file_path, media_type, filename } }`
+* maupun stream biner langsung. Hanya mengambil URL dari origin `GOWA_BASE_URL` (anti-SSRF).
+*/
+async function fetchGowaMessageMedia(phoneOrJid, waMessageId) {
+	const env = getEnv();
+	const jid = toWaJid(phoneOrJid);
+	const cleanId = String(waMessageId ?? "").trim();
+	if (!isGowaConfigured(env) || !jid || !cleanId) return {
+		ok: false,
+		status: 404
+	};
+	try {
+		const res = await fetch(`${env.gowaBaseUrl}/message/${encodeURIComponent(cleanId)}/download?phone=${encodeURIComponent(jid)}`, {
+			method: "GET",
+			headers: buildGowaHeaders(env),
+			signal: AbortSignal.timeout(15e3)
+		});
+		if (!res.ok) return {
+			ok: false,
+			status: res.status
+		};
+		const ct = res.headers.get("content-type") || "";
+		if (!ct.includes("application/json")) {
+			const buf = Buffer.from(await res.arrayBuffer());
+			if (buf.length === 0 || buf.length > 20971520) return {
+				ok: false,
+				status: 413
+			};
+			return {
+				ok: true,
+				contentType: ct || "application/octet-stream",
+				body: buf,
+				status: 200
+			};
+		}
+		const r = (await res.json().catch(() => null))?.results;
+		if (!r) return {
+			ok: false,
+			status: 404
+		};
+		const gowaOrigin = new URL(env.gowaBaseUrl).origin;
+		let targetUrl = "";
+		if (r.file_url) try {
+			const parsed = new URL(r.file_url);
+			if (parsed.origin === gowaOrigin) targetUrl = parsed.toString();
+		} catch {
+			targetUrl = "";
+		}
+		if (!targetUrl && r.file_path) {
+			const rel = String(r.file_path).replace(/^\/+/, "");
+			if (rel && !rel.includes("..")) targetUrl = `${env.gowaBaseUrl}/${rel}`;
+		}
+		if (!targetUrl) return {
+			ok: false,
+			status: 404
+		};
+		const fileRes = await fetch(targetUrl, {
+			method: "GET",
+			headers: buildGowaHeaders(env),
+			signal: AbortSignal.timeout(2e4)
+		});
+		if (!fileRes.ok) return {
+			ok: false,
+			status: fileRes.status
+		};
+		const buf = Buffer.from(await fileRes.arrayBuffer());
+		if (buf.length === 0 || buf.length > 20971520) return {
+			ok: false,
+			status: 413
+		};
+		const rawFileCt = fileRes.headers.get("content-type") || "";
+		return {
+			ok: true,
+			contentType: rawFileCt && !rawFileCt.includes("octet-stream") ? rawFileCt : mimeFromWaMediaType(r.media_type, r.filename),
+			filename: defaultFilenameForWaMedia(r.media_type, r.filename),
+			body: buf,
+			status: 200
+		};
+	} catch {
+		return {
+			ok: false,
+			status: 502
+		};
+	}
+}
+async function sendGowaMediaBuffer(input) {
+	const env = getEnv();
+	const jid = toWaJid(input.to);
+	if (!isGowaConfigured(env) || !jid) return {
+		ok: false,
+		error: "GoWA belum aktif atau nomor tidak valid."
+	};
+	const endpoint = input.kind === "image" ? "/send/image" : input.kind === "video" ? "/send/video" : input.kind === "audio" ? "/send/audio" : "/send/file";
+	const fieldName = input.kind === "image" ? "image" : input.kind === "video" ? "video" : input.kind === "audio" ? "audio" : "file";
+	const form = new FormData();
+	form.append("phone", jid);
+	if (input.caption && input.kind !== "audio") form.append("caption", input.caption.slice(0, 1e3));
+	if (input.replyMessageId) form.append("reply_message_id", input.replyMessageId);
+	const blob = new Blob([new Uint8Array(input.buffer)], { type: input.mime || "application/octet-stream" });
+	form.append(fieldName, blob, input.filename || "media");
+	try {
+		const res = await fetch(`${env.gowaBaseUrl}${endpoint}`, {
+			method: "POST",
+			headers: buildGowaHeaders(env),
+			body: form,
+			signal: AbortSignal.timeout(25e3)
+		});
+		const data = await res.json().catch(() => null);
+		const ok = res.ok && (!data?.code || data.code.toUpperCase() === "SUCCESS");
+		return {
+			ok,
+			messageId: typeof data?.results?.message_id === "string" ? data.results.message_id.trim() : void 0,
+			error: ok ? void 0 : data?.message || `GoWA HTTP ${res.status}`
+		};
+	} catch (err) {
+		return {
+			ok: false,
+			error: err instanceof Error ? err.message : "Gagal mengirim media ke GoWA."
+		};
+	}
 }
 /**
 * Verifikasi HMAC-SHA256 webhook GoWA (X-Hub-Signature-256).
@@ -20264,9 +20469,16 @@ function parseIncomingWaWebhook(body) {
 		const wa = normalizeWaJid(isFromMe ? p.chat_id ?? p.to ?? p.from : p.from ?? p.chat_id ?? p.sender);
 		if (!wa) return null;
 		const rawText = String(p.body ?? p.text ?? p.message?.conversation ?? p.message?.extendedTextMessage?.text ?? "").trim();
-		const fallbackMedia = p.image ? "[Gambar WhatsApp]" : p.document ? "[Dokumen WhatsApp]" : p.video ? "[Video WhatsApp]" : p.audio ? "[Pesan suara WhatsApp]" : p.sticker ? "[Stiker WhatsApp]" : "";
-		const text = rawText || fallbackMedia;
+		const mediaInfo = p.media_info && typeof p.media_info === "object" ? p.media_info : null;
+		const detectedMediaKind = p.image ? "image" : p.video ? "video" : p.audio ? "audio" : p.document ? "document" : p.sticker ? "sticker" : typeof mediaInfo?.mime_type === "string" ? mediaInfo.mime_type.startsWith("image/") ? "image" : mediaInfo.mime_type.startsWith("video/") ? "video" : mediaInfo.mime_type.startsWith("audio/") ? "audio" : "document" : typeof p.media_type === "string" ? String(p.media_type).toLowerCase() : "";
+		const text = rawText || (detectedMediaKind === "image" ? "[Gambar WhatsApp]" : detectedMediaKind === "document" ? "[Dokumen WhatsApp]" : detectedMediaKind === "video" ? "[Video WhatsApp]" : detectedMediaKind === "audio" || detectedMediaKind === "ptt" ? "[Pesan suara WhatsApp]" : detectedMediaKind === "sticker" ? "[Stiker WhatsApp]" : "");
 		if (!text) return null;
+		const mediaObj = detectedMediaKind ? {
+			kind: detectedMediaKind,
+			name: defaultFilenameForWaMedia(detectedMediaKind, p.filename ?? mediaInfo?.filename ?? p.document?.filename),
+			mime: typeof mediaInfo?.mime_type === "string" && mediaInfo.mime_type ? mediaInfo.mime_type : mimeFromWaMediaType(detectedMediaKind, p.filename ?? mediaInfo?.filename),
+			size: Number(mediaInfo?.file_length ?? p.file_length ?? 0) || 0
+		} : null;
 		return {
 			wa,
 			senderName: cleanWaDisplayName(p.from_name ?? p.push_name ?? p.pushname ?? p.notify_name ?? p.sender_display_name ?? p.contact_name),
@@ -20274,7 +20486,8 @@ function parseIncomingWaWebhook(body) {
 			messageId: p.id ? String(p.id).trim() : null,
 			isFromMe,
 			provider: "gowa",
-			...parseWebhookTimestamp(p.timestamp) ? { timestamp: parseWebhookTimestamp(p.timestamp) } : {}
+			...parseWebhookTimestamp(p.timestamp) ? { timestamp: parseWebhookTimestamp(p.timestamp) } : {},
+			...mediaObj ? { media: mediaObj } : {}
 		};
 	}
 	if (b.data && typeof b.data === "object") {
@@ -20393,13 +20606,20 @@ function mountWaRoutes(app) {
 				});
 				const displaySender = customerName || `+${parsed.wa}`;
 				const safeId = parsed.messageId ? `wa-${parsed.messageId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 72)}` : null;
+				const waMediaAttachment = parsed.media && parsed.messageId && parsed.provider === "gowa" ? {
+					code: `wamedia-${parsed.messageId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 56)}`,
+					name: parsed.media.name,
+					mime: parsed.media.mime,
+					size: parsed.media.size
+				} : null;
 				const created = await storeRepo.createChatMessage({
 					conversationId: conversation.id,
 					sender: parsed.isFromMe ? "studio" : "customer",
 					senderName: parsed.isFromMe ? "Studio (WhatsApp)" : displaySender,
-					body: parsed.text,
+					body: waMediaAttachment && /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker) WhatsApp/.test(parsed.text) ? "" : parsed.text,
 					clientMessageId: safeId && safeId.length >= 8 ? safeId : null,
-					createdAt: parsed.timestamp ?? null
+					createdAt: parsed.timestamp ?? null,
+					attachment: waMediaAttachment
 				});
 				saved = created.created;
 				if (!parsed.isFromMe) await storeRepo.updateWaPresence(parsed.wa, "", parsed.timestamp ?? (/* @__PURE__ */ new Date()).toISOString()).catch(() => void 0);
@@ -23101,15 +23321,43 @@ var ATTACHMENT_CODE_PATTERN = /^[A-Za-z0-9_-]{2,64}$/;
 * `?t=<HMAC>`; identitas pemanggil tidak dipakai untuk menyusun tautan ini
 * karena penerima cukup menjadi anggota percakapan untuk membacanya.
 */
-function withAttachmentUrl(message) {
+function withAttachmentUrl(message, conversationWa) {
 	if (!message.attachment) return message;
+	const code = message.attachment.code;
+	if (code.startsWith("wamedia-") && conversationWa) {
+		const waMsgId = code.slice(8);
+		const cleanWa = normalizeWA(conversationWa);
+		if (cleanWa && waMsgId) return {
+			...message,
+			attachment: {
+				...message.attachment,
+				url: `/api/chat/wa/media/${cleanWa}/${encodeURIComponent(waMsgId)}?t=${waMediaAccessToken(cleanWa, waMsgId)}`
+			}
+		};
+	}
 	return {
 		...message,
 		attachment: {
 			...message.attachment,
-			url: `/api/upload/${message.attachment.code}?t=${uploadFileAccessToken(message.attachment.code)}`
+			url: `/api/upload/${code}?t=${uploadFileAccessToken(code)}`
 		}
 	};
+}
+function waAttachmentFromGowaMsg(msg) {
+	const mt = String(msg.mediaType ?? "").trim().toLowerCase();
+	if (!mt || mt === "call" || mt === "location" || mt === "contact" || mt === "vcard") return null;
+	const cleanId = msg.id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 56);
+	if (!cleanId) return null;
+	return {
+		code: `wamedia-${cleanId}`,
+		name: defaultFilenameForWaMedia(mt, msg.filename),
+		mime: mimeFromWaMediaType(mt, msg.filename),
+		size: Math.max(0, Number(msg.fileLength ?? 0) || 0)
+	};
+}
+function captionBodyForGowaMsg(content, hasAttachment) {
+	if (!hasAttachment) return content;
+	return /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker|Media) WhatsApp/.test(content.trim()) ? "" : content;
 }
 function parseLimit$1(raw, fallback) {
 	const value = Number(raw);
@@ -23195,6 +23443,82 @@ function mountChatRoutes(app) {
 		res.set("content-type", avatar.contentType || "image/jpeg");
 		res.set("cache-control", "private, max-age=3600");
 		return res.status(200).send(avatar.body);
+	});
+	app.get("/api/chat/wa/media/:wa/:waMessageId", async (req, res) => {
+		const wa = normalizeWA(String(req.params.wa ?? ""));
+		const waMessageId = String(req.params.waMessageId ?? "").trim();
+		if (!wa || !waMessageId || !verifyWaMediaAccessToken(wa, waMessageId, req.query.t)) return res.status(403).end();
+		const media = await fetchGowaMessageMedia(wa, waMessageId);
+		if (!media.ok || !media.body) {
+			res.set("cache-control", "private, max-age=60");
+			return res.status(media.status === 404 ? 404 : 502).end();
+		}
+		const ct = media.contentType || "application/octet-stream";
+		const previewable = ct.startsWith("image/") || ct.startsWith("video/") || ct.startsWith("audio/") || ct === "application/pdf";
+		res.set("content-type", ct);
+		if (media.filename) {
+			const safeName = media.filename.replace(/["\\\r\n]/g, "_");
+			res.set("content-disposition", `${previewable ? "inline" : "attachment"}; filename="${safeName}"`);
+		}
+		res.set("cache-control", "private, max-age=3600");
+		return res.status(200).send(media.body);
+	});
+	app.post("/api/chat/conversations/:id/wa-media", writeLimiter(), async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller || caller.role !== "admin") return unauthorized(res, "Hanya admin studio yang dapat mengirim media WhatsApp.");
+		const conversation = await ownedConversation(caller, String(req.params.id));
+		if (!conversation) return notFound(res, "Percakapan tidak ditemukan.");
+		const rawBase64 = String(req.body?.base64 ?? "").trim();
+		const filename = String(req.body?.filename ?? "media").trim().slice(0, 140) || "media";
+		const mime = String(req.body?.mime ?? "application/octet-stream").trim().slice(0, 120);
+		const caption = normalizeMessageBody(req.body?.caption ?? "").slice(0, 1e3);
+		const replyMessageId = String(req.body?.replyMessageId ?? "").trim() || void 0;
+		if (!rawBase64) return badRequest(res, "Data berkas tidak ditemukan.");
+		const cleanB64 = rawBase64.includes(",") ? rawBase64.slice(rawBase64.indexOf(",") + 1) : rawBase64;
+		const buffer = Buffer.from(cleanB64, "base64");
+		if (buffer.length === 0 || buffer.length > 3670016) return badRequest(res, "Ukuran media langsung maksimal 3,5 MB (gunakan Google Drive untuk file besar).");
+		const kind = mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "document";
+		const sent = await sendGowaMediaBuffer({
+			to: conversation.customer_wa,
+			kind,
+			buffer,
+			filename,
+			mime,
+			caption,
+			replyMessageId
+		});
+		if (!sent.ok) return res.status(422).json({
+			ok: false,
+			error: sent.error || "Gagal mengirim media ke WhatsApp."
+		});
+		const waId = (sent.messageId || `out-${Date.now()}`).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 56);
+		const created = await storeRepo.createChatMessage({
+			conversationId: conversation.id,
+			sender: "studio",
+			senderName: await displayNameFor(caller),
+			body: caption,
+			clientMessageId: `wa-${waId}`,
+			attachment: {
+				code: `wamedia-${waId}`,
+				name: filename,
+				mime,
+				size: buffer.length
+			}
+		});
+		res.status(201).json({
+			ok: true,
+			message: withAttachmentUrl(created.message, conversation.customer_wa)
+		});
+	});
+	app.post("/api/chat/conversations/:id/typing", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller || caller.role !== "admin") return res.json({ ok: false });
+		const conversation = await ownedConversation(caller, String(req.params.id));
+		if (!conversation) return res.json({ ok: false });
+		const raw = String(req.body?.action ?? "start");
+		const action = raw === "stop" ? "stop" : raw === "recording" ? "recording" : "start";
+		const ok = await sendGowaChatPresence(conversation.customer_wa, action).catch(() => false);
+		res.json({ ok });
 	});
 	app.get("/api/chat/wa/contacts", async (req, res) => {
 		const caller = resolveChatCaller(req);
@@ -23299,15 +23623,18 @@ function mountChatRoutes(app) {
 					const ordered = [...hist.messages].reverse();
 					for (const msg of ordered) {
 						const clientId = safeWaMessageClientId(msg.id);
+						const waAtt = waAttachmentFromGowaMsg(msg);
 						const senderName = msg.isFromMe ? "Studio (WhatsApp)" : cleanWaDisplayName(msg.senderDisplayName) || name || `+${chat.wa}`;
 						if ((await storeRepo.createChatMessage({
 							conversationId: conv.id,
 							sender: msg.isFromMe ? "studio" : "customer",
 							senderName,
-							body: msg.content,
+							body: captionBodyForGowaMsg(msg.content, Boolean(waAtt)),
 							clientMessageId: clientId,
-							createdAt: msg.timestamp || null
+							createdAt: msg.timestamp || null,
+							attachment: waAtt
 						})).created) messagesImported += 1;
+						else if (waAtt && clientId) await storeRepo.backfillChatMessageAttachment(conv.id, clientId, waAtt).catch(() => false);
 					}
 				}
 			}
@@ -23347,15 +23674,18 @@ function mountChatRoutes(app) {
 			const ordered = [...hist.messages].reverse();
 			for (const msg of ordered) {
 				const clientId = safeWaMessageClientId(msg.id);
+				const waAtt = waAttachmentFromGowaMsg(msg);
 				const senderName = msg.isFromMe ? "Studio (WhatsApp)" : cleanWaDisplayName(msg.senderDisplayName) || resolvedName || (isPlaceholderCustomerName(conversation.customer_name) ? `+${conversation.customer_wa}` : conversation.customer_name);
 				if ((await storeRepo.createChatMessage({
 					conversationId: conversation.id,
 					sender: msg.isFromMe ? "studio" : "customer",
 					senderName,
-					body: msg.content,
+					body: captionBodyForGowaMsg(msg.content, Boolean(waAtt)),
 					clientMessageId: clientId,
-					createdAt: msg.timestamp || null
+					createdAt: msg.timestamp || null,
+					attachment: waAtt
 				})).created) imported += 1;
+				else if (waAtt && clientId) await storeRepo.backfillChatMessageAttachment(conversation.id, clientId, waAtt).catch(() => false);
 			}
 		}
 		res.json({
@@ -23607,7 +23937,7 @@ function mountChatRoutes(app) {
 		res.json({
 			...page,
 			conversation: enrichedConv,
-			messages: page.messages.map(withAttachmentUrl),
+			messages: page.messages.map((m) => withAttachmentUrl(m, conversation.customer_wa)),
 			viewer: {
 				role: caller.role,
 				name: await displayNameFor(caller)
@@ -23733,7 +24063,7 @@ function mountChatRoutes(app) {
 		res.set("cache-control", "no-store");
 		res.json({
 			conversation: enrichConversationWithContact(baseConv, new Map(contactRows.map((c) => [c.wa, c])), caller.role === "admin"),
-			messages: (page?.messages ?? []).map(withAttachmentUrl)
+			messages: (page?.messages ?? []).map((m) => withAttachmentUrl(m, conversation.customer_wa))
 		});
 	});
 }
