@@ -1,28 +1,19 @@
 # `blood/` — Intorma Core Parity Engine (Blood `v0.0.26`)
 
-Port murni dengan **paritas 100%** terhadap aturan bisnis inti **BEEYOGS/intorma** (`commit fdfae09`), tanpa menyentuh `src/`, `app/`, atau `server/`.
+Port murni dengan **paritas 100%** terhadap aturan bisnis inti **BEEYOGS/intorma** (`commit fdfae09`), memaksimalkan fitur unggulan asli **Blood `v0.0.26`**, tanpa menyentuh `src/`, `app/`, atau `server/`.
 
-## Modul (`src/` — 19 file sumber)
-- `domain.blood` — tipe inti `@derive(std.Json)` & `format_rupiah()`.
-- `catalog.blood` — definisi grup opsi asli dari live `/api/bootstrap` (`logo`, `spanduk-flexi`, `stiker-label`, `kaos-dtf`).
-- `pricing.blood` — port penuh `src/lib/pricing.ts` (`single`, `multi`, `count` + `free_qty`, `breakdown`, `delta_basis`, `min_area_m2`, `min_qty`, `max_qty`, `min_price`, `round_to`, promo cap, imposisi 2D).
-- `capacity.blood` — port penuh `src/lib/capacity.ts`.
-- `audit.blood` — port `auditServicePricing()` & `summarizePricingAudit()`.
-- `cancellation.blood` — port `src/lib/cancellation.ts`.
-- `proofs.blood` — port `src/lib/proofs.ts`.
-- `messages.blood` — port `src/lib/messages.ts`.
-- `format.blood` — port `src/lib/format.ts`.
-- `rfm.blood` — port `src/lib/rfm-engine.ts`.
-- `rules.blood` — port `src/lib/rule-engine.ts`.
-- `timeline.blood` — port `src/lib/tracking-timeline.ts` (8 tahap kanonik publik).
-- `customer_ltv.blood` — port `src/lib/customer-ltv.ts` & `src/lib/customer-badges.ts`.
-- `spk_risk.blood` — port skor risiko & beban desainer dari `src/lib/spk-intelligence.ts`.
-- `inventory.blood` — port `src/lib/inventory.ts` (saldo stok, low-stock, referensi pesanan, validasi item).
-- `qc.blood` — port `src/lib/qc.ts` (gerbang QC akhir, pass rate, label waste).
-- `workflow.blood` — port `src/lib/workflow.ts` (gerbang selesai desain/lapangan, nomor SPK).
-- `payroll.blood` — port integer-rupiah `src/lib/payroll-engine.ts` (UMK Singkawang 2027 draft, lembur divisor 173, THR prorata, take-home pay, lock periode).
-- `main.blood` — CLI entrypoint (`demo`, `impose`, `capacity`, `audit`, `rules`, `intel`, `ops`, `hr`).
-- `parity_tests.blood` — **26 tes paritas menyeluruh**.
+## Fitur Asli Blood yang Dimaksimalkan
+- **Typed Effects & Swappable Layers** (`src/effects.blood`) — `service StudioClock`, `service AuditSink`, layer `EarlyClock` / `LateClock` / `NoopAudit` + `provide { ... }` untuk pengujian deterministik tanpa state global.
+- **Formal Contracts** (`src/contracts.blood`) — `requires` / `ensures` pada `checked_area_total()` dan `checked_clamp_pct()`.
+- **Zero-Allocation Hot-Path Proofs** (`src/contracts.blood`) — `@budget(max_heap_allocs: 0)` membuktikan imposisi, RFM, THR, dan SPK risk tidak mengalokasikan heap.
+- **Property-Based & Coverage-Guided Fuzz Testing** (`src/property_tests.blood`) — 7 properti `std.Tape` (otomatis shrinking) yang diuji 250 kandidat/properti (`1.750` kasus total: imposisi, promo, RFM, THR, inventaris, SPK risk, dan idempotensi `normalize_wa`).
+- **Statistical Benchmark Harness** (`src/benchmarks.blood`) — 4 benchmark `bench_*` (`std.perf.Bencher`) siap pakai untuk `blood bench` saat Clang/MSVC atau WSL Ubuntu tersedia.
+
+## Modul (`src/` — 24 file sumber)
+- Domain & Harga: `domain.blood`, `catalog.blood`, `pricing.blood`, `capacity.blood`, `audit.blood`.
+- Operasional & Validasi: `cancellation.blood`, `proofs.blood`, `messages.blood`, `format.blood`, `rfm.blood`, `rules.blood`, `timeline.blood`, `customer_ltv.blood`, `spk_risk.blood`, `inventory.blood`, `qc.blood`, `workflow.blood`, `payroll.blood`.
+- Fitur Native Blood: `effects.blood`, `contracts.blood`, `property_tests.blood`, `benchmarks.blood`.
+- Entrypoint & Tes: `main.blood` (`demo`, `impose`, `capacity`, `audit`, `rules`, `intel`, `ops`, `hr`, `native`), `parity_tests.blood`.
 
 ## Verifikasi
 ```powershell
@@ -30,5 +21,7 @@ $blood = "$HOME\.blood\bin\blood.exe"
 cd blood
 & $blood check
 & $blood lint
-& $blood test --engine vm
+& $blood test --engine vm                         # 35 / 35 lulus
+& $blood test --engine vm --fuzz 250 -k property: # 1.750 kasus fuzz lulus
+& $blood bench                                    # butuh Clang 16+ & Windows SDK / WSL Ubuntu
 ```

@@ -1,0 +1,181 @@
+namespace intorma_core
+
+// Blood-native property-based fuzz tests (std.Tape + shrinking), typed effects, contracts & @budget proofs.
+
+test "property: imposition always covers qty and stays optimal" (seed: u64, mut t: std.Tape) {
+    let item_w = t.pick(80u64).to_i64() + 20
+    let item_h = t.pick(80u64).to_i64() + 20
+    let bleed = t.pick(4u64).to_i64()
+    let gap = t.pick(4u64).to_i64()
+    let sheet_w = 320 + t.pick(400u64).to_i64()
+    let sheet_h = 480 + t.pick(400u64).to_i64()
+    let qty = t.pick(1000u64).to_i64() + 1
+
+    let r = impose_sheet(sheet_w, sheet_h, item_w, item_h, bleed, gap, qty)?
+    assert r.cols > 0 && r.rows > 0
+    assert r.cols * r.rows == r.per_sheet
+    assert r.per_sheet * r.sheets_needed >= qty
+    assert r.per_sheet * (r.sheets_needed - 1) < qty
+}
+
+test "property: promo percent discount respects bounds and cap" (seed: u64, mut t: std.Tape) {
+    let subtotal = (t.pick(5000u64).to_i64() + 1) * 1000
+    let pct = t.pick(100u64).to_i64() + 1
+    let cap = (t.pick(200u64).to_i64() + 1) * 1000
+    let pr = Promo {
+        code: "FUZZ",
+        promo_type: PromoType.Percent,
+        value: pct,
+        min_order: 0,
+        max_discount: cap,
+        active: true,
+    }
+    let disc = calculate_promo_discount(pr, subtotal)?
+    assert disc >= 0
+    assert disc <= subtotal
+    assert disc <= cap
+}
+
+test "property: RFM score stays in 1..5 and is monotonic with spend" (seed: u64, mut t: std.Tape) {
+    let days = t.pick(365u64).to_i64()
+    let count = t.pick(30u64).to_i64()
+    let spend_lo = t.pick(5000u64).to_i64() * 1000
+    let spend_hi = spend_lo + t.pick(10000u64).to_i64() * 1000
+
+    let a = compute_rfm_score(days, count, spend_lo)
+    let b = compute_rfm_score(days, count, spend_hi)
+    assert a.r >= 1 && a.r <= 5
+    assert a.f >= 1 && a.f <= 5
+    assert a.m >= 1 && a.m <= 5
+    assert a.total >= 3 && a.total <= 15
+    assert b.m >= a.m
+    assert b.total >= a.total
+}
+
+test "property: THR stays in 0..wage and is monotonic with tenure" (seed: u64, mut t: std.Tape) {
+    let wage = (t.pick(15000u64).to_i64() + 1) * 1000
+    let m_lo = t.pick(24u64).to_i64()
+    let m_hi = m_lo + t.pick(24u64).to_i64()
+    let t_lo = calculate_thr_allowance(m_lo, wage)
+    let t_hi = calculate_thr_allowance(m_hi, wage)
+    assert t_lo >= 0 && t_lo <= wage
+    assert t_hi >= t_lo && t_hi <= wage
+}
+
+test "property: inventory In then Out conserves exact stock" (seed: u64, mut t: std.Tape) {
+    let initial = t.pick(10000u64).to_i64()
+    let delta = t.pick(500u64).to_i64() + 1
+    let .Some(after_in) = calculate_inventory_balance(initial, InventoryMovementType.In, delta) else {
+        assert false
+        return
+    }
+    let .Some(after_out) = calculate_inventory_balance(after_in.next, InventoryMovementType.Out, delta) else {
+        assert false
+        return
+    }
+    assert after_out.next == initial
+}
+
+test "property: SPK risk stays in 0..100 and matches exact tier thresholds" (seed: u64, mut t: std.Tape) {
+    let hours_left = t.pick(200u64).to_i64() - 100
+    let rework_c = t.pick(6u64).to_i64()
+    let has_des = t.pick(2u64) == 1u64
+    let is_urg = t.pick(2u64) == 1u64
+    let is_paid = t.pick(2u64) == 1u64
+    let is_rework = t.pick(2u64) == 1u64
+    let inp = SpkRiskInput {
+        status: OrderStatus.Dikerjakan,
+        design_stage: if is_rework { DesignStage.Revisi } else { DesignStage.Siap },
+        has_deadline: true,
+        hours_left: hours_left,
+        has_designer: has_des,
+        has_folder: true,
+        has_preflight: false,
+        urgent: is_urg,
+        paid_confirmed: is_paid,
+        has_proof: true,
+        proof_status: ProofStatus.Menunggu,
+        qc_status: if is_rework { QcStatus.Rework } else { QcStatus.Belum },
+        qc_rework_count: rework_c,
+        field_enabled: false,
+        field_done: false,
+        field_overdue: false,
+        stale_over_3_days: false,
+    }
+    let res = score_spk_risk(inp)
+    assert res.score >= 0 && res.score <= 100
+    if res.score >= 70 {
+        assert res.level == SpkRiskLevel.Kritis
+    } else if res.score >= 40 {
+        assert res.level == SpkRiskLevel.Waspada
+    } else {
+        assert res.level == SpkRiskLevel.Aman
+    }
+}
+
+test "property: normalize_wa is strictly idempotent on Indonesian numbers" (seed: u64, mut t: std.Tape) {
+    let d1 = t.pick(9000u64) + 1000u64
+    let d2 = t.pick(9000u64) + 1000u64
+    let prefix = if t.pick(3u64) == 0u64 {
+        "0812"
+    } else if t.pick(2u64) == 0u64 {
+        "+62812"
+    } else {
+        "0062812"
+    }
+    let raw = "${prefix}-${std.text.show(d1)}-${std.text.show(d2)}"
+    let once = normalize_wa(raw)
+    assert !once.is_empty()
+    assert once.starts_with("62812")
+    let twice = normalize_wa(once)
+    assert twice == once
+}
+
+test "effects: swappable StudioClock flips SLA verdict without globals" {
+    let early = provide { EarlyClock, NoopAudit } {
+        check_order_overdue("INT-301226001", 24, false)
+    }
+    assert !early
+
+    let late = provide { LateClock, NoopAudit } {
+        check_order_overdue("INT-301226001", 24, false)
+    }
+    assert late
+
+    let late_paid = provide { LateClock, NoopAudit } {
+        check_order_overdue("INT-301226001", 24, true)
+    }
+    assert !late_paid
+}
+
+test "contracts & zero-alloc @budget proofs hold on hot paths" {
+    assert checked_area_total(50, 50, 25000) == 25000
+    assert checked_area_total(300, 100, 25000) == 75000
+    assert checked_clamp_pct(-10) == 0
+    assert checked_clamp_pct(150) == 100
+    assert checked_clamp_pct(42) == 42
+
+    assert zero_alloc_impose_per_sheet(320, 480, 90, 55, 100)? >= 4
+    assert zero_alloc_rfm_total(10, 12, 12000000) == 15
+    assert zero_alloc_thr(6, 3563682) == 1781841
+    let risk_in = SpkRiskInput {
+        status: OrderStatus.Dikerjakan,
+        design_stage: DesignStage.Revisi,
+        has_deadline: true,
+        hours_left: -2,
+        has_designer: false,
+        has_folder: true,
+        has_preflight: false,
+        urgent: true,
+        paid_confirmed: false,
+        has_proof: true,
+        proof_status: ProofStatus.Revisi,
+        qc_status: QcStatus.Belum,
+        qc_rework_count: 0,
+        field_enabled: false,
+        field_done: false,
+        field_overdue: false,
+        stale_over_3_days: false,
+    }
+    assert zero_alloc_spk_score(risk_in) == 100
+}

@@ -1,0 +1,57 @@
+namespace intorma_core
+
+// Statistical benchmark harness for `blood bench` (requires native Clang/MSVC or WSL Ubuntu).
+
+pub fn bench_impose_sheet(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    while b.step() {
+        let r = try { impose_sheet(320, 480, 90, 55, 2, 2, 100)? } catch { std.Malformed { .. } => ImpositionResult { cols: 0, rows: 0, per_sheet: 0, sheets_needed: 0, rotated: false } }
+        acc = acc.wrapping_add(r.sheets_needed.to_u64())
+    }
+    acc
+}
+
+pub fn bench_rfm_score(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    while b.step() {
+        let s = compute_rfm_score(14, 8, 5500000)
+        acc = acc.wrapping_add(s.total.to_u64())
+    }
+    acc
+}
+
+pub fn bench_thr_allowance(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    while b.step() {
+        let t = calculate_thr_allowance(7, 3563682)
+        acc = acc.wrapping_add(t.to_u64())
+    }
+    acc
+}
+
+pub fn bench_spk_risk(mut b: std.perf.Bencher) -> u64 {
+    let inp = SpkRiskInput {
+        status: OrderStatus.Dikerjakan,
+        design_stage: DesignStage.Revisi,
+        has_deadline: true,
+        hours_left: 5,
+        has_designer: true,
+        has_folder: true,
+        has_preflight: false,
+        urgent: true,
+        paid_confirmed: false,
+        has_proof: true,
+        proof_status: ProofStatus.Menunggu,
+        qc_status: QcStatus.Belum,
+        qc_rework_count: 1,
+        field_enabled: true,
+        field_done: false,
+        field_overdue: false,
+        stale_over_3_days: false,
+    }
+    let acc: u64 = 0u64
+    while b.step() {
+        acc = acc.wrapping_add(score_spk_risk(inp).score.to_u64())
+    }
+    acc
+}

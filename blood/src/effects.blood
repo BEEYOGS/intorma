@@ -1,0 +1,36 @@
+namespace intorma_core
+
+// Blood-native typed effects & swappable layers (no hidden globals, no Date.now()).
+
+pub service StudioClock {
+    fn now_hour() -> i64
+}
+
+pub service AuditSink {
+    fn record(event: str, code: str)
+}
+
+pub layer EarlyClock: StudioClock {
+    fn now_hour() -> i64 { 10 }
+}
+
+pub layer LateClock: StudioClock {
+    fn now_hour() -> i64 { 72 }
+}
+
+pub layer NoopAudit: AuditSink {
+    fn record(_event: str, _code: str) {}
+}
+
+pub fn check_order_overdue(code: str, deadline_hour: i64, paid: bool) -> bool needs { StudioClock, AuditSink } {
+    if paid {
+        return false
+    }
+    let now = StudioClock.now_hour()
+    if now > deadline_hour {
+        AuditSink.record("ORDER_OVERDUE", code)
+        true
+    } else {
+        false
+    }
+}

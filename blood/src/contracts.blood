@@ -1,0 +1,40 @@
+namespace intorma_core
+
+// Formal contracts (requires / ensures) + zero-allocation @budget proof wrappers.
+
+pub fn checked_area_total(width_cm: i64, height_cm: i64, rate: i64) -> i64
+requires width_cm > 0 && height_cm > 0 && width_cm <= 2000 && height_cm <= 2000 && rate > 0
+ensures { r => r >= rate }
+{
+    let raw_area_x100 = (width_cm * height_cm + 50) / 100
+    let charged_x100 = if raw_area_x100 < 100 { 100 } else { raw_area_x100 }
+    (rate * charged_x100 + 50) / 100
+}
+
+pub fn checked_clamp_pct(value: i64) -> i64
+ensures { r => r >= 0 && r <= 100 }
+{
+    if value < 0 { 0 } else if value > 100 { 100 } else { value }
+}
+
+// Runtime-enforced zero heap allocation proofs (trap `heap_budget_exceeded` if anything allocates).
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_impose_per_sheet(sheet_w: i64, sheet_h: i64, item_w: i64, item_h: i64, qty: i64) -> i64 fails { std.Malformed } {
+    let r = impose_sheet(sheet_w, sheet_h, item_w, item_h, 2, 2, qty)?
+    r.sheets_needed
+}
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_rfm_total(days: i64, count: i64, spent: i64) -> i64 {
+    compute_rfm_score(days, count, spent).total
+}
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_thr(tenure_months: i64, fixed_wage: i64) -> i64 {
+    calculate_thr_allowance(tenure_months, fixed_wage)
+}
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_spk_score(inp: view SpkRiskInput) -> i64 {
+    score_spk_risk(inp).score
+}

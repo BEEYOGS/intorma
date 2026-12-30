@@ -129,6 +129,38 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
                 working_days: 25,
             })
             "HR/Ops: low=${std.text.show(low)} stock=${std.text.show(next_stock)} ref=${inv_ref} item=${inv_chk} | qc=${qc_status_label(QcStatus.Lolos)} (${std.text.show(qc_rate)}%, ${qc_waste_label(QcWasteUnit.M2)}, blk=${qc_blk}) | wf=${design_stage_label(DesignStage.Siap)}/${field_status_label(FieldStatus.Dijadwalkan)} spk=${spk} blk=${wf_blk} | editable=${std.text.show(is_payroll_editable(PayrollPeriodStatus.Locked))} ot=${format_rupiah(ot.total_overtime_pay)} thr6=${format_rupiah(thr)} thp=${format_rupiah(slip.take_home_pay)}\n"
+        } else if cmd == "native" {
+            let overdue = provide { LateClock, NoopAudit } {
+                check_order_overdue("INT-301226001", 24, false)
+            }
+            let _ = provide { EarlyClock, NoopAudit } {
+                check_order_overdue("INT-301226001", 24, false)
+            }
+            let area = checked_area_total(300, 100, 25000)
+            let pct = checked_clamp_pct(120)
+            let sheets = zero_alloc_impose_per_sheet(320, 480, 90, 55, 100)?
+            let rfm = zero_alloc_rfm_total(10, 12, 12000000)
+            let thr = zero_alloc_thr(6, 3563682)
+            let spk_s = zero_alloc_spk_score(SpkRiskInput {
+                status: OrderStatus.Dikerjakan,
+                design_stage: DesignStage.Brief,
+                has_deadline: true,
+                hours_left: 4,
+                has_designer: false,
+                has_folder: false,
+                has_preflight: false,
+                urgent: true,
+                paid_confirmed: false,
+                has_proof: false,
+                proof_status: ProofStatus.Menunggu,
+                qc_status: QcStatus.Belum,
+                qc_rework_count: 0,
+                field_enabled: false,
+                field_done: false,
+                field_overdue: false,
+                stale_over_3_days: false,
+            })
+            "Native: overdue=${std.text.show(overdue)} | area=${format_rupiah(area)} | pct=${std.text.show(pct)} | sheets=${std.text.show(sheets)} | rfm=${std.text.show(rfm)} | thr=${format_rupiah(thr)} | spk=${std.text.show(spk_s)}\n"
         } else {
             let sp = build_spanduk_flexi_service()
             let sp_empty = Vec.new<SelectionEntry>()
