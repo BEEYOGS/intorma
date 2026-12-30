@@ -111,6 +111,24 @@ export function conversationFilterCounts(
   };
 }
 
+const AVATAR_TONES = [
+  'bg-[#3d1f2f] text-[#f4b6d0] border-[#5f3049]',
+  'bg-[#163128] text-[#9de6c8] border-[#255243]',
+  'bg-[#1b2944] text-[#b4ccff] border-[#2d436e]',
+  'bg-[#3a2a18] text-[#f3cfa0] border-[#5c4225]',
+  'bg-[#15313a] text-[#a0e1f0] border-[#234f5e]',
+  'bg-[#2b2240] text-[#d2c1ff] border-[#453766]',
+] as const;
+
+export function avatarToneClass(seed: string): string {
+  const s = String(seed ?? '');
+  let hash = 0;
+  for (let i = 0; i < s.length; i += 1) {
+    hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_TONES[hash % AVATAR_TONES.length];
+}
+
 export function initials(name: string): string {
   const cleaned = String(name ?? '').trim();
   if (!cleaned) return 'IN';

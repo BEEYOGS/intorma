@@ -11,9 +11,13 @@ import {
 } from 'react';
 import {
   AlertCircle,
+  Archive,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BarChart3,
+  CalendarDays,
+  Camera,
   Check,
   CheckCheck,
   CheckSquare,
@@ -21,11 +25,14 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  CircleHelp,
   Copy,
   Download,
   ExternalLink,
   FileText,
+  Headphones,
   History,
+  ImageIcon,
   Info,
   Link2,
   Loader2,
@@ -40,6 +47,7 @@ import {
   Star,
   Sticker,
   Trash2,
+  UserRound,
   Users,
   X,
   ZoomIn,
@@ -61,6 +69,7 @@ import type {
 } from '../../lib/types';
 import {
   CHAT_FILTERS,
+  avatarToneClass,
   canEditMessage,
   chatPrefsScope,
   conversationFilterCounts,
@@ -148,6 +157,7 @@ interface WaMediaDraft {
   size: number;
   previewUrl: string;
   caption: string;
+  asSticker?: boolean;
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -261,9 +271,11 @@ function WaAvatar({
     <span
       aria-hidden="true"
       className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full border-[0.5px] font-mono font-semibold ${sizeClass} ${textClass} ${
-        highlighted
-          ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
-          : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)]'
+        showImage
+          ? 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)]'
+          : highlighted
+            ? `${avatarToneClass(name)} ring-1 ring-white/15`
+            : avatarToneClass(name)
       }`}
     >
       {showImage ? (
@@ -557,6 +569,27 @@ export function ChatWorkspace({
   const [lightboxMessageId, setLightboxMessageId] = useState<string | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState(1);
   const [detailsTab, setDetailsTab] = useState<'info' | 'media' | 'docs' | 'links'>('info');
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [contactModalOpen, setContactModalOpen] = useState(false);
+  const [contactPickQuery, setContactPickQuery] = useState('');
+  const [sendingRich, setSendingRich] = useState(false);
+  const [pollModalOpen, setPollModalOpen] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState(['', '']);
+  const [pollMaxAnswer, setPollMaxAnswer] = useState(1);
+  const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventDate, setEventDate] = useState('');
+  const [eventLocation, setEventLocation] = useState('');
+  const [pinnedOnly, setPinnedOnly] = useState(false);
+  const mediaFileInputRef = useRef<HTMLInputElement>(null);
+  const audioFileInputRef = useRef<HTMLInputElement>(null);
+  const stickerFileInputRef = useRef<HTMLInputElement>(null);
+  const cameraVideoRef = useRef<HTMLVideoElement>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+  const attachMenuWrapRef = useRef<HTMLDivElement>(null);
   const typingTimerRef = useRef<number | null>(null);
   const lastTypingSentRef = useRef(0);
   const autoSyncedRef = useRef(false);
@@ -601,10 +634,10 @@ export function ChatWorkspace({
   const activeConversationRef = useRef<ChatConversation | null>(activeConversation);
   activeConversationRef.current = activeConversation;
 
-  const visibleConversations = useMemo(
-    () => filterAndSortConversations(conversations, { query, filter, pinnedIds }),
-    [conversations, query, filter, pinnedIds],
-  );
+  const visibleConversations = useMemo(() => {
+    const base = filterAndSortConversations(conversations, { query, filter, pinnedIds });
+    return pinnedOnly ? base.filter((c) => pinnedSet.has(c.id)) : base;
+  }, [conversations, query, filter, pinnedIds, pinnedOnly, pinnedSet]);
   const visibleWaContacts = useMemo(() => {
     const q = query.trim().toLowerCase();
     const digits = q.replace(/\D/g, '');
@@ -1024,7 +1057,8 @@ export function ChatWorkspace({
         base64: waMediaDraft.base64,
         filename: waMediaDraft.name,
         mime: waMediaDraft.mime,
-        caption: waMediaDraft.caption.trim(),
+        caption: waMediaDraft.asSticker ? '' : waMediaDraft.caption.trim(),
+        asSticker: Boolean(waMediaDraft.asSticker),
         replyMessageId: replyTarget ? waMessageIdFromClientId(replyTarget.messageId) ?? undefined : undefined,
       });
       if (activeIdRef.current === targetConversationId) {
@@ -1051,7 +1085,7 @@ export function ChatWorkspace({
     }
   };
 
-  const handleAttachFile = async (file: File | null) => {
+  const handleAttachFile = async (file: File | null, asSticker = false) => {
     if (!file) return;
     const targetConversationId = activeIdRef.current;
     if (!targetConversationId) return;
@@ -1073,11 +1107,12 @@ export function ChatWorkspace({
         setWaMediaDraft({
           file,
           base64,
-          name: file.name || 'media',
+          name: file.name || (asSticker ? 'stiker.webp' : 'media'),
           mime: file.type || 'application/octet-stream',
           size: file.size,
           previewUrl: URL.createObjectURL(file),
-          caption: composerRef.current.trim(),
+          caption: asSticker ? '' : composerRef.current.trim(),
+          asSticker,
         });
         if (fileInputRef.current) fileInputRef.current.value = '';
         return;
@@ -1598,6 +1633,113 @@ export function ChatWorkspace({
     }
   };
 
+  const stopCamera = useCallback(() => {
+    if (cameraStreamRef.current) {
+      for (const t of cameraStreamRef.current.getTracks()) t.stop();
+      cameraStreamRef.current = null;
+    }
+    setCameraOpen(false);
+    setCameraError('');
+  }, []);
+
+  const openCamera = async () => {
+    setAttachMenuOpen(false);
+    setCameraError('');
+    setCameraOpen(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      cameraStreamRef.current = stream;
+      if (cameraVideoRef.current) {
+        cameraVideoRef.current.srcObject = stream;
+        await cameraVideoRef.current.play().catch(() => undefined);
+      }
+    } catch {
+      setCameraError('Akses kamera ditolak atau tidak tersedia di perangkat ini.');
+    }
+  };
+
+  const captureCameraPhoto = () => {
+    const video = cameraVideoRef.current;
+    if (!video || !video.videoWidth) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const file = new File([blob], `kamera-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        stopCamera();
+        void handleAttachFile(file);
+      },
+      'image/jpeg',
+      0.88,
+    );
+  };
+
+  const handleSendWaContact = async (contact: WaContact) => {
+    const id = activeIdRef.current;
+    if (!id || sendingRich) return;
+    setSendingRich(true);
+    try {
+      const res = await api.chatSendWaContact(id, {
+        contactName: contact.display_name || formatWaDisplay(contact.wa),
+        contactPhone: contact.wa,
+      });
+      setMessages((current) => mergeMessages(current, [res.message]));
+      setContactModalOpen(false);
+      showToast('Kartu kontak terkirim ke WhatsApp.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal mengirim kontak.', 'error');
+    } finally {
+      setSendingRich(false);
+    }
+  };
+
+  const handleSendWaPoll = async (event: FormEvent) => {
+    event.preventDefault();
+    const id = activeIdRef.current;
+    const cleanOpts = pollOptions.map((o) => o.trim()).filter(Boolean);
+    if (!id || sendingRich || !pollQuestion.trim() || cleanOpts.length < 2) return;
+    setSendingRich(true);
+    try {
+      const res = await api.chatSendWaPoll(id, {
+        question: pollQuestion.trim(),
+        options: cleanOpts,
+        maxAnswer: pollMaxAnswer,
+      });
+      setMessages((current) => mergeMessages(current, [res.message]));
+      setPollModalOpen(false);
+      setPollQuestion('');
+      setPollOptions(['', '']);
+      setPollMaxAnswer(1);
+      showToast('Polling terkirim ke WhatsApp.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal mengirim polling.', 'error');
+    } finally {
+      setSendingRich(false);
+    }
+  };
+
+  const handleSendEvent = async (event: FormEvent) => {
+    event.preventDefault();
+    const id = activeIdRef.current;
+    if (!id || !eventTitle.trim()) return;
+    const lines = [
+      `📅 Acara: ${eventTitle.trim()}`,
+      eventDate.trim() ? `🕒 Waktu: ${eventDate.trim()}` : '',
+      eventLocation.trim() ? `📍 Lokasi: ${eventLocation.trim()}` : '',
+    ].filter(Boolean);
+    setEventModalOpen(false);
+    setEventTitle('');
+    setEventDate('');
+    setEventLocation('');
+    handleComposerChange(lines.join('\n'));
+    showToast('Draf acara siap — tekan Enter untuk mengirim.', 'info');
+  };
+
   const toggleSelectMessage = (messageId: string) => {
     setSelectedIds((prev) =>
       prev.includes(messageId) ? prev.filter((id) => id !== messageId) : [...prev, messageId],
@@ -1933,6 +2075,27 @@ export function ChatWorkspace({
   }, [menuMessageId]);
 
   useEffect(() => {
+    if (!attachMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const wrap = attachMenuWrapRef.current;
+      if (wrap && event.target instanceof Node && wrap.contains(event.target)) return;
+      setAttachMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [attachMenuOpen]);
+
+  useEffect(
+    () => () => {
+      if (cameraStreamRef.current) {
+        for (const t of cameraStreamRef.current.getTracks()) t.stop();
+        cameraStreamRef.current = null;
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
     if (!emojiOpen) return;
     const onPointerDown = (event: PointerEvent) => {
       const wrap = emojiWrapRef.current;
@@ -2052,6 +2215,26 @@ export function ChatWorkspace({
           setShortcutsOpen(false);
           return;
         }
+        if (cameraOpen) {
+          stopCamera();
+          return;
+        }
+        if (contactModalOpen) {
+          setContactModalOpen(false);
+          return;
+        }
+        if (pollModalOpen) {
+          setPollModalOpen(false);
+          return;
+        }
+        if (eventModalOpen) {
+          setEventModalOpen(false);
+          return;
+        }
+        if (attachMenuOpen) {
+          setAttachMenuOpen(false);
+          return;
+        }
         if (infoMessage) {
           setInfoMessage(null);
           return;
@@ -2155,6 +2338,12 @@ export function ChatWorkspace({
     threadSearchOpen,
     newChatOpen,
     shortcutsOpen,
+    cameraOpen,
+    stopCamera,
+    contactModalOpen,
+    pollModalOpen,
+    eventModalOpen,
+    attachMenuOpen,
     lightboxMessageId,
     lightboxIndex,
     mediaItems,
@@ -2184,7 +2373,111 @@ export function ChatWorkspace({
       aria-label="Percakapan"
       className={`relative overflow-hidden rounded-[var(--radius-lg)] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ${className}`}
     >
-      <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[364px_minmax(0,1fr)]">
+      <div
+        className={`grid h-full min-h-0 grid-cols-1 ${
+          mode === 'admin'
+            ? 'lg:grid-cols-[56px_340px_minmax(0,1fr)] xl:grid-cols-[56px_360px_minmax(0,1fr)]'
+            : 'lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[364px_minmax(0,1fr)]'
+        }`}
+      >
+        {mode === 'admin' && (
+          <nav
+            aria-label="Navigasi WhatsApp Studio"
+            className="hidden min-h-0 flex-col items-center justify-between border-r-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] py-3 lg:flex"
+          >
+            <div className="flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarTab('chats');
+                  setPinnedOnly(false);
+                  if (filter === 'closed') setFilter('all');
+                }}
+                aria-label="Obrolan"
+                title="Obrolan"
+                className={`relative grid size-10 place-items-center rounded-full transition-colors ${
+                  sidebarTab === 'chats' && !pinnedOnly && filter !== 'closed'
+                    ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
+                }`}
+              >
+                <MessageCircle aria-hidden="true" className="size-5" />
+                {filterCounts.unread > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--v2-success-fg)] px-1 font-mono text-[9px] font-bold text-[#080808]">
+                    {filterCounts.unread > 99 ? '99+' : filterCounts.unread}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarTab('contacts')}
+                aria-label="Kontak WhatsApp"
+                title="Kontak WhatsApp"
+                className={`grid size-10 place-items-center rounded-full transition-colors ${
+                  sidebarTab === 'contacts'
+                    ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
+                }`}
+              >
+                <Users aria-hidden="true" className="size-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarTab('chats');
+                  setPinnedOnly(false);
+                  setFilter((f) => (f === 'closed' ? 'all' : 'closed'));
+                }}
+                aria-label="Obrolan ditutup"
+                title="Obrolan ditutup / arsip"
+                className={`grid size-10 place-items-center rounded-full transition-colors ${
+                  sidebarTab === 'chats' && filter === 'closed'
+                    ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
+                }`}
+              >
+                <Archive aria-hidden="true" className="size-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarTab('chats');
+                  setPinnedOnly((p) => !p);
+                }}
+                aria-label="Obrolan disematkan"
+                title="Obrolan disematkan"
+                className={`grid size-10 place-items-center rounded-full transition-colors ${
+                  pinnedOnly
+                    ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-warning-fg)]'
+                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
+                }`}
+              >
+                <Star aria-hidden="true" className={`size-5 ${pinnedOnly ? '[&_path]:fill-current' : ''}`} />
+              </button>
+            </div>
+            <div className="flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void syncAllWa(true, false)}
+                disabled={syncingWa}
+                aria-label="Sinkron WA"
+                title="Sinkron kontak & chat WA"
+                className="grid size-10 place-items-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
+              >
+                <RefreshCw aria-hidden="true" className={`size-4 ${syncingWa ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                aria-label="Pintasan keyboard"
+                title="Pintasan keyboard (?)"
+                className="grid size-10 place-items-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+              >
+                <CircleHelp aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+          </nav>
+        )}
         <aside
           aria-label="Daftar percakapan"
           className={`flex min-h-0 min-w-0 flex-col border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] lg:border-r-[0.5px] ${
@@ -3672,20 +3965,167 @@ export function ChatWorkspace({
                             void handleAttachFile(file);
                           }}
                         />
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          disabled={attaching || attachingHere}
-                          aria-label="Lampirkan berkas"
-                          title="Lampirkan berkas (maks 200 MB)"
-                          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)] disabled:cursor-not-allowed disabled:opacity-35"
-                        >
-                          {attachingHere ? (
-                            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-                          ) : (
-                            <Paperclip aria-hidden="true" className="size-4" />
+                        <input
+                          ref={mediaFileInputRef}
+                          type="file"
+                          accept="image/*,video/*"
+                          tabIndex={-1}
+                          className="sr-only"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0] ?? null;
+                            event.target.value = '';
+                            void handleAttachFile(file);
+                          }}
+                        />
+                        <input
+                          ref={audioFileInputRef}
+                          type="file"
+                          accept="audio/*"
+                          tabIndex={-1}
+                          className="sr-only"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0] ?? null;
+                            event.target.value = '';
+                            void handleAttachFile(file);
+                          }}
+                        />
+                        <input
+                          ref={stickerFileInputRef}
+                          type="file"
+                          accept="image/png,image/webp,image/jpeg"
+                          tabIndex={-1}
+                          className="sr-only"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0] ?? null;
+                            event.target.value = '';
+                            void handleAttachFile(file, true);
+                          }}
+                        />
+                        <div ref={attachMenuWrapRef} className="relative shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (mode === 'admin') {
+                                setAttachMenuOpen((open) => !open);
+                              } else {
+                                fileInputRef.current?.click();
+                              }
+                            }}
+                            disabled={attaching || attachingHere}
+                            aria-label="Lampirkan berkas"
+                            aria-expanded={mode === 'admin' ? attachMenuOpen : undefined}
+                            title="Lampirkan media, dokumen, kontak, polling, atau stiker"
+                            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                              attachMenuOpen
+                                ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+                                : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]'
+                            }`}
+                          >
+                            {attachingHere ? (
+                              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                            ) : mode === 'admin' ? (
+                              <Plus
+                                aria-hidden="true"
+                                className={`size-5 transition-transform ${attachMenuOpen ? 'rotate-45' : ''}`}
+                              />
+                            ) : (
+                              <Paperclip aria-hidden="true" className="size-4" />
+                            )}
+                          </button>
+
+                          {mode === 'admin' && attachMenuOpen && (
+                            <div
+                              role="menu"
+                              aria-label="Menu lampiran WhatsApp"
+                              className="absolute bottom-full left-0 z-40 mb-2 w-52 overflow-hidden rounded-[14px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] py-1.5 shadow-[var(--v2-elevation-floating)]"
+                            >
+                              {[
+                                {
+                                  label: 'Dokumen',
+                                  color: 'text-[#8b5cf6]',
+                                  icon: <FileText aria-hidden="true" className="size-4" />,
+                                  action: () => {
+                                    setAttachMenuOpen(false);
+                                    fileInputRef.current?.click();
+                                  },
+                                },
+                                {
+                                  label: 'Foto & video',
+                                  color: 'text-[#3b82f6]',
+                                  icon: <ImageIcon aria-hidden="true" className="size-4" />,
+                                  action: () => {
+                                    setAttachMenuOpen(false);
+                                    mediaFileInputRef.current?.click();
+                                  },
+                                },
+                                {
+                                  label: 'Kamera',
+                                  color: 'text-[#ec4899]',
+                                  icon: <Camera aria-hidden="true" className="size-4" />,
+                                  action: () => void openCamera(),
+                                },
+                                {
+                                  label: 'Audio',
+                                  color: 'text-[#f97316]',
+                                  icon: <Headphones aria-hidden="true" className="size-4" />,
+                                  action: () => {
+                                    setAttachMenuOpen(false);
+                                    audioFileInputRef.current?.click();
+                                  },
+                                },
+                                {
+                                  label: 'Kontak',
+                                  color: 'text-[#0ea5e9]',
+                                  icon: <UserRound aria-hidden="true" className="size-4" />,
+                                  action: () => {
+                                    setAttachMenuOpen(false);
+                                    setContactPickQuery('');
+                                    setContactModalOpen(true);
+                                    void loadWaContacts(false);
+                                  },
+                                },
+                                {
+                                  label: 'Polling',
+                                  color: 'text-[#f59e0b]',
+                                  icon: <BarChart3 aria-hidden="true" className="size-4" />,
+                                  action: () => {
+                                    setAttachMenuOpen(false);
+                                    setPollModalOpen(true);
+                                  },
+                                },
+                                {
+                                  label: 'Acara',
+                                  color: 'text-[#f43f5e]',
+                                  icon: <CalendarDays aria-hidden="true" className="size-4" />,
+                                  action: () => {
+                                    setAttachMenuOpen(false);
+                                    setEventModalOpen(true);
+                                  },
+                                },
+                                {
+                                  label: 'Stiker baru',
+                                  color: 'text-[#10b981]',
+                                  icon: <Sticker aria-hidden="true" className="size-4" />,
+                                  action: () => {
+                                    setAttachMenuOpen(false);
+                                    stickerFileInputRef.current?.click();
+                                  },
+                                },
+                              ].map((item) => (
+                                <button
+                                  key={item.label}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={item.action}
+                                  className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-[13px] font-medium text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-row-hover)]"
+                                >
+                                  <span className={item.color}>{item.icon}</span>
+                                  {item.label}
+                                </button>
+                              ))}
+                            </div>
                           )}
-                        </button>
+                        </div>
 
                         <div className="relative min-w-0 flex-1">
                           <label htmlFor="chat-composer" className="sr-only">
@@ -4474,6 +4914,206 @@ export function ChatWorkspace({
               {lightboxItem.body}
             </p>
           )}
+        </div>
+      )}
+
+      {cameraOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Kamera"
+          onClick={stopCamera}
+          className="absolute inset-0 z-50 grid place-items-center bg-black/80 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-md rounded-[14px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+          >
+            <div className="flex items-center justify-between pb-3">
+              <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">Ambil Foto</h3>
+              <button type="button" onClick={stopCamera} aria-label="Tutup kamera" className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]">
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            {cameraError ? (
+              <p className="py-8 text-center text-xs text-[var(--v2-danger-fg)]">{cameraError}</p>
+            ) : (
+              <video ref={cameraVideoRef} playsInline muted className="aspect-video w-full rounded-[10px] bg-black object-cover" />
+            )}
+            <div className="mt-3 flex justify-end gap-2">
+              <button type="button" onClick={stopCamera} className="inline-flex h-9 items-center rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] px-3 text-xs text-[var(--v2-text-muted)]">
+                Batal
+              </button>
+              {!cameraError && (
+                <button type="button" onClick={captureCameraPhoto} className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)]">
+                  <Camera aria-hidden="true" className="size-3.5" />
+                  Jepret
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {contactModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Kirim kontak"
+          onClick={() => setContactModalOpen(false)}
+          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="flex max-h-[80%] w-full max-w-sm flex-col rounded-[14px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+          >
+            <div className="flex items-center justify-between pb-2">
+              <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">Kirim Kontak WA</h3>
+              <button type="button" onClick={() => setContactModalOpen(false)} aria-label="Tutup kontak" className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]">
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <input
+              type="search"
+              value={contactPickQuery}
+              onChange={(event) => setContactPickQuery(event.target.value)}
+              placeholder="Cari nama atau nomor…"
+              className="mb-2 h-9 w-full rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+            />
+            <ul className="min-h-0 flex-1 divide-y divide-[var(--v2-border-muted)]/60 overflow-y-auto">
+              {waContacts
+                .filter((c) => {
+                  const q = contactPickQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return (c.display_name || '').toLowerCase().includes(q) || c.wa.includes(q.replace(/\D/g, '') || q);
+                })
+                .slice(0, 50)
+                .map((c) => {
+                  const label = c.display_name || formatWaDisplay(c.wa);
+                  return (
+                    <li key={c.wa}>
+                      <button
+                        type="button"
+                        disabled={sendingRich}
+                        onClick={() => void handleSendWaContact(c)}
+                        className="flex w-full items-center gap-2.5 px-2 py-2 text-left hover:bg-[var(--v2-row-hover)] disabled:opacity-50"
+                      >
+                        <WaAvatar name={label} src={c.avatar_url} sizeClass="size-8" textClass="text-[10px]" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-medium text-[var(--v2-text-base)]">{label}</span>
+                          <span className="block truncate font-mono text-[10px] text-[var(--v2-text-faint)]">{formatWaDisplay(c.wa)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {pollModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Buat polling WhatsApp"
+          onClick={() => setPollModalOpen(false)}
+          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={(event) => void handleSendWaPoll(event)}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-sm rounded-[14px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+          >
+            <div className="flex items-center justify-between pb-3">
+              <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">Buat Polling</h3>
+              <button type="button" onClick={() => setPollModalOpen(false)} aria-label="Tutup polling" className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]">
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <input
+              type="text"
+              required
+              value={pollQuestion}
+              onChange={(event) => setPollQuestion(event.target.value)}
+              placeholder="Pertanyaan polling…"
+              className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+            />
+            <div className="mt-2.5 space-y-1.5">
+              {pollOptions.map((opt, idx) => (
+                <input
+                  key={idx}
+                  type="text"
+                  value={opt}
+                  onChange={(event) =>
+                    setPollOptions((prev) => prev.map((v, i) => (i === idx ? event.target.value : v)))
+                  }
+                  placeholder={`Opsi ${idx + 1}`}
+                  className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+                />
+              ))}
+              {pollOptions.length < 6 && (
+                <button
+                  type="button"
+                  onClick={() => setPollOptions((prev) => [...prev, ''])}
+                  className="text-[11px] font-medium text-[var(--v2-text-accent)] hover:underline"
+                >
+                  + Tambah opsi
+                </button>
+              )}
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2 text-xs text-[var(--v2-text-muted)]">
+              <label htmlFor="poll-max">Maks. jawaban</label>
+              <input
+                id="poll-max"
+                type="number"
+                min={1}
+                max={Math.max(1, pollOptions.length)}
+                value={pollMaxAnswer}
+                onChange={(event) => setPollMaxAnswer(Number(event.target.value) || 1)}
+                className="h-8 w-16 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2 text-center font-mono text-xs text-[var(--v2-text-base)]"
+              />
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setPollModalOpen(false)} className="inline-flex h-9 items-center rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] px-3 text-xs text-[var(--v2-text-muted)]">
+                Batal
+              </button>
+              <button type="submit" disabled={sendingRich || !pollQuestion.trim() || pollOptions.filter((o) => o.trim()).length < 2} className="inline-flex h-9 items-center rounded-[var(--radius-md)] bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-40">
+                Kirim Polling
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {eventModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Buat acara"
+          onClick={() => setEventModalOpen(false)}
+          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={(event) => void handleSendEvent(event)}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-sm rounded-[14px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+          >
+            <h3 className="pb-3 text-sm font-semibold text-[var(--v2-text-base)]">Buat Acara</h3>
+            <div className="space-y-2">
+              <input type="text" required value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} placeholder="Judul acara / pengambilan" className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none" />
+              <input type="text" value={eventDate} onChange={(e) => setEventDate(e.target.value)} placeholder="Tanggal & jam (mis. Kamis 14:00)" className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none" />
+              <input type="text" value={eventLocation} onChange={(e) => setEventLocation(e.target.value)} placeholder="Lokasi / tautan (opsional)" className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none" />
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setEventModalOpen(false)} className="inline-flex h-9 items-center rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] px-3 text-xs text-[var(--v2-text-muted)]">
+                Batal
+              </button>
+              <button type="submit" className="inline-flex h-9 items-center rounded-[var(--radius-md)] bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)]">
+                Masukkan ke Pesan
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

@@ -1120,10 +1120,47 @@ adminVerifyDriveFile: (payload: {
       mime: string;
       caption?: string;
       replyMessageId?: string;
+      asSticker?: boolean;
     },
   ) =>
     requestJson<{ ok: boolean; message: ChatMessage; error?: string }>(
       `/api/chat/conversations/${encodeURIComponent(id)}/wa-media`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  chatSendWaContact: (id: string, payload: { contactName: string; contactPhone: string }) =>
+    requestJson<{ ok: boolean; message: ChatMessage; error?: string }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/wa-contact`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  chatSendWaPoll: (
+    id: string,
+    payload: { question: string; options: string[]; maxAnswer?: number },
+  ) =>
+    requestJson<{ ok: boolean; message: ChatMessage; error?: string }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/wa-poll`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  chatSendWaLocation: (
+    id: string,
+    payload: { latitude: string; longitude: string; name?: string; address?: string },
+  ) =>
+    requestJson<{ ok: boolean; message: ChatMessage; error?: string }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/wa-location`,
       {
         method: 'POST',
         headers: adminHeaders(),

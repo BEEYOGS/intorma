@@ -182,4 +182,7 @@ export {
   WandSparkles as Wand2,
 } from '@icons-d2/react/vadivam';
 
-export { FlipHorizontalLinear as FlipHorizontal2 } from '@icons-d2/react';
+export {
+  FlipHorizontalLinear as FlipHorizontal2,
+  HeadphonesRoundLinear as Headphones,
+} from '@icons-d2/react';

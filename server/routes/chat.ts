@@ -29,7 +29,10 @@ import {
   reactGowaMessage,
   revokeGowaMessage,
   sendGowaChatPresence,
+  sendGowaContact,
+  sendGowaLocation,
   sendGowaMediaBuffer,
+  sendGowaPoll,
   sendWhatsAppMessage,
   starGowaMessage,
   subscribeGowaPresence,
@@ -308,13 +311,17 @@ export function mountChatRoutes(app: express.Express): void {
     if (buffer.length === 0 || buffer.length > 3.5 * 1024 * 1024) {
       return badRequest(res, 'Ukuran media langsung maksimal 3,5 MB (gunakan Google Drive untuk file besar).');
     }
-    const kind: 'image' | 'video' | 'audio' | 'document' = mime.startsWith('image/')
-      ? 'image'
-      : mime.startsWith('video/')
-        ? 'video'
-        : mime.startsWith('audio/')
-          ? 'audio'
-          : 'document';
+    const forcedSticker = Boolean(req.body?.asSticker);
+    const kind: 'image' | 'video' | 'audio' | 'document' | 'sticker' =
+      forcedSticker && mime.startsWith('image/')
+        ? 'sticker'
+        : mime.startsWith('image/')
+          ? 'image'
+          : mime.startsWith('video/')
+            ? 'video'
+            : mime.startsWith('audio/')
+              ? 'audio'
+              : 'document';
     const sent = await sendGowaMediaBuffer({
       to: conversation.customer_wa,
       kind,
@@ -345,6 +352,87 @@ export function mountChatRoutes(app: express.Express): void {
       ok: true,
       message: withAttachmentUrl(created.message, conversation.customer_wa),
     });
+  });
+
+  // Kirim kartu kontak WhatsApp via GoWA.
+  app.post('/api/chat/conversations/:id/wa-contact', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat mengirim kontak WhatsApp.');
+    }
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    const contactName = String(req.body?.contactName ?? '').trim().slice(0, 80);
+    const contactPhone = normalizeWA(String(req.body?.contactPhone ?? ''));
+    if (!contactName || !contactPhone) return badRequest(res, 'Nama dan nomor kontak wajib diisi.');
+    const sent = await sendGowaContact(conversation.customer_wa, contactName, contactPhone);
+    if (!sent.ok) return res.status(422).json({ ok: false, error: sent.error });
+    const waId = (sent.messageId || `cnt-${Date.now()}`).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 56);
+    const created = await storeRepo.createChatMessage({
+      conversationId: conversation.id,
+      sender: 'studio',
+      senderName: await displayNameFor(caller),
+      body: `Kontak: ${contactName} (+${contactPhone})`,
+      clientMessageId: `wa-${waId}`,
+    });
+    res.status(201).json({ ok: true, message: created.message });
+  });
+
+  // Kirim polling WhatsApp via GoWA.
+  app.post('/api/chat/conversations/:id/wa-poll', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat mengirim polling WhatsApp.');
+    }
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    const question = String(req.body?.question ?? '').trim().slice(0, 255);
+    const options = Array.isArray(req.body?.options)
+      ? req.body.options.map((o: unknown) => String(o ?? '').trim().slice(0, 100)).filter(Boolean).slice(0, 12)
+      : [];
+    const maxAnswer = Number(req.body?.maxAnswer ?? 1) || 1;
+    if (!question || options.length < 2) {
+      return badRequest(res, 'Pertanyaan & minimal 2 opsi wajib diisi.');
+    }
+    const sent = await sendGowaPoll(conversation.customer_wa, question, options, maxAnswer);
+    if (!sent.ok) return res.status(422).json({ ok: false, error: sent.error });
+    const waId = (sent.messageId || `poll-${Date.now()}`).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 56);
+    const summary = `Polling: ${question}\n${options.map((o: string, i: number) => `${i + 1}. ${o}`).join('\n')}`;
+    const created = await storeRepo.createChatMessage({
+      conversationId: conversation.id,
+      sender: 'studio',
+      senderName: await displayNameFor(caller),
+      body: summary,
+      clientMessageId: `wa-${waId}`,
+    });
+    res.status(201).json({ ok: true, message: created.message });
+  });
+
+  // Kirim lokasi WhatsApp via GoWA.
+  app.post('/api/chat/conversations/:id/wa-location', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat mengirim lokasi WhatsApp.');
+    }
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    const latitude = String(req.body?.latitude ?? '').trim();
+    const longitude = String(req.body?.longitude ?? '').trim();
+    const name = String(req.body?.name ?? '').trim().slice(0, 120);
+    const address = String(req.body?.address ?? '').trim().slice(0, 240);
+    if (!latitude || !longitude) return badRequest(res, 'Koordinat lokasi tidak valid.');
+    const sent = await sendGowaLocation(conversation.customer_wa, latitude, longitude, name, address);
+    if (!sent.ok) return res.status(422).json({ ok: false, error: sent.error });
+    const waId = (sent.messageId || `loc-${Date.now()}`).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 56);
+    const body = `Lokasi${name ? `: ${name}` : ''}${address ? `\n${address}` : ''}\nhttps://maps.google.com/?q=${latitude},${longitude}`;
+    const created = await storeRepo.createChatMessage({
+      conversationId: conversation.id,
+      sender: 'studio',
+      senderName: await displayNameFor(caller),
+      body,
+      clientMessageId: `wa-${waId}`,
+    });
+    res.status(201).json({ ok: true, message: created.message });
   });
 
   // Broadcast indikator mengetik ke WhatsApp pelanggan.

@@ -1354,7 +1354,7 @@ export async function fetchGowaMessageMedia(
 
 export async function sendGowaMediaBuffer(input: {
   to: string;
-  kind: 'image' | 'video' | 'audio' | 'document';
+  kind: 'image' | 'video' | 'audio' | 'document' | 'sticker';
   buffer: Buffer;
   filename: string;
   mime: string;
@@ -1373,7 +1373,9 @@ export async function sendGowaMediaBuffer(input: {
         ? '/send/video'
         : input.kind === 'audio'
           ? '/send/audio'
-          : '/send/file';
+          : input.kind === 'sticker'
+            ? '/send/sticker'
+            : '/send/file';
   const fieldName =
     input.kind === 'image'
       ? 'image'
@@ -1381,10 +1383,12 @@ export async function sendGowaMediaBuffer(input: {
         ? 'video'
         : input.kind === 'audio'
           ? 'audio'
-          : 'file';
+          : input.kind === 'sticker'
+            ? 'sticker'
+            : 'file';
   const form = new FormData();
   form.append('phone', jid);
-  if (input.caption && input.kind !== 'audio') {
+  if (input.caption && input.kind !== 'audio' && input.kind !== 'sticker') {
     form.append('caption', input.caption.slice(0, 1000));
   }
   if (input.replyMessageId) {
@@ -1419,6 +1423,95 @@ export async function sendGowaMediaBuffer(input: {
       error: err instanceof Error ? err.message : 'Gagal mengirim media ke GoWA.',
     };
   }
+}
+
+async function gowaPostSendJson(
+  pathSuffix: string,
+  payload: Record<string, unknown>,
+): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  const env = getEnv();
+  if (!isGowaConfigured(env)) return { ok: false, error: 'GoWA belum aktif.' };
+  try {
+    const res = await fetch(`${env.gowaBaseUrl}${pathSuffix}`, {
+      method: 'POST',
+      headers: { ...buildGowaHeaders(env), 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(12_000),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      code?: string;
+      message?: string;
+      results?: { message_id?: string };
+    } | null;
+    const ok = res.ok && (!data?.code || data.code.toUpperCase() === 'SUCCESS');
+    return {
+      ok,
+      messageId:
+        typeof data?.results?.message_id === 'string' ? data.results.message_id.trim() : undefined,
+      error: ok ? undefined : data?.message || `GoWA HTTP ${res.status}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal menghubungi GoWA.',
+    };
+  }
+}
+
+export async function sendGowaContact(
+  to: string,
+  contactName: string,
+  contactPhone: string,
+): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  const jid = toWaJid(to);
+  const cleanPhone = normalizeWA(contactPhone);
+  if (!jid || !cleanPhone || !contactName.trim()) {
+    return { ok: false, error: 'Data kontak tidak lengkap.' };
+  }
+  return gowaPostSendJson('/send/contact', {
+    phone: jid,
+    contact_name: contactName.trim().slice(0, 80),
+    contact_phone: cleanPhone,
+  });
+}
+
+export async function sendGowaPoll(
+  to: string,
+  question: string,
+  options: string[],
+  maxAnswer = 1,
+): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  const jid = toWaJid(to);
+  const cleanOptions = options.map((o) => o.trim().slice(0, 100)).filter(Boolean).slice(0, 12);
+  if (!jid || !question.trim() || cleanOptions.length < 2) {
+    return { ok: false, error: 'Pertanyaan & minimal 2 opsi wajib diisi.' };
+  }
+  return gowaPostSendJson('/send/poll', {
+    phone: jid,
+    question: question.trim().slice(0, 255),
+    options: cleanOptions,
+    max_answer: Math.max(1, Math.min(cleanOptions.length, Math.floor(maxAnswer || 1))),
+  });
+}
+
+export async function sendGowaLocation(
+  to: string,
+  latitude: string,
+  longitude: string,
+  name = '',
+  address = '',
+): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  const jid = toWaJid(to);
+  if (!jid || !latitude.trim() || !longitude.trim()) {
+    return { ok: false, error: 'Koordinat lokasi tidak valid.' };
+  }
+  return gowaPostSendJson('/send/location', {
+    phone: jid,
+    latitude: latitude.trim(),
+    longitude: longitude.trim(),
+    name: name.trim().slice(0, 120),
+    address: address.trim().slice(0, 240),
+  });
 }
 
 /**
