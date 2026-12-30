@@ -32,6 +32,7 @@ import {
 } from '../../lib/cancellation';
 import { OrderStatusTree } from '../../components/ui/OrderStatusTree';
 import { OrderConversation } from '../../components/ui/OrderConversation';
+import { MidtransCheckoutPanel } from '../../components/payment/MidtransCheckoutPanel';
 import { OrderProofPanel } from '../../components/ui/OrderProofPanel';
 import { ProductionProgressCard } from '../../components/ui/ProductionProgressCard';
 import { PushNotifications } from '../../components/ui/PushNotifications';
@@ -196,6 +197,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
   const [payTab, setPayTab] = useState<'gateway' | 'manual'>('manual');
   const [gatewayMethod, setGatewayMethod] = useState<GatewayPaymentMethod>('qris');
   const [midtransCharge, setMidtransCharge] = useState<MidtransChargeResult | null>(null);
+  const [autoOpenSnap, setAutoOpenSnap] = useState(false);
   const [chargeError, setChargeError] = useState('');
   const [chargeLoading, setChargeLoading] = useState(false);
   const [checkingPayment, setCheckingPayment] = useState(false);
@@ -288,7 +290,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
           showToast('Tagihan Midtrans kedaluwarsa. Silakan buat kode bayar baru.', 'info');
         }
       }).catch(() => {});
-    }, 8000);
+    }, 5000);
     return () => window.clearInterval(timer);
   }, [order?.code, order?.paid, midtransEnabled, midtransCharge?.transactionId]);
 
@@ -448,9 +450,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
     try {
       const result = await api.createMidtransCharge(order.code, gatewayMethod, order.wa);
       setMidtransCharge(result);
+      if (result.redirectUrl) {
+        setAutoOpenSnap(true);
+      }
       showToast(
         result.viaSnap
-          ? 'Tautan pembayaran resmi Midtrans siap dibuka.'
+          ? 'Checkout aman Midtrans siap dibuka di dalam aplikasi.'
           : 'Tagihan Midtrans berhasil dibuat.',
         'success',
       );
@@ -1043,166 +1048,26 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                           )}
 
                           {midtransEnabled && payTab === 'gateway' && (order.price ?? 0) >= 1000 ? (
-                            <div className="space-y-4">
-                              <div className="space-y-2">
-                                <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                                  Pilih Kanal Otomatis Midtrans
-                                </p>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                                  {GATEWAY_PAYMENT_METHODS.map((m) => {
-                                    const active = gatewayMethod === m.id;
-                                    return (
-                                      <button
-                                        key={m.id}
-                                        type="button"
-                                        onClick={() => {
-                                          setGatewayMethod(m.id);
-                                          setMidtransCharge(null);
-                                          setChargeError('');
-                                        }}
-                                        aria-label={m.label}
-                                        title={m.label}
-                                        className={`rounded-md border p-2 transition-colors cursor-pointer ${
-                                          active
-                                            ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]'
-                                            : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]'
-                                        }`}
-                                      >
-                                        <PaymentLogo id={m.id} />
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-
-                              {midtransCharge ? (
-                                <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-4 space-y-3">
-                                  <div className="flex items-center justify-between gap-2 text-xs">
-                                    <span className="w-20">
-                                      <PaymentLogo id={midtransCharge.method} className="h-4" />
-                                    </span>
-                                    <span className={`font-mono text-[11px] ${Date.parse(midtransCharge.expiresAt) <= Date.now() ? 'text-[var(--danger)]' : 'text-[var(--text-muted)]'}`}>
-                                      {Date.parse(midtransCharge.expiresAt) <= Date.now() ? 'Kedaluwarsa · ' : 'Berlaku s.d. '}
-                                      {tanggalJam(midtransCharge.expiresAt)}
-                                    </span>
-                                  </div>
-
-                                  {midtransCharge.qrDataUrl && (
-                                    <div className="flex flex-col items-center gap-2 rounded-md border border-[var(--border)] bg-white p-4">
-                                      <img
-                                        src={midtransCharge.qrDataUrl}
-                                        alt={`QRIS ${order.code}`}
-                                        className="size-44 object-contain"
-                                      />
-                                      <p className="font-mono text-xs text-[var(--text-primary)]">
-                                        Total: <strong>{rupiah(order.price)}</strong>
-                                      </p>
-                                    </div>
-                                  )}
-
-                                  {midtransCharge.vaNumber && (
-                                    <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5">
-                                      <div>
-                                        <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
-                                          Nomor Virtual Account {midtransCharge.bank || ''}
-                                        </p>
-                                        <p className="font-mono text-base font-semibold tracking-wide text-[var(--text-primary)]">
-                                          {midtransCharge.vaNumber}
-                                        </p>
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={async () => {
-                                          // Nomor VA yang tidak tersalin bisa membuat
-                                          // pelanggan salah memasukkan angka, jadi
-                                          // kegagalan wajib terlihat.
-                                          const result = await copyText(midtransCharge.vaNumber || '');
-                                          if (result.ok) {
-                                            showToast('Nomor VA disalin.', 'success');
-                                          } else {
-                                            showToast(copyFailureMessage('nomor VA', result), 'error');
-                                          }
-                                        }}
-                                        className="rounded-md border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
-                                      >
-                                        Salin
-                                      </button>
-                                    </div>
-                                  )}
-
-                                  {midtransCharge.redirectUrl &&
-                                    /^https:\/\/app(?:\.sandbox)?\.midtrans\.com\//i.test(midtransCharge.redirectUrl) && (
-                                      <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3.5 space-y-2.5">
-                                        <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                                          Kanal langsung sedang tidak aktif di akun Midtrans. Selesaikan pembayaran lewat halaman resmi Midtrans (semua kanal aktif ditampilkan otomatis).
-                                        </p>
-                                        <a
-                                          href={midtransCharge.redirectUrl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="btn btn-primary btn-sm w-full justify-center"
-                                        >
-                                          <Zap className="size-3.5" />
-                                          <span>Lanjutkan Pembayaran di Midtrans ({rupiah(order.price)})</span>
-                                        </a>
-                                      </div>
-                                    )}
-
-                                  {Date.parse(midtransCharge.expiresAt) <= Date.now() ? (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      loading={chargeLoading}
-                                      onClick={handleCreateMidtransCharge}
-                                      className="w-full"
-                                    >
-                                      <Zap className="size-3.5" />
-                                      <span>Buat Ulang Kode Bayar</span>
-                                    </Button>
-                                  ) : (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="secondary"
-                                      loading={checkingPayment}
-                                      onClick={handleCheckMidtransStatus}
-                                      className="w-full"
-                                    >
-                                      <RefreshCw className="size-3.5" />
-                                      <span>Cek Status Pembayaran Otomatis</span>
-                                    </Button>
-                                  )}
-                                </div>
-                              ) : (
-                                <div className="space-y-2.5">
-                                  {chargeError && (
-                                    <div
-                                      role="alert"
-                                      className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2.5 text-xs leading-relaxed text-[var(--text-primary)] space-y-1.5"
-                                    >
-                                      <p className="break-words">{chargeError}</p>
-                                      <button
-                                        type="button"
-                                        onClick={() => setPayTab('manual')}
-                                        className="font-medium text-[var(--accent)] underline underline-offset-2 cursor-pointer"
-                                      >
-                                        Beralih ke Transfer Manual
-                                      </button>
-                                    </div>
-                                  )}
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    loading={chargeLoading}
-                                    onClick={handleCreateMidtransCharge}
-                                    className="w-full"
-                                  >
-                                    <Zap className="size-3.5" />
-                                    <span>Buat Kode Bayar Otomatis ({rupiah(order.price)})</span>
-                                  </Button>
-                                </div>
-                              )}
-                            </div>
+                            <MidtransCheckoutPanel
+                              order={order}
+                              gatewayMethod={gatewayMethod}
+                              onSelectMethod={(method) => {
+                                setGatewayMethod(method);
+                                setMidtransCharge(null);
+                                setChargeError('');
+                                setAutoOpenSnap(false);
+                              }}
+                              midtransCharge={midtransCharge}
+                              chargeError={chargeError}
+                              chargeLoading={chargeLoading}
+                              checkingPayment={checkingPayment}
+                              autoOpenSnap={autoOpenSnap}
+                              onSnapAutoOpened={() => setAutoOpenSnap(false)}
+                              onCreateCharge={() => void handleCreateMidtransCharge()}
+                              onCheckStatus={() => void handleCheckMidtransStatus()}
+                              onSwitchManual={() => setPayTab('manual')}
+                              logoSrcMap={PAYMENT_LOGO_SRC}
+                            />
                           ) : (
                             <>
                               <div className="space-y-2">

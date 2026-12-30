@@ -31,7 +31,7 @@ const PRODUCTION: Record<string, string[]> = {
   'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
   'img-src': ["'self'", 'data:', 'blob:'],
   'connect-src': ["'self'"],
-  'frame-src': ["'self'"],
+  'frame-src': ["'self'", 'https://app.midtrans.com', 'https://app.sandbox.midtrans.com'],
   'worker-src': ["'self'"],
   'manifest-src': ["'self'"],
 };

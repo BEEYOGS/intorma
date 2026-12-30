@@ -197,7 +197,11 @@ var PRODUCTION = {
 		"blob:"
 	],
 	"connect-src": ["'self'"],
-	"frame-src": ["'self'"],
+	"frame-src": [
+		"'self'",
+		"https://app.midtrans.com",
+		"https://app.sandbox.midtrans.com"
+	],
 	"worker-src": ["'self'"],
 	"manifest-src": ["'self'"]
 };
@@ -15858,8 +15862,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "f9038072",
-		builtAt: "2026-12-30T04:29:26.892Z",
+		commit: "af711820",
+		builtAt: "2026-12-30T04:32:28.317Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
