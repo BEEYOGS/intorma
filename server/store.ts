@@ -167,6 +167,17 @@ export interface QuietPushQueueRecord {
   next_attempt_at: string;
 }
 
+export interface WaContactStoreRecord {
+  wa: string;
+  jid: string;
+  display_name: string;
+  full_name: string;
+  push_name: string;
+  business_name: string;
+  archived: boolean;
+  updated_at: string;
+}
+
 export interface ChatConversationRecord {
   id: string;
   customer_wa: string;
@@ -251,6 +262,7 @@ interface LocalStoreState {
   chatConversations: ChatConversationRecord[];
   chatMembers: ChatMemberRecord[];
   chatMessages: ChatMessageRecord[];
+  waContacts?: WaContactStoreRecord[];
   notifications: NotificationRecord[];
   notificationPreferences: Array<
     NotificationPreferences & {
@@ -1053,6 +1065,7 @@ export async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, dat
  // Tabel chat dibuat lewat migrasi db/migrations/0002-chat.sql. Jalankan DDL
  // yang sama di sini supaya lingkungan baru tidak perlu langkah manual.
  await ensureChatSchema(sql as unknown as PgCompatSql);
+ await ensureWaContactsSchema(sql as unknown as PgCompatSql);
 
  // Configuration Registry & UMK master (migrasi 0019).
  const { ensureConfigSchema } = await import('./lib/config-store');
@@ -1203,6 +1216,53 @@ async function ensureChatSchema(sql: PgCompatSql): Promise<void> {
     where deleted_at is null`);
 }
 
+/** Tabel kontak WhatsApp (migrasi 0029), di luar blok ensureChatSchema. */
+async function ensureWaContactsSchema(sql: PgCompatSql): Promise<void> {
+  await sql.query(`create table if not exists wa_contacts (
+    wa text primary key,
+    jid text not null default '',
+    display_name text not null default '',
+    full_name text not null default '',
+    push_name text not null default '',
+    business_name text not null default '',
+    archived boolean not null default false,
+    updated_at timestamptz not null default now()
+  )`);
+  await sql.query(`create index if not exists wa_contacts_display_name_idx
+    on wa_contacts (display_name)`);
+}
+
+const GENERIC_CHAT_NAMES = new Set([
+  'pelanggan',
+  'pelanggan wa',
+  'tanpa nama',
+  'unknown',
+  'customer',
+  'kontak wa',
+]);
+
+function isGenericChatName(value: unknown): boolean {
+  const clean = String(value ?? '').trim();
+  if (!clean) return true;
+  if (GENERIC_CHAT_NAMES.has(clean.toLowerCase())) return true;
+  if (/@(s\.whatsapp\.net|lid|g\.us|c\.us|newsletter)$/i.test(clean)) return true;
+  if (/^[+\d\s\-().]+$/.test(clean)) return true;
+  return false;
+}
+
+function mapWaContactRow(row: Record<string, unknown>): WaContactStoreRecord {
+  return {
+    wa: normalizeWA(String(row.wa ?? '')),
+    jid: String(row.jid ?? ''),
+    display_name: String(row.display_name ?? ''),
+    full_name: String(row.full_name ?? ''),
+    push_name: String(row.push_name ?? ''),
+    business_name: String(row.business_name ?? ''),
+    archived: Boolean(row.archived),
+    updated_at: safeIso(row.updated_at),
+  };
+}
+
 export async function getReadyPgSql(): Promise<PgCompatSql | null> {
   return getReadySql();
 }
@@ -1309,6 +1369,7 @@ function createInitialLocalState(): LocalStoreState {
     chatConversations: [],
     chatMembers: [],
     chatMessages: [],
+    waContacts: [],
     notifications: [],
     notificationPreferences: [],
     quietPushQueue: [],
@@ -1369,6 +1430,7 @@ function readLocalStore(): LocalStoreState {
       chatConversations: Array.isArray(parsed.chatConversations) ? parsed.chatConversations : [],
       chatMembers: Array.isArray(parsed.chatMembers) ? parsed.chatMembers : [],
       chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
+      waContacts: Array.isArray(parsed.waContacts) ? parsed.waContacts : [],
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
       notificationPreferences: Array.isArray(parsed.notificationPreferences)
         ? parsed.notificationPreferences
@@ -4930,7 +4992,8 @@ export const storeRepo = {
   }): Promise<ChatConversationRecord> {
     const wa = normalizeWA(input.customerWa);
     if (!wa) throw new Error('Nomor WhatsApp tidak valid.');
-    const name = String(input.customerName ?? '').trim().slice(0, 80);
+    const rawName = String(input.customerName ?? '').trim().slice(0, 80);
+    const name = isGenericChatName(rawName) ? '' : rawName;
     const subject = String(input.subject ?? '').trim().slice(0, 120);
     const sql = await getReadySql();
     if (!sql) {
@@ -4938,10 +5001,11 @@ export const storeRepo = {
       let conversation = store.chatConversations.find((item) => item.customer_wa === wa);
       const now = new Date().toISOString();
       if (!conversation) {
+        const contactName = (store.waContacts ?? []).find((c) => c.wa === wa)?.display_name ?? '';
         conversation = {
           id: crypto.randomUUID(),
           customer_wa: wa,
-          customer_name: name,
+          customer_name: name || contactName || rawName,
           subject,
           status: 'open',
           last_message_at: now,
@@ -4949,9 +5013,15 @@ export const storeRepo = {
           updated_at: now,
         };
         store.chatConversations.push(conversation);
-      } else if (name) {
+      } else if (name && (isGenericChatName(conversation.customer_name) || conversation.customer_name !== name)) {
         conversation.customer_name = name;
         conversation.updated_at = now;
+      } else if (isGenericChatName(conversation.customer_name)) {
+        const contactName = (store.waContacts ?? []).find((c) => c.wa === wa)?.display_name ?? '';
+        if (contactName && !isGenericChatName(contactName)) {
+          conversation.customer_name = contactName;
+          conversation.updated_at = now;
+        }
       }
       for (const member of [
         { member_type: 'customer' as const, member_ref: wa },
@@ -4981,7 +5051,10 @@ export const storeRepo = {
       `insert into chat_conversations (id, customer_wa, customer_name, subject)
        values ($1, $2, $3, $4)
        on conflict (customer_wa) do update set
-         customer_name = case when excluded.customer_name <> '' then excluded.customer_name else chat_conversations.customer_name end,
+         customer_name = case
+           when excluded.customer_name <> '' then excluded.customer_name
+           else chat_conversations.customer_name
+         end,
          subject = case when excluded.subject <> '' then excluded.subject else chat_conversations.subject end,
          updated_at = now()
        returning *`,
@@ -4995,6 +5068,212 @@ export const storeRepo = {
       [conversation.id, wa],
     );
     return conversation;
+  },
+
+  async upsertWaContacts(
+    contacts: Array<{
+      wa: string;
+      jid?: string;
+      displayName?: string;
+      fullName?: string;
+      pushName?: string;
+      businessName?: string;
+      archived?: boolean;
+    }>,
+  ): Promise<{ upserted: number; namesRepaired: number }> {
+    const cleanItems = contacts
+      .map((item) => {
+        const wa = normalizeWA(item.wa);
+        if (!wa) return null;
+        const fullName = isGenericChatName(item.fullName) ? '' : String(item.fullName ?? '').trim().slice(0, 80);
+        const pushName = isGenericChatName(item.pushName) ? '' : String(item.pushName ?? '').trim().slice(0, 80);
+        const businessName = isGenericChatName(item.businessName)
+          ? ''
+          : String(item.businessName ?? '').trim().slice(0, 80);
+        const rawDisplay = isGenericChatName(item.displayName)
+          ? ''
+          : String(item.displayName ?? '').trim().slice(0, 80);
+        const displayName = rawDisplay || fullName || businessName || pushName || '';
+        return {
+          wa,
+          jid: String(item.jid ?? `${wa}@s.whatsapp.net`).trim().slice(0, 120),
+          displayName,
+          fullName,
+          pushName,
+          businessName,
+          archived: Boolean(item.archived),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+    if (cleanItems.length === 0) return { upserted: 0, namesRepaired: 0 };
+
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const map = new Map((store.waContacts ?? []).map((c) => [c.wa, c]));
+      const now = new Date().toISOString();
+      let namesRepaired = 0;
+      for (const item of cleanItems) {
+        const prev = map.get(item.wa);
+        const full_name = item.fullName || prev?.full_name || '';
+        const push_name = item.pushName || prev?.push_name || '';
+        const business_name = item.businessName || prev?.business_name || '';
+        const display_name =
+          full_name || item.displayName || business_name || push_name || prev?.display_name || '';
+        map.set(item.wa, {
+          wa: item.wa,
+          jid: item.jid || prev?.jid || `${item.wa}@s.whatsapp.net`,
+          display_name,
+          full_name,
+          push_name,
+          business_name,
+          archived: item.archived || Boolean(prev?.archived),
+          updated_at: now,
+        });
+        if (display_name) {
+          const conv = store.chatConversations.find((c) => c.customer_wa === item.wa);
+          if (conv && isGenericChatName(conv.customer_name)) {
+            conv.customer_name = display_name;
+            conv.updated_at = now;
+            namesRepaired += 1;
+          }
+        }
+      }
+      store.waContacts = [...map.values()];
+      writeLocalStore(store);
+      return { upserted: cleanItems.length, namesRepaired };
+    }
+
+    let namesRepaired = 0;
+    for (const item of cleanItems) {
+      await sql.query(
+        `insert into wa_contacts (wa, jid, display_name, full_name, push_name, business_name, archived, updated_at)
+         values ($1, $2, $3, $4, $5, $6, $7, now())
+         on conflict (wa) do update set
+           jid = case when excluded.jid <> '' then excluded.jid else wa_contacts.jid end,
+           full_name = case when excluded.full_name <> '' then excluded.full_name else wa_contacts.full_name end,
+           push_name = case when excluded.push_name <> '' then excluded.push_name else wa_contacts.push_name end,
+           business_name = case when excluded.business_name <> '' then excluded.business_name else wa_contacts.business_name end,
+           display_name = case
+             when excluded.full_name <> '' then excluded.full_name
+             when excluded.display_name <> '' and wa_contacts.full_name = '' then excluded.display_name
+             when wa_contacts.display_name <> '' then wa_contacts.display_name
+             else excluded.display_name
+           end,
+           archived = excluded.archived or wa_contacts.archived,
+           updated_at = now()`,
+        [
+          item.wa,
+          item.jid,
+          item.displayName,
+          item.fullName,
+          item.pushName,
+          item.businessName,
+          item.archived,
+        ],
+      );
+      if (item.displayName) {
+        const updated = (await sql.query(
+          `update chat_conversations
+           set customer_name = $2, updated_at = now()
+           where customer_wa = $1
+             and (
+               btrim(customer_name) = ''
+               or lower(btrim(customer_name)) in ('pelanggan', 'pelanggan wa', 'tanpa nama', 'unknown', 'customer', 'kontak wa')
+               or btrim(customer_name) ~ '^[+0-9 ()-]+$'
+             )
+           returning id`,
+          [item.wa, item.displayName],
+        )) as Array<{ id: unknown }>;
+        namesRepaired += updated.length;
+      }
+    }
+    return { upserted: cleanItems.length, namesRepaired };
+  },
+
+  async getWaContact(waInput: string): Promise<WaContactStoreRecord | null> {
+    const wa = normalizeWA(waInput);
+    if (!wa) return null;
+    const sql = await getReadySql();
+    if (!sql) {
+      return (readLocalStore().waContacts ?? []).find((c) => c.wa === wa) ?? null;
+    }
+    const rows = (await sql.query('select * from wa_contacts where wa = $1 limit 1', [wa])) as Array<
+      Record<string, unknown>
+    >;
+    return rows[0] ? mapWaContactRow(rows[0]) : null;
+  },
+
+  async listWaContacts(search = '', limit = 500): Promise<WaContactStoreRecord[]> {
+    const max = Math.max(1, Math.min(1000, Math.floor(limit)));
+    const q = String(search ?? '').trim().toLowerCase();
+    const sql = await getReadySql();
+    if (!sql) {
+      const list = (readLocalStore().waContacts ?? []).filter((c) => {
+        if (!q) return true;
+        return (
+          c.display_name.toLowerCase().includes(q) ||
+          c.full_name.toLowerCase().includes(q) ||
+          c.push_name.toLowerCase().includes(q) ||
+          c.wa.includes(q.replace(/\D/g, '') || q)
+        );
+      });
+      return list
+        .sort((a, b) => (a.display_name || a.wa).localeCompare(b.display_name || b.wa, 'id-ID'))
+        .slice(0, max);
+    }
+    const pattern = `%${q}%`;
+    const rows = (await sql.query(
+      `select * from wa_contacts
+       where ($1 = '' or lower(display_name) like $2 or lower(full_name) like $2 or lower(push_name) like $2 or wa like $2)
+       order by nullif(display_name, '') asc nulls last, wa asc
+       limit $3`,
+      [q, pattern, max],
+    )) as Array<Record<string, unknown>>;
+    return rows.map(mapWaContactRow);
+  },
+
+  async updateChatConversation(
+    id: string,
+    patch: { customerName?: string; status?: 'open' | 'closed'; subject?: string },
+  ): Promise<ChatConversationRecord | null> {
+    const cleanId = String(id ?? '').trim();
+    if (!cleanId) return null;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const conv = store.chatConversations.find((row) => row.id === cleanId);
+      if (!conv) return null;
+      if (patch.customerName !== undefined) {
+        const nextName = String(patch.customerName).trim().slice(0, 80);
+        if (nextName) conv.customer_name = nextName;
+      }
+      if (patch.status === 'open' || patch.status === 'closed') conv.status = patch.status;
+      if (patch.subject !== undefined) conv.subject = String(patch.subject).trim().slice(0, 120);
+      conv.updated_at = new Date().toISOString();
+      writeLocalStore(store);
+      return conv;
+    }
+    const existing = await this.getChatConversation(cleanId);
+    if (!existing) return null;
+    const nextName =
+      patch.customerName !== undefined
+        ? String(patch.customerName).trim().slice(0, 80) || existing.customer_name
+        : existing.customer_name;
+    const nextStatus =
+      patch.status === 'open' || patch.status === 'closed' ? patch.status : existing.status;
+    const nextSubject =
+      patch.subject !== undefined
+        ? String(patch.subject).trim().slice(0, 120)
+        : existing.subject;
+    const rows = (await sql.query(
+      `update chat_conversations
+       set customer_name = $2, status = $3, subject = $4, updated_at = now()
+       where id::text = $1::text
+       returning *`,
+      [cleanId, nextName, nextStatus, nextSubject],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapChatConversationRow(rows[0]) : null;
   },
 
   async getChatConversation(id: string): Promise<ChatConversationRecord | null> {
@@ -5227,9 +5506,11 @@ export const storeRepo = {
     body: string;
     clientMessageId?: string | null;
     attachment?: ChatMessageAttachmentRecord | null;
+    createdAt?: string | null;
   }): Promise<{ message: ChatMessageRecord; created: boolean }> {
     const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
     const clientMessageId = String(input.clientMessageId ?? '').trim().slice(0, 80) || null;
+    const requestedCreatedAt = input.createdAt ? safeIso(input.createdAt) : null;
     const attachment =
       input.attachment && input.attachment.code
         ? {
@@ -5250,7 +5531,7 @@ export const storeRepo = {
         );
         if (existing) return { message: existing, created: false };
       }
-      const now = new Date().toISOString();
+      const now = requestedCreatedAt || new Date().toISOString();
       const message: ChatMessageRecord = {
         id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
         conversation_id: input.conversationId,
@@ -5265,39 +5546,61 @@ export const storeRepo = {
       const conversation = store.chatConversations.find(
         (row) => row.id === input.conversationId,
       );
-      if (conversation) {
+      if (conversation && (!requestedCreatedAt || now >= conversation.last_message_at)) {
         conversation.last_message_at = now;
-        conversation.updated_at = now;
+        conversation.updated_at = new Date().toISOString();
       }
       writeLocalStore(store);
       return { message, created: true };
     }
 
     return sql.transaction(async (tx) => {
-      const rows = (await tx.query(
-        `insert into chat_messages
-           (conversation_id, sender, sender_name, body, client_message_id,
-            attachment_code, attachment_name, attachment_mime, attachment_size)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         on conflict (conversation_id, client_message_id)
-           where client_message_id is not null do nothing
-         returning *`,
-        [
-          input.conversationId,
-          input.sender,
-          String(input.senderName ?? '').trim().slice(0, 80),
-          body,
-          clientMessageId,
-          attachment?.code ?? null,
-          attachment?.name ?? null,
-          attachment?.mime ?? null,
-          attachment?.size ?? null,
-        ],
-      )) as Array<Record<string, unknown>>;
+      const rows = requestedCreatedAt
+        ? ((await tx.query(
+            `insert into chat_messages
+               (conversation_id, sender, sender_name, body, client_message_id,
+                attachment_code, attachment_name, attachment_mime, attachment_size, created_at)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::timestamptz)
+             on conflict (conversation_id, client_message_id)
+               where client_message_id is not null do nothing
+             returning *`,
+            [
+              input.conversationId,
+              input.sender,
+              String(input.senderName ?? '').trim().slice(0, 80),
+              body,
+              clientMessageId,
+              attachment?.code ?? null,
+              attachment?.name ?? null,
+              attachment?.mime ?? null,
+              attachment?.size ?? null,
+              requestedCreatedAt,
+            ],
+          )) as Array<Record<string, unknown>>)
+        : ((await tx.query(
+            `insert into chat_messages
+               (conversation_id, sender, sender_name, body, client_message_id,
+                attachment_code, attachment_name, attachment_mime, attachment_size)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             on conflict (conversation_id, client_message_id)
+               where client_message_id is not null do nothing
+             returning *`,
+            [
+              input.conversationId,
+              input.sender,
+              String(input.senderName ?? '').trim().slice(0, 80),
+              body,
+              clientMessageId,
+              attachment?.code ?? null,
+              attachment?.name ?? null,
+              attachment?.mime ?? null,
+              attachment?.size ?? null,
+            ],
+          )) as Array<Record<string, unknown>>);
       if (!rows[0]) {
         const existing = (await tx.query(
           `select * from chat_messages
-           where conversation_id = $1 and client_message_id = $2 limit 1`,
+           where conversation_id::text = $1::text and client_message_id = $2 limit 1`,
           [input.conversationId, clientMessageId],
         )) as Array<Record<string, unknown>>;
         return {
@@ -5305,12 +5608,21 @@ export const storeRepo = {
           created: false,
         };
       }
-      await tx.query(
-        `update chat_conversations
-         set last_message_at = now(), updated_at = now()
-         where id = $1`,
-        [input.conversationId],
-      );
+      if (requestedCreatedAt) {
+        await tx.query(
+          `update chat_conversations
+           set last_message_at = greatest(last_message_at, $2::timestamptz), updated_at = now()
+           where id::text = $1::text`,
+          [input.conversationId, requestedCreatedAt],
+        );
+      } else {
+        await tx.query(
+          `update chat_conversations
+           set last_message_at = now(), updated_at = now()
+           where id::text = $1::text`,
+          [input.conversationId],
+        );
+      }
       return { message: mapChatMessageRow(rows[0]), created: true };
     });
   },

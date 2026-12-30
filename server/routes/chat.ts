@@ -10,7 +10,20 @@ import { messageBodyError, messageSnippet, normalizeMessageBody } from '../../sr
 import { getEnv } from '../env';
 import { uploadFileAccessToken } from '../gateways/drive';
 import { deliverPush } from '../gateways/push';
-import { sendWhatsAppMessage } from '../gateways/whatsapp';
+import {
+  cleanWaDisplayName,
+  fetchGowaAvatarImage,
+  fetchGowaChatMessages,
+  fetchGowaChats,
+  fetchGowaContactsDetailed,
+  fetchGowaUserInfo,
+  isPlaceholderCustomerName,
+  markGowaChatRead,
+  reactGowaMessage,
+  sendWhatsAppMessage,
+  verifyWaAvatarAccessToken,
+  waAvatarAccessToken,
+} from '../gateways/whatsapp';
 import { isConversationId, resolveChatCaller, type ChatCaller } from '../lib/chat-auth';
 import { badRequest, forbidden, notFound, unauthorized } from '../lib/responses';
 import { writeLimiter } from '../lib/rate-limit';
@@ -57,9 +70,44 @@ async function ownedConversation(
 }
 
 async function displayNameFor(caller: ChatCaller): Promise<string> {
-  if (caller.role === 'admin') return caller.actor ? `Studio Â· ${caller.actor}` : 'Studio in.torma';
+  if (caller.role === 'admin') return caller.actor ? `Studio · ${caller.actor}` : 'Studio in.torma';
   const profile = await storeRepo.getCustomerProfile(caller.ref).catch(() => null);
   return profile?.name || 'Pelanggan';
+}
+
+function waAvatarProxyUrl(wa: string): string | undefined {
+  const env = getEnv();
+  const clean = normalizeWA(wa);
+  if (!clean || env.waProvider !== 'gowa' || !env.waConfigured) return undefined;
+  return `/api/chat/wa/avatar/${clean}?t=${waAvatarAccessToken(clean)}`;
+}
+
+function enrichConversationWithContact<
+  T extends { customer_wa: string; customer_name: string; avatar_url?: string; wa_name?: string },
+>(
+  conversation: T,
+  contactMap: Map<string, { display_name: string }>,
+  isAdmin: boolean,
+): T {
+  const wa = normalizeWA(conversation.customer_wa);
+  const waName = cleanWaDisplayName(contactMap.get(wa)?.display_name);
+  const resolvedName =
+    isPlaceholderCustomerName(conversation.customer_name) && waName
+      ? waName
+      : conversation.customer_name;
+  return {
+    ...conversation,
+    customer_name: resolvedName,
+    ...(waName ? { wa_name: waName } : {}),
+    ...(isAdmin ? { avatar_url: waAvatarProxyUrl(wa) } : {}),
+  };
+}
+
+function safeWaMessageClientId(rawId: string): string | null {
+  const clean = rawId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 72);
+  if (!clean) return null;
+  const candidate = `wa-${clean}`;
+  return candidate.length >= 8 ? candidate : null;
 }
 
 async function sendChatPush(
@@ -104,8 +152,335 @@ export function mountChatRoutes(app: express.Express): void {
       role: caller.role,
       ref: caller.ref,
     });
+    const contacts =
+      caller.role === 'admin'
+        ? await storeRepo.listWaContacts('', 1000).catch(() => [])
+        : [];
+    const contactMap = new Map(contacts.map((c) => [c.wa, c] as const));
     res.set('cache-control', 'no-store');
-    res.json({ conversations });
+    res.json({
+      conversations: conversations.map((c) =>
+        enrichConversationWithContact(c, contactMap, caller.role === 'admin'),
+      ),
+    });
+  });
+
+  // Proxy foto profil WhatsApp same-origin agar CSP `img-src 'self'` tetap ketat.
+  app.get('/api/chat/wa/avatar/:wa', async (req, res) => {
+    const wa = normalizeWA(String(req.params.wa ?? ''));
+    if (!wa || !verifyWaAvatarAccessToken(wa, req.query.t)) {
+      return res.status(403).end();
+    }
+    const avatar = await fetchGowaAvatarImage(wa);
+    if (!avatar.ok || !avatar.body) {
+      res.set('cache-control', 'private, max-age=300');
+      return res.status(404).end();
+    }
+    res.set('content-type', avatar.contentType || 'image/jpeg');
+    res.set('cache-control', 'private, max-age=3600');
+    return res.status(200).send(avatar.body);
+  });
+
+  // Daftar kontak WhatsApp tersinkron untuk tab "Kontak WA" di inbox admin.
+  app.get('/api/chat/wa/contacts', async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat mengakses kontak WhatsApp.');
+    }
+    const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 80) : '';
+    const contacts = await storeRepo.listWaContacts(q, 500);
+    res.set('cache-control', 'no-store');
+    res.json({
+      contacts: contacts.map((c) => ({
+        ...c,
+        avatar_url: waAvatarProxyUrl(c.wa),
+      })),
+    });
+  });
+
+  // Sinkronisasi penuh kontak, daftar chat, perbaikan nama "Pelanggan WA",
+  // dan riwayat pesan terbaru langsung dari GoWA ke database studio.
+  app.post('/api/chat/wa/sync', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat menyinkronkan WhatsApp.');
+    }
+    const env = getEnv();
+    if (env.waProvider !== 'gowa' || !env.waConfigured) {
+      return res.status(422).json({
+        ok: false,
+        error: 'Gateway GoWA belum aktif di environment server.',
+      });
+    }
+    const includeMessages = req.body?.includeMessages !== false;
+    const warnings: string[] = [];
+    let contactsSynced = 0;
+    let chatsSynced = 0;
+    let namesRepaired = 0;
+    let messagesImported = 0;
+
+    const [contactsRes, chatsRes] = await Promise.all([
+      fetchGowaContactsDetailed(500),
+      fetchGowaChats(100),
+    ]);
+
+    const upsertItems: Array<{
+      wa: string;
+      jid?: string;
+      displayName?: string;
+      fullName?: string;
+      pushName?: string;
+      businessName?: string;
+      archived?: boolean;
+    }> = [];
+
+    if (contactsRes.ok) {
+      for (const c of contactsRes.contacts) {
+        upsertItems.push({
+          wa: c.wa,
+          jid: c.jid,
+          displayName: c.displayName,
+          fullName: c.fullName,
+          pushName: c.pushName,
+          businessName: c.businessName,
+        });
+      }
+      contactsSynced = contactsRes.contacts.length;
+    } else if (contactsRes.error) {
+      warnings.push(`Kontak GoWA: ${contactsRes.error}`);
+    }
+
+    if (chatsRes.ok) {
+      for (const chat of chatsRes.chats) {
+        upsertItems.push({
+          wa: chat.wa,
+          jid: chat.jid,
+          displayName: chat.name,
+          archived: chat.archived,
+        });
+      }
+    } else if (chatsRes.error) {
+      warnings.push(`Daftar chat GoWA: ${chatsRes.error}`);
+    }
+
+    if (upsertItems.length > 0) {
+      const upserted = await storeRepo.upsertWaContacts(upsertItems);
+      namesRepaired += upserted.namesRepaired;
+    }
+
+    const syncedContacts = await storeRepo.listWaContacts('', 1000).catch(() => []);
+    const contactMap = new Map(syncedContacts.map((c) => [c.wa, c] as const));
+
+    // Pastikan setiap percakapan placeholder yang belum ada di buku alamat dicoba via /user/info (maks 10).
+    const existingConvs = await storeRepo.listChatConversations({ role: 'admin', ref: 'studio' }, 200);
+    const unresolved = existingConvs
+      .filter((c) => isPlaceholderCustomerName(c.customer_name) && !contactMap.get(c.customer_wa)?.display_name)
+      .slice(0, 10);
+    for (const conv of unresolved) {
+      const info = await fetchGowaUserInfo(conv.customer_wa);
+      if (info.ok && info.name) {
+        const up = await storeRepo.upsertWaContacts([
+          {
+            wa: conv.customer_wa,
+            jid: `${conv.customer_wa}@s.whatsapp.net`,
+            displayName: info.name,
+            businessName: info.verifiedName,
+          },
+        ]);
+        namesRepaired += up.namesRepaired;
+        contactMap.set(conv.customer_wa, {
+          wa: conv.customer_wa,
+          jid: `${conv.customer_wa}@s.whatsapp.net`,
+          display_name: info.name,
+          full_name: '',
+          push_name: '',
+          business_name: info.verifiedName,
+          archived: false,
+          updated_at: new Date().toISOString(),
+        });
+      }
+    }
+
+    // Pastikan chat 1:1 terbaru dari GoWA muncul di daftar inbox dan (opsional) tarik pesannya.
+    if (chatsRes.ok) {
+      const targets = chatsRes.chats.slice(0, 25);
+      for (const chat of targets) {
+        const profile = await storeRepo.getCustomerProfile(chat.wa).catch(() => null);
+        const contactName = cleanWaDisplayName(contactMap.get(chat.wa)?.display_name);
+        const name = cleanWaDisplayName(profile?.name) || contactName || chat.name || '';
+        const conv = await storeRepo.getOrCreateChatConversation({
+          customerWa: chat.wa,
+          customerName: name,
+          subject: 'WhatsApp',
+        });
+        chatsSynced += 1;
+
+        if (includeMessages && chatsSynced <= 12) {
+          const hist = await fetchGowaChatMessages(chat.jid || chat.wa, 25, 0);
+          if (!hist.ok) continue;
+          if (hist.chatName && isPlaceholderCustomerName(conv.customer_name)) {
+            await storeRepo.upsertWaContacts([
+              { wa: chat.wa, jid: chat.jid, displayName: hist.chatName },
+            ]);
+            namesRepaired += 1;
+          }
+          const ordered = [...hist.messages].reverse();
+          for (const msg of ordered) {
+            const clientId = safeWaMessageClientId(msg.id);
+            const senderName = msg.isFromMe
+              ? 'Studio (WhatsApp)'
+              : cleanWaDisplayName(msg.senderDisplayName) || name || `+${chat.wa}`;
+            const created = await storeRepo.createChatMessage({
+              conversationId: conv.id,
+              sender: msg.isFromMe ? 'studio' : 'customer',
+              senderName,
+              body: msg.content,
+              clientMessageId: clientId,
+              createdAt: msg.timestamp || null,
+            });
+            if (created.created) messagesImported += 1;
+          }
+        }
+      }
+    }
+
+    res.json({
+      ok: true,
+      contactsSynced,
+      chatsSynced,
+      namesRepaired,
+      messagesImported,
+      warnings,
+    });
+  });
+
+  // Tarik riwayat pesan dan segarkan nama kontak untuk satu percakapan dari GoWA.
+  app.post('/api/chat/conversations/:id/wa-sync', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat menyinkronkan riwayat WhatsApp.');
+    }
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    const env = getEnv();
+    if (env.waProvider !== 'gowa' || !env.waConfigured) {
+      return res.status(422).json({ ok: false, error: 'Gateway GoWA belum aktif.' });
+    }
+    const [hist, info] = await Promise.all([
+      fetchGowaChatMessages(conversation.customer_wa, 60, 0),
+      fetchGowaUserInfo(conversation.customer_wa),
+    ]);
+    const resolvedName =
+      cleanWaDisplayName(info.name) || cleanWaDisplayName(hist.chatName);
+    if (resolvedName) {
+      await storeRepo.upsertWaContacts([
+        {
+          wa: conversation.customer_wa,
+          jid: `${conversation.customer_wa}@s.whatsapp.net`,
+          displayName: resolvedName,
+          businessName: info.verifiedName,
+        },
+      ]);
+      if (isPlaceholderCustomerName(conversation.customer_name)) {
+        await storeRepo.updateChatConversation(conversation.id, {
+          customerName: resolvedName,
+        });
+      }
+    }
+    let imported = 0;
+    if (hist.ok) {
+      const ordered = [...hist.messages].reverse();
+      for (const msg of ordered) {
+        const clientId = safeWaMessageClientId(msg.id);
+        const senderName = msg.isFromMe
+          ? 'Studio (WhatsApp)'
+          : cleanWaDisplayName(msg.senderDisplayName) ||
+            resolvedName ||
+            (isPlaceholderCustomerName(conversation.customer_name)
+              ? `+${conversation.customer_wa}`
+              : conversation.customer_name);
+        const created = await storeRepo.createChatMessage({
+          conversationId: conversation.id,
+          sender: msg.isFromMe ? 'studio' : 'customer',
+          senderName,
+          body: msg.content,
+          clientMessageId: clientId,
+          createdAt: msg.timestamp || null,
+        });
+        if (created.created) imported += 1;
+      }
+    }
+    res.json({
+      ok: hist.ok || info.ok,
+      imported,
+      name: resolvedName || conversation.customer_name,
+      error: !hist.ok ? hist.error : undefined,
+    });
+  });
+
+  // Kirim reaksi emoji ke pesan WhatsApp melalui GoWA.
+  app.post('/api/chat/conversations/:id/wa-react', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat mengirim reaksi WhatsApp.');
+    }
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    const waMessageId = String(req.body?.waMessageId ?? '').trim();
+    const emoji = String(req.body?.emoji ?? '').trim().slice(0, 8);
+    if (!waMessageId) return badRequest(res, 'ID pesan WhatsApp tidak valid.');
+    const reacted = await reactGowaMessage(waMessageId, conversation.customer_wa, emoji);
+    if (!reacted.ok) return res.status(422).json({ ok: false, error: reacted.error });
+    res.json({ ok: true });
+  });
+
+  // Ubah nama kontak atau buka/tutup percakapan (admin saja).
+  app.patch('/api/chat/conversations/:id', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat mengubah percakapan.');
+    }
+    const conversation = await ownedConversation(caller, String(req.params.id));
+    if (!conversation) return notFound(res, 'Percakapan tidak ditemukan.');
+    const customerName =
+      typeof req.body?.customerName === 'string'
+        ? req.body.customerName.trim().slice(0, 80)
+        : undefined;
+    const status =
+      req.body?.status === 'open' || req.body?.status === 'closed'
+        ? (req.body.status as 'open' | 'closed')
+        : undefined;
+    const updated = await storeRepo.updateChatConversation(conversation.id, {
+      customerName,
+      status,
+    });
+    if (!updated) return notFound(res, 'Percakapan tidak ditemukan.');
+    if (customerName && !isPlaceholderCustomerName(customerName)) {
+      await storeRepo
+        .upsertWaContacts([
+          {
+            wa: updated.customer_wa,
+            jid: `${updated.customer_wa}@s.whatsapp.net`,
+            fullName: customerName,
+            displayName: customerName,
+          },
+        ])
+        .catch(() => undefined);
+    }
+    const summary = await storeRepo.getChatConversationSummary(updated.id, {
+      role: caller.role,
+      ref: caller.ref,
+    });
+    const contacts = await storeRepo.listWaContacts(updated.customer_wa, 5).catch(() => []);
+    res.json({
+      conversation: summary
+        ? enrichConversationWithContact(
+            summary,
+            new Map(contacts.map((c) => [c.wa, c] as const)),
+            true,
+          )
+        : null,
+    });
   });
 
   app.get('/api/chat/unread', async (req, res) => {
@@ -119,8 +494,8 @@ export function mountChatRoutes(app: express.Express): void {
     res.json({ total: unread.total, chat: unread.chat, order: unread.order });
   });
 
-  // Pelanggan membuat percakapan untuk dirinya sendiri; admin boleh memilih WA
-  // yang sudah memiliki profil/pesanan.
+  // Pelanggan membuat percakapan untuk dirinya sendiri; admin boleh membuka
+  // percakapan dengan nomor WA mana pun (termasuk kontak WA yang belum memesan).
   app.post('/api/chat/conversations', writeLimiter(), async (req, res) => {
     const caller = resolveChatCaller(req);
     if (!caller) return unauthorized(res, 'Aktifkan sesi pelanggan atau admin terlebih dahulu.');
@@ -131,15 +506,54 @@ export function mountChatRoutes(app: express.Express): void {
       return forbidden(res, 'Tidak dapat membuka percakapan pelanggan lain.');
     }
     const profile = await storeRepo.getCustomerProfile(requestedWa).catch(() => null);
-    if (!profile) {
+    if (caller.role === 'customer' && !profile) {
       return notFound(res, 'Pelanggan dengan nomor ini belum memiliki pesanan.');
+    }
+    const waContact =
+      caller.role === 'admin'
+        ? await storeRepo.getWaContact(requestedWa).catch(() => null)
+        : null;
+    let resolvedName =
+      cleanWaDisplayName(profile?.name) ||
+      cleanWaDisplayName(waContact?.display_name) ||
+      cleanWaDisplayName(req.body?.customerName);
+    if (caller.role === 'admin' && !resolvedName) {
+      const env = getEnv();
+      if (env.waProvider === 'gowa' && env.waConfigured) {
+        const info = await fetchGowaUserInfo(requestedWa).catch(() => null);
+        if (info?.name) {
+          resolvedName = info.name;
+          await storeRepo
+            .upsertWaContacts([
+              {
+                wa: requestedWa,
+                jid: `${requestedWa}@s.whatsapp.net`,
+                displayName: info.name,
+                businessName: info.verifiedName,
+              },
+            ])
+            .catch(() => undefined);
+        }
+      }
     }
     const conversation = await storeRepo.getOrCreateChatConversation({
       customerWa: requestedWa,
-      customerName: profile.name || 'Pelanggan',
-      subject: String(req.body?.subject ?? '').slice(0, 120),
+      customerName: resolvedName,
+      subject: String(req.body?.subject ?? (caller.role === 'admin' && !profile ? 'WhatsApp' : '')).slice(0, 120),
     });
-    res.status(201).json({ conversation });
+    const summary = await storeRepo.getChatConversationSummary(conversation.id, {
+      role: caller.role,
+      ref: caller.ref,
+    });
+    res.status(201).json({
+      conversation: summary
+        ? enrichConversationWithContact(
+            summary,
+            waContact ? new Map([[waContact.wa, waContact]]) : new Map(),
+            caller.role === 'admin',
+          )
+        : conversation,
+    });
   });
 
   app.get('/api/chat/conversations/:id', async (req, res) => {
@@ -151,8 +565,20 @@ export function mountChatRoutes(app: express.Express): void {
       role: caller.role,
       ref: caller.ref,
     });
+    const contacts =
+      caller.role === 'admin'
+        ? await storeRepo.listWaContacts(conversation.customer_wa, 5).catch(() => [])
+        : [];
     res.set('cache-control', 'no-store');
-    res.json({ conversation: summary });
+    res.json({
+      conversation: summary
+        ? enrichConversationWithContact(
+            summary,
+            new Map(contacts.map((c) => [c.wa, c] as const)),
+            caller.role === 'admin',
+          )
+        : null,
+    });
   });
 
   app.get('/api/chat/conversations/:id/messages', async (req, res) => {
@@ -324,6 +750,12 @@ export function mountChatRoutes(app: express.Express): void {
         caller.role === 'admin' ? 'studio' : 'customer',
       )
       .catch(logger.swallow(0, { msg: 'markCustomerOrderMessagesRead failed' }));
+    if (caller.role === 'admin') {
+      const env = getEnv();
+      if (env.waProvider === 'gowa' && env.waConfigured) {
+        void markGowaChatRead(conversation.customer_wa).catch(() => false);
+      }
+    }
     res.json({ ok: true, marked });
   });
 

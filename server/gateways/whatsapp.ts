@@ -7,7 +7,80 @@ export interface WaSendResult {
   provider: 'fonnte' | 'cloud' | 'openwa' | 'gowa';
   configured: boolean;
   status: number;
+  messageId?: string;
   error?: string;
+}
+
+const PLACEHOLDER_NAMES = new Set([
+  'pelanggan',
+  'pelanggan wa',
+  'tanpa nama',
+  'unknown',
+  'customer',
+  'kontak wa',
+]);
+
+/**
+ * Deteksi nama placeholder atau nomor mentah sehingga sinkronisasi WA tidak
+ * pernah menimpa nama asli dengan label generik seperti "Pelanggan WA".
+ */
+export function isPlaceholderCustomerName(value: unknown): boolean {
+  const clean = String(value ?? '').trim();
+  if (!clean) return true;
+  if (PLACEHOLDER_NAMES.has(clean.toLowerCase())) return true;
+  // JID atau deretan angka/simbol telepon saja bukan nama kontak asli.
+  if (/@(s\.whatsapp\.net|lid|g\.us|c\.us|newsletter)$/i.test(clean)) return true;
+  if (/^[+\d\s\-().]+$/.test(clean)) return true;
+  return false;
+}
+
+export function cleanWaDisplayName(value: unknown): string {
+  const clean = String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return isPlaceholderCustomerName(clean) ? '' : clean;
+}
+
+export function toWaJid(raw: string): string {
+  const clean = String(raw ?? '').trim();
+  if (clean.includes('@')) return clean;
+  const wa = normalizeWA(clean);
+  return wa ? `${wa}@s.whatsapp.net` : '';
+}
+
+export function parseWaPeerNumber(raw: unknown): string {
+  const value = String(raw ?? '').trim();
+  if (!value) return '';
+  const lower = value.toLowerCase();
+  if (
+    lower.endsWith('@g.us') ||
+    lower.endsWith('@newsletter') ||
+    lower === 'status@broadcast'
+  ) {
+    return '';
+  }
+  const withoutDomain = value.split('@')[0] ?? value;
+  const withoutDevice = withoutDomain.split(':')[0] ?? withoutDomain;
+  return normalizeWA(withoutDevice);
+}
+
+/** Token HMAC same-origin untuk proxy foto profil WA (`<img src="/api/chat/wa/avatar/:wa?t=...">`). */
+export function waAvatarAccessToken(wa: string): string {
+  const env = getEnv();
+  const clean = normalizeWA(wa);
+  return crypto
+    .createHmac('sha256', env.uploadSecret)
+    .update(`wa-avatar.${clean}`)
+    .digest('hex')
+    .slice(0, 32);
+}
+
+export function verifyWaAvatarAccessToken(wa: string, token: unknown): boolean {
+  const clean = normalizeWA(wa);
+  const given = String(token ?? '').trim();
+  if (!clean || !given) return false;
+  const expected = waAvatarAccessToken(clean);
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 export interface WaStatusResult {
@@ -141,13 +214,22 @@ export async function sendWhatsAppMessage(to: string, message: string): Promise<
         body: JSON.stringify({ phone: recipient, message: message.slice(0, MAX_LENGTH) }),
         signal: AbortSignal.timeout(15_000),
       });
-      const data = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+      const data = (await response.json().catch(() => null)) as {
+        code?: string;
+        message?: string;
+        results?: { message_id?: string };
+      } | null;
       const ok = response.ok && (data?.code === 'SUCCESS' || data?.code === 'success' || response.status === 200);
+      const messageId =
+        typeof data?.results?.message_id === 'string' && data.results.message_id.trim()
+          ? data.results.message_id.trim()
+          : undefined;
       return {
         ok,
         provider: 'gowa',
         configured: true,
         status: response.status,
+        messageId,
         error: ok ? undefined : data?.message || `HTTP ${response.status}`,
       };
     } catch (err) {
@@ -524,25 +606,194 @@ export async function fetchGowaLoginQr(): Promise<GowaQrResult> {
 
 export interface GowaChatSummary {
   jid: string;
+  wa: string;
   name: string;
   lastMessageTime: string;
   archived: boolean;
+  unreadCount?: number;
+}
+
+export interface GowaContactRecord {
+  wa: string;
+  jid: string;
+  displayName: string;
+  fullName: string;
+  firstName: string;
+  pushName: string;
+  businessName: string;
+}
+
+export interface GowaChatMessageRecord {
+  id: string;
+  chatJid: string;
+  senderJid: string;
+  senderDisplayName: string;
+  content: string;
+  timestamp: string;
+  isFromMe: boolean;
+  mediaType: string | null;
+  filename: string | null;
+  fileLength: number | null;
+  repliedToId: string | null;
+  reactions: Array<{ emoji: string; senderJid: string }>;
+}
+
+function isGowaConfigured(env: ReturnType<typeof getEnv>): boolean {
+  return Boolean(
+    env.waProvider === 'gowa' && env.gowaBaseUrl && env.gowaUsername && env.gowaPassword,
+  );
+}
+
+export function extractGowaMessageText(item: {
+  content?: unknown;
+  media_type?: unknown;
+  filename?: unknown;
+}): string {
+  const raw = String(item.content ?? '').trim();
+  if (raw) return raw;
+  const media = String(item.media_type ?? '').trim().toLowerCase();
+  const filename = String(item.filename ?? '').trim().slice(0, 80);
+  if (!media) return '';
+  if (media === 'image') return filename ? `[Gambar WhatsApp: ${filename}]` : '[Gambar WhatsApp]';
+  if (media === 'video') return filename ? `[Video WhatsApp: ${filename}]` : '[Video WhatsApp]';
+  if (media === 'audio' || media === 'ptt') return '[Pesan suara WhatsApp]';
+  if (media === 'document') return filename ? `[Dokumen WhatsApp: ${filename}]` : '[Dokumen WhatsApp]';
+  if (media === 'sticker') return '[Stiker WhatsApp]';
+  if (media === 'location') return '[Lokasi WhatsApp]';
+  if (media === 'contact' || media === 'vcard') return '[Kontak WhatsApp]';
+  if (media === 'call') return '[Panggilan WhatsApp]';
+  return `[Media WhatsApp: ${media}]`;
+}
+
+export function parseGowaContactsResponse(payload: unknown): GowaContactRecord[] {
+  const data = payload as {
+    results?: {
+      data?: Array<{
+        jid?: string;
+        lid?: string;
+        name?: string;
+        full_name?: string;
+        first_name?: string;
+        push_name?: string;
+        business_name?: string;
+      }>;
+    };
+  } | null;
+  const rows = Array.isArray(data?.results?.data) ? data!.results!.data! : [];
+  const byWa = new Map<string, GowaContactRecord>();
+  for (const r of rows) {
+    const jid = String(r.jid ?? '').trim();
+    const wa = parseWaPeerNumber(jid);
+    if (!wa) continue;
+    const fullName = cleanWaDisplayName(r.full_name);
+    const firstName = cleanWaDisplayName(r.first_name);
+    const pushName = cleanWaDisplayName(r.push_name);
+    const businessName = cleanWaDisplayName(r.business_name);
+    const fallbackName = cleanWaDisplayName(r.name);
+    const displayName = fullName || firstName || businessName || pushName || fallbackName || '';
+    const existing = byWa.get(wa);
+    if (!existing) {
+      byWa.set(wa, { wa, jid, displayName, fullName, firstName, pushName, businessName });
+    } else {
+      byWa.set(wa, {
+        wa,
+        jid: existing.jid || jid,
+        fullName: existing.fullName || fullName,
+        firstName: existing.firstName || firstName,
+        pushName: existing.pushName || pushName,
+        businessName: existing.businessName || businessName,
+        displayName: existing.displayName || displayName,
+      });
+    }
+  }
+  return [...byWa.values()];
+}
+
+export function parseGowaMessagesResponse(payload: unknown): {
+  messages: GowaChatMessageRecord[];
+  total: number;
+} {
+  const data = payload as {
+    results?: {
+      data?: Array<{
+        id?: string;
+        chat_jid?: string;
+        sender_jid?: string;
+        sender_display_name?: string;
+        content?: string;
+        timestamp?: string;
+        is_from_me?: boolean;
+        media_type?: string | null;
+        filename?: string | null;
+        file_length?: number | null;
+        context_metadata?: string | null;
+        reactions?: Array<{ emoji?: string; sender_jid?: string; sender?: string }>;
+      }>;
+      pagination?: { total?: number };
+    };
+  } | null;
+  const rows = Array.isArray(data?.results?.data) ? data!.results!.data! : [];
+  const messages: GowaChatMessageRecord[] = [];
+  for (const r of rows) {
+    const id = String(r.id ?? '').trim();
+    if (!id) continue;
+    const content = extractGowaMessageText(r);
+    if (!content) continue;
+    let repliedToId: string | null = null;
+    if (typeof r.context_metadata === 'string' && r.context_metadata.trim()) {
+      try {
+        const ctx = JSON.parse(r.context_metadata) as { replied_to_id?: unknown };
+        if (typeof ctx.replied_to_id === 'string' && ctx.replied_to_id.trim()) {
+          repliedToId = ctx.replied_to_id.trim();
+        }
+      } catch {
+        /* abaikan context_metadata korup */
+      }
+    }
+    const reactions = Array.isArray(r.reactions)
+      ? r.reactions
+          .map((item) => ({
+            emoji: String(item.emoji ?? '').trim(),
+            senderJid: String(item.sender_jid ?? item.sender ?? '').trim(),
+          }))
+          .filter((item) => Boolean(item.emoji))
+      : [];
+    messages.push({
+      id,
+      chatJid: String(r.chat_jid ?? '').trim(),
+      senderJid: String(r.sender_jid ?? '').trim(),
+      senderDisplayName: cleanWaDisplayName(r.sender_display_name),
+      content,
+      timestamp: String(r.timestamp ?? '').trim(),
+      isFromMe: Boolean(r.is_from_me),
+      mediaType: r.media_type ? String(r.media_type) : null,
+      filename: r.filename ? String(r.filename) : null,
+      fileLength: typeof r.file_length === 'number' ? r.file_length : null,
+      repliedToId,
+      reactions,
+    });
+  }
+  const total =
+    typeof data?.results?.pagination?.total === 'number'
+      ? data.results.pagination.total
+      : messages.length;
+  return { messages, total };
 }
 
 /**
  * Ambil daftar percakapan terbaru dari GoWA v10 (/chats?limit=...).
  */
-export async function fetchGowaChats(limit = 20): Promise<{
+export async function fetchGowaChats(limit = 50): Promise<{
   ok: boolean;
   chats: GowaChatSummary[];
   total: number;
   error?: string;
 }> {
   const env = getEnv();
-  if (!env.gowaBaseUrl || !env.gowaUsername || !env.gowaPassword) {
+  if (!isGowaConfigured(env)) {
     return { ok: false, chats: [], total: 0, error: 'GoWA belum dikonfigurasi.' };
   }
-  const safeLimit = Math.max(1, Math.min(50, Math.floor(limit || 20)));
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit || 50)));
   try {
     const response = await fetch(`${env.gowaBaseUrl}/chats?limit=${safeLimit}`, {
       method: 'GET',
@@ -554,20 +805,38 @@ export async function fetchGowaChats(limit = 20): Promise<{
     }
     const data = (await response.json().catch(() => null)) as {
       results?: {
-        data?: Array<{ jid?: string; name?: string; last_message_time?: string; archived?: boolean }>;
+        data?: Array<{
+          jid?: string;
+          name?: string;
+          last_message_time?: string;
+          archived?: boolean;
+          unread_count?: number;
+        }>;
         pagination?: { total?: number };
       };
     } | null;
     const rows = Array.isArray(data?.results?.data) ? data!.results!.data! : [];
-    return {
-      ok: true,
-      chats: rows.map((r) => ({
-        jid: String(r.jid ?? ''),
-        name: String(r.name || r.jid || 'Tanpa nama'),
+    const chats: GowaChatSummary[] = [];
+    for (const r of rows) {
+      const jid = String(r.jid ?? '').trim();
+      const wa = parseWaPeerNumber(jid);
+      if (!wa) continue;
+      chats.push({
+        jid,
+        wa,
+        name: cleanWaDisplayName(r.name),
         lastMessageTime: String(r.last_message_time ?? ''),
         archived: Boolean(r.archived),
-      })),
-      total: typeof data?.results?.pagination?.total === 'number' ? data.results.pagination.total : rows.length,
+        unreadCount: typeof r.unread_count === 'number' ? r.unread_count : undefined,
+      });
+    }
+    return {
+      ok: true,
+      chats,
+      total:
+        typeof data?.results?.pagination?.total === 'number'
+          ? data.results.pagination.total
+          : chats.length,
     };
   } catch (err) {
     return {
@@ -576,6 +845,245 @@ export async function fetchGowaChats(limit = 20): Promise<{
       total: 0,
       error: err instanceof Error ? err.message : 'Gagal mengambil daftar chat GoWA.',
     };
+  }
+}
+
+/**
+ * Ambil seluruh kontak WhatsApp tersinkron dari GoWA v10
+ * (/user/my/contacts/detailed, fallback ke /user/my/contacts).
+ */
+export async function fetchGowaContactsDetailed(limit = 500): Promise<{
+  ok: boolean;
+  contacts: GowaContactRecord[];
+  error?: string;
+}> {
+  const env = getEnv();
+  if (!isGowaConfigured(env)) {
+    return { ok: false, contacts: [], error: 'GoWA belum dikonfigurasi.' };
+  }
+  const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit || 500)));
+  const headers = buildGowaHeaders(env);
+  try {
+    let response = await fetch(
+      `${env.gowaBaseUrl}/user/my/contacts/detailed?limit=${safeLimit}&offset=0`,
+      { method: 'GET', headers, signal: AbortSignal.timeout(12_000) },
+    );
+    if (response.status === 404) {
+      response = await fetch(`${env.gowaBaseUrl}/user/my/contacts?limit=${safeLimit}&offset=0`, {
+        method: 'GET',
+        headers,
+        signal: AbortSignal.timeout(12_000),
+      });
+    }
+    if (!response.ok) {
+      return { ok: false, contacts: [], error: `GoWA HTTP ${response.status}` };
+    }
+    const payload = await response.json().catch(() => null);
+    return { ok: true, contacts: parseGowaContactsResponse(payload) };
+  } catch (err) {
+    return {
+      ok: false,
+      contacts: [],
+      error: err instanceof Error ? err.message : 'Gagal mengambil kontak GoWA.',
+    };
+  }
+}
+
+/**
+ * Ambil nama & status pengguna dari GoWA (/user/info?phone=...).
+ */
+export async function fetchGowaUserInfo(phone: string): Promise<{
+  ok: boolean;
+  name: string;
+  verifiedName: string;
+  status: string;
+  error?: string;
+}> {
+  const env = getEnv();
+  const jid = toWaJid(phone);
+  if (!isGowaConfigured(env) || !jid) {
+    return { ok: false, name: '', verifiedName: '', status: '' };
+  }
+  try {
+    const response = await fetch(
+      `${env.gowaBaseUrl}/user/info?phone=${encodeURIComponent(jid)}`,
+      {
+        method: 'GET',
+        headers: buildGowaHeaders(env),
+        signal: AbortSignal.timeout(6_000),
+      },
+    );
+    if (!response.ok) {
+      return { ok: false, name: '', verifiedName: '', status: '', error: `HTTP ${response.status}` };
+    }
+    const payload = (await response.json().catch(() => null)) as {
+      results?: {
+        data?: Array<{ name?: string; verified_name?: string; status?: string }>;
+      };
+    } | null;
+    const item = payload?.results?.data?.[0];
+    const verifiedName = cleanWaDisplayName(item?.verified_name);
+    const savedName = cleanWaDisplayName(item?.name);
+    return {
+      ok: true,
+      name: savedName || verifiedName,
+      verifiedName,
+      status: String(item?.status ?? '').trim().slice(0, 200),
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      name: '',
+      verifiedName: '',
+      status: '',
+      error: err instanceof Error ? err.message : 'Gagal mengambil info pengguna WA.',
+    };
+  }
+}
+
+/**
+ * Ambil riwayat pesan untuk satu chat dari GoWA (/chat/{jid}/messages).
+ */
+export async function fetchGowaChatMessages(
+  phoneOrJid: string,
+  limit = 50,
+  offset = 0,
+): Promise<{
+  ok: boolean;
+  chatName: string;
+  messages: GowaChatMessageRecord[];
+  total: number;
+  error?: string;
+}> {
+  const env = getEnv();
+  const jid = toWaJid(phoneOrJid);
+  if (!isGowaConfigured(env) || !jid) {
+    return { ok: false, chatName: '', messages: [], total: 0, error: 'GoWA belum siap.' };
+  }
+  const safeLimit = Math.max(1, Math.min(100, Math.floor(limit || 50)));
+  const safeOffset = Math.max(0, Math.floor(offset || 0));
+  try {
+    const response = await fetch(
+      `${env.gowaBaseUrl}/chat/${encodeURIComponent(jid)}/messages?limit=${safeLimit}&offset=${safeOffset}`,
+      {
+        method: 'GET',
+        headers: buildGowaHeaders(env),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!response.ok) {
+      return {
+        ok: false,
+        chatName: '',
+        messages: [],
+        total: 0,
+        error: `GoWA HTTP ${response.status}`,
+      };
+    }
+    const payload = (await response.json().catch(() => null)) as {
+      results?: { chat_info?: { name?: string } };
+    } | null;
+    const parsed = parseGowaMessagesResponse(payload);
+    return {
+      ok: true,
+      chatName: cleanWaDisplayName(payload?.results?.chat_info?.name),
+      messages: parsed.messages,
+      total: parsed.total,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      chatName: '',
+      messages: [],
+      total: 0,
+      error: err instanceof Error ? err.message : 'Gagal mengambil pesan GoWA.',
+    };
+  }
+}
+
+/**
+ * Ambil byte foto profil WA lewat server agar CSP `img-src 'self'` tetap ketat
+ * dan kredensial GoWA tidak pernah bocor ke browser.
+ */
+export async function fetchGowaAvatarImage(phone: string): Promise<{
+  ok: boolean;
+  contentType?: string;
+  body?: Buffer;
+  status: number;
+}> {
+  const env = getEnv();
+  const jid = toWaJid(phone);
+  if (!isGowaConfigured(env) || !jid) return { ok: false, status: 404 };
+  try {
+    const metaRes = await fetch(
+      `${env.gowaBaseUrl}/user/avatar?phone=${encodeURIComponent(jid)}&is_preview=true`,
+      {
+        method: 'GET',
+        headers: buildGowaHeaders(env),
+        signal: AbortSignal.timeout(6_000),
+      },
+    );
+    if (!metaRes.ok) return { ok: false, status: metaRes.status };
+    const meta = (await metaRes.json().catch(() => null)) as {
+      results?: { url?: string };
+    } | null;
+    const avatarUrl = String(meta?.results?.url ?? '').trim();
+    if (!avatarUrl || !/^https:\/\/[a-z0-9.-]*whatsapp\.net\//i.test(avatarUrl)) {
+      return { ok: false, status: 404 };
+    }
+    const imgRes = await fetch(avatarUrl, { signal: AbortSignal.timeout(6_000) });
+    if (!imgRes.ok) return { ok: false, status: imgRes.status };
+    const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+    if (!contentType.startsWith('image/')) return { ok: false, status: 415 };
+    const body = Buffer.from(await imgRes.arrayBuffer());
+    if (body.length === 0 || body.length > 2 * 1024 * 1024) return { ok: false, status: 413 };
+    return { ok: true, contentType, body, status: 200 };
+  } catch {
+    return { ok: false, status: 502 };
+  }
+}
+
+export async function markGowaChatRead(phoneOrJid: string): Promise<boolean> {
+  const env = getEnv();
+  const jid = toWaJid(phoneOrJid);
+  if (!isGowaConfigured(env) || !jid) return false;
+  try {
+    const res = await fetch(`${env.gowaBaseUrl}/chat/${encodeURIComponent(jid)}/read`, {
+      method: 'POST',
+      headers: buildGowaHeaders(env),
+      signal: AbortSignal.timeout(5_000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function reactGowaMessage(
+  messageId: string,
+  phoneOrJid: string,
+  emoji: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const env = getEnv();
+  const jid = toWaJid(phoneOrJid);
+  const cleanId = String(messageId ?? '').trim();
+  if (!isGowaConfigured(env) || !jid || !cleanId) {
+    return { ok: false, error: 'GoWA belum siap atau ID pesan tidak valid.' };
+  }
+  try {
+    const res = await fetch(
+      `${env.gowaBaseUrl}/message/${encodeURIComponent(cleanId)}/reaction`,
+      {
+        method: 'POST',
+        headers: { ...buildGowaHeaders(env), 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: jid, emoji: String(emoji ?? '').slice(0, 8) }),
+        signal: AbortSignal.timeout(8_000),
+      },
+    );
+    if (!res.ok) return { ok: false, error: `GoWA HTTP ${res.status}` };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Gagal mengirim reaksi WA.' };
   }
 }
 

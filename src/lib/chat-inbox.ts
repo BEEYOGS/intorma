@@ -112,10 +112,13 @@ export function conversationFilterCounts(
 }
 
 export function initials(name: string): string {
-  const parts = String(name ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+  const cleaned = String(name ?? '').trim();
+  if (!cleaned) return 'IN';
+  if (/^[+\d\s\-().]+$/.test(cleaned)) {
+    const digits = cleaned.replace(/\D/g, '');
+    return digits.slice(-2) || 'WA';
+  }
+  const parts = cleaned.split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'IN';
   return parts
     .slice(0, 2)
@@ -123,13 +126,40 @@ export function initials(name: string): string {
     .join('');
 }
 
+const GENERIC_PLACEHOLDER_NAMES = new Set([
+  'pelanggan',
+  'pelanggan wa',
+  'tanpa nama',
+  'unknown',
+  'customer',
+  'kontak wa',
+]);
+
+export function isPlaceholderName(value: unknown): boolean {
+  const clean = String(value ?? '').trim();
+  if (!clean) return true;
+  if (GENERIC_PLACEHOLDER_NAMES.has(clean.toLowerCase())) return true;
+  if (/@(s\.whatsapp\.net|lid|g\.us|c\.us|newsletter)$/i.test(clean)) return true;
+  if (/^[+\d\s\-().]+$/.test(clean)) return true;
+  return false;
+}
+
+export function waMessageIdFromClientId(clientMessageId: string | null | undefined): string | null {
+  const raw = String(clientMessageId ?? '').trim();
+  if (!raw.startsWith('wa-')) return null;
+  const id = raw.slice(3).trim();
+  return id || null;
+}
+
 export function displayConversationName(
-  conversation: Pick<ChatConversation, 'customer_name' | 'customer_wa'>,
+  conversation: Pick<ChatConversation, 'customer_name' | 'customer_wa' | 'wa_name'>,
   mode: ChatMode,
 ): string {
   if (mode === 'customer') return 'Tim in.torma';
+  const waName = String(conversation.wa_name ?? '').trim();
+  if (waName && !isPlaceholderName(waName)) return waName;
   const name = String(conversation.customer_name ?? '').trim();
-  if (name) return name;
+  if (name && !isPlaceholderName(name)) return name;
   return formatWaDisplay(conversation.customer_wa) || 'Pelanggan';
 }
 

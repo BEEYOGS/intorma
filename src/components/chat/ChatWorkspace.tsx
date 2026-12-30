@@ -15,22 +15,27 @@ import {
   ArrowLeft,
   ArrowUp,
   Check,
+  CheckCheck,
   ChevronDown,
   ChevronUp,
   Copy,
   Download,
   ExternalLink,
   FileText,
+  History,
   Info,
   Loader2,
+  MessageCircle,
   MessageSquare,
   MessageSquareQuote,
   Paperclip,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   Sticker,
   Star,
+  Users,
   X,
 } from '../ui/d2-icons';
 import { api } from '../../lib/api';
@@ -45,6 +50,7 @@ import type {
   ChatMessage,
   ChatMessageAttachment,
   ChatSender,
+  WaContact,
 } from '../../lib/types';
 import {
   CHAT_FILTERS,
@@ -60,6 +66,7 @@ import {
   groupMessagesByDay,
   highlightSegments,
   initials,
+  isPlaceholderName,
   loadChatDrafts,
   loadPinnedConversationIds,
   mergeMessages,
@@ -71,6 +78,7 @@ import {
   savePinnedConversationIds,
   syncStatusLabel,
   togglePinnedId,
+  waMessageIdFromClientId,
   withChatDraft,
   type ChatDraftMap,
   type ChatFilter,
@@ -143,6 +151,48 @@ const EMOJI_SET = [
   '📦', '🚚', '🖨️', '🎨', '📐', '📝', '🧾', '💰',
   '⏰', '☕', '📞', '📱', '🔗', '💡', '😅', '🤔',
 ];
+
+const WA_QUICK_REACTIONS = ['❤️', '👍', '😂', '😮', '🙏'];
+
+function WaAvatar({
+  name,
+  src,
+  sizeClass = 'size-10',
+  textClass = 'text-[11px]',
+  highlighted = false,
+}: {
+  name: string;
+  src?: string;
+  sizeClass?: string;
+  textClass?: string;
+  highlighted?: boolean;
+}) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [src]);
+  const showImage = Boolean(src) && !broken;
+  return (
+    <span
+      aria-hidden="true"
+      className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full border-[0.5px] font-mono font-semibold ${sizeClass} ${textClass} ${
+        highlighted
+          ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+          : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)]'
+      }`}
+    >
+      {showImage ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          onError={() => setBroken(true)}
+          className="size-full object-cover"
+        />
+      ) : (
+        initials(name)
+      )}
+    </span>
+  );
+}
 
 function putFileToDrive(
   uploadUrl: string,
@@ -305,6 +355,17 @@ export function ChatWorkspace({
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [syncFailed, setSyncFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<'chats' | 'contacts'>('chats');
+  const [waContacts, setWaContacts] = useState<WaContact[]>([]);
+  const [loadingContacts, setLoadingContacts] = useState(false);
+  const [syncingWa, setSyncingWa] = useState(false);
+  const [syncingThreadWa, setSyncingThreadWa] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState('');
+  const [savingName, setSavingName] = useState(false);
+  const [togglingStatus, setTogglingStatus] = useState(false);
+  const [reactionsByMessageId, setReactionsByMessageId] = useState<Record<string, string>>({});
+  const autoSyncedRef = useRef(false);
   const [actionMessageId, setActionMessageId] = useState<string | null>(null);
   const [newWa, setNewWa] = useState('');
   const [opening, setOpening] = useState(false);
@@ -403,6 +464,82 @@ export function ChatWorkspace({
     setSyncFailed(false);
     return result.conversations;
   }, [authWa]);
+
+  const loadWaContacts = useCallback(
+    async (search = '') => {
+      if (mode !== 'admin') return;
+      setLoadingContacts(true);
+      try {
+        const result = await api.chatWaContacts(search);
+        setWaContacts(result.contacts);
+      } catch {
+        /* fallback: tampilkan daftar lokal terakhir */
+      } finally {
+        setLoadingContacts(false);
+      }
+    },
+    [mode],
+  );
+
+  const syncAllWa = useCallback(
+    async (includeMessages = true, silent = false) => {
+      if (mode !== 'admin' || syncingWa) return;
+      setSyncingWa(true);
+      try {
+        const summary = await api.chatWaSync(includeMessages);
+        await loadConversations();
+        await loadWaContacts(query);
+        if (!silent) {
+          const parts = [
+            `${summary.contactsSynced} kontak`,
+            `${summary.chatsSynced} obrolan`,
+            summary.namesRepaired > 0 ? `${summary.namesRepaired} nama diperbaiki` : '',
+            summary.messagesImported > 0 ? `${summary.messagesImported} pesan baru` : '',
+          ].filter(Boolean);
+          showToast(`WhatsApp tersinkron: ${parts.join(' · ')}`, 'success');
+        }
+      } catch (error) {
+        if (!silent) {
+          showToast(
+            error instanceof Error ? error.message : 'Gagal menyinkronkan WhatsApp.',
+            'error',
+          );
+        }
+      } finally {
+        setSyncingWa(false);
+      }
+    },
+    [mode, syncingWa, loadConversations, loadWaContacts, query, showToast],
+  );
+
+  const syncActiveThreadWa = useCallback(async () => {
+    const id = activeIdRef.current;
+    if (mode !== 'admin' || !id || syncingThreadWa) return;
+    setSyncingThreadWa(true);
+    try {
+      const result = await api.chatConversationWaSync(id);
+      const page = await api.chatMessages(id, { limit: 60 });
+      if (activeIdRef.current === id) {
+        setMessages((current) => mergeMessages(current, page.messages));
+        setCursor(page.next_cursor);
+        setHasMore(page.has_more);
+      }
+      await loadConversations();
+      showToast(
+        result.imported > 0
+          ? `${result.imported} pesan WhatsApp ditarik.`
+          : 'Riwayat & nama WhatsApp sudah mutakhir.',
+        'success',
+      );
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Gagal menarik riwayat WhatsApp.',
+        'error',
+      );
+    } finally {
+      setSyncingThreadWa(false);
+    }
+  }, [mode, syncingThreadWa, loadConversations, showToast]);
 
   const openConversation = useCallback(
     async (id: string) => {
@@ -873,6 +1010,7 @@ export function ChatWorkspace({
       const result = await api.chatOpen({ adminTargetWa: target });
       setQuery('');
       setFilter('all');
+      setSidebarTab('chats');
       await loadConversations();
       setNewWa('');
       await openConversation(result.conversation.id);
@@ -880,6 +1018,93 @@ export function ChatWorkspace({
       setNewError(error instanceof Error ? error.message : 'Percakapan gagal dibuka.');
     } finally {
       setOpening(false);
+    }
+  };
+
+  const openContactChat = async (contact: WaContact) => {
+    if (opening) return;
+    setOpening(true);
+    setNewError('');
+    try {
+      const result = await api.chatOpen({ adminTargetWa: contact.wa });
+      setSidebarTab('chats');
+      setFilter('all');
+      await loadConversations();
+      await openConversation(result.conversation.id);
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Gagal membuka obrolan kontak WA.',
+        'error',
+      );
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  const saveContactName = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!activeConversation || savingName) return;
+    const trimmed = draftName.trim();
+    if (!trimmed) return;
+    setSavingName(true);
+    try {
+      const res = await api.chatUpdateConversation(activeConversation.id, {
+        customerName: trimmed,
+      });
+      if (res.conversation) {
+        setConversations((current) =>
+          current.map((c) => (c.id === res.conversation!.id ? res.conversation! : c)),
+        );
+      }
+      setEditingName(false);
+      await loadWaContacts(query);
+      showToast('Nama kontak diperbarui.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal menyimpan nama.', 'error');
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  const toggleConversationStatus = async () => {
+    if (!activeConversation || togglingStatus) return;
+    const nextStatus = activeConversation.status === 'open' ? 'closed' : 'open';
+    setTogglingStatus(true);
+    try {
+      const res = await api.chatUpdateConversation(activeConversation.id, {
+        status: nextStatus,
+      });
+      if (res.conversation) {
+        setConversations((current) =>
+          current.map((c) => (c.id === res.conversation!.id ? res.conversation! : c)),
+        );
+      }
+      showToast(
+        nextStatus === 'closed' ? 'Obrolan ditutup.' : 'Obrolan dibuka kembali.',
+        'success',
+      );
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal mengubah status.', 'error');
+    } finally {
+      setTogglingStatus(false);
+    }
+  };
+
+  const sendWaReaction = async (message: ChatMessage, emoji: string) => {
+    const waId = waMessageIdFromClientId(message.client_message_id);
+    if (!waId || !activeIdRef.current) return;
+    setReactionsByMessageId((prev) => ({ ...prev, [message.id]: emoji }));
+    setActionMessageId(null);
+    try {
+      await api.chatWaReact(activeIdRef.current, waId, emoji);
+      showToast(`Reaksi ${emoji} terkirim ke WhatsApp.`, 'success');
+    } catch (error) {
+      setReactionsByMessageId((prev) => {
+        const next = { ...prev };
+        delete next[message.id];
+        return next;
+      });
+      showToast(error instanceof Error ? error.message : 'Gagal mengirim reaksi WA.', 'error');
     }
   };
 
@@ -1025,6 +1250,18 @@ export function ChatWorkspace({
           }
           loadedRef.current = true;
         }
+        // Perbaiki nama placeholder ("Pelanggan WA") otomatis sekali saat admin membuka inbox.
+        if (
+          mode === 'admin' &&
+          !autoSyncedRef.current &&
+          list.some((c) => isPlaceholderName(c.customer_name) && !c.wa_name)
+        ) {
+          autoSyncedRef.current = true;
+          void api
+            .chatWaSync(false)
+            .then(() => loadConversations())
+            .catch(() => undefined);
+        }
       } catch (error) {
         if (!active) return;
         setListError(error instanceof Error ? error.message : 'Gagal memuat daftar percakapan.');
@@ -1036,6 +1273,17 @@ export function ChatWorkspace({
       active = false;
     };
   }, [customerWa, mode, loadConversations, openConversation, initialConversationId]);
+
+  useEffect(() => {
+    if (mode !== 'admin' || sidebarTab !== 'contacts') return;
+    const timer = window.setTimeout(() => void loadWaContacts(query), 180);
+    return () => window.clearTimeout(timer);
+  }, [mode, sidebarTab, query, loadWaContacts]);
+
+  useEffect(() => {
+    setEditingName(false);
+    setDraftName(activeConversation ? displayConversationName(activeConversation, mode) : '');
+  }, [activeConversation?.id, mode]);
 
   useEffect(() => {
     if (!initialConversationId) return;
@@ -1264,26 +1512,84 @@ export function ChatWorkspace({
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-text-faint)]">
-                  {mode === 'admin' ? 'Konsol studio' : 'Pesan langsung'}
+                  {mode === 'admin' ? 'WhatsApp · Studio' : 'Pesan langsung'}
                 </p>
                 <h2 className="mt-1 font-display text-lg font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
-                  Percakapan
+                  {sidebarTab === 'contacts' && mode === 'admin' ? 'Kontak WA' : 'Percakapan'}
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => void refresh()}
-                disabled={refreshing}
-                aria-label="Muat ulang percakapan"
-                title="Muat ulang percakapan"
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
-              >
-                <RefreshCw
-                  aria-hidden="true"
-                  className={`size-4 ${refreshing ? 'animate-spin' : ''}`}
-                />
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                {mode === 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => void syncAllWa(true, false)}
+                    disabled={syncingWa}
+                    aria-label="Sinkronkan kontak dan chat WhatsApp"
+                    title="Sinkronkan kontak, nama, & chat WhatsApp"
+                    className="inline-flex h-11 items-center gap-1.5 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 text-[11px] font-medium text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={`size-3.5 ${syncingWa ? 'animate-spin' : ''}`}
+                    />
+                    <span className="hidden sm:inline">Sinkron WA</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void refresh()}
+                  disabled={refreshing}
+                  aria-label="Muat ulang percakapan"
+                  title="Muat ulang percakapan"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
+                >
+                  <RefreshCw
+                    aria-hidden="true"
+                    className={`size-4 ${refreshing ? 'animate-spin' : ''}`}
+                  />
+                </button>
+              </div>
             </div>
+
+            {mode === 'admin' && (
+              <div
+                role="tablist"
+                aria-label="Mode daftar inbox"
+                className="mt-2.5 grid grid-cols-2 gap-1 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={sidebarTab === 'chats'}
+                  onClick={() => setSidebarTab('chats')}
+                  className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium transition-colors ${
+                    sidebarTab === 'chats'
+                      ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+                      : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+                  }`}
+                >
+                  <MessageCircle aria-hidden="true" className="size-3.5" />
+                  Obrolan
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={sidebarTab === 'contacts'}
+                  onClick={() => {
+                    setSidebarTab('contacts');
+                    void loadWaContacts(query);
+                  }}
+                  className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] text-[11px] font-medium transition-colors ${
+                    sidebarTab === 'contacts'
+                      ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+                      : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+                  }`}
+                >
+                  <Users aria-hidden="true" className="size-3.5" />
+                  Kontak WA
+                </button>
+              </div>
+            )}
 
             <div className="relative mt-3">
               <label htmlFor="chat-search" className="sr-only">
@@ -1388,7 +1694,82 @@ export function ChatWorkspace({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {loadingList ? (
+            {mode === 'admin' && sidebarTab === 'contacts' ? (
+              loadingContacts ? (
+                <div className="p-3">
+                  <LoadingSkeleton rows={5} />
+                </div>
+              ) : waContacts.length === 0 ? (
+                <div className="px-5 py-12 text-center">
+                  <Users
+                    aria-hidden="true"
+                    className="mx-auto size-6 text-[var(--v2-text-faint)]"
+                  />
+                  <p className="mt-3 text-sm font-medium text-[var(--v2-text-base)]">
+                    Belum ada kontak WA tersinkron
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--v2-text-muted)]">
+                    Tarik daftar kontak dan nama profil langsung dari WhatsApp GoWA.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void syncAllWa(true, false)}
+                    disabled={syncingWa}
+                    className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-md)] bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] transition-colors hover:bg-[var(--v2-bg-button-contrast-hover)] disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={`size-3.5 ${syncingWa ? 'animate-spin' : ''}`}
+                    />
+                    {syncingWa ? 'Menyinkronkan…' : 'Sinkron Kontak WA'}
+                  </button>
+                </div>
+              ) : (
+                <ul className="divide-y divide-[var(--v2-border-muted)]">
+                  {waContacts.map((contact) => {
+                    const label =
+                      !isPlaceholderName(contact.display_name)
+                        ? contact.display_name
+                        : formatWaDisplay(contact.wa);
+                    const meta = [
+                      contact.business_name && contact.business_name !== label
+                        ? contact.business_name
+                        : '',
+                      contact.push_name && contact.push_name !== label
+                        ? `~${contact.push_name}`
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
+                    return (
+                      <li key={contact.wa}>
+                        <button
+                          type="button"
+                          onClick={() => void openContactChat(contact)}
+                          disabled={opening}
+                          className="flex min-h-[64px] w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-[var(--v2-row-hover)] disabled:opacity-60"
+                        >
+                          <WaAvatar name={label} src={contact.avatar_url} sizeClass="size-10" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13px] font-semibold text-[var(--v2-text-base)]">
+                              {label}
+                            </span>
+                            <span className="mt-0.5 block truncate font-mono text-[10px] text-[var(--v2-text-faint)]">
+                              {formatWaDisplay(contact.wa)}
+                              {meta ? ` · ${meta}` : ''}
+                            </span>
+                          </span>
+                          <MessageCircle
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-[var(--v2-text-faint)]"
+                          />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )
+            ) : loadingList ? (
               <div className="p-3">
                 <LoadingSkeleton rows={4} />
               </div>
@@ -1464,16 +1845,12 @@ export function ChatWorkspace({
                             : 'hover:bg-[var(--v2-row-hover)]'
                         }`}
                       >
-                        <span
-                          aria-hidden="true"
-                          className={`relative mt-0.5 grid size-10 shrink-0 place-items-center rounded-full border-[0.5px] font-mono text-[11px] font-semibold ${
-                            active || conversation.unread_count > 0
-                              ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
-                              : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)]'
-                          }`}
-                        >
-                          {initials(name)}
-                        </span>
+                        <WaAvatar
+                          name={name}
+                          src={mode === 'admin' ? conversation.avatar_url : undefined}
+                          sizeClass="size-10"
+                          highlighted={active || conversation.unread_count > 0}
+                        />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
                             <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--v2-text-base)]">
@@ -1485,16 +1862,19 @@ export function ChatWorkspace({
                           </span>
                           <span className="mt-0.5 flex items-center gap-2">
                             <span
-                              className={`min-w-0 flex-1 truncate text-[12px] ${
+                              className={`flex min-w-0 flex-1 items-center gap-1 text-[12px] ${
                                 draftBody
                                   ? 'text-[var(--v2-warning-fg)]'
                                   : 'text-[var(--v2-text-muted)]'
                               }`}
                             >
-                              {!draftBody && ownLast && conversation.last_message
-                                ? 'Anda: '
-                                : ''}
-                              {preview}
+                              {!draftBody && ownLast && conversation.last_message && (
+                                <CheckCheck
+                                  aria-hidden="true"
+                                  className="size-3.5 shrink-0 text-[var(--v2-text-accent)]"
+                                />
+                              )}
+                              <span className="truncate">{preview}</span>
                             </span>
                             {conversation.unread_count > 0 && (
                               <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--v2-bg-button-contrast)] px-1.5 font-mono text-[10px] font-semibold text-[var(--v2-text-inverse)]">
@@ -1570,12 +1950,12 @@ export function ChatWorkspace({
                   >
                     <ArrowLeft aria-hidden="true" className="size-4" />
                   </button>
-                  <span
-                    aria-hidden="true"
-                    className="hidden size-9 shrink-0 place-items-center rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] font-mono text-[10px] font-semibold text-[var(--v2-text-muted)] sm:grid"
-                  >
-                    {initials(displayConversationName(activeConversation, mode))}
-                  </span>
+                  <WaAvatar
+                    name={displayConversationName(activeConversation, mode)}
+                    src={mode === 'admin' ? activeConversation.avatar_url : undefined}
+                    sizeClass="size-9"
+                    textClass="text-[10px]"
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-[var(--v2-text-base)]">
                       {displayConversationName(activeConversation, mode)}
@@ -1617,6 +1997,22 @@ export function ChatWorkspace({
                     />
                     {activeConversation.status === 'open' ? 'Aktif' : 'Ditutup'}
                   </span>
+                  {mode === 'admin' && (
+                    <button
+                      type="button"
+                      onClick={() => void syncActiveThreadWa()}
+                      disabled={syncingThreadWa}
+                      aria-label="Tarik riwayat WhatsApp"
+                      title="Tarik riwayat & segarkan nama dari WhatsApp"
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
+                    >
+                      {syncingThreadWa ? (
+                        <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                      ) : (
+                        <History aria-hidden="true" className="size-4" />
+                      )}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={toggleThreadSearch}
@@ -1717,10 +2113,15 @@ export function ChatWorkspace({
                   </div>
                 )}
 
-                <div className="relative min-h-0 flex-1">
+                <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--v2-bg-deep)]">
                   <div
                     ref={scrollRef}
                     onScroll={handleScroll}
+                    style={{
+                      backgroundImage:
+                        'radial-gradient(rgba(255,255,255,0.032) 1px, transparent 1px)',
+                      backgroundSize: '18px 18px',
+                    }}
                     className="h-full min-h-0 overflow-y-auto overscroll-contain bg-[var(--v2-bg-deep)] px-3 py-4 sm:px-5"
                     aria-live="polite"
                     aria-label="Isi percakapan"
@@ -1774,7 +2175,7 @@ export function ChatWorkspace({
                               aria-label={day.label || 'Pesan'}
                               className="mb-4 last:mb-0"
                             >
-                              <div className="sticky top-0 z-10 -mx-3 mb-2 flex items-center gap-3 bg-[var(--v2-bg-deep)] px-3 py-1.5 sm:-mx-5 sm:px-5">
+                              <div className="sticky top-0 z-10 -mx-3 mb-2 flex items-center gap-3 bg-[var(--v2-bg-deep)]/95 px-3 py-2 backdrop-blur-sm sm:-mx-5 sm:px-5">
                                 <span
                                   aria-hidden="true"
                                   className="h-px flex-1 bg-[var(--v2-border-muted)]"
@@ -1838,8 +2239,8 @@ export function ChatWorkspace({
                                           }
                                           className={`relative max-w-full rounded-[var(--radius-lg)] border-[0.5px] px-3 py-2 ${
                                             own
-                                              ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)]'
-                                              : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]'
+                                              ? `border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] ${item.firstInGroup ? 'rounded-tr-[4px]' : ''}`
+                                              : `border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] ${item.firstInGroup ? 'rounded-tl-[4px]' : ''}`
                                           } ${
                                             failed
                                               ? 'border-[var(--v2-danger-border)]'
@@ -1896,13 +2297,23 @@ export function ChatWorkspace({
                                                   className="size-2.5 animate-spin"
                                                 />
                                               ) : (
-                                                <Check
+                                                <CheckCheck
                                                   aria-label="Terkirim"
-                                                  className="size-2.5"
+                                                  className="size-3 text-[var(--v2-text-accent)]"
                                                 />
                                               ))}
                                             <span>{messageClock(message.created_at)}</span>
                                           </div>
+                                          {reactionsByMessageId[message.id] && (
+                                            <span
+                                              aria-label={`Reaksi ${reactionsByMessageId[message.id]}`}
+                                              className={`absolute -bottom-2.5 inline-flex h-5 items-center rounded-full border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)] px-1.5 text-[11px] leading-none shadow-sm ${
+                                                own ? 'left-2' : 'right-2'
+                                              }`}
+                                            >
+                                              {reactionsByMessageId[message.id]}
+                                            </span>
+                                          )}
                                         </div>
 
                                         {!failed && (
@@ -1940,6 +2351,23 @@ export function ChatWorkspace({
                                                 className="size-3.5"
                                               />
                                             </button>
+                                            {mode === 'admin' &&
+                                              waMessageIdFromClientId(message.client_message_id) && (
+                                                <div className="flex items-center gap-0.5 border-l-[0.5px] border-[var(--v2-border-muted)] pl-1">
+                                                  {WA_QUICK_REACTIONS.map((emoji) => (
+                                                    <button
+                                                      key={emoji}
+                                                      type="button"
+                                                      onClick={() => void sendWaReaction(message, emoji)}
+                                                      aria-label={`Reaksi ${emoji}`}
+                                                      title={`Reaksi ${emoji} di WhatsApp`}
+                                                      className="inline-flex size-7 items-center justify-center rounded-full text-xs leading-none transition-transform hover:scale-110 hover:bg-[var(--v2-row-hover)]"
+                                                    >
+                                                      {emoji}
+                                                    </button>
+                                                  ))}
+                                                </div>
+                                              )}
                                           </div>
                                         )}
 
@@ -2271,15 +2699,67 @@ export function ChatWorkspace({
                     </div>
                     <div className="min-h-0 flex-1 overflow-y-auto p-4">
                       <div className="flex flex-col items-center text-center">
-                        <span
-                          aria-hidden="true"
-                          className="grid size-16 place-items-center rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] font-mono text-base font-semibold text-[var(--v2-text-base)]"
-                        >
-                          {initials(displayConversationName(activeConversation, mode))}
-                        </span>
-                        <p className="mt-3 text-sm font-semibold text-[var(--v2-text-base)]">
-                          {displayConversationName(activeConversation, mode)}
-                        </p>
+                        <WaAvatar
+                          name={displayConversationName(activeConversation, mode)}
+                          src={mode === 'admin' ? activeConversation.avatar_url : undefined}
+                          sizeClass="size-16"
+                          textClass="text-base"
+                          highlighted
+                        />
+                        {mode === 'admin' && editingName ? (
+                          <form
+                            onSubmit={(event) => void saveContactName(event)}
+                            className="mt-3 flex w-full gap-1.5"
+                          >
+                            <label htmlFor="chat-edit-name" className="sr-only">
+                              Nama kontak
+                            </label>
+                            <input
+                              id="chat-edit-name"
+                              value={draftName}
+                              onChange={(event) => setDraftName(event.target.value)}
+                              maxLength={80}
+                              placeholder="Nama kontak"
+                              className="h-9 min-w-0 flex-1 rounded-[var(--radius-sm)] border-[0.5px] border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-01)] px-2.5 text-xs text-[var(--v2-text-base)] focus:outline-none"
+                            />
+                            <button
+                              type="submit"
+                              disabled={savingName || !draftName.trim()}
+                              aria-label="Simpan nama"
+                              className="inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)] disabled:opacity-40"
+                            >
+                              <Check aria-hidden="true" className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingName(false)}
+                              aria-label="Batal ubah nama"
+                              className="inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-[0.5px] border-[var(--v2-border-base)] text-[var(--v2-text-muted)]"
+                            >
+                              <X aria-hidden="true" className="size-3.5" />
+                            </button>
+                          </form>
+                        ) : (
+                          <div className="mt-3 flex items-center justify-center gap-1.5">
+                            <p className="text-sm font-semibold text-[var(--v2-text-base)]">
+                              {displayConversationName(activeConversation, mode)}
+                            </p>
+                            {mode === 'admin' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDraftName(displayConversationName(activeConversation, mode));
+                                  setEditingName(true);
+                                }}
+                                aria-label="Ubah nama kontak"
+                                title="Ubah nama kontak"
+                                className="inline-flex size-7 items-center justify-center rounded-full text-[var(--v2-text-faint)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                              >
+                                <Pencil aria-hidden="true" className="size-3" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                         {mode === 'admin' && (
                           <p className="mt-0.5 font-mono text-[11px] text-[var(--v2-text-muted)]">
                             {formatWaDisplay(activeConversation.customer_wa)}
@@ -2348,6 +2828,33 @@ export function ChatWorkspace({
                           ? 'Lepas sematan'
                           : 'Sematkan percakapan'}
                       </button>
+
+                      {mode === 'admin' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void syncActiveThreadWa()}
+                            disabled={syncingThreadWa}
+                            className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-[11px] font-medium text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-50"
+                          >
+                            <History
+                              aria-hidden="true"
+                              className={`size-3.5 ${syncingThreadWa ? 'animate-spin' : ''}`}
+                            />
+                            {syncingThreadWa ? 'Menarik riwayat…' : 'Tarik riwayat WhatsApp'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void toggleConversationStatus()}
+                            disabled={togglingStatus}
+                            className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-[11px] font-medium text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
+                          >
+                            {activeConversation.status === 'open'
+                              ? 'Tutup obrolan'
+                              : 'Buka kembali obrolan'}
+                          </button>
+                        </>
+                      )}
 
                       <dl className="mt-4 divide-y divide-[var(--v2-border-muted)] rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] text-[11px]">
                         <div className="flex items-start justify-between gap-3 px-3 py-2.5">

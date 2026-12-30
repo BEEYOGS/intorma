@@ -4,6 +4,8 @@ import type {
   ChatConversation,
   ChatMessage,
   ChatMessagePage,
+  WaContact,
+  WaSyncSummary,
   CustomerFollowUp,
   CustomerFollowUpOutcome,
   CustomerLookupResult,
@@ -1009,6 +1011,53 @@ adminVerifyDriveFile: (payload: {
       {
         method: 'POST',
         headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      },
+    ),
+
+  chatWaContacts: (query = '') => {
+    const q = query.trim();
+    const suffix = q ? `?q=${encodeURIComponent(q)}` : '';
+    return requestJson<{ contacts: WaContact[] }>(`/api/chat/wa/contacts${suffix}`, {
+      headers: adminHeaders(),
+    });
+  },
+
+  chatWaSync: (includeMessages = true) =>
+    requestJson<WaSyncSummary>('/api/chat/wa/sync', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ includeMessages }),
+    }),
+
+  chatConversationWaSync: (id: string) =>
+    requestJson<{ ok: boolean; imported: number; name: string; error?: string }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/wa-sync`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+      },
+    ),
+
+  chatUpdateConversation: (
+    id: string,
+    patch: { customerName?: string; status?: 'open' | 'closed' },
+  ) =>
+    requestJson<{ conversation: ChatConversation | null }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers: adminHeaders(),
+        body: JSON.stringify(patch),
+      },
+    ),
+
+  chatWaReact: (id: string, waMessageId: string, emoji: string) =>
+    requestJson<{ ok: boolean; error?: string }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/wa-react`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify({ waMessageId, emoji }),
       },
     ),
 

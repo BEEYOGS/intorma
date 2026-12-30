@@ -472,6 +472,31 @@ export interface ChatConversation {
   unread_count: number;
   last_message: string;
   last_sender: ChatSender | null;
+  /** URL foto profil same-origin bertanda tangan (diisi server saat GoWA aktif). */
+  avatar_url?: string;
+  /** Nama kontak WhatsApp hasil sinkronisasi buku alamat/push name. */
+  wa_name?: string;
+}
+
+export interface WaContact {
+  wa: string;
+  jid: string;
+  display_name: string;
+  full_name: string;
+  push_name: string;
+  business_name: string;
+  avatar_url?: string;
+  archived?: boolean;
+  updated_at: string;
+}
+
+export interface WaSyncSummary {
+  ok: boolean;
+  contactsSynced: number;
+  chatsSynced: number;
+  namesRepaired: number;
+  messagesImported: number;
+  warnings: string[];
 }
 
 export interface ChatMessageAttachment {

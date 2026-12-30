@@ -134,10 +134,13 @@ test('saringan dan pengurutan: sematan lebih dulu, lalu aktivitas terbaru', () =
 });
 
 test('nama tampilan, inisial, dan pratinjau pesan', () => {
-  assert.equal(displayConversationName(conv(), 'admin'), 'Pelanggan WA');
+  assert.equal(displayConversationName(conv(), 'admin'), '+62 838-5325-7768');
+  assert.equal(displayConversationName(conv({ customer_name: 'Budi Santoso' }), 'admin'), 'Budi Santoso');
+  assert.equal(displayConversationName(conv({ wa_name: 'Rina Print' }), 'admin'), 'Rina Print');
   assert.equal(displayConversationName(conv({ customer_name: '  ' }), 'admin'), '+62 838-5325-7768');
   assert.equal(displayConversationName(conv(), 'customer'), 'Tim in.torma');
   assert.equal(initials('Pelanggan WA'), 'PW');
+  assert.equal(initials('+62 838-5325-7768'), '68');
   assert.equal(initials('  '), 'IN');
   assert.equal(initials('studio'), 'S');
   assert.equal(conversationPreview(conv({ last_message: 'Halo   semua\napa kabar' })), 'Halo semua apa kabar');

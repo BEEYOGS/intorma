@@ -167,3 +167,139 @@ test('safeIso menangani objek Date dari Postgres, teks timestamp, epoch, dan nil
   assert.doesNotThrow(() => safeIso(null));
   assert.doesNotThrow(() => safeIso('bukan-tanggal'));
 });
+
+test('GoWA parser: kontak, pesan, placeholder nama, dan token proxy avatar', async () => {
+  const {
+    cleanWaDisplayName,
+    isPlaceholderCustomerName,
+    parseGowaContactsResponse,
+    parseGowaMessagesResponse,
+    verifyWaAvatarAccessToken,
+    waAvatarAccessToken,
+  } = await import('../gateways/whatsapp');
+
+  assert.equal(isPlaceholderCustomerName('Pelanggan WA'), true);
+  assert.equal(isPlaceholderCustomerName('+62 838-5325-7768'), true);
+  assert.equal(isPlaceholderCustomerName('6283853257768@s.whatsapp.net'), true);
+  assert.equal(isPlaceholderCustomerName('Budi Santoso'), false);
+  assert.equal(cleanWaDisplayName('Pelanggan WA'), '');
+  assert.equal(cleanWaDisplayName('  Dewi   Cetak  '), 'Dewi Cetak');
+
+  const contacts = parseGowaContactsResponse({
+    results: {
+      data: [
+        { jid: '6283853257768@s.whatsapp.net', full_name: 'Raka Desain', push_name: 'Raka' },
+        { jid: '628111222333@s.whatsapp.net', push_name: 'Toko Makmur' },
+        { jid: '120363001@g.us', name: 'Grup Harus Diskip' },
+      ],
+    },
+  });
+  assert.equal(contacts.length, 2);
+  assert.equal(contacts[0]?.displayName, 'Raka Desain');
+  assert.equal(contacts[1]?.displayName, 'Toko Makmur');
+
+  const parsedMsgs = parseGowaMessagesResponse({
+    results: {
+      data: [
+        {
+          id: 'MSG_1',
+          chat_jid: '6283853257768@s.whatsapp.net',
+          sender_display_name: 'Raka Desain',
+          content: '',
+          media_type: 'image',
+          filename: 'logo.png',
+          timestamp: '2026-12-30T05:00:00Z',
+          is_from_me: false,
+        },
+      ],
+      pagination: { total: 1 },
+    },
+  });
+  assert.equal(parsedMsgs.messages.length, 1);
+  assert.equal(parsedMsgs.messages[0]?.content, '[Gambar WhatsApp: logo.png]');
+
+  const tok = waAvatarAccessToken('0838-5325-7768');
+  assert.equal(verifyWaAvatarAccessToken('6283853257768', tok), true);
+  assert.equal(verifyWaAvatarAccessToken('628111222333', tok), false);
+});
+
+test('webhook is_from_me tidak menimpa nama asli dengan placeholder dan kontak bisa di-rename/dibuka tanpa pesanan', async () => {
+  const sendWebhook = async (payloadObj: Record<string, unknown>) => {
+    const raw = JSON.stringify(payloadObj);
+    const sig = `sha256=${crypto.createHmac('sha256', 'gowa-hmac-test-secret').update(raw).digest('hex')}`;
+    const r = await fetch(`${baseUrl}/api/wa/webhook`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': sig },
+      body: raw,
+    });
+    assert.equal(r.status, 200);
+  };
+
+  await sendWebhook({
+    event: 'message',
+    payload: {
+      id: 'GOWA_NAME_1',
+      chat_id: '6283853257768@s.whatsapp.net',
+      from: '6283853257768@s.whatsapp.net',
+      push_name: 'Abid Samantha',
+      is_from_me: false,
+      body: 'Pesan masuk pertama',
+    },
+  });
+  // Balasan keluar dari HP tanpa from_name tidak boleh menimpa "Abid Samantha"
+  await sendWebhook({
+    event: 'message',
+    payload: {
+      id: 'GOWA_NAME_2',
+      chat_id: '6283853257768@s.whatsapp.net',
+      from: '628999999999@s.whatsapp.net',
+      is_from_me: true,
+      body: 'Siap kak!',
+    },
+  });
+
+  const login = await fetch(`${baseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ password: 'wa-webhook-test-password' }),
+  });
+  const { token } = (await login.json()) as { token: string };
+  const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+
+  const listRes = await fetch(`${baseUrl}/api/chat/conversations`, { headers });
+  const listData = (await listRes.json()) as {
+    conversations: Array<{ id: string; customer_wa: string; customer_name: string }>;
+  };
+  const conv = listData.conversations.find((c) => c.customer_wa === '6283853257768');
+  assert.ok(conv);
+  assert.equal(conv.customer_name, 'Abid Samantha');
+
+  // Rename kontak via PATCH /api/chat/conversations/:id
+  const renamedRes = await fetch(`${baseUrl}/api/chat/conversations/${conv.id}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ customerName: 'Abid (VIP)' }),
+  });
+  assert.equal(renamedRes.status, 200);
+  const renamedData = (await renamedRes.json()) as { conversation: { customer_name: string } };
+  assert.equal(renamedData.conversation.customer_name, 'Abid (VIP)');
+
+  // Kontak WA ikut tersimpan di /api/chat/wa/contacts
+  const contactsRes = await fetch(`${baseUrl}/api/chat/wa/contacts`, { headers });
+  assert.equal(contactsRes.status, 200);
+  const contactsData = (await contactsRes.json()) as {
+    contacts: Array<{ wa: string; display_name: string }>;
+  };
+  assert.equal(
+    contactsData.contacts.find((c) => c.wa === '6283853257768')?.display_name,
+    'Abid (VIP)',
+  );
+
+  // Admin dapat membuka chat baru ke nomor WA yang belum memiliki pesanan
+  const openRes = await fetch(`${baseUrl}/api/chat/conversations`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ customerWa: '085512345678' }),
+  });
+  assert.equal(openRes.status, 201);
+});

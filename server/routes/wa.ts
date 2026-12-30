@@ -12,6 +12,9 @@ import { formatStudioWhatsAppStatusUpdate } from '../../src/lib/gateway-config';
 import { normalizeWA } from '../../src/lib/format';
 import { messageSnippet } from '../../src/lib/messages';
 import {
+  cleanWaDisplayName,
+  fetchGowaUserInfo,
+  parseWaPeerNumber,
   sendWhatsAppMessage,
   verifyGowaWebhookSignature,
   verifyMetaSignature,
@@ -26,22 +29,30 @@ export interface ParsedWaWebhookMessage {
   messageId: string | null;
   isFromMe: boolean;
   provider: 'gowa' | 'cloud' | 'fonnte' | 'openwa';
+  timestamp?: string | null;
 }
 
 function normalizeWaJid(raw: unknown): string {
-  const value = String(raw ?? '').trim();
-  if (!value) return '';
-  const lower = value.toLowerCase();
-  if (
-    lower.endsWith('@g.us') ||
-    lower.endsWith('@newsletter') ||
-    lower === 'status@broadcast'
-  ) {
-    return '';
+  return parseWaPeerNumber(raw);
+}
+
+function parseWebhookTimestamp(raw: unknown): string | null {
+  if (raw == null || raw === '') return null;
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const ms = raw > 1e12 ? raw : raw * 1000;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
   }
-  const withoutDomain = value.split('@')[0] ?? value;
-  const withoutDevice = withoutDomain.split(':')[0] ?? withoutDomain;
-  return normalizeWA(withoutDevice);
+  const str = String(raw).trim();
+  if (!str) return null;
+  if (/^\d+$/.test(str)) {
+    const n = Number(str);
+    const ms = n > 1e12 ? n : n * 1000;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  const d = new Date(str);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
 /**
@@ -110,11 +121,19 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
     if (!text) return null;
     return {
       wa,
-      senderName: String(p.from_name ?? p.pushname ?? p.notify_name ?? '').trim().slice(0, 80),
+      senderName: cleanWaDisplayName(
+        p.from_name ??
+          p.push_name ??
+          p.pushname ??
+          p.notify_name ??
+          p.sender_display_name ??
+          p.contact_name,
+      ),
       text,
       messageId: p.id ? String(p.id).trim() : null,
       isFromMe,
       provider: 'gowa',
+      ...(parseWebhookTimestamp(p.timestamp) ? { timestamp: parseWebhookTimestamp(p.timestamp) } : {}),
     };
   }
 
@@ -193,21 +212,57 @@ export function mountWaRoutes(app: express.Express): void {
     if (parsed) {
       try {
         const profile = await storeRepo.getCustomerProfile(parsed.wa).catch(() => null);
-        const customerName = profile?.name || (!parsed.isFromMe ? parsed.senderName : '') || 'Pelanggan WA';
+        const savedContact = await storeRepo.getWaContact(parsed.wa).catch(() => null);
+        const webhookName = !parsed.isFromMe ? cleanWaDisplayName(parsed.senderName) : '';
+        if (webhookName && parsed.provider === 'gowa') {
+          await storeRepo
+            .upsertWaContacts([
+              {
+                wa: parsed.wa,
+                jid: `${parsed.wa}@s.whatsapp.net`,
+                pushName: webhookName,
+                displayName: webhookName,
+              },
+            ])
+            .catch(() => undefined);
+        }
+        let customerName =
+          cleanWaDisplayName(profile?.name) ||
+          cleanWaDisplayName(savedContact?.full_name) ||
+          cleanWaDisplayName(savedContact?.display_name) ||
+          webhookName;
+        if (!customerName && parsed.provider === 'gowa' && env.waConfigured) {
+          const info = await fetchGowaUserInfo(parsed.wa).catch(() => null);
+          if (info?.name) {
+            customerName = info.name;
+            await storeRepo
+              .upsertWaContacts([
+                {
+                  wa: parsed.wa,
+                  jid: `${parsed.wa}@s.whatsapp.net`,
+                  displayName: info.name,
+                  businessName: info.verifiedName,
+                },
+              ])
+              .catch(() => undefined);
+          }
+        }
         const conversation = await storeRepo.getOrCreateChatConversation({
           customerWa: parsed.wa,
           customerName,
           subject: 'WhatsApp',
         });
+        const displaySender = customerName || `+${parsed.wa}`;
         const safeId = parsed.messageId
           ? `wa-${parsed.messageId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 72)}`
           : null;
         const created = await storeRepo.createChatMessage({
           conversationId: conversation.id,
           sender: parsed.isFromMe ? 'studio' : 'customer',
-          senderName: parsed.isFromMe ? 'Studio (WhatsApp)' : customerName,
+          senderName: parsed.isFromMe ? 'Studio (WhatsApp)' : displaySender,
           body: parsed.text,
           clientMessageId: safeId && safeId.length >= 8 ? safeId : null,
+          createdAt: parsed.timestamp ?? null,
         });
         saved = created.created;
 
@@ -221,7 +276,7 @@ export function mountWaRoutes(app: express.Express): void {
                 recipientType: 'admin',
                 recipientRef: 'studio',
                 kind: 'chat',
-                title: `Pesan WhatsApp dari ${customerName}`,
+                title: `Pesan WhatsApp dari ${displaySender}`,
                 body: messageSnippet(parsed.text, 180),
                 resourceType: 'chat',
                 resourceId: conversation.id,
