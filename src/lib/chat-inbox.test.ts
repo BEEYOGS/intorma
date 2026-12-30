@@ -12,6 +12,7 @@ import {
   draftsStorageKey,
   fileKindLabel,
   filterAndSortConversations,
+  findUnreadDivider,
   flattenPreview,
   formatFileSize,
   formatReplyQuote,
@@ -281,6 +282,54 @@ test('pengelompokan hari dan gelembung berurutan per pengirim (maks 5 menit)', (
   assert.equal(items[4].lastInGroup, true);
   assert.equal(items[5].firstInGroup, true, 'jeda 9 menit pengirim sama memulai grup baru (> 5 menit)');
   assert.equal(items[5].lastInGroup, true);
+});
+
+test('pemisah belum dibaca menunjuk pesan lawan bicara pertama yang belum terbaca', () => {
+  const messages = [
+    msg('own-1', '2026-12-30T01:00:00.000Z', { sender: 'studio', sender_name: 'Studio' }),
+    msg('cust-1', '2026-12-30T01:01:00.000Z'),
+    msg('ord-1', '2026-12-30T01:02:00.000Z', { client_message_id: 'ord-INT-1' }),
+    msg('cust-2', '2026-12-30T01:03:00.000Z'),
+    msg('own-2', '2026-12-30T01:04:00.000Z', { sender: 'studio', sender_name: 'Studio' }),
+    msg('cust-3', '2026-12-30T01:05:00.000Z'),
+  ];
+  assert.deepEqual(findUnreadDivider(messages, 2, 'studio'), {
+    firstUnreadId: 'cust-2',
+    count: 2,
+  });
+  assert.deepEqual(findUnreadDivider(messages, 9, 'studio'), {
+    firstUnreadId: 'cust-1',
+    count: 9,
+  });
+  assert.equal(findUnreadDivider(messages, 0, 'studio'), null);
+  assert.equal(findUnreadDivider(messages, -3, 'studio'), null);
+  assert.equal(
+    findUnreadDivider(messages.slice(0, 0), 1, 'studio'),
+    null,
+    'jendela kosong tidak boleh menampilkan pemisah',
+  );
+  assert.equal(
+    findUnreadDivider(messages.slice(0, 1), 1, 'studio'),
+    null,
+    'hanya pesan sendiri tidak boleh menampilkan pemisah',
+  );
+  assert.deepEqual(
+    findUnreadDivider(
+      [
+        msg('cust-a', '2026-12-30T02:00:00.000Z'),
+        msg('studio-a', '2026-12-30T02:01:00.000Z', { sender: 'studio' }),
+        msg('studio-b', '2026-12-30T02:02:00.000Z', { sender: 'studio' }),
+      ],
+      1,
+      'customer',
+    ),
+    { firstUnreadId: 'studio-b', count: 1 },
+  );
+  assert.deepEqual(
+    findUnreadDivider([...messages].reverse(), 2, 'studio'),
+    { firstUnreadId: 'cust-2', count: 2 },
+    'urutan masukan tidak memengaruhi batas',
+  );
 });
 
 test('mergeMessages idempoten dan mengganti placeholder lokal dengan pesan server', () => {

@@ -8,7 +8,7 @@
  * merender hasil fungsi-fungsi ini.
  */
 import { formatWaDisplay, normalizeWA } from './format';
-import type { ChatConversation, ChatMessage } from './types';
+import type { ChatConversation, ChatMessage, ChatSender } from './types';
 
 export type ChatMode = 'admin' | 'customer';
 export type ChatFilter =
@@ -451,6 +451,40 @@ export function groupMessagesByDay<T extends ChatMessage>(
     day.items.push({ message, firstInGroup: !grouped, lastInGroup: true });
   }
   return groups;
+}
+
+export interface UnreadDividerMarker {
+  /** ID pesan pertama yang belum dibaca di jendela pesan yang dimuat. */
+  firstUnreadId: string;
+  /** Jumlah pesan masuk yang dihitung server saat percakapan dibuka. */
+  count: number;
+}
+
+/**
+ * Tentukan batas pemisah "N pesan belum dibaca" ala WhatsApp Web dari jendela
+ * pesan yang baru dimuat. Perhitungan meniru server: pesan dari lawan bicara
+ * (bukan pesan sendiri dan bukan pesan sistem `ord-`). Bila jumlah belum
+ * dibaca melebihi pesan lawan bicara yang termuat, pemisah diletakkan sebelum
+ * pesan lawan bicara paling awal di jendela ini agar tidak pernah menunjuk
+ * pesan yang salah.
+ */
+export function findUnreadDivider<T extends ChatMessage>(
+  messages: readonly T[],
+  unreadCount: number,
+  ownSender: ChatSender,
+): UnreadDividerMarker | null {
+  const count = Math.floor(Number(unreadCount) || 0);
+  if (count <= 0) return null;
+  const incoming = [...messages]
+    .filter(
+      (message) =>
+        message.sender !== ownSender &&
+        !(message.client_message_id ?? '').startsWith('ord-'),
+    )
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+  if (incoming.length === 0) return null;
+  const index = Math.max(0, incoming.length - count);
+  return { firstUnreadId: incoming[index].id, count };
 }
 
 /**

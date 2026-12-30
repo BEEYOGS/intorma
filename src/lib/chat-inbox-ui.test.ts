@@ -267,3 +267,40 @@ test('inbox: teks pesan dirender dengan format WhatsApp dan tautan aman', () => 
   assert.doesNotMatch(source, /dangerouslySetInnerHTML/, 'format WhatsApp tidak boleh memakai HTML mentah');
   assert.match(source, /Format teks WhatsApp/, 'daftar pintasan menjelaskan penanda format WhatsApp');
 });
+
+test('inbox: pemisah pesan belum dibaca tampil pada batas pesan pertama', () => {
+  assert.match(source, /findUnreadDivider\(/, 'ChatWorkspace wajib memakai findUnreadDivider');
+  assert.match(
+    source,
+    /findUnreadDivider\(\s*page\.messages,\s*page\.conversation\.unread_count,/,
+    'jumlah belum dibaca diambil dari respons server sebelum ditandai dibaca',
+  );
+  assert.match(
+    source,
+    /setUnreadDivider\(divider \? \{ \.\.\.divider, conversationId: id \} : null\)/,
+    'pemisah disimpan bersama id percakapan asalnya',
+  );
+  assert.match(source, /const showUnreadDivider =/, 'pemisah dihitung per pesan');
+  assert.match(
+    source,
+    /role="separator"[\s\S]{0,200}?aria-label=\{`\$\{unreadDivider\.count\} pesan belum dibaca`\}/,
+    'pemisah punya label aksesibel jumlah pesan',
+  );
+  assert.match(source, /\{unreadDivider\.count\} pesan belum dibaca/, 'teks pemisah menampilkan jumlah');
+  assert.match(
+    source,
+    /role="separator"[\s\S]{0,700}?bg-\[var\(--v2-success-bg\)\][\s\S]{0,200}?text-\[var\(--v2-success-fg\)\]/,
+    'pemisah memakai token sukses tema gelap/terang',
+  );
+  assert.match(
+    source,
+    /setMessages\(\[\]\);\s*messagesRef\.current = \[\];\s*setUnreadDivider\(null\);/,
+    'pemisah dibersihkan saat berpindah percakapan',
+  );
+  assert.match(
+    source,
+    /setUnseenCount\(0\);\s*setUnreadDivider\(null\);\s*setMessages\(\(current\) => \[\.\.\.current, optimistic\]\)/,
+    'pemisah dibersihkan saat pengguna mengirim balasan',
+  );
+  assert.match(source, /<Fragment key=\{message\.id\}>/, 'pemisah dan gelembung berbagi kunci stabil');
+});

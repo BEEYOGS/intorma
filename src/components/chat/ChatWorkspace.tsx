@@ -103,6 +103,7 @@ import {
   fileKindLabel,
   filterAndSortConversations,
   formatFileSize,
+  findUnreadDivider,
   formatPresenceStatus,
   formatReplyQuote,
   getBrowserStorage,
@@ -134,6 +135,7 @@ import {
   type ChatFilter,
   type ChatMode,
   type StorageLike,
+  type UnreadDividerMarker,
 } from '../../lib/chat-inbox';
 import { ErrorState, LoadingSkeleton } from '../ui/EmptyState';
 import { useToast } from '../ui/Toast';
@@ -1045,6 +1047,9 @@ export function ChatWorkspace({
   const [dragActive, setDragActive] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
   const [unseenCount, setUnseenCount] = useState(0);
+  const [unreadDivider, setUnreadDivider] = useState<
+    (UnreadDividerMarker & { conversationId: string }) | null
+  >(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [syncFailed, setSyncFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -1521,6 +1526,7 @@ export function ChatWorkspace({
         // cursor/hasMore lama juga tidak boleh dipakai untuk memuat pesan lama.
         setMessages([]);
         messagesRef.current = [];
+        setUnreadDivider(null);
         setCursor(null);
         setHasMore(false);
         setReplyTarget(null);
@@ -1544,6 +1550,12 @@ export function ChatWorkspace({
         if (seq !== openSeqRef.current) return;
         setMessages(page.messages);
         messagesRef.current = page.messages;
+        const divider = findUnreadDivider(
+          page.messages,
+          page.conversation.unread_count,
+          mode === 'customer' ? 'customer' : 'studio',
+        );
+        setUnreadDivider(divider ? { ...divider, conversationId: id } : null);
         setCursor(page.next_cursor);
         setHasMore(page.has_more);
         setViewerName(page.viewer.name);
@@ -1591,7 +1603,7 @@ export function ChatWorkspace({
         if (seq === openSeqRef.current) setLoadingThread(false);
       }
     },
-    [authWa],
+    [authWa, mode],
   );
 
   const loadOlder = useCallback(async () => {
@@ -1854,6 +1866,7 @@ export function ChatWorkspace({
       });
       if (activeIdRef.current === targetConversationId) {
         setMessages((current) => mergeMessages(current, [res.message]));
+        setUnreadDivider(null);
         stickToBottom.current = true;
         setAtBottom(true);
       }
@@ -2074,6 +2087,7 @@ export function ChatWorkspace({
     stickToBottom.current = true;
     setAtBottom(true);
     setUnseenCount(0);
+    setUnreadDivider(null);
     setMessages((current) => [...current, optimistic]);
     patchConversationAfterSend(
       targetConversationId,
@@ -2159,6 +2173,7 @@ export function ChatWorkspace({
       );
       if (activeIdRef.current === item.conversationId) {
         setMessages((current) => mergeMessages(current, [result.message]));
+        setUnreadDivider(null);
         stickToBottom.current = true;
         setAtBottom(true);
       }
@@ -5664,10 +5679,33 @@ export function ChatWorkspace({
                                     !parsedQuote &&
                                     !displayBody &&
                                     Boolean(message.attachment && isStickerAttachment(message.attachment));
+                                  const showUnreadDivider =
+                                    unreadDivider !== null &&
+                                    unreadDivider.conversationId === activeConversation.id &&
+                                    unreadDivider.firstUnreadId === message.id;
                                   return (
-                                    <li
-                                      key={message.id}
-                                      data-message-id={message.id}
+                                    <Fragment key={message.id}>
+                                      {showUnreadDivider && unreadDivider && (
+                                        <li
+                                          role="separator"
+                                          aria-label={`${unreadDivider.count} pesan belum dibaca`}
+                                          className="my-3 flex items-center gap-3"
+                                        >
+                                          <span
+                                            aria-hidden="true"
+                                            className="h-px flex-1 bg-[var(--v2-success-border)]"
+                                          />
+                                          <span className="rounded-full border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--v2-success-fg)]">
+                                            {unreadDivider.count} pesan belum dibaca
+                                          </span>
+                                          <span
+                                            aria-hidden="true"
+                                            className="h-px flex-1 bg-[var(--v2-success-border)]"
+                                          />
+                                        </li>
+                                      )}
+                                      <li
+                                        data-message-id={message.id}
                                       className={`group flex flex-col ${
                                         own ? 'items-end' : 'items-start'
                                       } ${item.firstInGroup ? 'pt-2.5 first:pt-0' : ''} ${
@@ -6125,7 +6163,8 @@ export function ChatWorkspace({
                                           )}
                                         </div>
                                       </div>
-                                    </li>
+                                      </li>
+                                    </Fragment>
                                   );
                                 })}
                               </ol>
