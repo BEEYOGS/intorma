@@ -172,20 +172,25 @@ test('pengelompokan hari dan gelembung berurutan per pengirim (maks 5 menit)', (
     msg('m4', localIso(30, 9, 4), { sender: 'studio', sender_name: 'Studio in.torma' }),
     msg('m5', localIso(30, 9, 20)),
     msg('m6', localIso(30, 9, 21)),
+    msg('m7', localIso(30, 9, 30)),
   ];
   const groups = groupMessagesByDay(messages, now);
   assert.equal(groups.length, 2);
   assert.equal(groups[0].label, 'Kemarin');
   assert.equal(groups[1].label, 'Hari ini');
   const items = groups[1].items;
-  assert.deepEqual(items.map((item) => item.message.id), ['m2', 'm3', 'm4', 'm5', 'm6']);
+  assert.deepEqual(items.map((item) => item.message.id), ['m2', 'm3', 'm4', 'm5', 'm6', 'm7']);
   assert.equal(items[0].firstInGroup, true);
   assert.equal(items[0].lastInGroup, false);
   assert.equal(items[1].firstInGroup, false);
   assert.equal(items[1].lastInGroup, true);
   assert.equal(items[2].firstInGroup, true, 'pengirim berbeda memulai grup baru');
-  assert.equal(items[3].firstInGroup, true, 'jeda > 5 menit memulai grup baru');
-  assert.equal(items[4].firstInGroup, false);
+  assert.equal(items[3].firstInGroup, true, 'pengirim berbeda memulai grup baru');
+  assert.equal(items[3].lastInGroup, false, 'm5 masih satu grup dengan m6');
+  assert.equal(items[4].firstInGroup, false, 'jeda 1 menit pengirim sama masih satu grup');
+  assert.equal(items[4].lastInGroup, true);
+  assert.equal(items[5].firstInGroup, true, 'jeda 9 menit pengirim sama memulai grup baru (> 5 menit)');
+  assert.equal(items[5].lastInGroup, true);
 });
 
 test('mergeMessages idempoten dan mengganti placeholder lokal dengan pesan server', () => {
