@@ -512,6 +512,30 @@ test('Logika unread/belum dibalas & menu obrolan WA (meta, manual unread, is_fro
   assert.equal(conv?.unread_count, 0);
   assert.equal(conv?.manual_unread, false);
 
+  // Uji clock skew: pesan pelanggan dengan timestamp +5 menit tetap menjadi unread=0 saat dibaca
+  await sendWebhook({
+    event: 'message',
+    payload: {
+      id: 'GOWA_LOGIC_FUTURE',
+      chat_id: '6281234000999@s.whatsapp.net',
+      from: '6281234000999@s.whatsapp.net',
+      push_name: 'Tes Unread',
+      is_from_me: false,
+      timestamp: Math.floor(Date.now() / 1000) + 300,
+      body: 'Pesan dari HP jam lebih cepat',
+    },
+  });
+  conv = await getConv();
+  assert.ok((conv?.unread_count ?? 0) >= 1);
+  const readRes = await fetch(`${baseUrl}/api/chat/conversations/${conv!.id}/read`, {
+    method: 'POST',
+    headers,
+  });
+  assert.equal(readRes.status, 200);
+  conv = await getConv();
+  assert.equal(conv?.unread_count, 0);
+  assert.equal(conv?.manual_unread, false);
+
   // Hapus obrolan uji
   const del = await fetch(`${baseUrl}/api/chat/conversations/${conv!.id}`, {
     method: 'DELETE',

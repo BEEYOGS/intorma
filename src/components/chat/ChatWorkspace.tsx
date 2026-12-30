@@ -1052,7 +1052,13 @@ export function ChatWorkspace({
 
   const loadConversations = useCallback(async (): Promise<ChatConversation[]> => {
     const result = await api.chatConversations(authWa);
-    const list = result.conversations;
+    const rawList = result.conversations;
+    // Jangan biarkan respons GET /conversations yang terlambat menimpa obrolan aktif menjadi belum dibaca kembali.
+    const list = rawList.map((c) =>
+      c.id === activeIdRef.current && (c.unread_count > 0 || c.manual_unread)
+        ? { ...c, unread_count: 0, manual_unread: false }
+        : c,
+    );
     // Notifikasi halus bila ada pesan masuk baru dari pelanggan pada obrolan non-aktif & tidak dibisukan.
     if (!firstConvLoadRef.current && mode === 'admin') {
       for (const c of list) {
@@ -1212,20 +1218,28 @@ export function ChatWorkspace({
         setCursor(page.next_cursor);
         setHasMore(page.has_more);
         setViewerName(page.viewer.name);
-        setConversations((current) =>
-          current.map((conversation) =>
+        setConversations((current) => {
+          const next = current.map((conversation) =>
             conversation.id === id
               ? {
                   ...conversation,
                   unread_count: 0,
+                  manual_unread: false,
                   peer_last_read_at: page.conversation.peer_last_read_at ?? conversation.peer_last_read_at,
                   last_seen_at: page.conversation.last_seen_at ?? conversation.last_seen_at,
                   presence_state: page.conversation.presence_state ?? conversation.presence_state,
                   presence_updated_at: page.conversation.presence_updated_at ?? conversation.presence_updated_at,
                 }
               : conversation,
-          ),
-        );
+          );
+          conversationsRef.current = next;
+          try {
+            window.sessionStorage.setItem(`intorma.chat.cache.v1:${scope}`, JSON.stringify(next.slice(0, 80)));
+          } catch {
+            // abaikan
+          }
+          return next;
+        });
         setLastSyncedAt(Date.now());
         setSyncFailed(false);
         stickToBottom.current = true;
@@ -2897,7 +2911,12 @@ export function ChatWorkspace({
                 ...(patch.mutedUntil !== undefined ? { muted_until: patch.mutedUntil } : {}),
                 ...(patch.pinned !== undefined ? { pinned: patch.pinned } : {}),
                 ...(patch.assignedTo !== undefined ? { assigned_to: patch.assignedTo } : {}),
-                ...(patch.manualUnread !== undefined ? { manual_unread: patch.manualUnread } : {}),
+                ...(patch.manualUnread !== undefined
+                  ? {
+                      manual_unread: patch.manualUnread,
+                      ...(patch.manualUnread === false ? { unread_count: 0 } : {}),
+                    }
+                  : {}),
                 ...(patch.favorite !== undefined ? { favorite: patch.favorite } : {}),
                 ...(patch.listLabel !== undefined ? { list_label: patch.listLabel } : {}),
               }
@@ -3032,7 +3051,12 @@ export function ChatWorkspace({
         setLastSyncedAt(Date.now());
         setSyncFailed(false);
         // Hanya kirim POST /read & refresh badge ketika memang ada pesan baru atau unread nyata.
-        if (freshCount > 0 || wasUnread || updates.conversation.unread_count > 0) {
+        if (
+          freshCount > 0 ||
+          wasUnread ||
+          updates.conversation.unread_count > 0 ||
+          updates.conversation.manual_unread
+        ) {
           await api.chatMarkRead(id, authWa).catch(() => undefined);
           announceNotificationsChanged();
         }

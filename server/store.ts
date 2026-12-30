@@ -6716,21 +6716,25 @@ export const storeRepo = {
     const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
-      const now = new Date().toISOString();
+      const nowMs = Date.now();
+      const maxMsgMs = store.chatMessages
+        .filter((m) => m.conversation_id === conversationId)
+        .reduce((acc, m) => Math.max(acc, new Date(m.created_at).getTime() || 0), 0);
+      const readAt = new Date(Math.max(nowMs, maxMsgMs + 1)).toISOString();
       const member = store.chatMembers.find(
         (row) =>
           row.conversation_id === conversationId &&
           row.member_type === memberType &&
           row.member_ref === viewer.ref,
       );
-      if (member) member.last_read_at = now;
+      if (member) member.last_read_at = member.last_read_at > readAt ? member.last_read_at : readAt;
       else {
         store.chatMembers.push({
           conversation_id: conversationId,
           member_type: memberType,
           member_ref: viewer.ref,
-          last_read_at: now,
-          joined_at: now,
+          last_read_at: readAt,
+          joined_at: readAt,
         });
       }
       if (viewer.role === 'admin') {
@@ -6740,12 +6744,20 @@ export const storeRepo = {
       writeLocalStore(store);
       return before;
     }
+    // Majukan last_read_at melampaui pesan terbaru di obrolan agar clock skew
+    // dari HP pengirim (timestamp sedikit di masa depan) tidak membuat unread macet.
     await sql.query(
       `insert into chat_conversation_members
          (conversation_id, member_type, member_ref, last_read_at)
-       values ($1, $2, $3, now())
+       select c.id, $2, $3,
+         greatest(now(), coalesce((select max(created_at) + interval '1 millisecond' from chat_messages where conversation_id::text = $1::text), now()))
+       from chat_conversations c
+       where c.id::text = $1::text
        on conflict (conversation_id, member_type, member_ref)
-       do update set last_read_at = now()`,
+       do update set last_read_at = greatest(
+         chat_conversation_members.last_read_at,
+         excluded.last_read_at
+       )`,
       [conversationId, memberType, viewer.ref],
     );
     if (viewer.role === 'admin') {
