@@ -194,6 +194,42 @@ test('inbox: panel detail memuat tautan WA aman dan menjadi panel statis di xl',
   assert.match(source, /Sematan dan draf tersimpan di peramban ini saja/);
 });
 
+test('inbox: ponsel mulai dari daftar dan target sentuh utama >= 44px', () => {
+  assert.match(
+    source,
+    /const \[mobileThread, setMobileThread\] = useState\(Boolean\(initialConversationId\)\)/,
+    'di ponsel tanpa tautan ?chat= pengguna harus mulai dari daftar, bukan utas',
+  );
+  assert.match(
+    source,
+    /requested \?\? activeIdRef\.current \?\? \(desktop \? \(list\[0\]\?\.id \?\? null\) : null\)/,
+    'hanya layar >=1024px yang boleh membuka percakapan pertama otomatis',
+  );
+  const actionButtons = source.match(
+    /relative inline-flex size-8 items-center justify-center rounded-full[^"]*before:-inset-1\.5/g,
+  ) ?? [];
+  assert.equal(
+    actionButtons.length,
+    2,
+    'dua tombol aksi gelembung wajib size-8 + before:-inset-1.5 (area sentuh 44px)',
+  );
+  assert.match(
+    source,
+    /absolute bottom-1 right-1 inline-flex size-9[\s\S]{0,200}?before:-inset-1 before:content-\[''\]/,
+    'tombol semat 36px wajib dikompensasi before:-inset-1 menjadi 44px',
+  );
+  const pill = sliceBetween('onClick={() => scrollToBottom(true)}', '<ArrowDown');
+  assert.match(pill, /min-h-11/, 'pil pesan terbaru wajib setinggi minimal 44px');
+  const back = sliceBetween('aria-label="Kembali ke daftar percakapan"', 'lg:hidden');
+  assert.match(back, /size-11/, 'tombol kembali ponsel wajib 44px');
+  const threadSearch = sliceBetween('title="Cari di dalam percakapan"', '<Search');
+  assert.match(threadSearch, /size-11/, 'tombol cari utas wajib 44px');
+  const details = sliceBetween('title="Detail percakapan"', '<Info');
+  assert.match(details, /size-11/, 'tombol detail percakapan wajib 44px');
+  const send = sliceBetween('aria-label="Kirim pesan"', '<ArrowUp');
+  assert.match(send, /size-11/, 'tombol kirim wajib 44px');
+});
+
 test('inbox: gulir otomatis, pil pesan baru, dan muat pesan lama', () => {
   assert.match(source, /if \(element\.scrollTop < 48 && hasMore && !loadingOlderRef\.current\) void loadOlder\(\);/);
   assert.match(source, /const distance = element\.scrollHeight - element\.scrollTop - element\.clientHeight;/);
