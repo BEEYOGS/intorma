@@ -5004,7 +5004,7 @@ export const storeRepo = {
     if (!sql) {
       return readLocalStore().chatConversations.find((row) => row.id === clean) ?? null;
     }
-    const rows = (await sql.query('select * from chat_conversations where id = $1', [clean])) as Array<
+    const rows = (await sql.query('select * from chat_conversations where id::text = $1::text', [clean])) as Array<
       Record<string, unknown>
     >;
     return rows[0] ? mapChatConversationRow(rows[0]) : null;
@@ -5038,13 +5038,13 @@ export const storeRepo = {
     const rows = (await sql.query(
       `select count(*)::int as total
        from chat_messages m
-       where m.conversation_id = $1
+       where m.conversation_id::text = $1::text
          and m.sender <> $2
          and (m.client_message_id is null or m.client_message_id not like 'ord-%')
          and m.created_at > coalesce(
            (select last_read_at from chat_conversation_members
-            where conversation_id = $1 and member_type = $3 and member_ref = $4),
-           (select created_at from chat_conversations where id = $1)
+            where conversation_id::text = $1::text and member_type = $3 and member_ref = $4),
+           (select created_at from chat_conversations where id::text = $1::text)
          )`,
       [conversationId, sender, memberType, viewer.ref],
     )) as Array<{ total: number }>;
@@ -5070,7 +5070,7 @@ export const storeRepo = {
     } else {
       const rows = (await sql.query(
         `select body, sender, attachment_code, attachment_name from chat_messages
-         where conversation_id = $1 order by created_at desc, id desc limit 1`,
+         where conversation_id::text = $1::text order by created_at desc, id desc limit 1`,
         [conversation.id],
       )) as Array<{ body: string; sender: string; attachment_code: string | null; attachment_name: string | null }>;
       lastMessage = chatLastMessageLabel(
@@ -5205,7 +5205,7 @@ export const storeRepo = {
     const beforeNumeric = /^\d+$/.test(before) ? before : null;
     const rows = (await sql.query(
       `select * from chat_messages
-       where conversation_id = $1 and ($2::bigint is null or id < $2::bigint)
+       where conversation_id::text = $1::text and ($2::bigint is null or id < $2::bigint)
        order by created_at desc, id desc limit $3`,
       [conversationId, beforeNumeric, max + 1],
     )) as Array<Record<string, unknown>>;

@@ -13975,7 +13975,7 @@ var init_store = __esmMin((() => {
 			if (!clean) return null;
 			const sql = await getReadySql();
 			if (!sql) return readLocalStore().chatConversations.find((row) => row.id === clean) ?? null;
-			const rows = await sql.query("select * from chat_conversations where id = $1", [clean]);
+			const rows = await sql.query("select * from chat_conversations where id::text = $1::text", [clean]);
 			return rows[0] ? mapChatConversationRow(rows[0]) : null;
 		},
 		async getChatUnreadCount(conversationId, viewer) {
@@ -13991,13 +13991,13 @@ var init_store = __esmMin((() => {
 			}
 			const rows = await sql.query(`select count(*)::int as total
        from chat_messages m
-       where m.conversation_id = $1
+       where m.conversation_id::text = $1::text
          and m.sender <> $2
          and (m.client_message_id is null or m.client_message_id not like 'ord-%')
          and m.created_at > coalesce(
            (select last_read_at from chat_conversation_members
-            where conversation_id = $1 and member_type = $3 and member_ref = $4),
-           (select created_at from chat_conversations where id = $1)
+            where conversation_id::text = $1::text and member_type = $3 and member_ref = $4),
+           (select created_at from chat_conversations where id::text = $1::text)
          )`, [
 				conversationId,
 				sender,
@@ -14019,7 +14019,7 @@ var init_store = __esmMin((() => {
 				lastSender = last?.sender ?? null;
 			} else {
 				const rows = await sql.query(`select body, sender, attachment_code, attachment_name from chat_messages
-         where conversation_id = $1 order by created_at desc, id desc limit 1`, [conversation.id]);
+         where conversation_id::text = $1::text order by created_at desc, id desc limit 1`, [conversation.id]);
 				lastMessage = chatLastMessageLabel(String(rows[0]?.body ?? ""), rows[0]?.attachment_code ? {
 					code: String(rows[0].attachment_code),
 					name: String(rows[0].attachment_name ?? "lampiran"),
@@ -14115,7 +14115,7 @@ var init_store = __esmMin((() => {
 			}
 			const beforeNumeric = /^\d+$/.test(before) ? before : null;
 			const rows = await sql.query(`select * from chat_messages
-       where conversation_id = $1 and ($2::bigint is null or id < $2::bigint)
+       where conversation_id::text = $1::text and ($2::bigint is null or id < $2::bigint)
        order by created_at desc, id desc limit $3`, [
 				conversationId,
 				beforeNumeric,
@@ -15862,8 +15862,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "774c5ef6",
-		builtAt: "2026-12-30T05:04:56.101Z",
+		commit: "2f0c0057",
+		builtAt: "2026-12-30T05:14:14.912Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
