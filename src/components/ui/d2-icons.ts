@@ -192,5 +192,8 @@ export {
   PauseLinear as Pause,
   PlayLinear as Play,
   RecordCircleLinear as StatusRing,
+  SoundwaveLinear as Soundwave,
   StopCircleLinear as StopCircle,
+  VolumeCrossLinear as VolumeX,
+  VolumeLoudLinear as Volume2,
 } from '@icons-d2/react';

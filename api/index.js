@@ -10822,6 +10822,21 @@ async function ensureWaContactsSchema(sql) {
   )`);
 	await sql.query(`create index if not exists wa_chat_meta_archived_idx on wa_chat_meta (archived)`);
 	await sql.query(`create index if not exists wa_chat_meta_favorite_idx on wa_chat_meta (favorite)`);
+	await sql.query(`create table if not exists wa_sticker_audio (
+    message_id text primary key,
+    conversation_id text not null,
+    wa_message_id text not null default '',
+    audio_mime text not null default 'audio/ogg',
+    audio_data text not null,
+    audio_size integer not null default 0,
+    duration_sec integer not null default 0,
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create index if not exists wa_sticker_audio_conv_idx
+    on wa_sticker_audio (conversation_id)`);
+	await sql.query(`create index if not exists wa_sticker_audio_wa_id_idx
+    on wa_sticker_audio (wa_message_id)
+    where wa_message_id <> ''`);
 }
 function mapWaChatMetaRow(row) {
 	return {
@@ -10993,6 +11008,7 @@ function createInitialLocalState() {
 		waMessageMeta: [],
 		waStatuses: [],
 		waChatMeta: [],
+		waStickerAudio: [],
 		notifications: [],
 		notificationPreferences: [],
 		quietPushQueue: []
@@ -11050,6 +11066,7 @@ function readLocalStore() {
 			waMessageMeta: Array.isArray(parsed.waMessageMeta) ? parsed.waMessageMeta : [],
 			waStatuses: Array.isArray(parsed.waStatuses) ? parsed.waStatuses : [],
 			waChatMeta: Array.isArray(parsed.waChatMeta) ? parsed.waChatMeta : [],
+			waStickerAudio: Array.isArray(parsed.waStickerAudio) ? parsed.waStickerAudio : [],
 			notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
 			notificationPreferences: Array.isArray(parsed.notificationPreferences) ? parsed.notificationPreferences : [],
 			quietPushQueue: Array.isArray(parsed.quietPushQueue) ? parsed.quietPushQueue : []
@@ -15357,11 +15374,13 @@ var init_store = __esmMin((() => {
 				const before = store.chatMessages.length;
 				store.chatMessages = store.chatMessages.filter((m) => m.conversation_id !== conversationId);
 				store.waMessageMeta = (store.waMessageMeta ?? []).filter((m) => m.conversation_id !== conversationId);
+				store.waStickerAudio = (store.waStickerAudio ?? []).filter((m) => m.conversation_id !== conversationId);
 				writeLocalStore(store);
 				return before - store.chatMessages.length;
 			}
 			const deleted = await sql.query("delete from chat_messages where conversation_id::text = $1::text returning id", [conversationId]);
 			await sql.query("delete from wa_message_meta where conversation_id = $1", [conversationId]);
+			await sql.query("delete from wa_sticker_audio where conversation_id = $1", [conversationId]).catch(() => void 0);
 			return deleted.length;
 		},
 		async findStudioMessageForWaEcho(conversationId, waMessageId, body, timestampIso) {
@@ -15464,12 +15483,113 @@ var init_store = __esmMin((() => {
 				store.chatMembers = store.chatMembers.filter((m) => m.conversation_id !== conversationId);
 				store.waMessageMeta = (store.waMessageMeta ?? []).filter((m) => m.conversation_id !== conversationId);
 				store.waChatMeta = (store.waChatMeta ?? []).filter((m) => m.conversation_id !== conversationId);
+				store.waStickerAudio = (store.waStickerAudio ?? []).filter((m) => m.conversation_id !== conversationId);
 				writeLocalStore(store);
 				return store.chatConversations.length < before;
 			}
 			await sql.query("delete from wa_message_meta where conversation_id = $1", [conversationId]);
 			await sql.query("delete from wa_chat_meta where conversation_id = $1", [conversationId]);
+			await sql.query("delete from wa_sticker_audio where conversation_id = $1", [conversationId]).catch(() => void 0);
 			return (await sql.query("delete from chat_conversations where id::text = $1::text returning id", [conversationId])).length > 0;
+		},
+		async upsertWaStickerAudio(input) {
+			const record = {
+				message_id: String(input.messageId).trim(),
+				conversation_id: String(input.conversationId).trim(),
+				wa_message_id: String(input.waMessageId ?? "").trim().slice(0, 120),
+				audio_mime: String(input.audioMime || "audio/ogg").trim().slice(0, 80),
+				audio_data: input.audioData,
+				audio_size: Math.max(0, Math.floor(Number(input.audioSize) || 0)),
+				duration_sec: Math.max(0, Math.min(60, Math.round(Number(input.durationSec) || 0))),
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const list = Array.isArray(store.waStickerAudio) ? [...store.waStickerAudio] : [];
+				const idx = list.findIndex((r) => r.message_id === record.message_id);
+				if (idx >= 0) list[idx] = record;
+				else list.push(record);
+				store.waStickerAudio = list;
+				writeLocalStore(store);
+				return record;
+			}
+			await ensureWaContactsSchema(sql);
+			const r = (await sql.query(`insert into wa_sticker_audio
+         (message_id, conversation_id, wa_message_id, audio_mime, audio_data, audio_size, duration_sec)
+       values ($1, $2, $3, $4, $5, $6, $7)
+       on conflict (message_id) do update set
+         wa_message_id = excluded.wa_message_id,
+         audio_mime = excluded.audio_mime,
+         audio_data = excluded.audio_data,
+         audio_size = excluded.audio_size,
+         duration_sec = excluded.duration_sec
+       returning *`, [
+				record.message_id,
+				record.conversation_id,
+				record.wa_message_id,
+				record.audio_mime,
+				record.audio_data,
+				record.audio_size,
+				record.duration_sec
+			]))[0] ?? {};
+			return {
+				message_id: String(r.message_id ?? record.message_id),
+				conversation_id: String(r.conversation_id ?? record.conversation_id),
+				wa_message_id: String(r.wa_message_id ?? record.wa_message_id),
+				audio_mime: String(r.audio_mime ?? record.audio_mime),
+				audio_data: String(r.audio_data ?? record.audio_data),
+				audio_size: Number(r.audio_size ?? record.audio_size) || 0,
+				duration_sec: Number(r.duration_sec ?? record.duration_sec) || 0,
+				created_at: safeIso(r.created_at ?? record.created_at)
+			};
+		},
+		async getWaStickerAudio(messageId) {
+			const cleanId = String(messageId ?? "").trim();
+			if (!cleanId) return null;
+			const sql = await getReadySql();
+			if (!sql) return (readLocalStore().waStickerAudio ?? []).find((r) => r.message_id === cleanId) ?? null;
+			try {
+				await ensureWaContactsSchema(sql);
+				const r = (await sql.query("select * from wa_sticker_audio where message_id = $1 limit 1", [cleanId]))[0];
+				if (!r) return null;
+				return {
+					message_id: String(r.message_id ?? ""),
+					conversation_id: String(r.conversation_id ?? ""),
+					wa_message_id: String(r.wa_message_id ?? ""),
+					audio_mime: String(r.audio_mime ?? "audio/ogg"),
+					audio_data: String(r.audio_data ?? ""),
+					audio_size: Number(r.audio_size ?? 0) || 0,
+					duration_sec: Number(r.duration_sec ?? 0) || 0,
+					created_at: safeIso(r.created_at ?? (/* @__PURE__ */ new Date()).toISOString())
+				};
+			} catch {
+				return null;
+			}
+		},
+		async listWaStickerAudioMetaByConversation(conversationId) {
+			const cleanId = String(conversationId ?? "").trim();
+			if (!cleanId) return [];
+			const sql = await getReadySql();
+			if (!sql) return (readLocalStore().waStickerAudio ?? []).filter((r) => r.conversation_id === cleanId).map((r) => ({
+				message_id: r.message_id,
+				wa_message_id: r.wa_message_id,
+				audio_mime: r.audio_mime,
+				audio_size: r.audio_size,
+				duration_sec: r.duration_sec
+			}));
+			try {
+				return (await sql.query(`select message_id, wa_message_id, audio_mime, audio_size, duration_sec
+         from wa_sticker_audio where conversation_id = $1`, [cleanId])).map((r) => ({
+					message_id: String(r.message_id ?? ""),
+					wa_message_id: String(r.wa_message_id ?? ""),
+					audio_mime: String(r.audio_mime ?? "audio/ogg"),
+					audio_size: Number(r.audio_size ?? 0) || 0,
+					duration_sec: Number(r.duration_sec ?? 0) || 0
+				}));
+			} catch {
+				return [];
+			}
 		},
 		async createNotification(input) {
 			const recipientRef = input.recipientType === "customer" ? normalizeWA(input.recipientRef) : input.recipientRef;
@@ -16946,8 +17066,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "cd57d199",
-		builtAt: "2026-12-30T08:11:11.536Z",
+		commit: "b7076511",
+		builtAt: "2026-12-30T08:19:19.566Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -17181,6 +17301,78 @@ function verifyWaStatusMediaAccessToken(waMessageId, token) {
 	const b = Buffer.from(expected);
 	return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+/** Token HMAC same-origin untuk proxy audio stiker suara (`/api/chat/wa/sticker-audio/:messageId?t=...`). */
+function waStickerAudioAccessToken(messageId) {
+	const env = getEnv();
+	const cleanId = String(messageId ?? "").trim();
+	return crypto.createHmac("sha256", env.uploadSecret).update(`wa-sticker-audio.${cleanId}`).digest("hex").slice(0, 32);
+}
+function verifyWaStickerAudioAccessToken(messageId, token) {
+	const cleanId = String(messageId ?? "").trim();
+	const given = String(token ?? "").trim();
+	if (!cleanId || !given) return false;
+	const expected = waStickerAudioAccessToken(cleanId);
+	const a = Buffer.from(given);
+	const b = Buffer.from(expected);
+	return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+/**
+* Inspeksi chunk RIFF/WEBP stiker WhatsApp secara murni:
+* mendeteksi animasi (`ANIM`) serta metadata JSON EXIF WhatsApp (tag `0x5741`)
+* termasuk indikator stiker suara (`is-audio-sticker`, `audio-sha256`, `audio`, `sound`).
+*/
+function inspectWebpStickerBuffer(buf) {
+	const empty = {
+		isWebp: false,
+		isAnimated: false,
+		hasExif: false,
+		hasAudioMeta: false,
+		stickerPackName: "",
+		emojis: []
+	};
+	if (!Buffer.isBuffer(buf) || buf.length < 12) return empty;
+	if (buf.subarray(0, 4).toString("ascii") !== "RIFF") return empty;
+	if (buf.subarray(8, 12).toString("ascii") !== "WEBP") return empty;
+	let isAnimated = false;
+	let hasExif = false;
+	let hasAudioMeta = false;
+	let stickerPackName = "";
+	let emojis = [];
+	let offset = 12;
+	while (offset + 8 <= buf.length) {
+		const fourCC = buf.subarray(offset, offset + 4).toString("ascii");
+		const chunkSize = buf.readUInt32LE(offset + 4);
+		const dataStart = offset + 8;
+		const dataEnd = Math.min(buf.length, dataStart + chunkSize);
+		if (fourCC === "ANIM") isAnimated = true;
+		else if (fourCC === "EXIF" && dataEnd > dataStart) {
+			hasExif = true;
+			const rawText = buf.subarray(dataStart, dataEnd).toString("utf8");
+			const jsonStart = rawText.indexOf("{");
+			const jsonEnd = rawText.lastIndexOf("}");
+			if (jsonStart >= 0 && jsonEnd > jsonStart) try {
+				const parsed = JSON.parse(rawText.slice(jsonStart, jsonEnd + 1));
+				const keys = Object.keys(parsed).map((k) => k.toLowerCase());
+				if (typeof parsed["sticker-pack-name"] === "string") stickerPackName = parsed["sticker-pack-name"].trim().slice(0, 80);
+				if (Array.isArray(parsed.emojis)) emojis = parsed.emojis.filter((e) => typeof e === "string" && Boolean(e.trim())).slice(0, 8);
+				if (keys.some((k) => /audio[-_]?sha256|is[-_]?audio[-_]?sticker|has[-_]?audio|audio[-_]?sticker|audio[-_]?mime|audio[-_]?url|audio[-_]?duration|sound[-_]?sticker/.test(k)) || Boolean(parsed.audio && typeof parsed.audio === "object") || Boolean(parsed.sound && typeof parsed.sound === "object")) hasAudioMeta = true;
+			} catch {
+				if (/audio[-_]?sha256|is[-_]?audio[-_]?sticker|audio[-_]?sticker|sound[-_]?sticker/i.test(rawText)) hasAudioMeta = true;
+			}
+		}
+		const padded = chunkSize + chunkSize % 2;
+		if (offset + 8 + padded <= offset) break;
+		offset += 8 + padded;
+	}
+	return {
+		isWebp: true,
+		isAnimated,
+		hasExif,
+		hasAudioMeta,
+		stickerPackName,
+		emojis
+	};
+}
 function mimeFromWaMediaType(mediaType, filename) {
 	const name = String(filename ?? "").toLowerCase();
 	if (name.endsWith(".png")) return "image/png";
@@ -17196,7 +17388,7 @@ function mimeFromWaMediaType(mediaType, filename) {
 	if (name.endsWith(".pdf")) return "application/pdf";
 	const m = String(mediaType ?? "").trim().toLowerCase();
 	if (m === "image") return "image/jpeg";
-	if (m === "sticker") return "image/webp";
+	if (m === "sticker" || m === "audio_sticker" || m === "audiosticker") return "image/webp";
 	if (m === "video") return "video/mp4";
 	if (m === "audio" || m === "ptt") return "audio/ogg";
 	if (m === "document") return "application/octet-stream";
@@ -17207,6 +17399,7 @@ function defaultFilenameForWaMedia(mediaType, existing) {
 	if (clean) return clean;
 	const m = String(mediaType ?? "").trim().toLowerCase();
 	if (m === "image") return "gambar-wa.jpg";
+	if (m === "audio_sticker" || m === "audiosticker") return "stiker-suara-wa.webp";
 	if (m === "sticker") return "stiker-wa.webp";
 	if (m === "video") return "video-wa.mp4";
 	if (m === "audio" || m === "ptt") return "suara-wa.ogg";
@@ -17558,6 +17751,7 @@ function extractGowaMessageText(item) {
 	if (media === "video") return filename ? `[Video WhatsApp: ${filename}]` : "[Video WhatsApp]";
 	if (media === "audio" || media === "ptt") return "[Pesan suara WhatsApp]";
 	if (media === "document") return filename ? `[Dokumen WhatsApp: ${filename}]` : "[Dokumen WhatsApp]";
+	if (media === "audio_sticker" || media === "audiosticker") return "[Stiker suara WhatsApp]";
 	if (media === "sticker") return "[Stiker WhatsApp]";
 	if (media === "location") return "[Lokasi WhatsApp]";
 	if (media === "contact" || media === "vcard") return "[Kontak WhatsApp]";
@@ -18064,7 +18258,7 @@ async function sendGowaChatPresence(phoneOrJid, action) {
 * Mendukung respons JSON `{ results: { file_url, file_path, media_type, filename } }`
 * maupun stream biner langsung. Hanya mengambil URL dari origin `GOWA_BASE_URL` (anti-SSRF).
 */
-async function fetchGowaMessageMedia(phoneOrJid, waMessageId) {
+async function fetchGowaMessageMedia(phoneOrJid, waMessageId, part = "media") {
 	const env = getEnv();
 	const jid = phoneOrJid.trim().toLowerCase() === "status@broadcast" ? "status@broadcast" : toWaJid(phoneOrJid);
 	const cleanId = String(waMessageId ?? "").trim();
@@ -18073,7 +18267,8 @@ async function fetchGowaMessageMedia(phoneOrJid, waMessageId) {
 		status: 404
 	};
 	try {
-		const res = await fetch(`${env.gowaBaseUrl}/message/${encodeURIComponent(cleanId)}/download?phone=${encodeURIComponent(jid)}`, {
+		const queryPart = part === "audio" ? "&part=audio" : "";
+		const res = await fetch(`${env.gowaBaseUrl}/message/${encodeURIComponent(cleanId)}/download?phone=${encodeURIComponent(jid)}${queryPart}`, {
 			method: "GET",
 			headers: buildGowaHeaders(env),
 			signal: AbortSignal.timeout(15e3)
@@ -18089,6 +18284,15 @@ async function fetchGowaMessageMedia(phoneOrJid, waMessageId) {
 				ok: false,
 				status: 413
 			};
+			if (part === "audio" && !ct.toLowerCase().startsWith("audio/")) {
+				const meta = inspectWebpStickerBuffer(buf);
+				return {
+					ok: false,
+					status: 404,
+					hasAudioMeta: meta.hasAudioMeta,
+					isAnimated: meta.isAnimated
+				};
+			}
 			return {
 				ok: true,
 				contentType: ct || "application/octet-stream",
@@ -18102,17 +18306,68 @@ async function fetchGowaMessageMedia(phoneOrJid, waMessageId) {
 			status: 404
 		};
 		const gowaOrigin = new URL(env.gowaBaseUrl).origin;
-		let targetUrl = "";
-		if (r.file_url) try {
-			const parsed = new URL(r.file_url);
-			if (parsed.origin === gowaOrigin) targetUrl = parsed.toString();
-		} catch {
-			targetUrl = "";
+		const safeGowaUrl = (rawUrl, rawPath) => {
+			if (rawUrl) try {
+				const parsed = new URL(rawUrl);
+				if (parsed.origin === gowaOrigin) return parsed.toString();
+			} catch {}
+			if (rawPath) {
+				const rel = String(rawPath).replace(/^\/+/, "");
+				if (rel && !rel.includes("..")) return `${env.gowaBaseUrl}/${rel}`;
+			}
+			return "";
+		};
+		if (part === "audio") {
+			const explicitAudioUrl = safeGowaUrl(r.audio_file_url || r.audio_url, r.audio_file_path);
+			const isDirectAudio = String(r.media_type ?? "").toLowerCase() === "audio" || String(r.media_type ?? "").toLowerCase() === "ptt";
+			const candidateUrl = explicitAudioUrl || (isDirectAudio ? safeGowaUrl(r.file_url, r.file_path) : "");
+			if (!candidateUrl) {
+				const visualUrl = safeGowaUrl(r.file_url, r.file_path);
+				if (visualUrl) {
+					const vRes = await fetch(visualUrl, {
+						method: "GET",
+						headers: buildGowaHeaders(env),
+						signal: AbortSignal.timeout(1e4)
+					}).catch(() => null);
+					if (vRes?.ok) {
+						const meta = inspectWebpStickerBuffer(Buffer.from(await vRes.arrayBuffer()));
+						return {
+							ok: false,
+							status: 404,
+							hasAudioMeta: meta.hasAudioMeta,
+							isAnimated: meta.isAnimated
+						};
+					}
+				}
+				return {
+					ok: false,
+					status: 404
+				};
+			}
+			const audioRes = await fetch(candidateUrl, {
+				method: "GET",
+				headers: buildGowaHeaders(env),
+				signal: AbortSignal.timeout(2e4)
+			});
+			if (!audioRes.ok) return {
+				ok: false,
+				status: audioRes.status
+			};
+			const audioBuf = Buffer.from(await audioRes.arrayBuffer());
+			if (audioBuf.length === 0 || audioBuf.length > 0xa00000) return {
+				ok: false,
+				status: 413
+			};
+			const rawAudioCt = audioRes.headers.get("content-type") || "";
+			return {
+				ok: true,
+				contentType: rawAudioCt.toLowerCase().startsWith("audio/") ? rawAudioCt : r.audio_mime_type && r.audio_mime_type.toLowerCase().startsWith("audio/") ? r.audio_mime_type : "audio/ogg",
+				filename: "suara-stiker.ogg",
+				body: audioBuf,
+				status: 200
+			};
 		}
-		if (!targetUrl && r.file_path) {
-			const rel = String(r.file_path).replace(/^\/+/, "");
-			if (rel && !rel.includes("..")) targetUrl = `${env.gowaBaseUrl}/${rel}`;
-		}
+		const targetUrl = safeGowaUrl(r.file_url, r.file_path);
 		if (!targetUrl) return {
 			ok: false,
 			status: 404
@@ -21152,13 +21407,14 @@ function parseIncomingWaWebhook(body) {
 		if (!wa) return null;
 		const rawText = String(p.body ?? p.text ?? p.message?.conversation ?? p.message?.extendedTextMessage?.text ?? "").trim();
 		const mediaInfo = p.media_info && typeof p.media_info === "object" ? p.media_info : null;
-		const detectedMediaKind = p.image ? "image" : p.video ? "video" : p.audio ? "audio" : p.document ? "document" : p.sticker ? "sticker" : typeof mediaInfo?.mime_type === "string" ? mediaInfo.mime_type.startsWith("image/") ? "image" : mediaInfo.mime_type.startsWith("video/") ? "video" : mediaInfo.mime_type.startsWith("audio/") ? "audio" : "document" : typeof p.media_type === "string" ? String(p.media_type).toLowerCase() : "";
-		const text = rawText || (detectedMediaKind === "image" ? "[Gambar WhatsApp]" : detectedMediaKind === "document" ? "[Dokumen WhatsApp]" : detectedMediaKind === "video" ? "[Video WhatsApp]" : detectedMediaKind === "audio" || detectedMediaKind === "ptt" ? "[Pesan suara WhatsApp]" : detectedMediaKind === "sticker" ? "[Stiker WhatsApp]" : "");
+		const rawMediaType = typeof p.media_type === "string" ? String(p.media_type).trim().toLowerCase() : "";
+		const detectedMediaKind = Boolean(p.audio_sticker || p.audioSticker || p.is_audio_sticker || p.isAudioSticker || p.sticker?.is_audio_sticker || p.sticker?.audio || mediaInfo?.is_audio_sticker || mediaInfo?.audio_sticker || p.sticker && (p.audio || mediaInfo?.audio_url) || p.raw?.audioStickerMessage || p.message?.audioStickerMessage || rawMediaType === "audio_sticker" || rawMediaType === "audiosticker") ? "audio_sticker" : p.image ? "image" : p.video ? "video" : p.audio ? "audio" : p.document ? "document" : p.sticker ? "sticker" : typeof mediaInfo?.mime_type === "string" ? mediaInfo.mime_type.startsWith("image/") ? "image" : mediaInfo.mime_type.startsWith("video/") ? "video" : mediaInfo.mime_type.startsWith("audio/") ? "audio" : "document" : rawMediaType;
+		const text = rawText || (detectedMediaKind === "image" ? "[Gambar WhatsApp]" : detectedMediaKind === "document" ? "[Dokumen WhatsApp]" : detectedMediaKind === "video" ? "[Video WhatsApp]" : detectedMediaKind === "audio" || detectedMediaKind === "ptt" ? "[Pesan suara WhatsApp]" : detectedMediaKind === "audio_sticker" ? "[Stiker suara WhatsApp]" : detectedMediaKind === "sticker" ? "[Stiker WhatsApp]" : "");
 		if (!text) return null;
 		const mediaObj = detectedMediaKind ? {
 			kind: detectedMediaKind,
 			name: defaultFilenameForWaMedia(detectedMediaKind, p.filename ?? mediaInfo?.filename ?? p.document?.filename),
-			mime: typeof mediaInfo?.mime_type === "string" && mediaInfo.mime_type ? mediaInfo.mime_type : mimeFromWaMediaType(detectedMediaKind, p.filename ?? mediaInfo?.filename),
+			mime: detectedMediaKind === "audio_sticker" ? "image/webp" : typeof mediaInfo?.mime_type === "string" && mediaInfo.mime_type ? mediaInfo.mime_type : mimeFromWaMediaType(detectedMediaKind, p.filename ?? mediaInfo?.filename),
 			size: Number(mediaInfo?.file_length ?? p.file_length ?? 0) || 0
 		} : null;
 		return {
@@ -21364,7 +21620,7 @@ function mountWaRoutes(app) {
 					conversationId: conversation.id,
 					sender: parsed.isFromMe ? "studio" : "customer",
 					senderName: parsed.isFromMe ? "Studio (WhatsApp)" : displaySender,
-					body: waMediaAttachment && /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker) WhatsApp/.test(parsed.text) ? "" : parsed.text,
+					body: waMediaAttachment && /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker) WhatsApp/.test(parsed.text) ? "" : parsed.text,
 					clientMessageId: safeId && safeId.length >= 8 ? safeId : null,
 					createdAt: parsed.timestamp ?? null,
 					attachment: waMediaAttachment
@@ -24113,7 +24369,28 @@ function waAttachmentFromGowaMsg(msg) {
 }
 function captionBodyForGowaMsg(content, hasAttachment) {
 	if (!hasAttachment) return content;
-	return /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker|Media) WhatsApp/.test(content.trim()) ? "" : content;
+	return /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker|Media) WhatsApp/.test(content.trim()) ? "" : content;
+}
+function enrichMessagesWithStickerAudio(messages, conversationWa, audioMetas) {
+	const byMessageId = new Map(audioMetas.map((m) => [m.message_id, m]));
+	return messages.map((msg) => {
+		const base = withAttachmentUrl(msg, conversationWa);
+		if (!base.attachment) return base;
+		const audioMeta = byMessageId.get(base.id);
+		const nameLooksSound = /stiker[-_ ]?suara|audio[-_ ]?sticker|sound[-_ ]?sticker/i.test(base.attachment.name || "");
+		if (!audioMeta && !nameLooksSound) return base;
+		return {
+			...base,
+			attachment: {
+				...base.attachment,
+				...audioMeta || nameLooksSound ? { is_sound_sticker: true } : {},
+				...audioMeta ? {
+					sticker_audio_url: `/api/chat/wa/sticker-audio/${encodeURIComponent(base.id)}?t=${waStickerAudioAccessToken(base.id)}`,
+					...audioMeta.duration_sec > 0 ? { sticker_audio_duration: audioMeta.duration_sec } : {}
+				} : {}
+			}
+		};
+	});
 }
 function parseLimit$1(raw, fallback) {
 	const value = Number(raw);
@@ -24363,16 +24640,36 @@ function mountChatRoutes(app) {
 		await storeRepo.deleteWaStatus(id);
 		res.json({ ok: true });
 	});
+	app.get("/api/chat/wa/sticker-audio/:messageId", async (req, res) => {
+		const messageId = String(req.params.messageId ?? "").trim();
+		if (!messageId || !verifyWaStickerAudioAccessToken(messageId, req.query.t)) return res.status(403).end();
+		const row = await storeRepo.getWaStickerAudio(messageId);
+		if (!row || !row.audio_data) return res.status(404).end();
+		const cleanB64 = row.audio_data.includes(",") ? row.audio_data.slice(row.audio_data.indexOf(",") + 1) : row.audio_data;
+		const buf = Buffer.from(cleanB64, "base64");
+		if (buf.length === 0) return res.status(404).end();
+		res.set("content-type", row.audio_mime || "audio/ogg");
+		res.set("content-length", String(buf.length));
+		res.set("cache-control", "private, max-age=86400");
+		return res.status(200).send(buf);
+	});
 	app.get("/api/chat/wa/media/:wa/:waMessageId", async (req, res) => {
 		const wa = normalizeWA(String(req.params.wa ?? ""));
 		const waMessageId = String(req.params.waMessageId ?? "").trim();
 		if (!wa || !waMessageId || !verifyWaMediaAccessToken(wa, waMessageId, req.query.t)) return res.status(403).end();
-		const media = await fetchGowaMessageMedia(wa, waMessageId);
+		const media = await fetchGowaMessageMedia(wa, waMessageId, String(req.query.part ?? "").toLowerCase() === "audio" ? "audio" : "media");
 		if (!media.ok || !media.body) {
+			if (media.hasAudioMeta) res.set("x-wa-sticker-sound", "1");
+			if (media.isAnimated) res.set("x-wa-sticker-animated", "1");
 			res.set("cache-control", "private, max-age=60");
 			return res.status(media.status === 404 ? 404 : 502).end();
 		}
 		const ct = media.contentType || "application/octet-stream";
+		if (ct.toLowerCase().includes("image/webp")) {
+			const info = inspectWebpStickerBuffer(media.body);
+			if (info.isAnimated) res.set("x-wa-sticker-animated", "1");
+			if (info.hasAudioMeta) res.set("x-wa-sticker-sound", "1");
+		}
 		const previewable = ct.startsWith("image/") || ct.startsWith("video/") || ct.startsWith("audio/") || ct === "application/pdf";
 		res.set("content-type", ct);
 		if (media.filename) {
@@ -24398,6 +24695,18 @@ function mountChatRoutes(app) {
 		if (buffer.length === 0 || buffer.length > 3670016) return badRequest(res, "Ukuran media langsung maksimal 3,5 MB (gunakan Google Drive untuk file besar).");
 		const forcedSticker = Boolean(req.body?.asSticker);
 		const ptt = Boolean(req.body?.ptt);
+		const rawAudioBase64 = String(req.body?.audioBase64 ?? "").trim();
+		const audioMime = String(req.body?.audioMime ?? "audio/ogg").trim().slice(0, 80);
+		const audioDurationSec = Math.max(0, Math.min(30, Math.round(Number(req.body?.audioDurationSec) || 0)));
+		const sendAudioToWa = req.body?.sendAudioToWa !== false;
+		let stickerAudioBuffer = null;
+		if (forcedSticker && rawAudioBase64) {
+			if (!audioMime.toLowerCase().startsWith("audio/")) return badRequest(res, "Format klip suara stiker harus audio (OGG/MP3/WAV/M4A/WebM).");
+			const cleanAudioB64 = rawAudioBase64.includes(",") ? rawAudioBase64.slice(rawAudioBase64.indexOf(",") + 1) : rawAudioBase64;
+			const parsedAudio = Buffer.from(cleanAudioB64, "base64");
+			if (parsedAudio.length === 0 || parsedAudio.length > 1572864) return badRequest(res, "Ukuran klip suara stiker maksimal 1,5 MB.");
+			stickerAudioBuffer = parsedAudio;
+		}
 		const kind = forcedSticker && mime.startsWith("image/") ? "sticker" : mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "document";
 		const sent = await sendGowaMediaBuffer({
 			to: conversation.customer_wa,
@@ -24414,22 +24723,53 @@ function mountChatRoutes(app) {
 			error: sent.error || "Gagal mengirim media ke WhatsApp."
 		});
 		const waId = (sent.messageId || `out-${Date.now()}`).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 56);
+		const storedName = kind === "sticker" ? stickerAudioBuffer ? "stiker-suara.webp" : "stiker.webp" : filename;
+		const storedMime = kind === "sticker" ? "image/webp" : mime;
 		const created = await storeRepo.createChatMessage({
 			conversationId: conversation.id,
 			sender: "studio",
 			senderName: await displayNameFor(caller),
-			body: caption,
+			body: kind === "sticker" ? "" : caption,
 			clientMessageId: `wa-${waId}`,
 			attachment: {
 				code: `wamedia-${waId}`,
-				name: filename,
-				mime,
+				name: storedName,
+				mime: storedMime,
 				size: buffer.length
 			}
 		});
+		let audioMetas = [];
+		if (stickerAudioBuffer) {
+			await storeRepo.upsertWaStickerAudio({
+				messageId: created.message.id,
+				conversationId: conversation.id,
+				waMessageId: waId,
+				audioMime,
+				audioData: stickerAudioBuffer.toString("base64"),
+				audioSize: stickerAudioBuffer.length,
+				durationSec: audioDurationSec
+			});
+			audioMetas = [{
+				message_id: created.message.id,
+				duration_sec: audioDurationSec
+			}];
+			if (sendAudioToWa) {
+				const ext = audioMime.includes("mpeg") ? "mp3" : audioMime.includes("wav") ? "wav" : audioMime.includes("mp4") ? "m4a" : audioMime.includes("webm") ? "webm" : "ogg";
+				await sendGowaMediaBuffer({
+					to: conversation.customer_wa,
+					kind: "audio",
+					buffer: stickerAudioBuffer,
+					filename: `suara-stiker.${ext}`,
+					mime: audioMime,
+					replyMessageId: sent.messageId || void 0,
+					ptt: false
+				}).catch(() => void 0);
+			}
+		}
+		const [enriched] = enrichMessagesWithStickerAudio([created.message], conversation.customer_wa, audioMetas);
 		res.status(201).json({
 			ok: true,
-			message: withAttachmentUrl(created.message, conversation.customer_wa)
+			message: enriched
 		});
 	});
 	app.post("/api/chat/conversations/:id/wa-contact", writeLimiter(), async (req, res) => {
@@ -24937,13 +25277,13 @@ function mountChatRoutes(app) {
 			const env = getEnv();
 			if (env.waProvider === "gowa" && env.waConfigured) subscribeGowaPresence(conversation.customer_wa).catch(() => false);
 		}
-		const contactRows = caller.role === "admin" ? await storeRepo.listWaContacts(conversation.customer_wa, 5).catch(() => []) : [];
+		const [contactRows, stickerAudios] = await Promise.all([caller.role === "admin" ? storeRepo.listWaContacts(conversation.customer_wa, 5).catch(() => []) : Promise.resolve([]), storeRepo.listWaStickerAudioMetaByConversation(conversation.id).catch(() => [])]);
 		const enrichedConv = enrichConversationWithContact(page.conversation, new Map(contactRows.map((c) => [c.wa, c])), caller.role === "admin");
 		res.set("cache-control", "no-store");
 		res.json({
 			...page,
 			conversation: enrichedConv,
-			messages: page.messages.map((m) => withAttachmentUrl(m, conversation.customer_wa)),
+			messages: enrichMessagesWithStickerAudio(page.messages, conversation.customer_wa, stickerAudios),
 			viewer: {
 				role: caller.role,
 				name: await displayNameFor(caller)
@@ -25123,7 +25463,7 @@ function mountChatRoutes(app) {
 			role: caller.role,
 			ref: caller.ref
 		}, { limit: 30 });
-		const contactRows = caller.role === "admin" ? await storeRepo.listWaContacts(conversation.customer_wa, 5).catch(() => []) : [];
+		const [contactRows, stickerAudios] = await Promise.all([caller.role === "admin" ? storeRepo.listWaContacts(conversation.customer_wa, 5).catch(() => []) : Promise.resolve([]), storeRepo.listWaStickerAudioMetaByConversation(conversation.id).catch(() => [])]);
 		const baseConv = page?.conversation ?? {
 			...conversation,
 			unread_count: 0,
@@ -25133,7 +25473,7 @@ function mountChatRoutes(app) {
 		res.set("cache-control", "no-store");
 		res.json({
 			conversation: enrichConversationWithContact(baseConv, new Map(contactRows.map((c) => [c.wa, c])), caller.role === "admin"),
-			messages: (page?.messages ?? []).map((m) => withAttachmentUrl(m, conversation.customer_wa))
+			messages: enrichMessagesWithStickerAudio(page?.messages ?? [], conversation.customer_wa, stickerAudios)
 		});
 	});
 }

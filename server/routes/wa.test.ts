@@ -543,3 +543,97 @@ test('Logika unread/belum dibalas & menu obrolan WA (meta, manual unread, is_fro
   });
   assert.equal(del.status, 200);
 });
+
+test('Stiker Suara WA: inspeksi RIFF/WEBP, token audio, dan deteksi webhook', async () => {
+  const {
+    defaultFilenameForWaMedia,
+    inspectWebpStickerBuffer,
+    mimeFromWaMediaType,
+    verifyWaStickerAudioAccessToken,
+    waStickerAudioAccessToken,
+  } = await import('../gateways/whatsapp');
+
+  assert.equal(mimeFromWaMediaType('audio_sticker', ''), 'image/webp');
+  assert.equal(defaultFilenameForWaMedia('audio_sticker', ''), 'stiker-suara-wa.webp');
+
+  const tok = waStickerAudioAccessToken('MSG_STICKER_1');
+  assert.equal(verifyWaStickerAudioAccessToken('MSG_STICKER_1', tok), true);
+  assert.equal(verifyWaStickerAudioAccessToken('MSG_STICKER_2', tok), false);
+
+  const buildWebp = (chunks: Array<{ id: string; data: Buffer }>) => {
+    const parts: Buffer[] = [];
+    for (const c of chunks) {
+      const hdr = Buffer.alloc(8);
+      hdr.write(c.id, 0, 4, 'ascii');
+      hdr.writeUInt32LE(c.data.length, 4);
+      parts.push(hdr, c.data);
+      if (c.data.length % 2 === 1) parts.push(Buffer.from([0]));
+    }
+    const body = Buffer.concat(parts);
+    const riff = Buffer.alloc(12);
+    riff.write('RIFF', 0, 4, 'ascii');
+    riff.writeUInt32LE(4 + body.length, 4);
+    riff.write('WEBP', 8, 4, 'ascii');
+    return Buffer.concat([riff, body]);
+  };
+
+  const plainWebp = buildWebp([{ id: 'VP8 ', data: Buffer.from([1, 2, 3, 4]) }]);
+  assert.deepEqual(inspectWebpStickerBuffer(plainWebp), {
+    isWebp: true,
+    isAnimated: false,
+    hasExif: false,
+    hasAudioMeta: false,
+    stickerPackName: '',
+    emojis: [],
+  });
+
+  const soundWebp = buildWebp([
+    { id: 'ANIM', data: Buffer.from([0, 0, 0, 0, 0, 0]) },
+    {
+      id: 'EXIF',
+      data: Buffer.from(
+        JSON.stringify({
+          'sticker-pack-name': 'Kucing Yapping',
+          emojis: ['🐱'],
+          'audio-sha256': 'abc123',
+        }),
+        'utf8',
+      ),
+    },
+  ]);
+  const info = inspectWebpStickerBuffer(soundWebp);
+  assert.equal(info.isWebp, true);
+  assert.equal(info.isAnimated, true);
+  assert.equal(info.hasExif, true);
+  assert.equal(info.hasAudioMeta, true);
+  assert.equal(info.stickerPackName, 'Kucing Yapping');
+  assert.deepEqual(info.emojis, ['🐱']);
+
+  const parsed1 = parseIncomingWaWebhook({
+    event: 'message',
+    payload: {
+      id: 'SND_STK_1',
+      chat_id: '6281234000999@s.whatsapp.net',
+      from: '6281234000999@s.whatsapp.net',
+      is_from_me: false,
+      sticker: true,
+      audio: true,
+    },
+  });
+  assert.equal(parsed1?.media?.kind, 'audio_sticker');
+  assert.equal(parsed1?.media?.mime, 'image/webp');
+  assert.equal(parsed1?.media?.name, 'stiker-suara-wa.webp');
+  assert.equal(parsed1?.text, '[Stiker suara WhatsApp]');
+
+  const parsed2 = parseIncomingWaWebhook({
+    event: 'message',
+    payload: {
+      id: 'SND_STK_2',
+      chat_id: '6281234000999@s.whatsapp.net',
+      from: '6281234000999@s.whatsapp.net',
+      is_from_me: false,
+      raw: { audioStickerMessage: { message: { stickerMessage: {} } } },
+    },
+  });
+  assert.equal(parsed2?.media?.kind, 'audio_sticker');
+});

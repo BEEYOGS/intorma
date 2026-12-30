@@ -119,27 +119,43 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
     if (!wa) return null;
     const rawText = String(p.body ?? p.text ?? p.message?.conversation ?? p.message?.extendedTextMessage?.text ?? '').trim();
     const mediaInfo = p.media_info && typeof p.media_info === 'object' ? (p.media_info as Record<string, any>) : null;
-    const detectedMediaKind = p.image
-      ? 'image'
-      : p.video
-        ? 'video'
-        : p.audio
-          ? 'audio'
-          : p.document
-            ? 'document'
-            : p.sticker
-              ? 'sticker'
-              : typeof mediaInfo?.mime_type === 'string'
-                ? mediaInfo.mime_type.startsWith('image/')
-                  ? 'image'
-                  : mediaInfo.mime_type.startsWith('video/')
-                    ? 'video'
-                    : mediaInfo.mime_type.startsWith('audio/')
-                      ? 'audio'
-                      : 'document'
-                : typeof p.media_type === 'string'
-                  ? String(p.media_type).toLowerCase()
-                  : '';
+    const rawMediaType = typeof p.media_type === 'string' ? String(p.media_type).trim().toLowerCase() : '';
+    const isAudioSticker = Boolean(
+      p.audio_sticker ||
+        p.audioSticker ||
+        p.is_audio_sticker ||
+        p.isAudioSticker ||
+        p.sticker?.is_audio_sticker ||
+        p.sticker?.audio ||
+        mediaInfo?.is_audio_sticker ||
+        mediaInfo?.audio_sticker ||
+        (p.sticker && (p.audio || mediaInfo?.audio_url)) ||
+        p.raw?.audioStickerMessage ||
+        p.message?.audioStickerMessage ||
+        rawMediaType === 'audio_sticker' ||
+        rawMediaType === 'audiosticker',
+    );
+    const detectedMediaKind = isAudioSticker
+      ? 'audio_sticker'
+      : p.image
+        ? 'image'
+        : p.video
+          ? 'video'
+          : p.audio
+            ? 'audio'
+            : p.document
+              ? 'document'
+              : p.sticker
+                ? 'sticker'
+                : typeof mediaInfo?.mime_type === 'string'
+                  ? mediaInfo.mime_type.startsWith('image/')
+                    ? 'image'
+                    : mediaInfo.mime_type.startsWith('video/')
+                      ? 'video'
+                      : mediaInfo.mime_type.startsWith('audio/')
+                        ? 'audio'
+                        : 'document'
+                  : rawMediaType;
     const fallbackMedia =
       detectedMediaKind === 'image'
         ? '[Gambar WhatsApp]'
@@ -149,9 +165,11 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
             ? '[Video WhatsApp]'
             : detectedMediaKind === 'audio' || detectedMediaKind === 'ptt'
               ? '[Pesan suara WhatsApp]'
-              : detectedMediaKind === 'sticker'
-                ? '[Stiker WhatsApp]'
-                : '';
+              : detectedMediaKind === 'audio_sticker'
+                ? '[Stiker suara WhatsApp]'
+                : detectedMediaKind === 'sticker'
+                  ? '[Stiker WhatsApp]'
+                  : '';
     const text = rawText || fallbackMedia;
     if (!text) return null;
     const mediaObj = detectedMediaKind
@@ -162,9 +180,11 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
             p.filename ?? mediaInfo?.filename ?? p.document?.filename,
           ),
           mime:
-            typeof mediaInfo?.mime_type === 'string' && mediaInfo.mime_type
-              ? mediaInfo.mime_type
-              : mimeFromWaMediaType(detectedMediaKind, p.filename ?? mediaInfo?.filename),
+            detectedMediaKind === 'audio_sticker'
+              ? 'image/webp'
+              : typeof mediaInfo?.mime_type === 'string' && mediaInfo.mime_type
+                ? mediaInfo.mime_type
+                : mimeFromWaMediaType(detectedMediaKind, p.filename ?? mediaInfo?.filename),
           size: Number(mediaInfo?.file_length ?? p.file_length ?? 0) || 0,
         }
       : null;
@@ -466,7 +486,7 @@ export function mountWaRoutes(app: express.Express): void {
           conversationId: conversation.id,
           sender: parsed.isFromMe ? 'studio' : 'customer',
           senderName: parsed.isFromMe ? 'Studio (WhatsApp)' : displaySender,
-          body: waMediaAttachment && /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker) WhatsApp/.test(parsed.text)
+          body: waMediaAttachment && /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker) WhatsApp/.test(parsed.text)
             ? ''
             : parsed.text,
           clientMessageId: safeId && safeId.length >= 8 ? safeId : null,

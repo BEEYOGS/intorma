@@ -56,6 +56,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Soundwave,
   Star,
   StatusRing,
   Sticker,
@@ -66,6 +67,8 @@ import {
   UserRound,
   Users,
   VideoMsg,
+  Volume2,
+  VolumeX,
   X,
   ZoomIn,
   ZoomOut,
@@ -109,6 +112,8 @@ import {
   isConversationUnread,
   isConversationUnreplied,
   isPlaceholderName,
+  isSoundStickerAttachment,
+  isStickerAttachment,
   loadChatDrafts,
   loadPinnedConversationIds,
   mergeMessages,
@@ -521,20 +526,266 @@ function putFileToDrive(
   });
 }
 
-/** Kartu lampiran pada bubble pesan: gambar, video, audio/voice note, atau dokumen. */
+/**
+ * Komponen Stiker & Stiker Suara ala WhatsApp Web:
+ * - Tanpa bingkai bubble berat & tanpa zoom foto raksasa (maks ~180px).
+ * - Stiker suara **senyap (muted) secara bawaan**; klik untuk memutar hingga 3x putaran.
+ * - Untuk stiker masuk dari GoWA tanpa audio lokal, klik akan mengecek `&part=audio`
+ *   secara malas (lazy) tanpa menambah latensi render awal.
+ */
+function WaStickerCard({
+  attachment,
+  onOpenPreview,
+  onInfoToast,
+}: {
+  attachment: ChatMessageAttachment;
+  onOpenPreview?: () => void;
+  onInfoToast?: (message: string) => void;
+}) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const loopRef = useRef(0);
+  const [previewBroken, setPreviewBroken] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [loopNum, setLoopNum] = useState(1);
+  const [probing, setProbing] = useState(false);
+  const [probedNoAudio, setProbedNoAudio] = useState(false);
+  const [soundConfirmedNoAudio, setSoundConfirmedNoAudio] = useState(false);
+  const [localAudioUrl, setLocalAudioUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPreviewBroken(false);
+    setPlaying(false);
+    setLoopNum(1);
+    setProbedNoAudio(false);
+    setSoundConfirmedNoAudio(false);
+    loopRef.current = 0;
+  }, [attachment.url, attachment.sticker_audio_url]);
+
+  useEffect(() => {
+    return () => {
+      if (localAudioUrl) URL.revokeObjectURL(localAudioUrl);
+    };
+  }, [localAudioUrl]);
+
+  const effectiveAudioUrl = attachment.sticker_audio_url || localAudioUrl || '';
+  const hasSoundBadge =
+    Boolean(effectiveAudioUrl) ||
+    isSoundStickerAttachment(attachment) ||
+    soundConfirmedNoAudio;
+
+  const stopPlayback = () => {
+    const el = audioRef.current;
+    if (el) {
+      el.pause();
+      el.currentTime = 0;
+    }
+    loopRef.current = 0;
+    setLoopNum(1);
+    setPlaying(false);
+  };
+
+  const playUrl = (urlToPlay: string) => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.src !== urlToPlay) {
+      el.src = urlToPlay;
+    }
+    el.currentTime = 0;
+    loopRef.current = 1;
+    setLoopNum(1);
+    void el.play().then(() => setPlaying(true)).catch(() => {
+      setPlaying(false);
+      onInfoToast?.('Browser memblokir pemutaran audio stiker. Coba klik lagi.');
+    });
+  };
+
+  const handleStickerClick = async (event: ReactMouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (playing) {
+      stopPlayback();
+      return;
+    }
+    if (effectiveAudioUrl) {
+      playUrl(effectiveAudioUrl);
+      return;
+    }
+    if (soundConfirmedNoAudio) {
+      onInfoToast?.(
+        'Ini stiker suara WhatsApp — gateway GoWA v10 belum menyediakan jalur unduh audio terpisah untuk stiker suara.',
+      );
+      return;
+    }
+    if (
+      !probedNoAudio &&
+      !probing &&
+      attachment.url &&
+      attachment.code.toLowerCase().startsWith('wamedia-')
+    ) {
+      setProbing(true);
+      try {
+        const sep = attachment.url.includes('?') ? '&' : '?';
+        const res = await fetch(`${attachment.url}${sep}part=audio`, {
+          credentials: 'same-origin',
+        });
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && ct.startsWith('audio/')) {
+          const blob = await res.blob();
+          const objUrl = URL.createObjectURL(blob);
+          setLocalAudioUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return objUrl;
+          });
+          setProbing(false);
+          playUrl(objUrl);
+          return;
+        }
+        const flaggedSound = res.headers.get('x-wa-sticker-sound') === '1';
+        setProbedNoAudio(true);
+        setProbing(false);
+        if (flaggedSound || isSoundStickerAttachment(attachment)) {
+          setSoundConfirmedNoAudio(true);
+          onInfoToast?.(
+            'Ini stiker suara WhatsApp — gateway GoWA v10 belum menyediakan jalur unduh audio terpisah untuk stiker suara.',
+          );
+          return;
+        }
+      } catch {
+        setProbedNoAudio(true);
+        setProbing(false);
+      }
+    }
+    onOpenPreview?.();
+  };
+
+  if (previewBroken || !attachment.url) {
+    return (
+      <div className="inline-flex items-center gap-2 rounded-[12px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 py-2 text-[11px] text-[var(--v2-text-faint)]">
+        <Sticker aria-hidden="true" className="size-4" />
+        <span>Stiker belum tersedia</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative inline-block">
+      <audio
+        ref={audioRef}
+        src={effectiveAudioUrl || undefined}
+        preload="none"
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          if (loopRef.current < 3) {
+            loopRef.current += 1;
+            setLoopNum(loopRef.current);
+            const el = audioRef.current;
+            if (el) {
+              el.currentTime = 0;
+              void el.play().catch(() => setPlaying(false));
+              return;
+            }
+          }
+          loopRef.current = 0;
+          setLoopNum(1);
+          setPlaying(false);
+        }}
+        className="hidden"
+      />
+      <button
+        type="button"
+        onClick={(event) => void handleStickerClick(event)}
+        title={
+          playing
+            ? 'Klik untuk hentikan suara stiker'
+            : effectiveAudioUrl
+              ? 'Klik untuk putar suara stiker'
+              : soundConfirmedNoAudio
+                ? 'Stiker suara WhatsApp (audio belum diekspos GoWA v10)'
+                : 'Klik untuk putar suara / lihat stiker'
+        }
+        aria-label={
+          playing
+            ? 'Hentikan suara stiker'
+            : effectiveAudioUrl
+              ? 'Putar suara stiker'
+              : 'Lihat stiker'
+        }
+        className={`relative block overflow-hidden rounded-[12px] transition-transform focus-visible:outline-2 focus-visible:outline-[var(--v2-border-focus)] ${
+          playing
+            ? 'ring-2 ring-[var(--v2-success-fg)]/80 scale-[1.015]'
+            : 'hover:scale-[1.02]'
+        }`}
+      >
+        <img
+          src={attachment.url}
+          alt={attachment.name || 'Stiker WhatsApp'}
+          loading="lazy"
+          onError={() => setPreviewBroken(true)}
+          className="block max-h-[176px] w-auto max-w-[176px] select-none object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)] sm:max-h-[188px] sm:max-w-[188px]"
+        />
+        {(hasSoundBadge || probing) && (
+          <span
+            className={`absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-medium backdrop-blur-xs transition-colors ${
+              playing
+                ? 'bg-[var(--v2-success-fg)] text-[#080808]'
+                : soundConfirmedNoAudio
+                  ? 'bg-black/75 text-amber-300'
+                  : 'bg-black/70 text-white'
+            }`}
+          >
+            {probing ? (
+              <Loader2 aria-hidden="true" className="size-3 animate-spin" />
+            ) : playing ? (
+              <>
+                <Soundwave aria-hidden="true" className="size-3.5 animate-pulse" />
+                <span className="font-mono text-[9.5px] leading-none">{loopNum}/3</span>
+              </>
+            ) : effectiveAudioUrl ? (
+              <>
+                <VolumeX aria-hidden="true" className="size-3.5" />
+                <span className="leading-none">Suara</span>
+              </>
+            ) : (
+              <>
+                <Volume2 aria-hidden="true" className="size-3.5 opacity-85" />
+                <span className="leading-none">Stiker suara</span>
+              </>
+            )}
+          </span>
+        )}
+      </button>
+    </div>
+  );
+}
+
+/** Kartu lampiran pada bubble pesan: stiker, gambar, video, audio/voice note, atau dokumen. */
 function MessageAttachmentCard({
   attachment,
   onOpenLightbox,
+  onOpenStickerPreview,
+  onInfoToast,
 }: {
   attachment: ChatMessageAttachment;
   onOpenLightbox?: () => void;
+  onOpenStickerPreview?: () => void;
+  onInfoToast?: (message: string) => void;
 }) {
   const [previewBroken, setPreviewBroken] = useState(false);
   useEffect(() => setPreviewBroken(false), [attachment.url]);
   const mime = String(attachment.mime || '').toLowerCase();
-  const isImage = Boolean(attachment.url) && mime.startsWith('image/');
+  const isSticker = Boolean(attachment.url) && isStickerAttachment(attachment);
+  const isImage = Boolean(attachment.url) && !isSticker && mime.startsWith('image/');
   const isVideo = Boolean(attachment.url) && mime.startsWith('video/');
   const isAudio = Boolean(attachment.url) && mime.startsWith('audio/');
+
+  if (isSticker) {
+    return (
+      <WaStickerCard
+        attachment={attachment}
+        onOpenPreview={onOpenStickerPreview}
+        onInfoToast={onInfoToast}
+      />
+    );
+  }
 
   if (isImage && !previewBroken) {
     return (
@@ -767,6 +1018,23 @@ export function ChatWorkspace({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [waMediaDraft, setWaMediaDraft] = useState<WaMediaDraft | null>(null);
   const [sendingWaMedia, setSendingWaMedia] = useState(false);
+  const [stickerAudioDraft, setStickerAudioDraft] = useState<{
+    base64: string;
+    mime: string;
+    name: string;
+    size: number;
+    durationSec: number;
+    previewUrl: string;
+  } | null>(null);
+  const [sendStickerAudioToWa, setSendStickerAudioToWa] = useState(true);
+  const [stickerRecActive, setStickerRecActive] = useState(false);
+  const [stickerRecSec, setStickerRecSec] = useState(0);
+  const stickerAudioInputRef = useRef<HTMLInputElement>(null);
+  const stickerRecRef = useRef<MediaRecorder | null>(null);
+  const stickerRecStreamRef = useRef<MediaStream | null>(null);
+  const stickerRecChunksRef = useRef<Blob[]>([]);
+  const stickerRecTimerRef = useRef<number | null>(null);
+  const [stickerPreviewMessage, setStickerPreviewMessage] = useState<ChatMessage | null>(null);
   const [lightboxMessageId, setLightboxMessageId] = useState<string | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState(1);
   const [detailsTab, setDetailsTab] = useState<'info' | 'media' | 'docs' | 'links' | 'starred'>('info');
@@ -972,7 +1240,12 @@ export function ChatWorkspace({
     () =>
       timelineMessages.filter((m) => {
         const mime = m.attachment?.mime?.toLowerCase() ?? '';
-        return Boolean(m.attachment?.url) && !m.deleted_at && (mime.startsWith('image/') || mime.startsWith('video/'));
+        return (
+          Boolean(m.attachment?.url) &&
+          !m.deleted_at &&
+          !isStickerAttachment(m.attachment) &&
+          (mime.startsWith('image/') || mime.startsWith('video/'))
+        );
       }),
     [timelineMessages],
   );
@@ -1372,7 +1645,130 @@ export function ChatWorkspace({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const stopStickerRecStreams = useCallback(() => {
+    if (stickerRecTimerRef.current) {
+      window.clearInterval(stickerRecTimerRef.current);
+      stickerRecTimerRef.current = null;
+    }
+    if (stickerRecStreamRef.current) {
+      for (const track of stickerRecStreamRef.current.getTracks()) track.stop();
+      stickerRecStreamRef.current = null;
+    }
+    stickerRecRef.current = null;
+    setStickerRecActive(false);
+    setStickerRecSec(0);
+  }, []);
+
+  const clearStickerAudioDraft = useCallback(() => {
+    stopStickerRecStreams();
+    setStickerAudioDraft((prev) => {
+      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+      return null;
+    });
+    if (stickerAudioInputRef.current) stickerAudioInputRef.current.value = '';
+  }, [stopStickerRecStreams]);
+
+  useEffect(() => {
+    return () => {
+      stopStickerRecStreams();
+    };
+  }, [stopStickerRecStreams]);
+
+  const handlePickStickerAudio = async (file: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith('audio/')) {
+      showToast('Pilih berkas audio (OGG, MP3, WAV, M4A, atau WebM).', 'error');
+      return;
+    }
+    if (file.size > Math.floor(1.5 * 1024 * 1024)) {
+      showToast('Ukuran klip suara stiker maksimal 1,5 MB.', 'error');
+      return;
+    }
+    try {
+      const base64 = await readFileAsBase64(file);
+      const previewUrl = URL.createObjectURL(file);
+      setStickerAudioDraft((prev) => {
+        if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+        return {
+          base64,
+          mime: file.type || 'audio/ogg',
+          name: file.name || 'suara-stiker.ogg',
+          size: file.size,
+          durationSec: 0,
+          previewUrl,
+        };
+      });
+    } catch {
+      showToast('Gagal membaca berkas audio.', 'error');
+    }
+  };
+
+  const toggleStickerAudioRecord = async () => {
+    if (stickerRecActive && stickerRecRef.current) {
+      stickerRecRef.current.stop();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showToast('Browser tidak mendukung perekaman audio.', 'error');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = pickSupportedMime(['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']);
+      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      stickerRecStreamRef.current = stream;
+      stickerRecRef.current = recorder;
+      stickerRecChunksRef.current = [];
+      const startedAt = Date.now();
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) stickerRecChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const dur = Math.max(1, Math.min(10, Math.round((Date.now() - startedAt) / 1000)));
+        const blobMime = recorder.mimeType || mime || 'audio/webm';
+        const blob = new Blob(stickerRecChunksRef.current, { type: blobMime });
+        stopStickerRecStreams();
+        if (blob.size === 0 || blob.size > Math.floor(1.5 * 1024 * 1024)) {
+          showToast('Rekaman terlalu besar atau kosong.', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+          if (!dataUrl) return;
+          const previewUrl = URL.createObjectURL(blob);
+          setStickerAudioDraft((prev) => {
+            if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+            return {
+              base64: dataUrl,
+              mime: blobMime.split(';')[0] || 'audio/webm',
+              name: `suara-stiker-${dur}d.webm`,
+              size: blob.size,
+              durationSec: dur,
+              previewUrl,
+            };
+          });
+        };
+        reader.readAsDataURL(blob);
+      };
+      recorder.start(200);
+      setStickerRecActive(true);
+      setStickerRecSec(0);
+      stickerRecTimerRef.current = window.setInterval(() => {
+        const sec = Math.floor((Date.now() - startedAt) / 1000);
+        setStickerRecSec(sec);
+        if (sec >= 10 && recorder.state === 'recording') {
+          recorder.stop();
+        }
+      }, 250);
+    } catch {
+      stopStickerRecStreams();
+      showToast('Izin mikrofon ditolak atau perangkat tidak tersedia.', 'error');
+    }
+  };
+
   const clearWaMediaDraft = () => {
+    clearStickerAudioDraft();
     if (waMediaDraft) URL.revokeObjectURL(waMediaDraft.previewUrl);
     setWaMediaDraft(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -1391,6 +1787,14 @@ export function ChatWorkspace({
         caption: waMediaDraft.asSticker ? '' : waMediaDraft.caption.trim(),
         asSticker: Boolean(waMediaDraft.asSticker),
         replyMessageId: replyTarget ? waMessageIdFromClientId(replyTarget.messageId) ?? undefined : undefined,
+        ...(waMediaDraft.asSticker && stickerAudioDraft
+          ? {
+              audioBase64: stickerAudioDraft.base64,
+              audioMime: stickerAudioDraft.mime,
+              audioDurationSec: stickerAudioDraft.durationSec,
+              sendAudioToWa: sendStickerAudioToWa,
+            }
+          : {}),
       });
       if (activeIdRef.current === targetConversationId) {
         setMessages((current) => mergeMessages(current, [res.message]));
@@ -1404,11 +1808,22 @@ export function ChatWorkspace({
         res.message.created_at,
         res.message.attachment?.name,
       );
+      const sentSoundSticker = Boolean(waMediaDraft.asSticker && stickerAudioDraft);
+      clearStickerAudioDraft();
       URL.revokeObjectURL(waMediaDraft.previewUrl);
       setWaMediaDraft(null);
       setReplyTarget(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
-      showToast('Media terkirim ke WhatsApp.', 'success');
+      showToast(
+        sentSoundSticker
+          ? sendStickerAudioToWa
+            ? 'Stiker suara terkirim (di WA dikirim sebagai stiker + klip suara).'
+            : 'Stiker suara terkirim ke Inbox Studio & stiker ke WhatsApp.'
+          : waMediaDraft.asSticker
+            ? 'Stiker terkirim ke WhatsApp.'
+            : 'Media terkirim ke WhatsApp.',
+        'success',
+      );
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Gagal mengirim media.', 'error');
     } finally {
@@ -3294,6 +3709,10 @@ export function ChatWorkspace({
           setCreateStatusOpen(false);
           return;
         }
+        if (stickerPreviewMessage) {
+          setStickerPreviewMessage(null);
+          return;
+        }
         if (waMediaDraft) {
           clearWaMediaDraft();
           return;
@@ -3480,6 +3899,7 @@ export function ChatWorkspace({
     lightboxMessageId,
     lightboxIndex,
     mediaItems,
+    stickerPreviewMessage,
     waMediaDraft,
     infoMessage,
     editingMessage,
@@ -5183,6 +5603,11 @@ export function ChatWorkspace({
                                   const retrying = failed
                                     ? retryingIds.includes(failed.clientMessageId)
                                     : false;
+                                  const isStickerBubble =
+                                    !isDeleted &&
+                                    !parsedQuote &&
+                                    !displayBody &&
+                                    Boolean(message.attachment && isStickerAttachment(message.attachment));
                                   return (
                                     <li
                                       key={message.id}
@@ -5236,15 +5661,17 @@ export function ChatWorkspace({
                                               setMenuMessageId(menuOpen ? null : message.id);
                                               setMenuEmojiExpanded(false);
                                             }}
-                                            className={`relative max-w-full rounded-[14px] border-[0.5px] px-3 py-1.5 ${
-                                              own
-                                                ? `border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] ${item.firstInGroup ? 'rounded-tr-[4px]' : ''}`
-                                                : `border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] ${item.firstInGroup ? 'rounded-tl-[4px]' : ''}`
-                                            } ${
-                                              failed ? 'border-[var(--v2-danger-border)]' : ''
+                                            className={`relative max-w-full ${
+                                              isStickerBubble
+                                                ? 'bg-transparent p-0'
+                                                : `rounded-[14px] border-[0.5px] px-3 py-1.5 ${
+                                                    own
+                                                      ? `border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] ${item.firstInGroup ? 'rounded-tr-[4px]' : ''}`
+                                                      : `border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] ${item.firstInGroup ? 'rounded-tl-[4px]' : ''}`
+                                                  } ${failed ? 'border-[var(--v2-danger-border)]' : ''}`
                                             } ${
                                               activeMatch ? 'ring-2 ring-[var(--v2-border-focus)]' : ''
-                                            } ${isSelected ? 'ring-1 ring-[var(--v2-text-accent)]' : ''}`}
+                                            } ${isSelected ? 'rounded-[12px] ring-1 ring-[var(--v2-text-accent)]' : ''}`}
                                           >
                                             {!failed && !isDeleted && !selectMode && (
                                               <button
@@ -5290,8 +5717,11 @@ export function ChatWorkspace({
                                                 {message.attachment && (
                                                   <MessageAttachmentCard
                                                     attachment={message.attachment}
+                                                    onOpenStickerPreview={() => setStickerPreviewMessage(message)}
+                                                    onInfoToast={(msg) => showToast(msg, 'info')}
                                                     onOpenLightbox={
                                                       message.attachment.url &&
+                                                      !isStickerAttachment(message.attachment) &&
                                                       (message.attachment.mime.startsWith('image/') ||
                                                         message.attachment.mime.startsWith('video/'))
                                                         ? () => {
@@ -5302,7 +5732,13 @@ export function ChatWorkspace({
                                                     }
                                                   />
                                                 )}
-                                                <div className="text-[13px] leading-[1.45] text-[var(--v2-text-base)]">
+                                                <div
+                                                  className={
+                                                    isStickerBubble
+                                                      ? 'mt-1 flex justify-end'
+                                                      : 'text-[13px] leading-[1.45] text-[var(--v2-text-base)]'
+                                                  }
+                                                >
                                                   {displayBody && (
                                                     <span className="whitespace-pre-wrap break-words">
                                                       <HighlightedText
@@ -5312,11 +5748,17 @@ export function ChatWorkspace({
                                                     </span>
                                                   )}
                                                   <span
-                                                    className={`float-right ml-2.5 mt-1 inline-flex items-center gap-1 font-mono text-[9.5px] leading-none ${
-                                                      failed
-                                                        ? 'text-[var(--v2-danger-fg)]'
-                                                        : 'text-[var(--v2-text-faint)]'
-                                                    }`}
+                                                    className={
+                                                      isStickerBubble
+                                                        ? `inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 font-mono text-[9.5px] leading-none backdrop-blur-xs ${
+                                                            failed ? 'text-[var(--v2-danger-fg)]' : 'text-white/85'
+                                                          }`
+                                                        : `float-right ml-2.5 mt-1 inline-flex items-center gap-1 font-mono text-[9.5px] leading-none ${
+                                                            failed
+                                                              ? 'text-[var(--v2-danger-fg)]'
+                                                              : 'text-[var(--v2-text-faint)]'
+                                                          }`
+                                                    }
                                                   >
                                                     {message.pinned && (
                                                       <PinGlyph className="size-2.5 text-[var(--v2-text-accent)]" />
@@ -6757,7 +7199,108 @@ export function ChatWorkspace({
               </button>
             </div>
             <div className="grid min-h-0 flex-1 place-items-center overflow-hidden rounded-[14px] border-[0.5px] border-white/15 bg-[#080808] p-3">
-              {waMediaDraft.mime.startsWith('image/') ? (
+              {waMediaDraft.asSticker ? (
+                <div className="flex flex-col items-center gap-4">
+                  <div
+                    className="grid size-52 place-items-center rounded-[16px] border border-white/10 p-3"
+                    style={{
+                      backgroundImage:
+                        'linear-gradient(45deg,#18181b 25%,transparent 25%),linear-gradient(-45deg,#18181b 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#18181b 75%),linear-gradient(-45deg,transparent 75%,#18181b 75%)',
+                      backgroundSize: '18px 18px',
+                      backgroundPosition: '0 0,0 9px,9px -9px,-9px 0',
+                      backgroundColor: '#101012',
+                    }}
+                  >
+                    <img
+                      src={waMediaDraft.previewUrl}
+                      alt={waMediaDraft.name}
+                      className="max-h-44 max-w-44 object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
+                    />
+                  </div>
+                  <div className="w-full max-w-sm rounded-[12px] border-[0.5px] border-white/15 bg-[var(--v2-bg-layer-01)] p-3 text-white">
+                    <div className="flex items-center justify-between gap-2 pb-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                        <Volume2 aria-hidden="true" className="size-3.5 text-[var(--v2-success-fg)]" />
+                        Suara Stiker (opsional)
+                      </span>
+                      <span className="font-mono text-[10px] text-white/50">Maks 10 detik · 1,5 MB</span>
+                    </div>
+                    <input
+                      ref={stickerAudioInputRef}
+                      type="file"
+                      accept="audio/*"
+                      tabIndex={-1}
+                      className="sr-only"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0] ?? null;
+                        event.target.value = '';
+                        void handlePickStickerAudio(file);
+                      }}
+                    />
+                    {stickerAudioDraft ? (
+                      <div className="space-y-2">
+                        <audio src={stickerAudioDraft.previewUrl} controls className="h-9 w-full" />
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-white/70">
+                          <span className="truncate">
+                            {stickerAudioDraft.name} · {formatFileSize(stickerAudioDraft.size)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={clearStickerAudioDraft}
+                            className="shrink-0 text-rose-400 hover:text-rose-300"
+                          >
+                            Hapus suara
+                          </button>
+                        </div>
+                        <label className="flex cursor-pointer items-start gap-2 pt-1 text-[11px] text-white/75">
+                          <input
+                            type="checkbox"
+                            checked={sendStickerAudioToWa}
+                            onChange={(event) => setSendStickerAudioToWa(event.target.checked)}
+                            className="mt-0.5 accent-[var(--v2-success-fg)]"
+                          />
+                          <span>
+                            Kirim juga klip suara ke WhatsApp (karena GoWA v10 belum mendukung{' '}
+                            <code className="font-mono text-[10px]">/send/audio-sticker</code> native).
+                          </span>
+                        </label>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => stickerAudioInputRef.current?.click()}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 text-xs font-medium text-white hover:bg-white/10"
+                        >
+                          <Headphones aria-hidden="true" className="size-3.5" />
+                          Pilih Audio
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void toggleStickerAudioRecord()}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                            stickerRecActive
+                              ? 'bg-rose-500 text-white hover:bg-rose-600'
+                              : 'border border-white/20 bg-white/5 text-white hover:bg-white/10'
+                          }`}
+                        >
+                          {stickerRecActive ? (
+                            <>
+                              <StopCircle aria-hidden="true" className="size-3.5" />
+                              Stop ({stickerRecSec}d / 10d)
+                            </>
+                          ) : (
+                            <>
+                              <Mic aria-hidden="true" className="size-3.5" />
+                              Rekam Suara
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : waMediaDraft.mime.startsWith('image/') ? (
                 <img
                   src={waMediaDraft.previewUrl}
                   alt={waMediaDraft.name}
@@ -6782,23 +7325,25 @@ export function ChatWorkspace({
             </div>
             <form
               onSubmit={(event) => void handleSendWaMedia(event)}
-              className="mt-3 flex items-center gap-2"
+              className={`mt-3 flex items-center gap-2 ${waMediaDraft.asSticker ? 'justify-end' : ''}`}
             >
-              <input
-                type="text"
-                autoFocus
-                value={waMediaDraft.caption}
-                onChange={(event) =>
-                  setWaMediaDraft((prev) =>
-                    prev ? { ...prev, caption: event.target.value.slice(0, 1000) } : null,
-                  )
-                }
-                placeholder="Tambah keterangan…"
-                className="h-11 min-w-0 flex-1 rounded-full border-[0.5px] border-white/20 bg-[var(--v2-bg-layer-01)] px-4 text-sm text-white placeholder:text-white/45 focus:border-[var(--v2-border-focus)] focus:outline-none"
-              />
+              {!waMediaDraft.asSticker && (
+                <input
+                  type="text"
+                  autoFocus
+                  value={waMediaDraft.caption}
+                  onChange={(event) =>
+                    setWaMediaDraft((prev) =>
+                      prev ? { ...prev, caption: event.target.value.slice(0, 1000) } : null,
+                    )
+                  }
+                  placeholder="Tambah keterangan…"
+                  className="h-11 min-w-0 flex-1 rounded-full border-[0.5px] border-white/20 bg-[var(--v2-bg-layer-01)] px-4 text-sm text-white placeholder:text-white/45 focus:border-[var(--v2-border-focus)] focus:outline-none"
+                />
+              )}
               <button
                 type="submit"
-                disabled={sendingWaMedia}
+                disabled={sendingWaMedia || stickerRecActive}
                 aria-label="Kirim media ke WhatsApp"
                 className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-[var(--v2-bg-button-contrast)] px-5 text-xs font-semibold text-[var(--v2-text-inverse)] hover:bg-[var(--v2-bg-button-contrast-hover)] disabled:opacity-50"
               >
@@ -6807,9 +7352,88 @@ export function ChatWorkspace({
                 ) : (
                   <ArrowUp aria-hidden="true" className="size-4" />
                 )}
-                Kirim
+                {waMediaDraft.asSticker
+                  ? stickerAudioDraft
+                    ? 'Kirim Stiker Suara'
+                    : 'Kirim Stiker'
+                  : 'Kirim'}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {stickerPreviewMessage && stickerPreviewMessage.attachment?.url && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pratinjau stiker"
+          onClick={() => setStickerPreviewMessage(null)}
+          className="fixed inset-0 z-[70] grid place-items-center bg-black/75 p-6 backdrop-blur-xs"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-[320px] rounded-[16px] border-[0.5px] border-white/15 bg-[var(--v2-bg-base)] p-4 text-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">
+                  {isSoundStickerAttachment(stickerPreviewMessage.attachment)
+                    ? 'Stiker Suara WhatsApp'
+                    : 'Stiker WhatsApp'}
+                </p>
+                <p className="truncate font-mono text-[10px] text-white/55">
+                  {stickerPreviewMessage.sender_name || 'WhatsApp'} ·{' '}
+                  {messageClock(stickerPreviewMessage.created_at)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStickerPreviewMessage(null)}
+                aria-label="Tutup pratinjau stiker"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <div
+              className="grid place-items-center rounded-[12px] p-4"
+              style={{
+                backgroundImage:
+                  'linear-gradient(45deg,#18181b 25%,transparent 25%),linear-gradient(-45deg,#18181b 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#18181b 75%),linear-gradient(-45deg,transparent 75%,#18181b 75%)',
+                backgroundSize: '16px 16px',
+                backgroundPosition: '0 0,0 8px,8px -8px,-8px 0',
+                backgroundColor: '#101012',
+              }}
+            >
+              <img
+                src={stickerPreviewMessage.attachment.url}
+                alt={stickerPreviewMessage.attachment.name || 'Stiker WhatsApp'}
+                className="max-h-[220px] max-w-[220px] object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
+              />
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <a
+                href={stickerPreviewMessage.attachment.url}
+                download={stickerPreviewMessage.attachment.name || 'stiker.webp'}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-xs font-medium text-white hover:bg-white/20"
+              >
+                <Download aria-hidden="true" className="size-3.5" />
+                Simpan WebP
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = stickerPreviewMessage;
+                  setStickerPreviewMessage(null);
+                  startReply(target);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--v2-bg-button-contrast)] px-3.5 text-xs font-semibold text-[var(--v2-text-inverse)] hover:bg-[var(--v2-bg-button-contrast-hover)]"
+              >
+                <MessageSquareQuote aria-hidden="true" className="size-3.5" />
+                Balas
+              </button>
+            </div>
           </div>
         </div>
       )}

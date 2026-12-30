@@ -540,8 +540,49 @@ export function formatFileSize(bytes: number): string {
 export function fileKindLabel(mime: string): string {
   const value = String(mime ?? '').toLowerCase();
   if (value.startsWith('image/')) return 'Gambar';
+  if (value.startsWith('video/')) return 'Video';
+  if (value.startsWith('audio/')) return 'Audio';
   if (value === 'application/pdf' || value.startsWith('text/')) return 'Dokumen';
   return 'Berkas';
+}
+
+/**
+ * Deteksi apakah lampiran merupakan stiker WhatsApp (`image/webp` dari GoWA
+ * atau file bernama `stiker-*` / `sticker-*`, maupun stiker suara).
+ */
+export function isStickerAttachment(
+  attachment: {
+    code?: string | null;
+    name?: string | null;
+    mime?: string | null;
+    is_sound_sticker?: boolean;
+    sticker_audio_url?: string;
+  } | null | undefined,
+): boolean {
+  if (!attachment) return false;
+  if (attachment.is_sound_sticker || attachment.sticker_audio_url) return true;
+  const mime = String(attachment.mime ?? '').toLowerCase();
+  if (mime !== 'image/webp') return false;
+  const code = String(attachment.code ?? '').toLowerCase();
+  const name = String(attachment.name ?? '').toLowerCase();
+  if (code.startsWith('wamedia-')) return true;
+  return /^(stiker|sticker)/.test(name) || /stiker[-_ ]?suara|audio[-_ ]?sticker|sound[-_ ]?sticker/.test(name);
+}
+
+/**
+ * Deteksi apakah stiker memiliki metadata/indikator Stiker Suara WhatsApp.
+ */
+export function isSoundStickerAttachment(
+  attachment: {
+    name?: string | null;
+    is_sound_sticker?: boolean;
+    sticker_audio_url?: string;
+  } | null | undefined,
+): boolean {
+  if (!attachment) return false;
+  if (attachment.is_sound_sticker || attachment.sticker_audio_url) return true;
+  const name = String(attachment.name ?? '').toLowerCase();
+  return /stiker[-_ ]?suara|audio[-_ ]?sticker|sound[-_ ]?sticker/.test(name);
 }
 
 export function messageClock(iso: string | null | undefined): string {

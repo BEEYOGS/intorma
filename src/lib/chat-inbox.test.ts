@@ -21,6 +21,8 @@ import {
   isConversationMuted,
   isConversationUnread,
   isConversationUnreplied,
+  isSoundStickerAttachment,
+  isStickerAttachment,
   loadChatDrafts,
   loadPinnedConversationIds,
   matchesConversationSearch,
@@ -410,4 +412,37 @@ test('label status sinkronisasi jujur terhadap kegagalan dan waktu', () => {
   assert.equal(syncStatusLabel(1000, 121_000), 'Tersinkron 2 mnt lalu');
   assert.equal(syncStatusLabel(1000, 1000 + 60 * 60_000), 'Tersinkron lama');
   assert.equal(syncStatusLabel(1000, 2000, true), 'Koneksi tersendat · mencoba lagi');
+});
+
+test('deteksi stiker dan stiker suara WhatsApp memisahkan WebP stiker dari foto biasa', () => {
+  assert.equal(
+    isStickerAttachment({ code: 'wamedia-abc', name: 'stiker-wa.webp', mime: 'image/webp' }),
+    true,
+  );
+  assert.equal(
+    isStickerAttachment({ code: 'wamedia-abc', name: 'IMG_1234.webp', mime: 'image/webp' }),
+    true,
+  );
+  assert.equal(
+    isStickerAttachment({ code: 'u-upload-1', name: 'banner.webp', mime: 'image/webp' }),
+    false,
+  );
+  assert.equal(
+    isStickerAttachment({ code: 'wamedia-abc', name: 'gambar-wa.jpg', mime: 'image/jpeg' }),
+    false,
+  );
+  assert.equal(
+    isSoundStickerAttachment({ name: 'stiker-suara-wa.webp' }),
+    true,
+  );
+  assert.equal(
+    isSoundStickerAttachment({ name: 'stiker-wa.webp', is_sound_sticker: true }),
+    true,
+  );
+  assert.equal(
+    isSoundStickerAttachment({ name: 'stiker-wa.webp' }),
+    false,
+  );
+  assert.equal(fileKindLabel('video/mp4'), 'Video');
+  assert.equal(fileKindLabel('audio/ogg'), 'Audio');
 });

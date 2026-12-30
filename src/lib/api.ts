@@ -1122,6 +1122,10 @@ adminVerifyDriveFile: (payload: {
       replyMessageId?: string;
       asSticker?: boolean;
       ptt?: boolean;
+      audioBase64?: string;
+      audioMime?: string;
+      audioDurationSec?: number;
+      sendAudioToWa?: boolean;
     },
   ) =>
     requestJson<{ ok: boolean; message: ChatMessage; error?: string }>(

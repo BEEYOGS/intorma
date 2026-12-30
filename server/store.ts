@@ -228,6 +228,25 @@ export interface WaChatMetaStoreRecord {
   updated_at: string;
 }
 
+export interface WaStickerAudioStoreRecord {
+  message_id: string;
+  conversation_id: string;
+  wa_message_id: string;
+  audio_mime: string;
+  audio_data: string;
+  audio_size: number;
+  duration_sec: number;
+  created_at: string;
+}
+
+export interface WaStickerAudioMetaRecord {
+  message_id: string;
+  wa_message_id: string;
+  audio_mime: string;
+  audio_size: number;
+  duration_sec: number;
+}
+
 export interface ChatConversationRecord {
   id: string;
   customer_wa: string;
@@ -323,6 +342,7 @@ interface LocalStoreState {
   waMessageMeta?: WaMessageMetaStoreRecord[];
   waStatuses?: WaStatusStoreRecord[];
   waChatMeta?: WaChatMetaStoreRecord[];
+  waStickerAudio?: WaStickerAudioStoreRecord[];
   notifications: NotificationRecord[];
   notificationPreferences: Array<
     NotificationPreferences & {
@@ -1343,6 +1363,21 @@ async function ensureWaContactsSchema(sql: PgCompatSql): Promise<void> {
   )`);
   await sql.query(`create index if not exists wa_chat_meta_archived_idx on wa_chat_meta (archived)`);
   await sql.query(`create index if not exists wa_chat_meta_favorite_idx on wa_chat_meta (favorite)`);
+  await sql.query(`create table if not exists wa_sticker_audio (
+    message_id text primary key,
+    conversation_id text not null,
+    wa_message_id text not null default '',
+    audio_mime text not null default 'audio/ogg',
+    audio_data text not null,
+    audio_size integer not null default 0,
+    duration_sec integer not null default 0,
+    created_at timestamptz not null default now()
+  )`);
+  await sql.query(`create index if not exists wa_sticker_audio_conv_idx
+    on wa_sticker_audio (conversation_id)`);
+  await sql.query(`create index if not exists wa_sticker_audio_wa_id_idx
+    on wa_sticker_audio (wa_message_id)
+    where wa_message_id <> ''`);
 }
 
 function mapWaChatMetaRow(row: Record<string, unknown>): WaChatMetaStoreRecord {
@@ -1561,6 +1596,7 @@ function createInitialLocalState(): LocalStoreState {
     waMessageMeta: [],
     waStatuses: [],
     waChatMeta: [],
+    waStickerAudio: [],
     notifications: [],
     notificationPreferences: [],
     quietPushQueue: [],
@@ -1625,6 +1661,7 @@ function readLocalStore(): LocalStoreState {
       waMessageMeta: Array.isArray(parsed.waMessageMeta) ? parsed.waMessageMeta : [],
       waStatuses: Array.isArray(parsed.waStatuses) ? parsed.waStatuses : [],
       waChatMeta: Array.isArray(parsed.waChatMeta) ? parsed.waChatMeta : [],
+      waStickerAudio: Array.isArray(parsed.waStickerAudio) ? parsed.waStickerAudio : [],
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
       notificationPreferences: Array.isArray(parsed.notificationPreferences)
         ? parsed.notificationPreferences
@@ -6868,6 +6905,7 @@ export const storeRepo = {
       const before = store.chatMessages.length;
       store.chatMessages = store.chatMessages.filter((m) => m.conversation_id !== conversationId);
       store.waMessageMeta = (store.waMessageMeta ?? []).filter((m) => m.conversation_id !== conversationId);
+      store.waStickerAudio = (store.waStickerAudio ?? []).filter((m) => m.conversation_id !== conversationId);
       writeLocalStore(store);
       return before - store.chatMessages.length;
     }
@@ -6876,6 +6914,7 @@ export const storeRepo = {
       [conversationId],
     )) as Array<Record<string, unknown>>;
     await sql.query('delete from wa_message_meta where conversation_id = $1', [conversationId]);
+    await sql.query('delete from wa_sticker_audio where conversation_id = $1', [conversationId]).catch(() => undefined);
     return deleted.length;
   },
 
@@ -6993,16 +7032,150 @@ export const storeRepo = {
       store.chatMembers = store.chatMembers.filter((m) => m.conversation_id !== conversationId);
       store.waMessageMeta = (store.waMessageMeta ?? []).filter((m) => m.conversation_id !== conversationId);
       store.waChatMeta = (store.waChatMeta ?? []).filter((m) => m.conversation_id !== conversationId);
+      store.waStickerAudio = (store.waStickerAudio ?? []).filter((m) => m.conversation_id !== conversationId);
       writeLocalStore(store);
       return store.chatConversations.length < before;
     }
     await sql.query('delete from wa_message_meta where conversation_id = $1', [conversationId]);
     await sql.query('delete from wa_chat_meta where conversation_id = $1', [conversationId]);
+    await sql.query('delete from wa_sticker_audio where conversation_id = $1', [conversationId]).catch(() => undefined);
     const rows = (await sql.query(
       'delete from chat_conversations where id::text = $1::text returning id',
       [conversationId],
     )) as Array<Record<string, unknown>>;
     return rows.length > 0;
+  },
+
+  async upsertWaStickerAudio(input: {
+    messageId: string;
+    conversationId: string;
+    waMessageId?: string;
+    audioMime: string;
+    audioData: string;
+    audioSize: number;
+    durationSec?: number;
+  }): Promise<WaStickerAudioStoreRecord> {
+    const record: WaStickerAudioStoreRecord = {
+      message_id: String(input.messageId).trim(),
+      conversation_id: String(input.conversationId).trim(),
+      wa_message_id: String(input.waMessageId ?? '').trim().slice(0, 120),
+      audio_mime: String(input.audioMime || 'audio/ogg').trim().slice(0, 80),
+      audio_data: input.audioData,
+      audio_size: Math.max(0, Math.floor(Number(input.audioSize) || 0)),
+      duration_sec: Math.max(0, Math.min(60, Math.round(Number(input.durationSec) || 0))),
+      created_at: new Date().toISOString(),
+    };
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const list = Array.isArray(store.waStickerAudio) ? [...store.waStickerAudio] : [];
+      const idx = list.findIndex((r) => r.message_id === record.message_id);
+      if (idx >= 0) list[idx] = record;
+      else list.push(record);
+      store.waStickerAudio = list;
+      writeLocalStore(store);
+      return record;
+    }
+    await ensureWaContactsSchema(sql);
+    const rows = (await sql.query(
+      `insert into wa_sticker_audio
+         (message_id, conversation_id, wa_message_id, audio_mime, audio_data, audio_size, duration_sec)
+       values ($1, $2, $3, $4, $5, $6, $7)
+       on conflict (message_id) do update set
+         wa_message_id = excluded.wa_message_id,
+         audio_mime = excluded.audio_mime,
+         audio_data = excluded.audio_data,
+         audio_size = excluded.audio_size,
+         duration_sec = excluded.duration_sec
+       returning *`,
+      [
+        record.message_id,
+        record.conversation_id,
+        record.wa_message_id,
+        record.audio_mime,
+        record.audio_data,
+        record.audio_size,
+        record.duration_sec,
+      ],
+    )) as Array<Record<string, unknown>>;
+    const r = rows[0] ?? {};
+    return {
+      message_id: String(r.message_id ?? record.message_id),
+      conversation_id: String(r.conversation_id ?? record.conversation_id),
+      wa_message_id: String(r.wa_message_id ?? record.wa_message_id),
+      audio_mime: String(r.audio_mime ?? record.audio_mime),
+      audio_data: String(r.audio_data ?? record.audio_data),
+      audio_size: Number(r.audio_size ?? record.audio_size) || 0,
+      duration_sec: Number(r.duration_sec ?? record.duration_sec) || 0,
+      created_at: safeIso(r.created_at ?? record.created_at),
+    };
+  },
+
+  async getWaStickerAudio(messageId: string): Promise<WaStickerAudioStoreRecord | null> {
+    const cleanId = String(messageId ?? '').trim();
+    if (!cleanId) return null;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      return (store.waStickerAudio ?? []).find((r) => r.message_id === cleanId) ?? null;
+    }
+    try {
+      await ensureWaContactsSchema(sql);
+      const rows = (await sql.query(
+        'select * from wa_sticker_audio where message_id = $1 limit 1',
+        [cleanId],
+      )) as Array<Record<string, unknown>>;
+      const r = rows[0];
+      if (!r) return null;
+      return {
+        message_id: String(r.message_id ?? ''),
+        conversation_id: String(r.conversation_id ?? ''),
+        wa_message_id: String(r.wa_message_id ?? ''),
+        audio_mime: String(r.audio_mime ?? 'audio/ogg'),
+        audio_data: String(r.audio_data ?? ''),
+        audio_size: Number(r.audio_size ?? 0) || 0,
+        duration_sec: Number(r.duration_sec ?? 0) || 0,
+        created_at: safeIso(r.created_at ?? new Date().toISOString()),
+      };
+    } catch {
+      return null;
+    }
+  },
+
+  async listWaStickerAudioMetaByConversation(
+    conversationId: string,
+  ): Promise<WaStickerAudioMetaRecord[]> {
+    const cleanId = String(conversationId ?? '').trim();
+    if (!cleanId) return [];
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      return (store.waStickerAudio ?? [])
+        .filter((r) => r.conversation_id === cleanId)
+        .map((r) => ({
+          message_id: r.message_id,
+          wa_message_id: r.wa_message_id,
+          audio_mime: r.audio_mime,
+          audio_size: r.audio_size,
+          duration_sec: r.duration_sec,
+        }));
+    }
+    try {
+      const rows = (await sql.query(
+        `select message_id, wa_message_id, audio_mime, audio_size, duration_sec
+         from wa_sticker_audio where conversation_id = $1`,
+        [cleanId],
+      )) as Array<Record<string, unknown>>;
+      return rows.map((r) => ({
+        message_id: String(r.message_id ?? ''),
+        wa_message_id: String(r.wa_message_id ?? ''),
+        audio_mime: String(r.audio_mime ?? 'audio/ogg'),
+        audio_size: Number(r.audio_size ?? 0) || 0,
+        duration_sec: Number(r.duration_sec ?? 0) || 0,
+      }));
+    } catch {
+      return [];
+    }
   },
 
   async createNotification(input: {

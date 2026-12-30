@@ -548,6 +548,12 @@ export interface ChatMessageAttachment {
   /** Tautan bertanda tangan untuk mengunduh berkas (diisi oleh server).
    *  `undefined` hanya pada pesan optimistic di klien. */
   url?: string;
+  /** True bila pesan adalah Stiker Suara WhatsApp (audioStickerMessage / studio). */
+  is_sound_sticker?: boolean;
+  /** Tautan bertanda tangan untuk memutar klip audio stiker suara. */
+  sticker_audio_url?: string;
+  /** Durasi audio stiker suara (detik), bila tersedia. */
+  sticker_audio_duration?: number;
 }
 
 export interface ChatMessage {

@@ -134,6 +134,121 @@ export function verifyWaStatusMediaAccessToken(
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+/** Token HMAC same-origin untuk proxy audio stiker suara (`/api/chat/wa/sticker-audio/:messageId?t=...`). */
+export function waStickerAudioAccessToken(messageId: string): string {
+  const env = getEnv();
+  const cleanId = String(messageId ?? '').trim();
+  return crypto
+    .createHmac('sha256', env.uploadSecret)
+    .update(`wa-sticker-audio.${cleanId}`)
+    .digest('hex')
+    .slice(0, 32);
+}
+
+export function verifyWaStickerAudioAccessToken(
+  messageId: string,
+  token: unknown,
+): boolean {
+  const cleanId = String(messageId ?? '').trim();
+  const given = String(token ?? '').trim();
+  if (!cleanId || !given) return false;
+  const expected = waStickerAudioAccessToken(cleanId);
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export interface WebpStickerInspection {
+  isWebp: boolean;
+  isAnimated: boolean;
+  hasExif: boolean;
+  hasAudioMeta: boolean;
+  stickerPackName: string;
+  emojis: string[];
+}
+
+/**
+ * Inspeksi chunk RIFF/WEBP stiker WhatsApp secara murni:
+ * mendeteksi animasi (`ANIM`) serta metadata JSON EXIF WhatsApp (tag `0x5741`)
+ * termasuk indikator stiker suara (`is-audio-sticker`, `audio-sha256`, `audio`, `sound`).
+ */
+export function inspectWebpStickerBuffer(buf: Buffer): WebpStickerInspection {
+  const empty: WebpStickerInspection = {
+    isWebp: false,
+    isAnimated: false,
+    hasExif: false,
+    hasAudioMeta: false,
+    stickerPackName: '',
+    emojis: [],
+  };
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return empty;
+  if (buf.subarray(0, 4).toString('ascii') !== 'RIFF') return empty;
+  if (buf.subarray(8, 12).toString('ascii') !== 'WEBP') return empty;
+
+  let isAnimated = false;
+  let hasExif = false;
+  let hasAudioMeta = false;
+  let stickerPackName = '';
+  let emojis: string[] = [];
+
+  let offset = 12;
+  while (offset + 8 <= buf.length) {
+    const fourCC = buf.subarray(offset, offset + 4).toString('ascii');
+    const chunkSize = buf.readUInt32LE(offset + 4);
+    const dataStart = offset + 8;
+    const dataEnd = Math.min(buf.length, dataStart + chunkSize);
+    if (fourCC === 'ANIM') {
+      isAnimated = true;
+    } else if (fourCC === 'EXIF' && dataEnd > dataStart) {
+      hasExif = true;
+      const rawText = buf.subarray(dataStart, dataEnd).toString('utf8');
+      const jsonStart = rawText.indexOf('{');
+      const jsonEnd = rawText.lastIndexOf('}');
+      if (jsonStart >= 0 && jsonEnd > jsonStart) {
+        try {
+          const parsed = JSON.parse(rawText.slice(jsonStart, jsonEnd + 1)) as Record<string, unknown>;
+          const keys = Object.keys(parsed).map((k) => k.toLowerCase());
+          if (typeof parsed['sticker-pack-name'] === 'string') {
+            stickerPackName = parsed['sticker-pack-name'].trim().slice(0, 80);
+          }
+          if (Array.isArray(parsed.emojis)) {
+            emojis = parsed.emojis
+              .filter((e): e is string => typeof e === 'string' && Boolean(e.trim()))
+              .slice(0, 8);
+          }
+          if (
+            keys.some((k) =>
+              /audio[-_]?sha256|is[-_]?audio[-_]?sticker|has[-_]?audio|audio[-_]?sticker|audio[-_]?mime|audio[-_]?url|audio[-_]?duration|sound[-_]?sticker/.test(
+                k,
+              ),
+            ) ||
+            Boolean(parsed.audio && typeof parsed.audio === 'object') ||
+            Boolean(parsed.sound && typeof parsed.sound === 'object')
+          ) {
+            hasAudioMeta = true;
+          }
+        } catch {
+          if (/audio[-_]?sha256|is[-_]?audio[-_]?sticker|audio[-_]?sticker|sound[-_]?sticker/i.test(rawText)) {
+            hasAudioMeta = true;
+          }
+        }
+      }
+    }
+    const padded = chunkSize + (chunkSize % 2);
+    if (offset + 8 + padded <= offset) break;
+    offset += 8 + padded;
+  }
+
+  return {
+    isWebp: true,
+    isAnimated,
+    hasExif,
+    hasAudioMeta,
+    stickerPackName,
+    emojis,
+  };
+}
+
 export function mimeFromWaMediaType(mediaType: unknown, filename?: unknown): string {
   const name = String(filename ?? '').toLowerCase();
   if (name.endsWith('.png')) return 'image/png';
@@ -149,7 +264,7 @@ export function mimeFromWaMediaType(mediaType: unknown, filename?: unknown): str
   if (name.endsWith('.pdf')) return 'application/pdf';
   const m = String(mediaType ?? '').trim().toLowerCase();
   if (m === 'image') return 'image/jpeg';
-  if (m === 'sticker') return 'image/webp';
+  if (m === 'sticker' || m === 'audio_sticker' || m === 'audiosticker') return 'image/webp';
   if (m === 'video') return 'video/mp4';
   if (m === 'audio' || m === 'ptt') return 'audio/ogg';
   if (m === 'document') return 'application/octet-stream';
@@ -161,6 +276,7 @@ export function defaultFilenameForWaMedia(mediaType: unknown, existing?: unknown
   if (clean) return clean;
   const m = String(mediaType ?? '').trim().toLowerCase();
   if (m === 'image') return 'gambar-wa.jpg';
+  if (m === 'audio_sticker' || m === 'audiosticker') return 'stiker-suara-wa.webp';
   if (m === 'sticker') return 'stiker-wa.webp';
   if (m === 'video') return 'video-wa.mp4';
   if (m === 'audio' || m === 'ptt') return 'suara-wa.ogg';
@@ -743,6 +859,7 @@ export function extractGowaMessageText(item: {
   if (media === 'video') return filename ? `[Video WhatsApp: ${filename}]` : '[Video WhatsApp]';
   if (media === 'audio' || media === 'ptt') return '[Pesan suara WhatsApp]';
   if (media === 'document') return filename ? `[Dokumen WhatsApp: ${filename}]` : '[Dokumen WhatsApp]';
+  if (media === 'audio_sticker' || media === 'audiosticker') return '[Stiker suara WhatsApp]';
   if (media === 'sticker') return '[Stiker WhatsApp]';
   if (media === 'location') return '[Lokasi WhatsApp]';
   if (media === 'contact' || media === 'vcard') return '[Kontak WhatsApp]';
@@ -1332,12 +1449,15 @@ export async function sendGowaChatPresence(
 export async function fetchGowaMessageMedia(
   phoneOrJid: string,
   waMessageId: string,
+  part: 'media' | 'audio' = 'media',
 ): Promise<{
   ok: boolean;
   contentType?: string;
   filename?: string;
   body?: Buffer;
   status: number;
+  hasAudioMeta?: boolean;
+  isAnimated?: boolean;
 }> {
   const env = getEnv();
   const jid =
@@ -1347,8 +1467,9 @@ export async function fetchGowaMessageMedia(
   const cleanId = String(waMessageId ?? '').trim();
   if (!isGowaConfigured(env) || !jid || !cleanId) return { ok: false, status: 404 };
   try {
+    const queryPart = part === 'audio' ? '&part=audio' : '';
     const res = await fetch(
-      `${env.gowaBaseUrl}/message/${encodeURIComponent(cleanId)}/download?phone=${encodeURIComponent(jid)}`,
+      `${env.gowaBaseUrl}/message/${encodeURIComponent(cleanId)}/download?phone=${encodeURIComponent(jid)}${queryPart}`,
       {
         method: 'GET',
         headers: buildGowaHeaders(env),
@@ -1360,6 +1481,15 @@ export async function fetchGowaMessageMedia(
     if (!ct.includes('application/json')) {
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length === 0 || buf.length > 20 * 1024 * 1024) return { ok: false, status: 413 };
+      if (part === 'audio' && !ct.toLowerCase().startsWith('audio/')) {
+        const meta = inspectWebpStickerBuffer(buf);
+        return {
+          ok: false,
+          status: 404,
+          hasAudioMeta: meta.hasAudioMeta,
+          isAnimated: meta.isAnimated,
+        };
+      }
       return { ok: true, contentType: ct || 'application/octet-stream', body: buf, status: 200 };
     }
     const json = (await res.json().catch(() => null)) as {
@@ -1368,24 +1498,81 @@ export async function fetchGowaMessageMedia(
         filename?: string;
         file_path?: string;
         file_url?: string;
+        audio_url?: string;
+        audio_file_url?: string;
+        audio_file_path?: string;
+        audio_mime_type?: string;
       };
     } | null;
     const r = json?.results;
     if (!r) return { ok: false, status: 404 };
     const gowaOrigin = new URL(env.gowaBaseUrl).origin;
-    let targetUrl = '';
-    if (r.file_url) {
-      try {
-        const parsed = new URL(r.file_url);
-        if (parsed.origin === gowaOrigin) targetUrl = parsed.toString();
-      } catch {
-        targetUrl = '';
+    const safeGowaUrl = (rawUrl?: string, rawPath?: string): string => {
+      if (rawUrl) {
+        try {
+          const parsed = new URL(rawUrl);
+          if (parsed.origin === gowaOrigin) return parsed.toString();
+        } catch {
+          /* lanjut ke path */
+        }
       }
+      if (rawPath) {
+        const rel = String(rawPath).replace(/^\/+/, '');
+        if (rel && !rel.includes('..')) return `${env.gowaBaseUrl}/${rel}`;
+      }
+      return '';
+    };
+    if (part === 'audio') {
+      const explicitAudioUrl = safeGowaUrl(r.audio_file_url || r.audio_url, r.audio_file_path);
+      const isDirectAudio =
+        String(r.media_type ?? '').toLowerCase() === 'audio' ||
+        String(r.media_type ?? '').toLowerCase() === 'ptt';
+      const candidateUrl = explicitAudioUrl || (isDirectAudio ? safeGowaUrl(r.file_url, r.file_path) : '');
+      if (!candidateUrl) {
+        const visualUrl = safeGowaUrl(r.file_url, r.file_path);
+        if (visualUrl) {
+          const vRes = await fetch(visualUrl, {
+            method: 'GET',
+            headers: buildGowaHeaders(env),
+            signal: AbortSignal.timeout(10_000),
+          }).catch(() => null);
+          if (vRes?.ok) {
+            const vBuf = Buffer.from(await vRes.arrayBuffer());
+            const meta = inspectWebpStickerBuffer(vBuf);
+            return {
+              ok: false,
+              status: 404,
+              hasAudioMeta: meta.hasAudioMeta,
+              isAnimated: meta.isAnimated,
+            };
+          }
+        }
+        return { ok: false, status: 404 };
+      }
+      const audioRes = await fetch(candidateUrl, {
+        method: 'GET',
+        headers: buildGowaHeaders(env),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!audioRes.ok) return { ok: false, status: audioRes.status };
+      const audioBuf = Buffer.from(await audioRes.arrayBuffer());
+      if (audioBuf.length === 0 || audioBuf.length > 10 * 1024 * 1024) return { ok: false, status: 413 };
+      const rawAudioCt = audioRes.headers.get('content-type') || '';
+      const resolvedAudioCt =
+        rawAudioCt.toLowerCase().startsWith('audio/')
+          ? rawAudioCt
+          : r.audio_mime_type && r.audio_mime_type.toLowerCase().startsWith('audio/')
+            ? r.audio_mime_type
+            : 'audio/ogg';
+      return {
+        ok: true,
+        contentType: resolvedAudioCt,
+        filename: 'suara-stiker.ogg',
+        body: audioBuf,
+        status: 200,
+      };
     }
-    if (!targetUrl && r.file_path) {
-      const rel = String(r.file_path).replace(/^\/+/, '');
-      if (rel && !rel.includes('..')) targetUrl = `${env.gowaBaseUrl}/${rel}`;
-    }
+    const targetUrl = safeGowaUrl(r.file_url, r.file_path);
     if (!targetUrl) return { ok: false, status: 404 };
     const fileRes = await fetch(targetUrl, {
       method: 'GET',
