@@ -437,6 +437,7 @@ export function ChatWorkspace({
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deletingIds, setDeletingIds] = useState<string[]>([]);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const autoSyncedRef = useRef(false);
   const contactsLoadedAtRef = useRef(0);
   const loadingContactsRef = useRef(false);
@@ -1724,7 +1725,100 @@ export function ChatWorkspace({
         }
         return;
       }
+      const key = event.key.toLowerCase();
+      const targetEl = event.target as HTMLElement | null;
+      const typing = Boolean(
+        targetEl &&
+          (targetEl.tagName === 'INPUT' ||
+            targetEl.tagName === 'TEXTAREA' ||
+            targetEl.isContentEditable),
+      );
+
+      // Ctrl+Alt+N: chat baru · Ctrl+Shift+F: cari dalam percakapan · Ctrl+Alt+P: sematkan
+      // Ctrl+Alt+I: info kontak · Ctrl+Alt+E: tutup/buka obrolan · Ctrl+Alt+S: sinkron WA
+      // Ctrl+Shift+U: saring belum dibaca · Ctrl+Alt+/: cari chat
+      if ((event.metaKey || event.ctrlKey) && event.altKey) {
+        if (key === 'n' && mode === 'admin') {
+          event.preventDefault();
+          setNewChatOpen(true);
+          return;
+        }
+        if (key === 'p' && activeIdRef.current) {
+          event.preventDefault();
+          togglePin(activeIdRef.current);
+          return;
+        }
+        if (key === 'i' && activeIdRef.current) {
+          event.preventDefault();
+          setDetailsOpen((open) => !open);
+          return;
+        }
+        if (key === 'e' && mode === 'admin' && activeConversationRef.current) {
+          event.preventDefault();
+          void toggleConversationStatus();
+          return;
+        }
+        if (key === 's' && mode === 'admin') {
+          event.preventDefault();
+          void syncAllWa(true, false);
+          return;
+        }
+        if (event.key === '/') {
+          event.preventDefault();
+          listSearchRef.current?.focus();
+          listSearchRef.current?.select();
+          return;
+        }
+        if (event.key === ']' || event.key === '[') {
+          if (!visibleConversations.length) return;
+          event.preventDefault();
+          const idx = visibleConversations.findIndex((c) => c.id === activeIdRef.current);
+          const delta = event.key === ']' ? 1 : -1;
+          const nextIdx =
+            idx < 0
+              ? delta > 0
+                ? 0
+                : visibleConversations.length - 1
+              : (idx + delta + visibleConversations.length) % visibleConversations.length;
+          const next = visibleConversations[nextIdx];
+          if (next) void openConversation(next.id);
+          return;
+        }
+      }
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey) {
+        if (key === 'f' && activeIdRef.current) {
+          event.preventDefault();
+          setThreadSearchOpen(true);
+          return;
+        }
+        if (key === 'u') {
+          event.preventDefault();
+          setFilter((prev) => (prev === 'unread' ? 'all' : 'unread'));
+          return;
+        }
+      }
+      if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey && event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen((open) => !open);
+        return;
+      }
       if (event.key === 'Escape') {
+        if (shortcutsOpen) {
+          setShortcutsOpen(false);
+          return;
+        }
+        if (infoMessage) {
+          setInfoMessage(null);
+          return;
+        }
+        if (editingMessage) {
+          setEditingMessage(null);
+          return;
+        }
+        if (forwardMessage) {
+          setForwardMessage(null);
+          return;
+        }
         // Dialog modal (mis. palet perintah) menutup dirinya sendiri lebih dulu.
         if (document.querySelector('[aria-modal="true"]')) return;
         if (menuMessageId) {
@@ -1755,11 +1849,24 @@ export function ChatWorkspace({
           setThreadMatchIndex(0);
           return;
         }
+        if (newChatOpen) {
+          setNewChatOpen(false);
+          return;
+        }
         if (query) {
           setQuery('');
           return;
         }
-        if (actionMessageId) setActionMessageId(null);
+        if (actionMessageId) {
+          setActionMessageId(null);
+          return;
+        }
+        // Perilaku WhatsApp Web: setelah overlay & pencarian bersih, Esc menutup obrolan aktif.
+        if (activeIdRef.current) {
+          activeIdRef.current = null;
+          setActiveId(null);
+          setMobileThread(false);
+        }
         return;
       }
       if (event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
@@ -1784,17 +1891,24 @@ export function ChatWorkspace({
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
+    mode,
     emojiOpen,
     menuMessageId,
     selectMode,
     replyTarget,
     detailsOpen,
     threadSearchOpen,
+    newChatOpen,
+    shortcutsOpen,
+    infoMessage,
+    editingMessage,
+    forwardMessage,
     query,
     actionMessageId,
     mobileThread,
     visibleConversations,
     openConversation,
+    syncAllWa,
   ]);
 
   useEffect(() => {
@@ -3324,6 +3438,29 @@ export function ChatWorkspace({
                               ) {
                                 event.preventDefault();
                                 void handleSend();
+                                return;
+                              }
+                              // Pintasan ala WhatsApp/Discord: ArrowUp saat kosong mengedit pesan terakhir sendiri.
+                              if (
+                                event.key === 'ArrowUp' &&
+                                !composerRef.current &&
+                                !event.shiftKey &&
+                                !event.metaKey &&
+                                !event.ctrlKey
+                              ) {
+                                const lastOwn = [...messagesRef.current]
+                                  .reverse()
+                                  .find(
+                                    (m) =>
+                                      m.sender === senderRole &&
+                                      !m.deleted_at &&
+                                      canEditMessage(m),
+                                  );
+                                if (lastOwn) {
+                                  event.preventDefault();
+                                  setEditingMessage(lastOwn);
+                                  setEditBody(lastOwn.body);
+                                }
                               }
                             }}
                             placeholder="Tulis pesan…"
@@ -3703,15 +3840,76 @@ export function ChatWorkspace({
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <kbd className="rounded-[var(--radius-xs)] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-1.5 py-0.5 text-[9px] text-[var(--v2-text-muted)]">
-                    Enter
+                    Esc
                   </kbd>
-                  Kirim
+                  Tutup chat
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setShortcutsOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 py-0.5 text-[10px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
+                >
+                  <kbd className="font-mono">?</kbd>
+                  Semua pintasan
+                </button>
               </div>
             </div>
           )}
         </div>
       </div>
+
+      {shortcutsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pintasan keyboard"
+          onClick={() => setShortcutsOpen(false)}
+          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-md rounded-[14px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+          >
+            <div className="flex items-center justify-between border-b-[0.5px] border-[var(--v2-border-muted)] pb-3">
+              <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">
+                Pintasan Keyboard WhatsApp
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                aria-label="Tutup pintasan"
+                className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <dl className="mt-2 divide-y divide-[var(--v2-border-muted)]/60 text-xs">
+              {[
+                ['Esc', 'Tutup menu / cari / obrolan aktif'],
+                [`${shortcutHint} / Ctrl + Alt + /`, 'Cari daftar obrolan'],
+                ['Ctrl + Shift + F', 'Cari di dalam obrolan'],
+                ['Ctrl + Shift + U', 'Saring belum dibaca'],
+                ['Alt + ↑ / ↓ · Ctrl + Alt + [ / ]', 'Pindah obrolan'],
+                ['Ctrl + Alt + N', 'Mulai chat nomor baru'],
+                ['Ctrl + Alt + P', 'Sematkan / lepas obrolan'],
+                ['Ctrl + Alt + I', 'Buka / tutup info kontak'],
+                ['Ctrl + Alt + E', 'Tutup / buka kembali status'],
+                ['Ctrl + Alt + S', 'Sinkron kontak & chat WA'],
+                ['↑ (saat input kosong)', 'Edit pesan terakhir Anda'],
+                ['Enter / Shift + Enter', 'Kirim / baris baru'],
+                ['?', 'Tampilkan daftar pintasan ini'],
+              ].map(([keys, desc]) => (
+                <div key={keys} className="flex items-center justify-between gap-3 py-2">
+                  <dt className="text-[var(--v2-text-muted)]">{desc}</dt>
+                  <dd className="shrink-0 rounded-[var(--radius-xs)] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--v2-text-base)]">
+                    {keys}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      )}
 
       {infoMessage && (
         <div
