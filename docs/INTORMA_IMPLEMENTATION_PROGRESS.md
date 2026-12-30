@@ -7,6 +7,31 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Blood Lang + Format Teks WhatsApp Web + Perbaikan Gerbang Chat (2026-12-30)
+
+- **Konteks repo:** `git pull --ff-only origin main` membawa repo ke `fe380eb`; putaran ini tidak menyentuh `android/`, `skills-lock.json`, maupun cabang `wip/0029-verified-absences`. Catatan: deretan commit WA/Blood sebelumnya (`6f98c7b`, `37b52cd`, `6c54f8c`, `4ea2101`, `5852c77`..`fe380eb`) belum tercatat di dokumen progres; entri ini hanya mengklaim hasil yang benar-benar dijalankan pada putaran ini.
+- **Blood Lang (compiler v0.0.26 + LLVM/clang 23.1.7):**
+  - `blood check` ok; `blood lint` **0 findings** (sebelumnya 1 saran pada `wa_receipt_code` karena 3 parameter `bool`; fungsi dijadikan `priv fn` di `blood/src/wa_contacts.blood` dan tetap dipakai C-ABI `intorma_wa_receipt_code` serta property test).
+  - `blood test --engine vm` dan `blood test --engine native --release` sama-sama **45/45 lulus** setelah LLVM dipasang (`winget install LLVM.LLVM`, clang 23.1.7); `blood test --engine vm --fuzz 250 -k property:` 12 properti × 250 = **3.000 kasus lulus**; `blood bench --samples 15 --warmup-ms 100 --min-ms 250` **7 benchmark** (-O3) termasuk `bench_wa_receipt` (`2,25 ns/iter` median, p95 `2,64`).
+  - Build: `.wasm` **5.443 B** (`public/wasm/intorma_core.wasm`, SHA-256 `90679E4B...D4CC1`; isi berkas tidak berubah byte karena perubahan `priv` hanya internal), `.dll` **70.656 B**, `.exe` **297.984 B**; README Blood disinkronkan (29 file sumber, 45 tes, 10 ekspor, 12 properti).
+  - Bridge `server/lib/blood-wasm.ts` kini juga membungkus `intorma_wa_receipt_code` sebagai `bloodWaReceiptCode()` dengan fallback TS identik `resolveMessageReceipt`; tes paritas di `server/routes/wa.test.ts` menguji seluruh 32 kombinasi `(pending, receipt_status, hasWaId, createdLePeerRead)` dan mewajibkan engine `blood-wasm`.
+- **Format teks WhatsApp Web di aplikasi:**
+  - Helper murni baru di `src/lib/chat-inbox.ts`: `parseWaFormatting`, `parseWaText`, `stripWaFormatting` — mendukung `*tebal*`, `_miring_`, `~coret~`, ```mono```, format bersarang, penanda tanpa pasangan ditampilkan literal, penjagaan batas kata (`2 * 3 * 4`, `snake_case_name`), serta tautan aman hanya `http://`/`https://`/`www.` (tanda baca akhir & kurung berpasangan dipangkas, tidak ditautkan di dalam mono). `conversationPreview` membersihkan penanda format.
+  - `ChatWorkspace.tsx`: komponen `FormattedText` merender segmen sebagai node teks React (`<strong>`, `<em>`, `<s>`, `<code>`, `<a target="_blank" rel="noopener noreferrer">`) **tanpa `dangerouslySetInnerHTML`**; penyorotan pencarian tetap berjalan per segmen; dipakai di gelembung pesan dan modal "Info pesan"; daftar pintasan keyboard menjelaskan penanda format.
+- **Gerbang merah yang sudah ada di HEAD diperbaiki:** sebelum perubahan ini `npm test` menjalankan 1.519 tes dengan **5 gagal** di `ChatWorkspace.tsx` (a11y `outline-none` tanpa pengganti fokus; `navigation-guards` menuntut `onError` pratinjau lampiran; `obsidian-geist-v2` menemukan `#f97316`, `bg-white`, radius/bayangan terlarang). Perbaikan kode: 18 input mendapat `focus-visible:ring-2`, warna Audio memakai `--v2-warning-fg`, bayangan memakai token elevasi / arbitrary `[filter:drop-shadow(...)]`, `bg-white/opasitas` diganti `bg-[rgba(255,255,255,...)]`, tipe props `MessageAttachmentCard` dipisah agar penjaga membaca badan fungsi, dan teks pengganti diselaraskan ("Pratinjau tidak tersedia").
+- **Tes baru (+4 tes node:test):** 2 tes format teks & tautan di `src/lib/chat-inbox.test.ts`, 1 penjaga render sumber di `src/lib/chat-inbox-ui.test.ts`, 1 paritas Blood di `server/routes/wa.test.ts`; plus 1 property test Blood (total tes Blood 45).
+- **Uji mutasi (M419–M424, semuanya menggigit):** M419 linkify `parseWaText` dimatikan; M420 bold `*` diabaikan; M421 pratinjau tidak membersihkan penanda; M422 `FormattedText` tidak memakai `parseWaText`; M423 `bloodWaReceiptCode` mengabaikan `isPending`; M424 Blood `wa_receipt_code` mengembalikan 1 untuk pending (`blood test --engine vm` 43 lulus / 2 gagal pada mutasi). Catatan jujur: percobaan pertama M424 sempat memberi exit 0 palsu karena path executable berisi spasi gagal dijalankan shell; diulang lewat wrapper `.cmd` tanpa spasi dan kegagalan tes Blood benar-benar terlihat. Semua dipulihkan otomatis; `restore-mutations.mjs --check` exit 0.
+- **Verifikasi penuh:** `restore-mutations --check` exit 0 → `npm run lint` exit 0 → `npm test` **1.523/1.523 lulus, 0 gagal** (sebelumnya 5 gagal) → `npm run build` exit 0 (`api/index.js` 1.019,27 kB) → `npm run next:build` exit 0. Commit fitur `99acf5c`, commit metadata build `53aa1b2` (`build.commit:"99acf5c7"` di `api/index.js`).
+- **Deploy:** commit fitur + build API + dokumen ini akan di-push ke `main`; verifikasi produksi hanya `GET https://in-torma.vercel.app/api/health` (hasil dicatat di addendum setelah push).
+- **Belum terbukti / batasan jujur:**
+  - **Paritas WhatsApp Web belum 100%.** Yang ditambahkan putaran ini baru format teks + tautan aman; fitur WA Web yang belum ada antara lain pemisah belum dibaca (unread divider), blokir/laporkan kontak, ekspor obrolan, grup/komunitas/channel/broadcast, mention, pesan hilang sementara (disappearing), dan lihat sekali. Fitur WA yang sudah ada dari stream sebelumnya (inbox, balasan, media, stiker, Snap, polling, dll.) tidak diverifikasi ulang di browser nyata pada putaran ini.
+  - Render `FormattedText` hanya diuji lewat tes unit murni, penjaga sumber, build, dan mutasi; **belum dibuka/diklik di browser** (tidak ada tangkapan layar/console bersih untuk bubble berformat di 320–1280px).
+  - `bloodWaReceiptCode` belum dipanggil di jalur runtime (`applyWaReceipt` masih berbasis status string `sent/delivered/read`); ia tersedia sebagai bridge teruji paritas, bukan pengganti `resolveMessageReceipt` klien. Bukti build native/wasm berasal dari mesin Windows lokal dengan LLVM 23.1.7, belum di CI.
+  - Parser format mengikuti aturan konservatif (batas kata, tanpa parsing mention/emoji khusus); bisa berbeda di kasus tepi dari aplikasi WhatsApp resmi.
+  - Hasil `GET /api/health` produksi pasca-deploy belum ada saat entri ini ditulis.
+
+---
+
 ## Migrasi Desain Obsidian Geist Nyx v2 (OpenCode Console Dark) (2026-12-29)
 
 - **Cakupan & perubahan utama (commit fitur `9ea728a`, 124 berkas, +2164/−1154):**
