@@ -46,7 +46,7 @@ function findWasmPath(): string | null {
     path.resolve(process.cwd(), 'dist', 'wasm', 'intorma_core.wasm'),
   ];
   for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) return candidate;
+    if (fs.existsSync(/*turbopackIgnore: true*/ candidate)) return candidate;
   }
   return null;
 }

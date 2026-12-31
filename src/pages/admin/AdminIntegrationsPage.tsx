@@ -15,7 +15,7 @@ import {
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/Toast';
-import { api, isAdminAuthError } from '../../lib/api';
+import { api, getAdminToken, isAdminAuthError } from '../../lib/api';
 import { AppLink } from '../../lib/router';
 import type {
   AdminIntegrationsStatus,
@@ -92,6 +92,82 @@ export function AdminIntegrationsPage() {
   const [category, setCategory] = useState<IntegrationCategory | 'all'>('all');
   const [testingId, setTestingId] = useState<string | null>(null);
   const [lastResults, setLastResults] = useState<Record<string, IntegrationTestResult>>({});
+  // Tool uji langsung berat volumetrik Blood WASM + Biteship
+  const [postalDest, setPostalDest] = useState('79123');
+  const [weightG, setWeightG] = useState('500');
+  const [dimL, setDimL] = useState('30');
+  const [dimW, setDimW] = useState('20');
+  const [dimH, setDimH] = useState('10');
+  const [shippingBusy, setShippingBusy] = useState(false);
+  const [shippingOut, setShippingOut] = useState<{
+    chargeableWeightGrams: number;
+    weightEngine: string;
+    unconfigured?: boolean;
+    error?: string;
+    pricing?: Array<{ courierName: string; serviceName: string; duration: string; price: number }>;
+  } | null>(null);
+  // Tool parser draft roster lokal / OCR
+  const [rosterInput, setRosterInput] = useState('1. BUDI SANTOSO #10 L\nAndi 7 XL\nRaka - 99 - XXL');
+  const [rosterBusy, setRosterBusy] = useState(false);
+  const [rosterOut, setRosterOut] = useState<{
+    reviewRequired: boolean;
+    total: number;
+    needsReviewCount: number;
+    entries: Array<{ index: number; name: string; number: string; size: string; needsReview: boolean; reason?: string }>;
+  } | null>(null);
+
+  const checkShippingTool = async () => {
+    setShippingBusy(true);
+    setShippingOut(null);
+    try {
+      const res = await fetch('/api/shipping/rates', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          destinationPostalCode: postalDest,
+          weightGrams: Number(weightG) || 0,
+          lengthCm: Number(dimL) || 0,
+          widthCm: Number(dimW) || 0,
+          heightCm: Number(dimH) || 0,
+        }),
+      });
+      const json = (await res.json()) as NonNullable<typeof shippingOut>;
+      setShippingOut(json);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menghitung ongkir.', 'error');
+    } finally {
+      setShippingBusy(false);
+    }
+  };
+
+  const parseRosterTool = async () => {
+    const token = getAdminToken();
+    if (!token) {
+      showToast('Masuk sebagai admin dulu untuk memakai parser roster.', 'info');
+      return;
+    }
+    setRosterBusy(true);
+    try {
+      const res = await fetch('/api/integrations/ocr/parse-text', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ text: rosterInput }),
+      });
+      const json = (await res.json()) as NonNullable<typeof rosterOut> & { error?: string };
+      if (!res.ok) {
+        showToast(json.error || 'Gagal mem-parse roster.', 'error');
+        return;
+      }
+      setRosterOut(json);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mem-parse roster.', 'error');
+    } finally {
+      setRosterBusy(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -401,6 +477,117 @@ export function AdminIntegrationsPage() {
             </div>
           </section>
         )}
+
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <section className="oc-card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[13px] font-semibold text-[var(--v2-text-base)]">
+                Uji Berat Volumetrik &amp; Ongkir (Biteship)
+              </h3>
+              <span className="oc-tag">blood-wasm</span>
+            </div>
+            <p className="mt-1 text-[11.5px] text-[var(--v2-text-muted)]">
+              Menghitung berat tagih kurir Indonesia lewat Blood WASM. Tarif live aktif otomatis setelah
+              <span className="font-mono"> BITESHIP_API_KEY</span> diisi.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <label className="text-[10px] text-[var(--v2-text-faint)]">
+                Kode pos
+                <input value={postalDest} onChange={(e) => setPostalDest(e.target.value)} className="oc-input mt-1 font-mono" />
+              </label>
+              <label className="text-[10px] text-[var(--v2-text-faint)]">
+                Berat (g)
+                <input value={weightG} onChange={(e) => setWeightG(e.target.value)} className="oc-input mt-1 font-mono" />
+              </label>
+              <label className="text-[10px] text-[var(--v2-text-faint)]">
+                P (cm)
+                <input value={dimL} onChange={(e) => setDimL(e.target.value)} className="oc-input mt-1 font-mono" />
+              </label>
+              <label className="text-[10px] text-[var(--v2-text-faint)]">
+                L (cm)
+                <input value={dimW} onChange={(e) => setDimW(e.target.value)} className="oc-input mt-1 font-mono" />
+              </label>
+              <label className="text-[10px] text-[var(--v2-text-faint)]">
+                T (cm)
+                <input value={dimH} onChange={(e) => setDimH(e.target.value)} className="oc-input mt-1 font-mono" />
+              </label>
+            </div>
+            <button
+              type="button"
+              onClick={() => void checkShippingTool()}
+              disabled={shippingBusy}
+              className="oc-btn oc-btn-neutral mt-3 min-h-9 w-full text-[12px]"
+            >
+              {shippingBusy ? 'Menghitung…' : 'Hitung Berat & Cek Tarif'}
+            </button>
+            {shippingOut && (
+              <div className="mt-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 text-[11.5px]">
+                <p className="font-mono text-[var(--v2-text-base)] tabular-nums">
+                  Berat tagih: {shippingOut.chargeableWeightGrams?.toLocaleString('id-ID')} g · engine:{' '}
+                  {shippingOut.weightEngine}
+                </p>
+                {shippingOut.error && (
+                  <p className="mt-1 text-[var(--v2-warning-fg)]">{shippingOut.error}</p>
+                )}
+                {shippingOut.pricing && shippingOut.pricing.length > 0 && (
+                  <ul className="mt-2 space-y-1">
+                    {shippingOut.pricing.slice(0, 4).map((p, idx) => (
+                      <li key={idx} className="flex justify-between gap-2 font-mono text-[11px]">
+                        <span>{p.courierName} {p.serviceName} ({p.duration})</span>
+                        <span>Rp{p.price.toLocaleString('id-ID')}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="oc-card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[13px] font-semibold text-[var(--v2-text-base)]">
+                Parser Draft Roster Jersey (Pra-Cetak)
+              </h3>
+              <span className="oc-tag">wajib review</span>
+            </div>
+            <p className="mt-1 text-[11.5px] text-[var(--v2-text-muted)]">
+              Mengubah teks daftar jersey menjadi draft terstruktur untuk diverifikasi operator sebelum masuk SPK.
+            </p>
+            <textarea
+              rows={3}
+              value={rosterInput}
+              onChange={(e) => setRosterInput(e.target.value)}
+              className="mt-3 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-2.5 font-mono text-[11.5px] text-[var(--v2-text-base)] focus:border-[var(--v2-border-focus)] focus-visible:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => void parseRosterTool()}
+              disabled={rosterBusy}
+              className="oc-btn oc-btn-neutral mt-2 min-h-9 w-full text-[12px]"
+            >
+              {rosterBusy ? 'Memproses…' : 'Ekstrak Draft Roster'}
+            </button>
+            {rosterOut && (
+              <div className="mt-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 text-[11px]">
+                <p className="font-mono text-[var(--v2-warning-fg)]">
+                  Total {rosterOut.total} baris · {rosterOut.needsReviewCount} perlu cek manual (wajib review operator)
+                </p>
+                <ul className="mt-2 space-y-1 font-mono">
+                  {rosterOut.entries.slice(0, 8).map((row) => (
+                    <li key={row.index} className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[var(--v2-text-base)]">
+                        {row.index}. {row.name || '(kosong)'} #{row.number || '?'} · {row.size || '?'}
+                      </span>
+                      <span className={row.needsReview ? 'text-[var(--v2-warning-fg)]' : 'text-[var(--v2-success-fg)]'}>
+                        {row.needsReview ? 'cek' : 'lengkap'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        </div>
       </div>
     </AdminShell>
   );

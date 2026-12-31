@@ -247,7 +247,8 @@ export async function buildIntegrationProviders(): Promise<IntegrationProviderIt
       name: 'Cloudflare R2 Object Storage',
       category: 'storage',
       priority: 'P1',
-      summary: 'Penyimpanan aset media & thumbnail cepat dengan presigned URL bebas biaya egress.',
+      summary:
+        'Adapter SigV4 presigned URL siap (tanpa kompresi file master cetak) — isi env R2 untuk aktif.',
       requiredEnv: ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'],
     }),
     makeUnconfigured({
@@ -255,7 +256,8 @@ export async function buildIntegrationProviders(): Promise<IntegrationProviderIt
       name: 'Resend Transactional Email',
       category: 'email',
       priority: 'P1',
-      summary: 'Pengiriman invoice PDF, bukti lunas, dan ringkasan harian owner ke email.',
+      summary:
+        'Adapter email invoice/notifikasi dengan sanitasi HTML siap — isi RESEND_API_KEY & RESEND_FROM_EMAIL.',
       requiredEnv: ['RESEND_API_KEY', 'RESEND_FROM_EMAIL'],
     }),
     makeUnconfigured({
@@ -263,7 +265,8 @@ export async function buildIntegrationProviders(): Promise<IntegrationProviderIt
       name: 'Google Cloud Vision OCR',
       category: 'ocr',
       priority: 'P2',
-      summary: 'Ekstraksi otomatis nominal, tanggal, dan bank pengirim dari bukti transfer.',
+      summary:
+        'Adapter OCR + parser draft roster jersey (wajib review operator) siap — isi GOOGLE_VISION_API_KEY.',
       requiredEnv: ['GOOGLE_VISION_API_KEY'],
     }),
     makeUnconfigured({

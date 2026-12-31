@@ -3421,7 +3421,10 @@ var init_inventory = __esmMin((() => {
 */
 function findWasmPath() {
 	const candidates = [path.resolve(process.cwd(), "public", "wasm", "intorma_core.wasm"), path.resolve(process.cwd(), "dist", "wasm", "intorma_core.wasm")];
-	for (const candidate of candidates) if (fs.existsSync(candidate)) return candidate;
+	for (const candidate of candidates) if (fs.existsSync(
+		/*turbopackIgnore: true*/
+		candidate
+	)) return candidate;
 	return null;
 }
 async function loadBloodWasm() {
@@ -17293,8 +17296,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "b46f1c26",
-		builtAt: "2026-12-31T03:14:38.683Z",
+		commit: "d3e52898",
+		builtAt: "2026-12-31T03:17:43.548Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -22169,6 +22172,378 @@ function mountShippingRoutes(app) {
 		return res.status(result.ok ? 200 : 502).json(result);
 	});
 }
+// server/gateways/r2.ts
+/**
+* Adapter presigned URL Cloudflare R2 (S3 SigV4 murni Node `node:crypto`)
+* mengacu pada `rekomendasi-api-in-torma.md` §2.3.
+*
+* Prinsip:
+* - Zero dependency tambahan (HMAC-SHA256 native `node:crypto`).
+* - File master cetak tidak dikompresi/diubah; hanya menghasilkan URL upload/download sementara.
+* - Sanitasi object key ketat mencegah path traversal (`..`, leading slash, dll.).
+*/
+function getR2Config() {
+	const accountId = (process.env.R2_ACCOUNT_ID ?? "").trim();
+	const accessKeyId = (process.env.R2_ACCESS_KEY_ID ?? "").trim();
+	const secretAccessKey = (process.env.R2_SECRET_ACCESS_KEY ?? "").trim();
+	const bucket = (process.env.R2_BUCKET ?? "").trim();
+	return {
+		accountId,
+		accessKeyId,
+		secretAccessKey,
+		bucket,
+		configured: Boolean(accountId && accessKeyId && secretAccessKey && bucket)
+	};
+}
+function sanitizeR2ObjectKey(rawKey) {
+	const normalized = String(rawKey ?? "").replace(/\\/g, "/").replace(/^\/+/, "").trim();
+	if (!normalized || normalized.length > 240) return null;
+	const parts = normalized.split("/").filter(Boolean);
+	if (parts.length === 0) return null;
+	for (const part of parts) {
+		if (part === "." || part === "..") return null;
+		if (!/^[A-Za-z0-9._-]+$/.test(part)) return null;
+	}
+	return parts.join("/");
+}
+function hmac(key, data) {
+	return crypto.createHmac("sha256", key).update(data, "utf8").digest();
+}
+function sha256Hex(data) {
+	return crypto.createHash("sha256").update(data, "utf8").digest("hex");
+}
+function encodeRfc3986(value) {
+	return encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+/**
+* Bangun presigned URL AWS SigV4 untuk Cloudflare R2 (`GET` atau `PUT`).
+*/
+function createR2PresignedUrl(input) {
+	const cfg = getR2Config();
+	if (!cfg.configured) return {
+		ok: false,
+		unconfigured: true,
+		error: "Konfigurasi R2 (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET) belum lengkap."
+	};
+	const safeKey = sanitizeR2ObjectKey(input.objectKey);
+	if (!safeKey) return {
+		ok: false,
+		error: "Nama path file objek R2 tidak valid."
+	};
+	const expiresInSec = Math.max(60, Math.min(3600, Math.round(input.expiresInSec ?? 900)));
+	const amzDate = (input.now ?? /* @__PURE__ */ new Date()).toISOString().replace(/[:-]|\.\d{3}/g, "");
+	const dateStamp = amzDate.slice(0, 8);
+	const region = "auto";
+	const service = "s3";
+	const host = `${cfg.accountId}.r2.cloudflarestorage.com`;
+	const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+	const canonicalUri = `/${encodeRfc3986(cfg.bucket)}/${safeKey.split("/").map(encodeRfc3986).join("/")}`;
+	const queryParams = [
+		["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
+		["X-Amz-Credential", `${cfg.accessKeyId}/${credentialScope}`],
+		["X-Amz-Date", amzDate],
+		["X-Amz-Expires", String(expiresInSec)],
+		["X-Amz-SignedHeaders", "host"]
+	];
+	queryParams.sort((a, b) => a[0].localeCompare(b[0]));
+	const canonicalQuery = queryParams.map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`).join("&");
+	const stringToSign = [
+		"AWS4-HMAC-SHA256",
+		amzDate,
+		credentialScope,
+		sha256Hex([
+			input.method,
+			canonicalUri,
+			canonicalQuery,
+			`host:${host}\n`,
+			"host",
+			"UNSIGNED-PAYLOAD"
+		].join("\n"))
+	].join("\n");
+	const kSigning = hmac(hmac(hmac(hmac(`AWS4${cfg.secretAccessKey}`, dateStamp), region), service), "aws4_request");
+	const signature = crypto.createHmac("sha256", kSigning).update(stringToSign, "utf8").digest("hex");
+	return {
+		ok: true,
+		method: input.method,
+		objectKey: safeKey,
+		expiresInSec,
+		url: `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`
+	};
+}
+// server/gateways/resend.ts
+/**
+* Adapter Resend Transactional Email API (`rekomendasi-api-in-torma.md` §2.4).
+*
+* Prinsip jujur & aman:
+* - Tidak pernah memalsukan status pengiriman email bila env belum diisi.
+* - Seluruh input teks pelanggan/order di-escape HTML sebelum masuk template.
+*/
+var RESEND_ENDPOINT = "https://api.resend.com/emails";
+function escapeEmailHtml(value) {
+	return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function getResendConfig() {
+	const apiKey = (process.env.RESEND_API_KEY ?? "").trim();
+	const fromEmail = (process.env.RESEND_FROM_EMAIL ?? "").trim();
+	return {
+		apiKey,
+		fromEmail,
+		configured: Boolean(apiKey && fromEmail)
+	};
+}
+function buildBasicStudioEmailHtml(subject, textBody) {
+	const safeSubject = escapeEmailHtml(subject);
+	const safeBody = escapeEmailHtml(textBody).replace(/\n/g, "<br />");
+	return [
+		"<!doctype html>",
+		"<html lang=\"id\"><body style=\"margin:0;padding:24px;background:#080808;color:#fafafa;font-family:Inter,Arial,sans-serif;\">",
+		"<div style=\"max-width:560px;margin:0 auto;background:#111111;border:1px solid #2a2a2a;border-radius:8px;padding:24px;\">",
+		"<p style=\"margin:0 0 8px;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#aeaeae;\">in.torma studio</p>",
+		`<h1 style="margin:0 0 16px;font-size:18px;font-weight:600;color:#fafafa;">${safeSubject}</h1>`,
+		`<div style="font-size:14px;line-height:1.6;color:#d4d4d4;">${safeBody}</div>`,
+		"<hr style=\"margin:24px 0;border:0;border-top:1px solid #2a2a2a;\" />",
+		"<p style=\"margin:0;font-size:11px;color:#8e8e8e;\">Email ini dikirim otomatis oleh sistem in.torma.</p>",
+		"</div></body></html>"
+	].join("");
+}
+function isValidEmailAddress(email) {
+	const clean = String(email ?? "").trim();
+	return clean.length >= 5 && clean.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean);
+}
+async function sendResendEmail(input) {
+	const cfg = getResendConfig();
+	if (!cfg.configured) return {
+		ok: false,
+		unconfigured: true,
+		error: "RESEND_API_KEY atau RESEND_FROM_EMAIL belum dikonfigurasi di server."
+	};
+	const recipients = (Array.isArray(input.to) ? input.to : [input.to]).map((x) => x.trim()).filter(isValidEmailAddress);
+	if (recipients.length === 0) return {
+		ok: false,
+		error: "Alamat email penerima tidak valid."
+	};
+	const subject = String(input.subject ?? "").trim().slice(0, 180);
+	const text = String(input.text ?? "").trim().slice(0, 2e4);
+	if (!subject || !text) return {
+		ok: false,
+		error: "Subjek dan isi email wajib diisi."
+	};
+	try {
+		const response = await fetch(RESEND_ENDPOINT, {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${cfg.apiKey}`,
+				"content-type": "application/json"
+			},
+			body: JSON.stringify({
+				from: cfg.fromEmail,
+				to: recipients,
+				subject,
+				text,
+				html: input.html || buildBasicStudioEmailHtml(subject, text),
+				...input.replyTo && isValidEmailAddress(input.replyTo) ? { reply_to: input.replyTo } : {}
+			}),
+			signal: AbortSignal.timeout(7e3)
+		});
+		const payload = await response.json().catch(() => null);
+		if (!response.ok || !payload?.id) return {
+			ok: false,
+			error: payload?.message || payload?.error?.message || `Resend mengembalikan HTTP ${response.status}.`
+		};
+		return {
+			ok: true,
+			id: payload.id
+		};
+	} catch (error) {
+		return {
+			ok: false,
+			error: error instanceof Error ? error.message : "Gagal menghubungi Resend."
+		};
+	}
+}
+// server/gateways/vision-ocr.ts
+/**
+* Adapter Google Cloud Vision OCR + parser draft roster jersey (`rekomendasi-api-in-torma.md` §2.5).
+*
+* Aturan wajib dari spesifikasi:
+* - Hasil OCR TIDAK PERNAH dianggap final atau langsung dicetak.
+* - Setiap respons selalu menyertakan `reviewRequired: true` untuk verifikasi operator.
+*/
+var VISION_ENDPOINT = "https://vision.googleapis.com/v1/images:annotate";
+var MAX_IMAGE_BASE64_BYTES = 4194304;
+var KNOWN_SIZES = /* @__PURE__ */ new Set([
+	"XS",
+	"S",
+	"M",
+	"L",
+	"XL",
+	"XXL",
+	"2XL",
+	"3XL",
+	"4XL",
+	"5XL",
+	"XXXL",
+	"ALL",
+	"KIDS"
+]);
+/**
+* Ekstraksi deterministik daftar nama/nomor/ukuran jersey dari teks mentah
+* (mis. "1. BUDI SANTOSO #10 L", "Andi 7 XL", "Raka - 99 - XXL").
+*/
+function parseRosterLinesFromText(rawText) {
+	const lines = String(rawText ?? "").split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length >= 2).slice(0, 200);
+	const entries = [];
+	for (const raw of lines) {
+		if (/^(daftar|list|roster|rekap|ukuran|nama|pesanan)\b/i.test(raw) && !/\d/.test(raw)) continue;
+		let cleaned = raw.replace(/^\d{1,3}[.)]\s+/, "").trim();
+		cleaned = cleaned.replace(/[|;,]+/g, " ").replace(/\s*[-–—]\s*/g, " ").replace(/\s+/g, " ").trim();
+		const tokens = cleaned.split(" ").filter(Boolean);
+		if (tokens.length === 0) continue;
+		let size = "";
+		let number = "";
+		const nameTokens = [];
+		for (const token of tokens) {
+			const upper = token.toUpperCase().replace(/[^A-Z0-9]/g, "");
+			const numOnly = token.replace(/^#/, "");
+			if (!size && KNOWN_SIZES.has(upper)) size = upper === "XXXL" ? "3XL" : upper === "XXL" ? "2XL" : upper;
+			else if (!number && /^#?\d{1,3}$/.test(token) && Number(numOnly) >= 0 && Number(numOnly) <= 999) number = numOnly;
+			else nameTokens.push(token);
+		}
+		const name = nameTokens.join(" ").trim();
+		const reasons = [];
+		if (!name) reasons.push("Nama punggung kosong");
+		if (!number) reasons.push("Nomor belum terbaca");
+		if (!size) reasons.push("Ukuran belum terdeteksi");
+		if (name.length > 20) reasons.push("Nama terlalu panjang untuk punggung");
+		entries.push({
+			index: entries.length + 1,
+			raw,
+			name,
+			number,
+			size,
+			needsReview: reasons.length > 0,
+			...reasons.length > 0 ? { reason: reasons.join("; ") } : {}
+		});
+	}
+	return entries;
+}
+async function extractRosterWithVisionOcr(imageBase64) {
+	const apiKey = (process.env.GOOGLE_VISION_API_KEY ?? "").trim();
+	if (!apiKey) return {
+		ok: false,
+		unconfigured: true,
+		reviewRequired: true,
+		rawText: "",
+		entries: [],
+		error: "GOOGLE_VISION_API_KEY belum dikonfigurasi di server."
+	};
+	const cleanB64 = String(imageBase64 ?? "").replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "").trim();
+	if (!cleanB64) return {
+		ok: false,
+		reviewRequired: true,
+		rawText: "",
+		entries: [],
+		error: "Data gambar base64 kosong."
+	};
+	if (Math.floor(cleanB64.length * 3 / 4) > MAX_IMAGE_BASE64_BYTES) return {
+		ok: false,
+		reviewRequired: true,
+		rawText: "",
+		entries: [],
+		error: "Ukuran gambar maksimal 4 MB untuk ekstraksi OCR."
+	};
+	try {
+		const response = await fetch(`${VISION_ENDPOINT}?key=${encodeURIComponent(apiKey)}`, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ requests: [{
+				image: { content: cleanB64 },
+				features: [{ type: "DOCUMENT_TEXT_DETECTION" }]
+			}] }),
+			signal: AbortSignal.timeout(1e4)
+		});
+		const payload = await response.json().catch(() => null);
+		const item = payload?.responses?.[0];
+		if (!response.ok || payload?.error || item?.error) return {
+			ok: false,
+			reviewRequired: true,
+			rawText: "",
+			entries: [],
+			error: item?.error?.message || payload?.error?.message || `Google Vision mengembalikan HTTP ${response.status}.`
+		};
+		const rawText = String(item?.fullTextAnnotation?.text ?? "").trim();
+		return {
+			ok: true,
+			reviewRequired: true,
+			rawText,
+			entries: parseRosterLinesFromText(rawText)
+		};
+	} catch (error) {
+		return {
+			ok: false,
+			reviewRequired: true,
+			rawText: "",
+			entries: [],
+			error: error instanceof Error ? error.message : "Gagal menghubungi Google Cloud Vision."
+		};
+	}
+}
+// server/routes/integrations-ext.ts
+function mountIntegrationsExtRoutes(app) {
+	app.post("/api/integrations/email/send", writeLimiter(), async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, ["settings:manage", "order:review"])) return;
+		const body = req.body ?? {};
+		const result = await sendResendEmail({
+			to: Array.isArray(body.to) ? body.to.map((x) => String(x ?? "")) : String(body.to ?? ""),
+			subject: String(body.subject ?? ""),
+			text: String(body.text ?? ""),
+			replyTo: typeof body.replyTo === "string" ? body.replyTo : void 0
+		});
+		if (result.unconfigured) return res.status(503).json(result);
+		return res.status(result.ok ? 200 : 400).json(result);
+	});
+	app.post("/api/integrations/ocr/parse-text", writeLimiter(), async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, [
+			"order:review",
+			"production:view_queue",
+			"dashboard:all"
+		])) return;
+		const body = req.body ?? {};
+		const rawText = String(body.text ?? "").slice(0, 3e4);
+		if (!rawText.trim()) return res.status(400).json({ error: "Teks daftar nama roster wajib diisi." });
+		const entries = parseRosterLinesFromText(rawText);
+		return res.json({
+			ok: true,
+			engine: "local-deterministic-parser",
+			reviewRequired: true,
+			total: entries.length,
+			needsReviewCount: entries.filter((e) => e.needsReview).length,
+			entries
+		});
+	});
+	app.post("/api/integrations/ocr/roster", writeLimiter(), async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, [
+			"order:review",
+			"production:view_queue",
+			"dashboard:all"
+		])) return;
+		const body = req.body ?? {};
+		const result = await extractRosterWithVisionOcr(String(body.imageBase64 ?? ""));
+		if (result.unconfigured) return res.status(503).json(result);
+		return res.status(result.ok ? 200 : 400).json(result);
+	});
+	app.post("/api/integrations/r2/presign", writeLimiter(), async (req, res) => {
+		if (!await checkAdminPermission(req, res, "settings:manage")) return;
+		const body = req.body ?? {};
+		const result = createR2PresignedUrl({
+			method: String(body.method ?? "PUT").toUpperCase() === "GET" ? "GET" : "PUT",
+			objectKey: String(body.objectKey ?? ""),
+			expiresInSec: Number.isFinite(Number(body.expiresInSec)) ? Number(body.expiresInSec) : void 0
+		});
+		if (result.unconfigured) return res.status(503).json(result);
+		return res.status(result.ok ? 200 : 400).json(result);
+	});
+}
 // server/lib/integrations-registry.ts
 init_env();
 init_store();
@@ -22330,7 +22705,7 @@ async function buildIntegrationProviders() {
 			name: "Cloudflare R2 Object Storage",
 			category: "storage",
 			priority: "P1",
-			summary: "Penyimpanan aset media & thumbnail cepat dengan presigned URL bebas biaya egress.",
+			summary: "Adapter SigV4 presigned URL siap (tanpa kompresi file master cetak) — isi env R2 untuk aktif.",
 			requiredEnv: [
 				"R2_ACCOUNT_ID",
 				"R2_ACCESS_KEY_ID",
@@ -22343,7 +22718,7 @@ async function buildIntegrationProviders() {
 			name: "Resend Transactional Email",
 			category: "email",
 			priority: "P1",
-			summary: "Pengiriman invoice PDF, bukti lunas, dan ringkasan harian owner ke email.",
+			summary: "Adapter email invoice/notifikasi dengan sanitasi HTML siap — isi RESEND_API_KEY & RESEND_FROM_EMAIL.",
 			requiredEnv: ["RESEND_API_KEY", "RESEND_FROM_EMAIL"]
 		}),
 		makeUnconfigured({
@@ -22351,7 +22726,7 @@ async function buildIntegrationProviders() {
 			name: "Google Cloud Vision OCR",
 			category: "ocr",
 			priority: "P2",
-			summary: "Ekstraksi otomatis nominal, tanggal, dan bank pengirim dari bukti transfer.",
+			summary: "Adapter OCR + parser draft roster jersey (wajib review operator) siap — isi GOOGLE_VISION_API_KEY.",
 			requiredEnv: ["GOOGLE_VISION_API_KEY"]
 		}),
 		makeUnconfigured({
@@ -27291,6 +27666,7 @@ function createApiApp() {
 	mountCustomerRoutes(app);
 	mountReviewRoutes(app);
 	mountShippingRoutes(app);
+	mountIntegrationsExtRoutes(app);
 	mountAdminRoutes(app);
 	mountInboxRoutes(app);
 	pushRoutes(app);
