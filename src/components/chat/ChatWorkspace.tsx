@@ -1702,6 +1702,10 @@ export function ChatWorkspace({
 
   const loadConversations = useCallback(async (): Promise<ChatConversation[]> => {
     const result = await api.chatConversations(authWa);
+    if (!Array.isArray(result?.conversations)) {
+      setSyncFailed(true);
+      throw new Error('Respons daftar obrolan tidak valid (bukan JSON).');
+    }
     const rawList = result.conversations;
     // Jangan biarkan respons GET /conversations yang terlambat menimpa obrolan aktif menjadi belum dibaca kembali.
     const list = rawList.map((c) =>
@@ -1755,6 +1759,7 @@ export function ChatWorkspace({
       setLoadingContacts(true);
       try {
         const result = await api.chatWaContacts('');
+        if (!Array.isArray(result?.contacts)) return;
         setWaContacts(result.contacts);
         contactsLoadedAtRef.current = Date.now();
       } catch {
