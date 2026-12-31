@@ -305,7 +305,7 @@ export default function AdminLoginPage() {
                       >
                         {ROLE_CODE[role]}
                       </span>
-                      <span className="w-32 shrink-0 text-[12.5px] font-medium">
+                      <span className="w-28 shrink-0 text-[12.5px] font-medium">
                         {ROLE_LABELS[role]}
                       </span>
                       <span className="min-w-0 flex-1 truncate text-[11.5px] text-[#8e8e8e]">

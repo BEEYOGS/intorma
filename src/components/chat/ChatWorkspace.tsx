@@ -4332,6 +4332,8 @@ export function ChatWorkspace({
     lightboxIndex,
     mediaItems,
     stickerPreviewMessage,
+    viewOnceModal,
+    moreFiltersOpen,
     waMediaDraft,
     infoMessage,
     editingMessage,
