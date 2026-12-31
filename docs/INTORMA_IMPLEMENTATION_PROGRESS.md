@@ -79,12 +79,14 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
   - `app/admin/page.tsx`: menambahkan guard token admin + banner tunggal `role="alert"` ber-tombol **`Masuk Admin`** (menghapus duplikat `<p>{error}</p>`), menambahkan UTF-8 BOM pada ekspor CSV agar rapi di Excel, menambahkan empty state tabel, serta menyelaraskan wrapper/thead/`tabular-nums` ke Obsidian Geist Nyx v2.
   - `app/admin/sistem/page.tsx`: mengganti kegagalan diam-diam pada `checkDrive()`, `loadGowaQr()`, dan `load()` dengan pemeriksaan token admin dan pelaporan error HTTP yang jelas.
   - Audit dependensi produksi (`npm audit --omit=dev --audit-level=high`): **0 kerentanan**.
-- **Batch 26 — Seluruh 15/15 Ekspor Blood WASM Terhubung + Auth Guard `/admin/deadline` (lokal pada entri ini):**
+- **Batch 26 (`a70345c`) — sudah di-push ke `main`:**
   - `server/lib/blood-wasm.ts`: membungkus 6 simbol WASM tersisa (`intorma_spanduk_area_total`, `intorma_impose_sheets`, `intorma_rfm_total`, `intorma_thr_allowance`, `intorma_churn_score`, `intorma_runway_tenths`) dengan fallback TS matematis identik sehingga seluruh **15/15** ekspor `public/wasm/intorma_core.wasm` aktif di runtime Node.js.
-  - `server/routes/erp-ext.ts`: menambahkan endpoint terautentikasi **`POST /api/integrations/blood/compute`** (`dashboard:all`, `order:review`, `hr:manage`) untuk memanggil 9 operasi bisnis deterministik langsung lewat Blood WASM.
-  - `server/routes/erp-ext.test.ts`: menambahkan uji paritas langsung terhadap 6 simbol baru (`engine: 'blood-wasm'`) serta uji HTTP `200`/`400` endpoint compute.
+  - `server/routes/erp-ext.ts` & `erp-ext.test.ts`: menambahkan endpoint terautentikasi `POST /api/integrations/blood/compute` + uji paritas langsung terhadap 6 simbol baru (`engine: 'blood-wasm'`).
   - `app/admin/deadline/page.tsx`: memperbaiki kegagalan diam-diam `!res.ok` + menambahkan guard token admin, banner `role="alert"` ber-tombol **`Masuk Admin`**, serta kartu `oc-card` + `tabular-nums`.
-  - Verifikasi: `npm run lint` exit 0, **31/31** tes (`erp-ext`, `shipping`, `webhook-monitor`, `obsidian-geist-v2`, `route-meta`) lulus, `npm run build` exit 0 (`api/index.js` `1.092,00` kB), `npm run next:build` exit 0 (`78/78` halaman statis, `0` warning).
+- **Batch 27 — Kalkulator Langsung Blood WASM di `/admin/integrations` (lokal pada entri ini):**
+  - `src/pages/admin/AdminIntegrationsPage.tsx`: menambahkan pemilih & tombol **`Uji WASM`** di panel `Runtime Blood Lang WebAssembly` yang memanggil `POST /api/integrations/blood/compute` (`thr_allowance`, `spanduk_area_total`, `impose_sheets`, `rfm_total`, `churn_score`, `runway_tenths`) dengan readout engine aktif (`blood-wasm`).
+  - `blood/README.md`: disinkronkan bahwa seluruh **15/15** ekspor `@export` sudah terhubung penuh ke Node.js dan endpoint compute.
+  - Verifikasi penuh Batch 27: `npm run lint` exit 0, **full `npm test` 1.547/1.547 lulus, 0 gagal** (`66,7` dtk), `npm run build` exit 0 (`api/index.js` `1.092,00` kB), `npm run next:build` exit 0 (`78/78` halaman statis, `0` warning).
 - **Batasan jujur:** seluruh adapter eksternal tanpa API key (Biteship, Meta Cloud WA, Cloudflare R2, Resend, Vision OCR, Sentry) mengembalikan status `503 unconfigured` secara jujur tanpa tarif/kirim palsu. Fitur panggilan suara/video WA, kunci E2EE pribadi, pesan sementara, dan blokir/laporkan WA tetap `platform_limited`.
 
 ---

@@ -143,6 +143,56 @@ export function AdminIntegrationsPage() {
   const [tplExtra, setTplExtra] = useState('JNE · JNE123456789');
   const [tplOut, setTplOut] = useState<{ previewText: string; payload: Record<string, unknown> } | null>(null);
   const [tplBusy, setTplBusy] = useState(false);
+  const [bloodOp, setBloodOp] = useState<'thr_allowance' | 'impose_sheets' | 'rfm_total' | 'churn_score' | 'runway_tenths' | 'spanduk_area_total'>('thr_allowance');
+  const [bloodBusy, setBloodBusy] = useState(false);
+  const [bloodCalcOut, setBloodCalcOut] = useState<{ op: string; result: number; engine: string } | null>(null);
+
+  const runBloodSample = async () => {
+    const token = getAdminToken();
+    if (!token) {
+      showToast('Masuk sebagai admin dulu untuk menjalankan Blood WASM.', 'info');
+      return;
+    }
+    const samples: Record<typeof bloodOp, Record<string, number>> = {
+      thr_allowance: { tenureMonths: 6, fixedWage: 3_600_000 },
+      impose_sheets: { sheetW: 325, sheetH: 485, itemW: 90, itemH: 55, qty: 100 },
+      rfm_total: { days: 10, count: 12, spent: 12_000_000 },
+      churn_score: { daysSinceLast: 95, avgCycleDays: 30, orderCount: 5, complaints: 1 },
+      runway_tenths: { cashReserve: 30_000_000, monthlyBurn: 10_000_000, expectedRevenue: 4_000_000 },
+      spanduk_area_total: { widthCm: 300, heightCm: 100, rate: 25_000 },
+    };
+    setBloodBusy(true);
+    try {
+      const res = await fetch('/api/integrations/blood/compute', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ op: bloodOp, args: samples[bloodOp] }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        op?: string;
+        result?: number;
+        engine?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || typeof json.result !== 'number') {
+        showToast(json.error || 'Gagal menjalankan operasi Blood WASM.', 'error');
+        return;
+      }
+      setBloodCalcOut({
+        op: json.op || bloodOp,
+        result: json.result,
+        engine: json.engine || 'unknown',
+      });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menghubungi server.', 'error');
+    } finally {
+      setBloodBusy(false);
+    }
+  };
   // Tool preview mapper faktur Accurate Online (read-only, sourceOfTruth: 'intorma')
   const [accOrderCode, setAccOrderCode] = useState('INT-011226001');
   const [accCustomer, setAccCustomer] = useState('Pelanggan Studio');
@@ -831,6 +881,35 @@ export function AdminIntegrationsPage() {
                     </span>
                   ))}
                 </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2 border-t-[0.5px] border-[var(--v2-border-muted)] pt-3">
+                  <select
+                    aria-label="Pilih operasi Blood WASM"
+                    value={bloodOp}
+                    onChange={(e) => setBloodOp(e.target.value as typeof bloodOp)}
+                    className="oc-input min-w-0 flex-1 font-mono text-[11px]"
+                  >
+                    <option value="thr_allowance">thr_allowance (6 bln / Rp3.600.000)</option>
+                    <option value="spanduk_area_total">spanduk_area_total (300×100 cm)</option>
+                    <option value="impose_sheets">impose_sheets (100 kartu nama)</option>
+                    <option value="rfm_total">rfm_total (skor pelanggan)</option>
+                    <option value="churn_score">churn_score (risiko 0–100)</option>
+                    <option value="runway_tenths">runway_tenths (kas / burn)</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={bloodBusy}
+                    onClick={() => void runBloodSample()}
+                    className="oc-btn oc-btn-neutral min-h-9 shrink-0 px-3 text-[11.5px]"
+                  >
+                    {bloodBusy ? 'Menghitung…' : 'Uji WASM'}
+                  </button>
+                </div>
+                {bloodCalcOut && (
+                  <p className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-[var(--v2-text-base)]">
+                    {bloodCalcOut.op} → <strong>{bloodCalcOut.result.toLocaleString('id-ID')}</strong>{' '}
+                    <span className="text-[var(--v2-success-fg)]">({bloodCalcOut.engine})</span>
+                  </p>
+                )}
               </div>
             ) : (
               <p className="mt-3 text-[11.5px] text-[var(--v2-text-faint)]">
