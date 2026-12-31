@@ -313,7 +313,7 @@ export function AdminShell({
           className="relative flex w-full items-center gap-2.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 py-2 text-left text-[13px] text-[var(--text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--text-primary)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
           <Search aria-hidden="true" className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">Cari halaman atau alat</span>
+          <span className="min-w-0 flex-1 truncate">Cari…</span>
           <kbd className="hidden shrink-0 rounded-sm border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] leading-none sm:inline-block">
             Ctrl K
           </kbd>
@@ -331,10 +331,10 @@ export function AdminShell({
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors whitespace-nowrap before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] ${
+                    className={`relative flex items-center gap-3 rounded-[6px] border-[0.5px] px-3 py-2 text-sm transition-colors whitespace-nowrap before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] ${
                       isActive
-                        ? 'bg-[var(--text-primary)] font-semibold text-[var(--bg)]'
-                        : 'font-medium text-[var(--text-primary)] hover:bg-[var(--v2-sidebar-hover)]'
+                        ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] font-semibold text-[var(--v2-text-base)]'
+                        : 'border-transparent font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)]'
                     }`}
                   >
                     <Icon

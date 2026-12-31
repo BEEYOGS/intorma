@@ -1562,8 +1562,8 @@ export const CHAT_THEMES: ReadonlyArray<ChatThemeMeta> = [
     id: 'obsidian',
     label: 'Obsidian',
     swatch: '#1c2b4a',
-    bubbleClass: 'border-[var(--v2-info-border)]/55 bg-[#121929]',
-    previewClass: 'border-[var(--v2-info-border)]/45 bg-[#0b101d] hover:border-[var(--v2-border-focus)]/60',
+    bubbleClass: 'border-[#304b82]/60 bg-[#17233b]',
+    previewClass: 'border-[#304b82]/45 bg-[#0f1729] hover:border-[var(--v2-border-focus)]/60',
   },
   {
     id: 'plum',

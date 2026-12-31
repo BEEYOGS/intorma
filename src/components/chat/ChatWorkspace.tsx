@@ -4424,268 +4424,13 @@ export function ChatWorkspace({
     >
       <div
         className={`grid h-full min-h-0 grid-cols-1 ${
-          mode === 'admin'
-            ? sidebarCollapsed
-              ? 'lg:grid-cols-[48px_minmax(0,1fr)]'
-              : 'lg:grid-cols-[48px_304px_minmax(0,1fr)] xl:grid-cols-[48px_320px_minmax(0,1fr)]'
-            : sidebarCollapsed
-              ? 'lg:grid-cols-[minmax(0,1fr)]'
+          sidebarCollapsed
+            ? 'lg:grid-cols-[minmax(0,1fr)]'
+            : mode === 'admin'
+              ? 'lg:grid-cols-[324px_minmax(0,1fr)] xl:grid-cols-[348px_minmax(0,1fr)]'
               : 'lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[348px_minmax(0,1fr)]'
         }`}
       >
-        {mode === 'admin' && (
-          <nav
-            aria-label="Navigasi WhatsApp Studio"
-            className="hidden min-h-0 flex-col items-center justify-between border-r-[0.5px] border-[var(--v2-border-muted)] bg-[#080808] py-2.5 lg:flex"
-          >
-            <div className="flex flex-col items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setSidebarTab('chats');
-                  setPinnedOnly(false);
-                  if (filter === 'closed') setFilter('all');
-                }}
-                aria-label="Obrolan"
-                title="Obrolan"
-                className={`relative grid size-9 place-items-center rounded-[4px] transition-colors ${
-                  sidebarTab === 'chats' && !pinnedOnly && filter !== 'closed'
-                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
-                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
-                }`}
-              >
-                {sidebarTab === 'chats' && !pinnedOnly && filter !== 'closed' && (
-                  <span aria-hidden="true" className="absolute -left-[6px] inset-y-2 w-[2px] bg-[#3b5cf6]" />
-                )}
-                <MessageCircle aria-hidden="true" className="size-[18px]" />
-                {filterCounts.unread > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-[3px] bg-[var(--v2-success-fg)] px-1 font-mono text-[9px] font-bold text-[#080808]">
-                    {filterCounts.unread > 99 ? '99+' : filterCounts.unread}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSidebarTab('status');
-                  setPinnedOnly(false);
-                  void loadWaStatuses(true);
-                }}
-                aria-label="Status / Snap WhatsApp"
-                title="Status / Snap WhatsApp"
-                className={`relative grid size-9 place-items-center rounded-[4px] transition-colors ${
-                  sidebarTab === 'status'
-                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
-                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
-                }`}
-              >
-                {sidebarTab === 'status' && (
-                  <span aria-hidden="true" className="absolute -left-[6px] inset-y-2 w-[2px] bg-[#3b5cf6]" />
-                )}
-                <StatusRing aria-hidden="true" className="size-[18px]" />
-                {waStatuses.length > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[var(--v2-success-fg)]"
-                  />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSidebarTab('contacts')}
-                aria-label="Kontak WhatsApp"
-                title="Kontak WhatsApp"
-                className={`relative grid size-9 place-items-center rounded-[4px] transition-colors ${
-                  sidebarTab === 'contacts'
-                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
-                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
-                }`}
-              >
-                {sidebarTab === 'contacts' && (
-                  <span aria-hidden="true" className="absolute -left-[6px] inset-y-2 w-[2px] bg-[#3b5cf6]" />
-                )}
-                <Users aria-hidden="true" className="size-[18px]" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSidebarTab('chats');
-                  setPinnedOnly(false);
-                  setFilter((f) => (f === 'archived' ? 'all' : 'archived'));
-                }}
-                aria-label="Obrolan diarsipkan"
-                title="Obrolan diarsipkan"
-                className={`relative grid size-9 place-items-center rounded-[4px] transition-colors ${
-                  sidebarTab === 'chats' && filter === 'archived'
-                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
-                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
-                }`}
-              >
-                <Archive aria-hidden="true" className="size-[18px]" />
-                {filterCounts.archived > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-[3px] bg-[var(--v2-bg-layer-03)] px-1 font-mono text-[9px] text-[var(--v2-text-muted)]">
-                    {filterCounts.archived}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSidebarTab('chats');
-                  setPinnedOnly((p) => !p);
-                }}
-                aria-label="Obrolan disematkan"
-                title="Obrolan disematkan"
-                className={`relative grid size-9 place-items-center rounded-[4px] transition-colors ${
-                  pinnedOnly
-                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-warning-fg)]'
-                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
-                }`}
-              >
-                <Star aria-hidden="true" className={`size-[18px] ${pinnedOnly ? '[&_path]:fill-current' : ''}`} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setSidebarTab((t) => (t === 'media' ? 'chats' : 'media'))}
-                aria-label="Galeri media obrolan"
-                title="Galeri media obrolan aktif"
-                className={`relative grid size-9 place-items-center rounded-[4px] transition-colors ${
-                  sidebarTab === 'media'
-                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
-                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
-                }`}
-              >
-                {sidebarTab === 'media' && (
-                  <span aria-hidden="true" className="absolute -left-[6px] inset-y-2 w-[2px] bg-[#3b5cf6]" />
-                )}
-                <ImageIcon aria-hidden="true" className="size-[18px]" />
-                {mediaItems.length > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-[3px] bg-[var(--v2-bg-layer-03)] px-1 font-mono text-[9.5px] tabular-nums text-[var(--v2-text-base)]">
-                    {mediaItems.length > 99 ? '99+' : mediaItems.length}
-                  </span>
-                )}
-              </button>
-            </div>
-            <div className="relative flex flex-col items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setQuickAssistantOpen((open) => !open)}
-                aria-label="Aksi cepat studio"
-                aria-expanded={quickAssistantOpen}
-                title="Aksi cepat & pintasan studio"
-                className={`relative grid size-9 place-items-center rounded-[4px] transition-colors ${
-                  quickAssistantOpen
-                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
-                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
-                }`}
-              >
-                <Zap aria-hidden="true" className="size-4" />
-              </button>
-              {quickAssistantOpen && (
-                <div
-                  role="menu"
-                  aria-label="Aksi cepat studio"
-                  className="absolute bottom-12 left-12 z-40 w-56 rounded-[6px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] p-1.5 shadow-[var(--v2-elevation-floating)]"
-                >
-                  <p className="px-2 pb-1.5 pt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
-                    Aksi Cepat Studio
-                  </p>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setQuickAssistantOpen(false);
-                      setSidebarTab('media');
-                    }}
-                    className="flex min-h-9 w-full items-center gap-2 rounded-[4px] px-2 text-left text-[12px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
-                  >
-                    <ImageIcon aria-hidden="true" className="size-3.5 text-[var(--v2-text-muted)]" />
-                    <span>Galeri Media Aktif ({mediaItems.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setQuickAssistantOpen(false);
-                      setShortcutsOpen(true);
-                    }}
-                    className="flex min-h-9 w-full items-center gap-2 rounded-[4px] px-2 text-left text-[12px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
-                  >
-                    <CircleHelp aria-hidden="true" className="size-3.5 text-[var(--v2-text-muted)]" />
-                    <span>Pintasan Keyboard (?)</span>
-                  </button>
-                  <AppLink
-                    href="/admin/integrations"
-                    onClick={() => setQuickAssistantOpen(false)}
-                    className="flex min-h-9 w-full items-center gap-2 rounded-[4px] px-2 text-left text-[12px] text-[var(--v2-text-base)] hover:bg-[var(--v2-row-hover)]"
-                  >
-                    <ExternalLink aria-hidden="true" className="size-3.5 text-[var(--v2-text-accent)]" />
-                    <span>Integration Center</span>
-                  </AppLink>
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => setSidebarCollapsed((c) => !c)}
-                aria-label={sidebarCollapsed ? 'Tampilkan daftar obrolan' : 'Lipat daftar obrolan'}
-                title={sidebarCollapsed ? 'Tampilkan daftar obrolan' : 'Lipat daftar obrolan'}
-                className={`grid size-9 place-items-center rounded-[4px] transition-colors ${
-                  sidebarCollapsed
-                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
-                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
-                }`}
-              >
-                <Columns3 aria-hidden="true" className="size-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('minimized')}
-                aria-label="Minimalkan Inbox Studio"
-                title="Minimalkan ke sudut bawah"
-                className="grid size-9 place-items-center rounded-[4px] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
-              >
-                <Minus aria-hidden="true" className="size-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode((v) => (v === 'maximized' ? 'normal' : 'maximized'))}
-                aria-label={viewMode === 'maximized' ? 'Kembalikan ukuran normal' : 'Maksimalkan layar penuh'}
-                title={viewMode === 'maximized' ? 'Kembalikan (Ctrl+Alt+M)' : 'Maksimalkan (Ctrl+Alt+M)'}
-                className={`grid size-9 place-items-center rounded-[4px] transition-colors ${
-                  viewMode === 'maximized'
-                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
-                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
-                }`}
-              >
-                {viewMode === 'maximized' ? (
-                  <Minimize2 aria-hidden="true" className="size-4" />
-                ) : (
-                  <Maximize2 aria-hidden="true" className="size-4" />
-                )}
-              </button>
-              <div className="my-0.5 h-[0.5px] w-5 bg-[var(--v2-border-muted)]" />
-              <button
-                type="button"
-                onClick={() => void syncAllWa(true, false)}
-                disabled={syncingWa}
-                aria-label="Sinkron WA"
-                title="Sinkron kontak & chat WA"
-                className="grid size-9 place-items-center rounded-[4px] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
-              >
-                <RefreshCw aria-hidden="true" className={`size-4 ${syncingWa ? 'animate-spin' : ''}`} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setShortcutsOpen(true)}
-                aria-label="Pintasan keyboard"
-                title="Pintasan keyboard (?)"
-                className="grid size-9 place-items-center rounded-[4px] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
-              >
-                <CircleHelp aria-hidden="true" className="size-4" />
-              </button>
-            </div>
-          </nav>
-        )}
         <aside
           aria-label="Daftar percakapan"
           className={`min-h-0 min-w-0 flex-col border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] lg:border-r-[0.5px] ${
@@ -4693,30 +4438,20 @@ export function ChatWorkspace({
           } ${mobileThread ? 'hidden lg:flex' : 'flex'}`}
         >
           <div className="shrink-0 bg-[var(--v2-bg-base)]">
-            <div className="flex h-12 items-center justify-between gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] px-3">
+            <div className="flex h-12 items-center justify-between gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] px-3.5">
               <div className="flex min-w-0 items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className={`size-1.5 shrink-0 rounded-full ${
-                    syncFailed
-                      ? 'bg-[var(--v2-warning-fg)]'
-                      : lastSyncedAt
-                        ? 'bg-[var(--v2-success-fg)]'
-                        : 'bg-[var(--v2-text-faint)]'
-                  }`}
-                />
-                <h2 className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--v2-text-base)]">
+                <h2 className="truncate text-[14px] font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
                   {mode === 'admin'
                     ? sidebarTab === 'contacts'
                       ? 'Kontak WA'
                       : sidebarTab === 'status'
                         ? 'Status'
                         : sidebarTab === 'media'
-                          ? 'Media'
-                          : 'Utas'
+                          ? 'Galeri Media'
+                          : 'Pesan'
                     : 'Pesan'}
                 </h2>
-                <span className="font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-[var(--v2-bg-layer-02)] px-1.5 font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
                   {mode === 'admin' && sidebarTab === 'contacts'
                     ? waContacts.length
                     : mode === 'admin' && sidebarTab === 'status'
@@ -4725,37 +4460,84 @@ export function ChatWorkspace({
                         ? mediaItems.length
                         : conversations.length}
                 </span>
+                <span
+                  aria-hidden="true"
+                  title={
+                    syncFailed
+                      ? 'Koneksi WA tersendat'
+                      : lastSyncedAt
+                        ? 'Tersinkron'
+                        : 'Menunggu sesi'
+                  }
+                  className={`size-1.5 shrink-0 rounded-full ${
+                    syncFailed
+                      ? 'bg-[var(--v2-warning-fg)]'
+                      : lastSyncedAt
+                        ? 'bg-[var(--v2-success-fg)]'
+                        : 'bg-[var(--v2-text-faint)]'
+                  }`}
+                />
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 {mode === 'admin' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setNewChatOpen((open) => !open)}
+                      aria-label="Chat nomor baru"
+                      aria-expanded={newChatOpen}
+                      title="Mulai chat nomor baru"
+                      className={`inline-flex size-8 items-center justify-center rounded-[6px] border-[0.5px] transition-colors ${
+                        newChatOpen
+                          ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                          : 'border-transparent text-[var(--v2-text-muted)] hover:border-[var(--v2-border-base)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
+                      }`}
+                    >
+                      <Plus aria-hidden="true" className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void syncAllWa(true, false)}
+                      disabled={syncingWa || refreshing}
+                      aria-label="Sinkron WA"
+                      title="Sinkron kontak & chat WhatsApp"
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] border-[0.5px] border-transparent text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-base)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        aria-hidden="true"
+                        className={`size-3.5 ${syncingWa || refreshing ? 'animate-spin' : ''}`}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode((v) => (v === 'maximized' ? 'normal' : 'maximized'))}
+                      aria-label={viewMode === 'maximized' ? 'Kembalikan ukuran normal' : 'Maksimalkan layar penuh'}
+                      title={viewMode === 'maximized' ? 'Kembalikan (Ctrl+Alt+M)' : 'Layar penuh (Ctrl+Alt+M)'}
+                      className="hidden size-8 shrink-0 items-center justify-center rounded-[6px] border-[0.5px] border-transparent text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-base)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] lg:inline-flex"
+                    >
+                      {viewMode === 'maximized' ? (
+                        <Minimize2 aria-hidden="true" className="size-3.5" />
+                      ) : (
+                        <Maximize2 aria-hidden="true" className="size-3.5" />
+                      )}
+                    </button>
+                  </>
+                )}
+                {mode !== 'admin' && (
                   <button
                     type="button"
-                    onClick={() => setNewChatOpen((open) => !open)}
-                    aria-label="Chat nomor baru"
-                    aria-expanded={newChatOpen}
-                    title="Mulai chat dengan nomor WhatsApp baru"
-                    className={`inline-flex size-8 items-center justify-center rounded-[4px] border-[0.5px] transition-colors ${
-                      newChatOpen
-                        ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
-                        : 'border-transparent text-[var(--v2-text-muted)] hover:border-[var(--v2-border-base)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
-                    }`}
+                    onClick={() => void refresh()}
+                    disabled={refreshing}
+                    aria-label="Muat ulang percakapan"
+                    title="Muat ulang percakapan"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] border-[0.5px] border-transparent text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-base)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
                   >
-                    <Plus aria-hidden="true" className="size-4" />
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`}
+                    />
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => void refresh()}
-                  disabled={refreshing}
-                  aria-label="Muat ulang percakapan"
-                  title="Muat ulang percakapan"
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-transparent text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-base)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
-                >
-                  <RefreshCw
-                    aria-hidden="true"
-                    className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`}
-                  />
-                </button>
               </div>
             </div>
 
@@ -4814,9 +4596,9 @@ export function ChatWorkspace({
                   placeholder={
                     mode === 'admin' && sidebarTab === 'contacts'
                       ? 'Cari kontak atau nomor…'
-                      : 'Cari nama, nomor, atau pesan…'
+                      : 'Cari percakapan…'
                   }
-                  className="h-8 w-full min-w-0 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[#080808] pl-8 pr-8 text-[12.5px] text-[var(--v2-text-base)] transition-colors placeholder:text-[var(--v2-text-faint)] focus:border-[var(--v2-border-focus)] focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
+                  className="h-9 w-full min-w-0 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] pl-8 pr-8 text-[12.5px] text-[var(--v2-text-base)] transition-colors placeholder:text-[var(--v2-text-faint)] focus:border-[var(--v2-border-focus)] focus:bg-[var(--v2-bg-layer-02)] focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
                 />
                 {query && (
                   <button
@@ -4827,7 +4609,7 @@ export function ChatWorkspace({
                     }}
                     aria-label="Hapus pencarian"
                     title="Hapus pencarian"
-                    className="absolute right-0 top-0 inline-flex size-8 items-center justify-center rounded-[4px] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]"
+                    className="absolute right-0 top-0 inline-flex size-9 items-center justify-center rounded-[6px] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]"
                   >
                     <X aria-hidden="true" className="size-3.5" />
                   </button>
@@ -4836,69 +4618,48 @@ export function ChatWorkspace({
             </div>
 
             {mode === 'admin' && (
-              <div
-                role="tablist"
-                aria-label="Mode daftar inbox"
-                className="grid grid-cols-3 border-b-[0.5px] border-[var(--v2-border-muted)] px-3 lg:hidden"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={sidebarTab === 'chats'}
-                  onClick={() => setSidebarTab('chats')}
-                  className={`inline-flex h-9 items-center justify-center gap-1 border-b-2 text-[11.5px] font-medium transition-colors ${
-                    sidebarTab === 'chats'
-                      ? 'border-[var(--v2-text-base)] text-[var(--v2-text-base)]'
-                      : 'border-transparent text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
-                  }`}
+              <div className="px-3 pb-2">
+                <div
+                  role="tablist"
+                  aria-label="Mode daftar inbox"
+                  className="grid grid-cols-4 gap-0.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[#080808] p-0.5"
                 >
-                  <MessageCircle aria-hidden="true" className="size-3.5" />
-                  Obrolan
-                  <span className="font-mono text-[9px] text-[var(--v2-text-faint)]">
-                    {conversations.length}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={sidebarTab === 'status'}
-                  onClick={() => {
-                    setSidebarTab('status');
-                    void loadWaStatuses(true);
-                  }}
-                  className={`inline-flex h-9 items-center justify-center gap-1 border-b-2 text-[11.5px] font-medium transition-colors ${
-                    sidebarTab === 'status'
-                      ? 'border-[var(--v2-text-base)] text-[var(--v2-text-base)]'
-                      : 'border-transparent text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
-                  }`}
-                >
-                  <StatusRing aria-hidden="true" className="size-3.5" />
-                  Snap
-                  {waStatuses.length > 0 && (
-                    <span className="font-mono text-[9px] text-[var(--v2-success-fg)]">
-                      {waStatuses.length}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={sidebarTab === 'contacts'}
-                  onClick={() => setSidebarTab('contacts')}
-                  className={`inline-flex h-9 items-center justify-center gap-1 border-b-2 text-[11.5px] font-medium transition-colors ${
-                    sidebarTab === 'contacts'
-                      ? 'border-[var(--v2-text-base)] text-[var(--v2-text-base)]'
-                      : 'border-transparent text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
-                  }`}
-                >
-                  <Users aria-hidden="true" className="size-3.5" />
-                  Kontak
-                  {waContacts.length > 0 && (
-                    <span className="font-mono text-[9px] text-[var(--v2-text-faint)]">
-                      {waContacts.length}
-                    </span>
-                  )}
-                </button>
+                  {(
+                    [
+                      ['chats', 'Obrolan'],
+                      ['status', 'Snap'],
+                      ['contacts', 'Kontak'],
+                      ['media', 'Media'],
+                    ] as const
+                  ).map(([key, label]) => {
+                    const activeTab = sidebarTab === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab}
+                        onClick={() => {
+                          setSidebarTab(key);
+                          if (key === 'status') void loadWaStatuses(true);
+                        }}
+                        className={`relative inline-flex h-7 items-center justify-center gap-1 rounded-[4px] px-1 text-[11px] font-medium transition-colors ${
+                          activeTab
+                            ? 'border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-base)]'
+                            : 'border-[0.5px] border-transparent text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+                        }`}
+                      >
+                        <span className="truncate">{label}</span>
+                        {key === 'chats' && filterCounts.unread > 0 && (
+                          <span className="size-1.5 rounded-full bg-[var(--v2-success-fg)]" aria-hidden="true" />
+                        )}
+                        {key === 'status' && waStatuses.length > 0 && (
+                          <span className="size-1.5 rounded-full bg-[var(--v2-success-fg)]" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -5512,7 +5273,7 @@ export function ChatWorkspace({
                         type="button"
                         onClick={() => void openConversation(conversation.id)}
                         aria-current={active ? 'true' : undefined}
-                        className={`flex min-h-[68px] w-full items-center gap-3 px-3 py-2.5 pr-11 text-left transition-colors ${
+                        className={`flex min-h-[72px] w-full items-center gap-3 px-3.5 py-3 pr-11 text-left transition-colors ${
                           active
                             ? 'bg-[var(--v2-bg-layer-02)]'
                             : 'hover:bg-[var(--v2-row-hover)]'
@@ -5521,7 +5282,7 @@ export function ChatWorkspace({
                         <WaAvatar
                           name={name}
                           src={mode === 'admin' ? conversation.avatar_url : undefined}
-                          sizeClass="size-11"
+                          sizeClass="size-10"
                           textClass="text-[11px]"
                           highlighted={active || isUnread}
                         />
@@ -6285,14 +6046,15 @@ export function ChatWorkspace({
                   </div>
                 )}
 
-                <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--v2-bg-deep)]">
+                <div className="relative min-h-0 flex-1 overflow-hidden bg-[#0b0b0b]">
                   <div
                     ref={scrollRef}
                     onScroll={handleScroll}
-                    className="oc-chat-wallpaper oc-chat-scrollbar h-full min-h-0 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5"
+                    className="oc-chat-wallpaper oc-chat-scrollbar h-full min-h-0 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6"
                     aria-live="polite"
                     aria-label="Isi percakapan"
                   >
+                    <div className="mx-auto flex w-full max-w-[820px] flex-col">
                     {loadingThread && messages.length === 0 ? (
                       <LoadingSkeleton rows={5} />
                     ) : threadError ? (
@@ -6694,10 +6456,10 @@ export function ChatWorkspace({
                                             className={`relative max-w-full ${
                                               isStickerBubble
                                                 ? 'bg-transparent p-0'
-                                                : `rounded-[8px] border-[0.5px] px-3 py-2 ${
+                                                : `rounded-[8px] border-[0.5px] px-3.5 py-2.5 ${
                                                     own
                                                       ? activeTheme.bubbleClass
-                                                      : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]'
+                                                      : 'border-[var(--v2-border-base)] bg-[#191919]'
                                                   } ${failed ? 'border-[var(--v2-danger-border)]' : ''}`
                                             } ${
                                               activeMatch ? 'ring-2 ring-[var(--v2-border-focus)]' : ''
@@ -7150,6 +6912,7 @@ export function ChatWorkspace({
                         )}
                       </>
                     )}
+                    </div>
                   </div>
                   {!atBottom && (
                     <button
@@ -7168,7 +6931,8 @@ export function ChatWorkspace({
                   )}
                 </div>
 
-                <div className="shrink-0 border-t-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2.5 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] sm:px-4 sm:py-3">
+                <div className="shrink-0 border-t-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-6">
+                  <div className="mx-auto w-full max-w-[820px]">
                   {selectMode ? (
                     <div className="flex items-center justify-between gap-2 rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 py-2">
                       <span className="text-xs font-medium text-[var(--v2-text-base)]">
@@ -7737,6 +7501,7 @@ export function ChatWorkspace({
                       </div>
                     </form>
                   )}
+                  </div>
                 </div>
               </div>
 
@@ -8617,83 +8382,131 @@ export function ChatWorkspace({
               )}
             </div>
           ) : (
-            <div className="oc-chat-wallpaper relative flex h-full min-h-80 flex-col justify-between p-8 sm:p-12">
-              <div className="flex items-center justify-between border-b-[0.5px] border-[var(--v2-border-muted)] pb-4">
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8e8e8e]">
-                  {mode === 'admin' && listError && /sesi|401|unauthor/i.test(listError)
-                    ? 'Akses terkunci · Autentikasi diperlukan'
-                    : 'Ruang pesan · in.torma'}
-                </span>
-                <span className="font-mono text-[10px] tabular-nums text-[#8e8e8e]">
-                  {conversations.length} utas
-                </span>
-              </div>
-
-              <div className="my-auto max-w-md space-y-5 py-10">
-                <h3 className="font-display text-[28px] font-semibold leading-[1.1] tracking-[-0.035em] text-[#fafafa]">
-                  {mode === 'admin' && listError && /sesi|401|unauthor/i.test(listError)
-                    ? 'Sesi admin belum aktif.'
-                    : 'Pilih satu percakapan.'}
-                </h3>
-                <p className="text-[13px] leading-relaxed text-[#aeaeae]">
-                  {mode === 'admin' && listError && /sesi|401|unauthor/i.test(listError)
-                    ? 'Masuk ke konsol terlebih dahulu agar pesan pelanggan dan gateway WhatsApp dapat dimuat.'
-                    : 'Buka salah satu utas di panel kiri, atau mulai percakapan baru ke nomor WhatsApp pelanggan.'}
-                </p>
-                {mode === 'admin' && (
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    {listError && /sesi|401|unauthor/i.test(listError) ? (
-                      <AppLink
-                        href="/admin/login"
-                        className="inline-flex h-9 items-center gap-2 rounded-[4px] bg-[#dbdbdb] px-4 text-[12px] font-semibold text-[#161616] transition-colors hover:bg-[#eeeeee]"
+            <div className="oc-chat-wallpaper relative flex h-full min-h-80 flex-col items-center justify-center p-6 sm:p-10">
+              {(() => {
+                const needsAuth =
+                  mode === 'admin' && Boolean(listError && /sesi|401|unauthor/i.test(listError));
+                return (
+                  <div className="w-full max-w-[440px] rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-7">
+                    <div className="flex items-start gap-3.5">
+                      <span
+                        className={`grid size-10 shrink-0 place-items-center rounded-[8px] border-[0.5px] ${
+                          needsAuth
+                            ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                            : 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-base)]'
+                        }`}
                       >
-                        Masuk ke Konsol
-                      </AppLink>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => void syncAllWa(true, false)}
-                          disabled={syncingWa}
-                          className="inline-flex h-9 items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] px-3.5 text-[12px] font-medium text-[#fafafa] transition-colors hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-50"
-                        >
-                          <RefreshCw
-                            aria-hidden="true"
-                            className={`size-3.5 ${syncingWa ? 'animate-spin' : ''}`}
-                          />
-                          {syncingWa ? 'Menyinkronkan…' : 'Sinkron WA'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSidebarCollapsed(false);
-                            setNewChatOpen(true);
-                          }}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] px-3.5 text-[12px] font-medium text-[#aeaeae] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[#fafafa]"
-                        >
-                          <Plus aria-hidden="true" className="size-3.5" />
-                          Nomor baru
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
+                        {needsAuth ? (
+                          <Info aria-hidden="true" className="size-4" />
+                        ) : (
+                          <MessageCircle aria-hidden="true" className="size-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
+                          {needsAuth ? 'Sesi admin belum aktif' : 'Inbox Studio'}
+                        </h3>
+                        <p className="mt-1 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+                          {needsAuth
+                            ? 'Masuk ke konsol terlebih dahulu untuk membaca dan membalas pesan pelanggan.'
+                            : 'Pilih percakapan di panel kiri atau mulai chat baru ke nomor WhatsApp pelanggan.'}
+                        </p>
+                      </div>
+                    </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t-[0.5px] border-[var(--v2-border-muted)] pt-4 font-mono text-[10px] text-[#8e8e8e]">
-                <div className="flex flex-wrap items-center gap-4">
-                  <span>Alt ↑↓ Pindah utas</span>
-                  <span>Esc Tutup panel</span>
-                  <span>Ctrl+Alt+M Layar penuh</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShortcutsOpen(true)}
-                  className="text-[#aeaeae] transition-colors hover:text-[#fafafa]"
-                >
-                  ? Pintasan
-                </button>
-              </div>
+                    {!needsAuth && mode === 'admin' && (
+                      <dl className="mt-6 grid grid-cols-3 divide-x-[0.5px] divide-[var(--v2-border-muted)] rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
+                        <div className="px-3 py-2.5 text-center">
+                          <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
+                            Total
+                          </dt>
+                          <dd className="mt-1 text-[16px] font-semibold tabular-nums text-[var(--v2-text-base)]">
+                            {conversations.length}
+                          </dd>
+                        </div>
+                        <div className="px-3 py-2.5 text-center">
+                          <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
+                            Unread
+                          </dt>
+                          <dd
+                            className={`mt-1 text-[16px] font-semibold tabular-nums ${
+                              filterCounts.unread > 0
+                                ? 'text-[var(--v2-success-fg)]'
+                                : 'text-[var(--v2-text-base)]'
+                            }`}
+                          >
+                            {filterCounts.unread}
+                          </dd>
+                        </div>
+                        <div className="px-3 py-2.5 text-center">
+                          <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
+                            Blm balas
+                          </dt>
+                          <dd
+                            className={`mt-1 text-[16px] font-semibold tabular-nums ${
+                              filterCounts.unreplied > 0
+                                ? 'text-[var(--v2-warning-fg)]'
+                                : 'text-[var(--v2-text-base)]'
+                            }`}
+                          >
+                            {filterCounts.unreplied}
+                          </dd>
+                        </div>
+                      </dl>
+                    )}
+
+                    {mode === 'admin' && (
+                      <div className="mt-6 flex flex-wrap items-center gap-2">
+                        {needsAuth ? (
+                          <AppLink
+                            href="/admin/login"
+                            className="inline-flex h-10 flex-1 items-center justify-center rounded-[6px] bg-[var(--v2-bg-button-contrast)] px-4 text-[13px] font-semibold text-[var(--v2-text-inverse)] transition-colors hover:bg-[var(--v2-bg-button-contrast-hover)]"
+                          >
+                            Masuk ke Konsol
+                          </AppLink>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSidebarCollapsed(false);
+                                setNewChatOpen(true);
+                              }}
+                              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--v2-bg-button-contrast)] px-3.5 text-[12.5px] font-semibold text-[var(--v2-text-inverse)] transition-colors hover:bg-[var(--v2-bg-button-contrast-hover)]"
+                            >
+                              <Plus aria-hidden="true" className="size-3.5" />
+                              Pesan baru
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void syncAllWa(true, false)}
+                              disabled={syncingWa}
+                              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] px-3.5 text-[12.5px] font-medium text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-50"
+                            >
+                              <RefreshCw
+                                aria-hidden="true"
+                                className={`size-3.5 ${syncingWa ? 'animate-spin' : ''}`}
+                              />
+                              {syncingWa ? 'Menyinkronkan…' : 'Sinkron WA'}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="mt-5 flex items-center justify-between border-t-[0.5px] border-[var(--v2-border-muted)] pt-3.5 font-mono text-[10px] text-[var(--v2-text-faint)]">
+                      <span>Alt ↑↓ · Esc · Ctrl+Alt+M</span>
+                      <button
+                        type="button"
+                        onClick={() => setShortcutsOpen(true)}
+                        className="text-[var(--v2-text-muted)] transition-colors hover:text-[var(--v2-text-base)]"
+                      >
+                        Pintasan (?)
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>
