@@ -5512,7 +5512,7 @@ export function ChatWorkspace({
                             aria-label={`Menu obrolan ${name}`}
                             aria-expanded={menuOpen}
                             title="Menu obrolan"
-                            className={`inline-flex size-7 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-opacity hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)] focus-visible:opacity-100 ${
+                            className={`relative inline-flex size-7 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-opacity before:absolute before:-inset-1.5 before:content-[''] hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)] focus-visible:opacity-100 ${
                               menuOpen
                                 ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)] opacity-100'
                                 : 'opacity-0 group-hover:opacity-100'
@@ -6554,7 +6554,7 @@ export function ChatWorkspace({
                                                 }}
                                                 aria-label="Menu pesan"
                                                 title="Menu pesan"
-                                                className={`absolute right-1 top-1 z-10 inline-flex size-6 items-center justify-center rounded-full bg-[var(--v2-bg-layer-03)]/90 text-[var(--v2-text-muted)] transition-opacity hover:text-[var(--v2-text-base)] ${
+                                                className={`absolute right-1 top-1 z-10 inline-flex size-6 items-center justify-center rounded-full bg-[var(--v2-bg-layer-03)]/90 text-[var(--v2-text-muted)] transition-opacity before:absolute before:-inset-1.5 before:content-[''] hover:text-[var(--v2-text-base)] ${
                                                   menuOpen
                                                     ? 'opacity-100'
                                                     : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
@@ -7833,7 +7833,7 @@ export function ChatWorkspace({
                                 }}
                                 aria-label="Ubah nama kontak"
                                 title="Ubah nama kontak"
-                                className="inline-flex size-7 items-center justify-center rounded-full text-[var(--v2-text-faint)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                                className="relative inline-flex size-7 items-center justify-center rounded-full text-[var(--v2-text-faint)] before:absolute before:-inset-1.5 before:content-[''] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
                               >
                                 <Pencil aria-hidden="true" className="size-3" />
                               </button>
@@ -7930,7 +7930,7 @@ export function ChatWorkspace({
                                     setEditingNote(true);
                                   }}
                                   aria-label="Ubah catatan pelanggan"
-                                  className="inline-flex size-6 items-center justify-center rounded-full text-[var(--v2-text-faint)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                                  className="relative inline-flex size-6 items-center justify-center rounded-full text-[var(--v2-text-faint)] before:absolute before:-inset-2 before:content-[''] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
                                 >
                                   <Pencil aria-hidden="true" className="size-3" />
                                 </button>
@@ -7944,7 +7944,7 @@ export function ChatWorkspace({
                                   value={draftNote}
                                   onChange={(e) => setDraftNote(e.target.value)}
                                   placeholder="Tulis catatan tentang pelanggan, bahan favorit, atau jadwal ambil…"
-                                  className="w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-focus)] bg-[var(--v2-bg-base)] px-2.5 py-2 text-[12px] text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)] focus-visible:outline-none"
+                                  className="w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-focus)] bg-[var(--v2-bg-base)] px-2.5 py-2 text-[12px] text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
                                 />
                                 <div className="flex justify-end gap-1.5">
                                   <button
@@ -8573,7 +8573,7 @@ export function ChatWorkspace({
               {waMediaDraft.asSticker ? (
                 <div className="flex flex-col items-center gap-4">
                   <div
-                    className="grid size-52 place-items-center rounded-[16px] border border-white/10 p-3"
+                    className="grid size-52 place-items-center rounded-[8px] border border-white/10 p-3"
                     style={{
                       backgroundImage:
                         'linear-gradient(45deg,#18181b 25%,transparent 25%),linear-gradient(-45deg,#18181b 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#18181b 75%),linear-gradient(-45deg,transparent 75%,#18181b 75%)',
@@ -8744,7 +8744,7 @@ export function ChatWorkspace({
         >
           <div
             onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-[320px] rounded-[16px] border-[0.5px] border-white/15 bg-[var(--v2-bg-base)] p-4 text-white shadow-[var(--v2-elevation-floating)]"
+            className="w-full max-w-[320px] rounded-[8px] border-[0.5px] border-white/15 bg-[var(--v2-bg-base)] p-4 text-white shadow-[var(--v2-elevation-floating)]"
           >
             <div className="flex items-center justify-between gap-2 pb-3">
               <div className="min-w-0">
@@ -9272,7 +9272,7 @@ export function ChatWorkspace({
           <form
             onSubmit={(event) => void handlePublishStatus(event)}
             onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-md overflow-hidden rounded-[16px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] shadow-[var(--v2-elevation-floating)]"
+            className="w-full max-w-md overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] shadow-[var(--v2-elevation-floating)]"
           >
             <div className="flex items-center justify-between border-b-[0.5px] border-[var(--v2-border-muted)] px-4 py-3">
               <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">
