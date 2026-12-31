@@ -77,41 +77,53 @@ export default function AdminKonversiPage() {
     a.href = url;
     a.download = `intorma-konversi.${outputFormat}`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
     <NextAdminShell title="Konversi Data">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Konversi Data Produksi</h1>
-        <p className="text-xs text-[var(--text-muted)]">
+        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          Konversi Data Produksi
+        </h1>
+        <p className="text-xs text-[var(--v2-text-muted)]">
           Ubah data roster Jersey / ID Card / Stiker Nama antar format CSV, TSV, dan JSON secara instan.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-end gap-3">
         <div className="w-40">
-          <span className="mb-1 block text-xs text-[var(--text-muted)]">Format Input</span>
-          <Select aria-label="Format input" size="sm" value={inputFormat} onChange={(e) => setInputFormat(e.target.value as Format)}>
+          <span className="mb-1 block text-xs text-[var(--v2-text-muted)]">Format Input</span>
+          <Select
+            aria-label="Format input"
+            size="sm"
+            value={inputFormat}
+            onChange={(e) => setInputFormat(e.target.value as Format)}
+          >
             <option value="csv">CSV (koma)</option>
             <option value="tsv">TSV (tab/Excel)</option>
             <option value="json">JSON</option>
           </Select>
         </div>
         <div className="w-40">
-          <span className="mb-1 block text-xs text-[var(--text-muted)]">Format Output</span>
-          <Select aria-label="Format output" size="sm" value={outputFormat} onChange={(e) => setOutputFormat(e.target.value as Format)}>
+          <span className="mb-1 block text-xs text-[var(--v2-text-muted)]">Format Output</span>
+          <Select
+            aria-label="Format output"
+            size="sm"
+            value={outputFormat}
+            onChange={(e) => setOutputFormat(e.target.value as Format)}
+          >
             <option value="json">JSON</option>
             <option value="csv">CSV (koma)</option>
             <option value="tsv">TSV (tab/Excel)</option>
           </Select>
         </div>
-        <div className="ml-auto flex gap-2 pt-4">
+        <div className="ml-auto flex gap-2">
           <button
             type="button"
             onClick={() => void handleCopy()}
             disabled={!output}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3 text-xs font-medium disabled:opacity-50"
+            className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium disabled:opacity-50"
           >
             <Copy className="size-3.5" /> {copied ? 'Tersalin!' : 'Salin'}
           </button>
@@ -119,36 +131,43 @@ export default function AdminKonversiPage() {
             type="button"
             onClick={handleDownload}
             disabled={!output}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50"
+            className="oc-btn oc-btn-contrast min-h-9 rounded-[4px] px-3 text-xs font-semibold disabled:opacity-50"
           >
             <Download className="size-3.5" /> Unduh
           </button>
         </div>
       </div>
 
-      {error && <p className="text-xs text-[var(--danger-fg)]">{error}</p>}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2 text-xs text-[var(--v2-danger-fg)]"
+        >
+          {error}
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-1.5">
-          <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+          <span className="font-mono text-[10px] uppercase tracking-wide tabular-nums text-[var(--v2-text-faint)]">
             Input ({rows.length} baris terdeteksi)
           </span>
           <textarea
             rows={12}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 font-mono text-xs"
+            className="oc-input oc-chat-scrollbar w-full rounded-[6px] p-3 font-mono text-xs"
           />
         </div>
         <div className="space-y-1.5">
-          <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+          <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
             Output ({outputFormat.toUpperCase()})
           </span>
           <textarea
             rows={12}
             readOnly
             value={output}
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-xs"
+            className="oc-chat-scrollbar w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] p-3 font-mono text-xs text-[var(--v2-text-muted)]"
           />
         </div>
       </div>
