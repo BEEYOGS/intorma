@@ -27,6 +27,10 @@ delete process.env.R2_BUCKET;
 const { escapeEmailHtml, buildBasicStudioEmailHtml } = await import('../gateways/resend');
 const { parseRosterLinesFromText } = await import('../gateways/vision-ocr');
 const { createR2PresignedUrl, sanitizeR2ObjectKey } = await import('../gateways/r2');
+const { buildMetaTemplatePayload, sanitizeMetaTemplateParam } = await import(
+  '../gateways/meta-wa-templates'
+);
+const { parseSentryDsn, redactSentryText } = await import('../lib/sentry');
 const { createApiApp } = await import('../app');
 
 const app = createApiApp();
@@ -140,4 +144,55 @@ test('endpoint /api/integrations/* menegakkan auth, reviewRequired, dan jujur 50
     body: JSON.stringify({ method: 'PUT', objectKey: 'orders/INT-01/master.pdf' }),
   });
   assert.equal(r2Res.status, 503);
+
+  delete process.env.SENTRY_DSN;
+  const sentryRes = await fetch(`${baseUrl}/api/integrations/sentry/test`, {
+    method: 'POST',
+    headers,
+  });
+  assert.equal(sentryRes.status, 503);
+
+  const tplRes = await fetch(`${baseUrl}/api/integrations/wa/template-preview`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      template: 'shipping_waybill',
+      to: '081234567890',
+      params: {
+        customerName: 'Raka\nPratama',
+        orderCode: 'INT-01',
+        courier: 'JNE',
+        waybill: 'JNE12345',
+      },
+    }),
+  });
+  assert.equal(tplRes.status, 200);
+  const tplJson = (await tplRes.json()) as { ok: boolean; previewText: string };
+  assert.equal(tplJson.ok, true);
+  assert.match(tplJson.previewText, /Raka Pratama.*JNE12345/);
+});
+
+test('sentry DSN parser/redaksi dan builder template Meta WA aman & ketat', () => {
+  const parsed = parseSentryDsn('https://abc123@o456.ingest.sentry.io/78901');
+  assert.ok(parsed);
+  assert.equal(parsed.envelopeUrl, 'https://o456.ingest.sentry.io/api/78901/envelope/');
+  assert.equal(parseSentryDsn('not-a-dsn'), null);
+  assert.equal(
+    redactSentryText('err Bearer secret_token_123 password=rahasia'),
+    'err Bearer [REDACTED] password=[REDACTED]',
+  );
+
+  assert.equal(sanitizeMetaTemplateParam('Halo\n\n  dunia\tbaru'), 'Halo dunia baru');
+  const built = buildMetaTemplatePayload({
+    to: '081299990000',
+    template: 'order_ready_pickup',
+    params: { customerName: 'Dewi', orderCode: 'INT-99' },
+  });
+  assert.equal(built.ok, true);
+  const bad = buildMetaTemplatePayload({
+    to: 'abc',
+    template: 'order_ready_pickup',
+    params: { customerName: 'Dewi', orderCode: 'INT-99' },
+  });
+  assert.equal(bad.ok, false);
 });

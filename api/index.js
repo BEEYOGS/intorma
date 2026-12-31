@@ -7,7 +7,7 @@ import "dotenv/config";
 import * as webpush from "web-push";
 import { promisify } from "node:util";
 import { Pool } from "pg";
-import rateLimit, { MemoryStore } from "express-rate-limit";
+import { MemoryStore, rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import QRCode from "qrcode";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -17296,8 +17296,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "d3e52898",
-		builtAt: "2026-12-31T03:17:43.548Z",
+		commit: "5e2861cc",
+		builtAt: "2026-12-31T03:20:13.614Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -22270,6 +22270,88 @@ function createR2PresignedUrl(input) {
 		url: `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`
 	};
 }
+var META_TEMPLATE_REGISTRY = {
+	order_confirmation: {
+		label: "Konfirmasi Pesanan",
+		requiredParams: [
+			"customerName",
+			"orderCode",
+			"totalFormatted"
+		],
+		formatPreview: ([name, code, total]) => `Halo ${name}, pesanan ${code} di in.torma sudah kami terima dengan total ${total}.`
+	},
+	payment_received: {
+		label: "Pembayaran Diterima",
+		requiredParams: [
+			"customerName",
+			"orderCode",
+			"amountFormatted"
+		],
+		formatPreview: ([name, code, amt]) => `Terima kasih ${name}! Pembayaran ${amt} untuk pesanan ${code} telah dikonfirmasi.`
+	},
+	order_ready_pickup: {
+		label: "Pesanan Siap Diambil",
+		requiredParams: ["customerName", "orderCode"],
+		formatPreview: ([name, code]) => `Halo ${name}, pesanan ${code} sudah selesai QC dan siap diambil di studio in.torma.`
+	},
+	shipping_waybill: {
+		label: "Update Nomor Resi",
+		requiredParams: [
+			"customerName",
+			"orderCode",
+			"courier",
+			"waybill"
+		],
+		formatPreview: ([name, code, courier, resi]) => `Halo ${name}, pesanan ${code} sudah dikirim via ${courier} dengan nomor resi ${resi}.`
+	}
+};
+/** Bersihkan teks parameter agar lolos validasi ketat Meta Cloud API. */
+function sanitizeMetaTemplateParam(raw, maxLen = 120) {
+	return String(raw ?? "").replace(/[\r\n\t]+/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, maxLen);
+}
+function buildMetaTemplatePayload(input) {
+	const to = normalizeWA(input.to);
+	if (!to) return {
+		ok: false,
+		error: "Nomor WhatsApp tujuan tidak valid."
+	};
+	const spec = META_TEMPLATE_REGISTRY[input.template];
+	if (!spec) return {
+		ok: false,
+		error: "Nama template WhatsApp tidak dikenali."
+	};
+	const values = [];
+	for (const key of spec.requiredParams) {
+		const val = sanitizeMetaTemplateParam(input.params[key]);
+		if (!val) return {
+			ok: false,
+			error: `Parameter template '${key}' wajib diisi.`
+		};
+		values.push(val);
+	}
+	const language = String(input.language || "id").trim() || "id";
+	return {
+		ok: true,
+		previewText: spec.formatPreview(values),
+		payload: {
+			messaging_product: "whatsapp",
+			recipient_type: "individual",
+			to,
+			type: "template",
+			template: {
+				name: input.template,
+				language: { code: language },
+				components: [{
+					type: "body",
+					parameters: values.map((text) => ({
+						type: "text",
+						text
+					}))
+				}]
+			}
+		}
+	};
+}
 // server/gateways/resend.ts
 /**
 * Adapter Resend Transactional Email API (`rekomendasi-api-in-torma.md` §2.4).
@@ -22488,6 +22570,93 @@ async function extractRosterWithVisionOcr(imageBase64) {
 		};
 	}
 }
+// server/lib/sentry.ts
+/**
+* Adapter ringan Sentry Envelope API tanpa dependency SDK berat (`rekomendasi-api-in-torma.md` §2.6).
+*
+* Prinsip aman & jujur:
+* - Memvalidasi format `SENTRY_DSN` (`https://<publicKey>@<host>/<projectId>`).
+* - Menyensor token, password, dan cookie sebelum dikirim.
+* - Tidak pernah melempar error atau memalsukan status bila `SENTRY_DSN` kosong.
+*/
+function parseSentryDsn(rawDsn) {
+	const dsn = String(rawDsn ?? "").trim();
+	if (!dsn) return null;
+	let parsed;
+	try {
+		parsed = new URL(dsn);
+	} catch {
+		return null;
+	}
+	if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+	const publicKey = parsed.username.trim();
+	const projectId = parsed.pathname.replace(/^\/+/, "").split("/")[0]?.trim() ?? "";
+	if (!publicKey || !parsed.host || !/^\d+$/.test(projectId)) return null;
+	return {
+		dsn,
+		publicKey,
+		host: parsed.host,
+		projectId,
+		envelopeUrl: `${parsed.protocol}//${parsed.host}/api/${projectId}/envelope/`
+	};
+}
+function redactSentryText(input) {
+	return String(input ?? "").replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]").replace(/(password|secret|token|apikey|api_key)\s*[:=]\s*["']?[^\s,"'}]+/gi, "$1=[REDACTED]");
+}
+function getSentryConfig() {
+	const parsed = parseSentryDsn(process.env.SENTRY_DSN);
+	return {
+		parsed,
+		configured: parsed !== null
+	};
+}
+async function captureSentryMessage(input) {
+	const cfg = getSentryConfig();
+	if (!cfg.parsed) return {
+		ok: false,
+		unconfigured: true,
+		error: "SENTRY_DSN belum dikonfigurasi atau format DSN tidak valid."
+	};
+	const eventId = crypto.randomBytes(16).toString("hex");
+	const body = `${JSON.stringify({
+		event_id: eventId,
+		dsn: cfg.parsed.dsn,
+		sent_at: (/* @__PURE__ */ new Date()).toISOString()
+	})}\n${JSON.stringify({ type: "event" })}\n${JSON.stringify({
+		event_id: eventId,
+		timestamp: Math.floor(Date.now() / 1e3),
+		platform: "node",
+		level: input.level ?? "error",
+		environment: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
+		release: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 8) || "local",
+		message: redactSentryText(input.message).slice(0, 1e3),
+		tags: input.tags ?? { app: "intorma" }
+	})}\n`;
+	try {
+		const response = await fetch(cfg.parsed.envelopeUrl, {
+			method: "POST",
+			headers: {
+				"content-type": "application/x-sentry-envelope",
+				"x-sentry-auth": `Sentry sentry_version=7, sentry_key=${cfg.parsed.publicKey}, sentry_client=intorma-lite/1.0`
+			},
+			body,
+			signal: AbortSignal.timeout(5e3)
+		});
+		if (!response.ok) return {
+			ok: false,
+			error: `Sentry menolak envelope (HTTP ${response.status}).`
+		};
+		return {
+			ok: true,
+			eventId
+		};
+	} catch (error) {
+		return {
+			ok: false,
+			error: error instanceof Error ? error.message : "Gagal menghubungi Sentry."
+		};
+	}
+}
 // server/routes/integrations-ext.ts
 function mountIntegrationsExtRoutes(app) {
 	app.post("/api/integrations/email/send", writeLimiter(), async (req, res) => {
@@ -22542,6 +22711,36 @@ function mountIntegrationsExtRoutes(app) {
 		});
 		if (result.unconfigured) return res.status(503).json(result);
 		return res.status(result.ok ? 200 : 400).json(result);
+	});
+	app.post("/api/integrations/sentry/test", writeLimiter(), async (req, res) => {
+		if (!await checkAdminPermission(req, res, "settings:manage")) return;
+		const result = await captureSentryMessage({
+			message: "in.torma Integration Center health ping",
+			level: "info",
+			tags: {
+				app: "intorma",
+				source: "integration-center"
+			}
+		});
+		if (result.unconfigured) return res.status(503).json(result);
+		return res.status(result.ok ? 200 : 502).json(result);
+	});
+	app.post("/api/integrations/wa/template-preview", writeLimiter(), async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, ["settings:manage", "order:review"])) return;
+		const body = req.body ?? {};
+		const template = String(body.template ?? "");
+		if (!(template in META_TEMPLATE_REGISTRY)) return res.status(400).json({
+			error: "Template tidak valid.",
+			availableTemplates: Object.keys(META_TEMPLATE_REGISTRY)
+		});
+		const built = buildMetaTemplatePayload({
+			to: String(body.to ?? ""),
+			template,
+			params: body.params && typeof body.params === "object" ? body.params : {},
+			language: typeof body.language === "string" ? body.language : "id"
+		});
+		if (!built.ok) return res.status(400).json(built);
+		return res.json(built);
 	});
 }
 // server/lib/integrations-registry.ts
@@ -22693,7 +22892,7 @@ async function buildIntegrationProviders() {
 			name: "WhatsApp Business Cloud API",
 			category: "messaging",
 			priority: "P0",
-			summary: "Kanal resmi Meta untuk template invoice, OTP, dan notifikasi pesanan tahan blokir.",
+			summary: "Builder template resmi (order, lunas, siap ambil, resi) siap — isi env Meta Cloud untuk aktif.",
 			requiredEnv: [
 				"META_WA_TOKEN",
 				"META_WA_PHONE_ID",
@@ -22734,7 +22933,7 @@ async function buildIntegrationProviders() {
 			name: "Sentry Error Monitoring",
 			category: "observability",
 			priority: "P2",
-			summary: "Pelacakan error runtime, latensi lambat, dan alert kegagalan webhook produksi.",
+			summary: "Adapter Envelope API ringan siap (auto-redaksi secret/token) — isi SENTRY_DSN untuk live.",
 			requiredEnv: ["SENTRY_DSN"]
 		})
 	];

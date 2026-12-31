@@ -7,8 +7,14 @@
  */
 import express from 'express';
 import { createR2PresignedUrl } from '../gateways/r2';
+import {
+  META_TEMPLATE_REGISTRY,
+  buildMetaTemplatePayload,
+  type MetaTemplateName,
+} from '../gateways/meta-wa-templates';
 import { sendResendEmail } from '../gateways/resend';
 import { extractRosterWithVisionOcr, parseRosterLinesFromText } from '../gateways/vision-ocr';
+import { captureSentryMessage } from '../lib/sentry';
 import { checkAdminAnyPermission, checkAdminPermission } from '../lib/middleware';
 import { writeLimiter } from '../lib/rate-limit';
 
@@ -80,5 +86,41 @@ export function mountIntegrationsExtRoutes(app: express.Express): void {
     });
     if (result.unconfigured) return res.status(503).json(result);
     return res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  app.post('/api/integrations/sentry/test', writeLimiter(), async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'settings:manage');
+    if (!auth) return;
+    const result = await captureSentryMessage({
+      message: 'in.torma Integration Center health ping',
+      level: 'info',
+      tags: { app: 'intorma', source: 'integration-center' },
+    });
+    if (result.unconfigured) return res.status(503).json(result);
+    return res.status(result.ok ? 200 : 502).json(result);
+  });
+
+  app.post('/api/integrations/wa/template-preview', writeLimiter(), async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['settings:manage', 'order:review']);
+    if (!auth) return;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const template = String(body.template ?? '') as MetaTemplateName;
+    if (!(template in META_TEMPLATE_REGISTRY)) {
+      return res.status(400).json({
+        error: 'Template tidak valid.',
+        availableTemplates: Object.keys(META_TEMPLATE_REGISTRY),
+      });
+    }
+    const built = buildMetaTemplatePayload({
+      to: String(body.to ?? ''),
+      template,
+      params:
+        body.params && typeof body.params === 'object'
+          ? (body.params as Record<string, unknown>)
+          : {},
+      language: typeof body.language === 'string' ? body.language : 'id',
+    });
+    if (!built.ok) return res.status(400).json(built);
+    return res.json(built);
   });
 }

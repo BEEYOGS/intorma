@@ -7,6 +7,21 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Sprint Inbox Studio WA Web, Blood WASM & Integration Center (2026-12-31)
+
+- **Commit yang sudah di-push ke `main`:**
+  - `fab80d0`: Blood WASM guard monotonik `intorma_wa_receipt_transition_allowed` & `intorma_inbox_can_send_remote` (terhubung langsung ke `storeRepo.applyWaReceipt`), fix bug pemisah tanggal pill mengambang + wallpaper `.oc-chat-wallpaper` + `extractLinkPreview()` nol-SSRF di `ChatWorkspace.tsx`, registri kapabilitas `GET /api/chat/capabilities`, Integration Center (`/admin/integrations` + `GET/POST /api/admin/integrations*`), serta `docs/inbox-*.md`.
+  - `b46f1c2`: Paritas daftar chat & panel WA Web — preview media berikon (`Foto`, `Video`, `Dokumen`, `Pesan suara`, `Stiker`), ringkasan album media beruntun (`24 foto, 1 video`), prefiks staf (`Anda: ` / `<staf>: `), format jam baris (`09:27` / `Kemarin` / `DD/MM/YYYY`), scrollbar tipis `.oc-chat-scrollbar`, filter chip + dropdown `▾`, tab Galeri Media & tombol Aksi Cepat di rail kiri, panel Info kontak + Catatan pelanggan + Tema obrolan + strip thumbnail 4-up + toggle Bisukan/Favorit/Label + zona Bersihkan/Hapus, tombol hover Teruskan, kartu intro kontak/keamanan jujur, dan grid album `2×2` ber-overlay `+N`.
+  - `d3e5289`: Fix `GatewayFlags.waProvider` (`'gowa'`), hapus kunci `eslint` deprecated di `next.config.mjs`, paritas `providers` di `app/api/admin/integrations/route.ts`, tombol **Masuk Admin** saat `401`, Blood Lang `shipping.blood` (`intorma_chargeable_weight_g`, WASM `5.833` B), serta adapter/endpoint **Biteship** jujur (`503 unconfigured` tanpa `BITESHIP_API_KEY`).
+  - `5e2861c`: Silensi penuh warning Turbopack pada `blood-wasm.ts`, adapter **Resend** (escape HTML), **Google Cloud Vision OCR + parser draft roster jersey wajib review**, **Cloudflare R2 SigV4 presigned URL** (zero dependency), tool interaktif di `/admin/integrations`, dan full `npm test` **1.540/1.540 lulus** (`next:build` 0 warning).
+- **Batch 3 (lokal pada entri ini):**
+  - Adapter ringan **Sentry Envelope API** (`server/lib/sentry.ts`, validasi DSN & auto-redaksi secret/token) + `POST /api/integrations/sentry/test`.
+  - Builder template resmi **Meta WhatsApp Cloud API** (`server/gateways/meta-wa-templates.ts`) + `POST /api/integrations/wa/template-preview`.
+  - Perbaikan impor bernama `import { rateLimit }` di `server/lib/rate-limit-store.ts` untuk menghilangkan warning `WRN_ERL_DEPRECATED_DEFAULT_EXPORT` di seluruh log tes dan server.
+- **Batasan jujur:** seluruh adapter eksternal tanpa API key (Biteship, Meta Cloud WA, Cloudflare R2, Resend, Vision OCR, Sentry) mengembalikan status `503 unconfigured` secara jujur tanpa tarif/kirim palsu. Fitur panggilan suara/video WA, kunci E2EE pribadi, pesan sementara, dan blokir/laporkan WA tetap `platform_limited`.
+
+---
+
 ## Ekspor Obrolan ke Berkas Teks ala WhatsApp (2026-12-30, lanjutan 2)
 
 - **Helper murni (`src/lib/chat-inbox.ts`):**

@@ -23,7 +23,7 @@
  *   limiter jatuh kembali ke MemoryStore. Rate limiting tidak boleh membuat
  *   endpoint gagal total hanya karena database bermasalah.
  */
-import rateLimit, { MemoryStore, type Store } from 'express-rate-limit';
+import { rateLimit, MemoryStore, type Store } from 'express-rate-limit';
 import { getPgSql } from '../store';
 import { logger } from '../logger';
 

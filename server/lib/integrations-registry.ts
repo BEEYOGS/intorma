@@ -239,7 +239,8 @@ export async function buildIntegrationProviders(): Promise<IntegrationProviderIt
       name: 'WhatsApp Business Cloud API',
       category: 'messaging',
       priority: 'P0',
-      summary: 'Kanal resmi Meta untuk template invoice, OTP, dan notifikasi pesanan tahan blokir.',
+      summary:
+        'Builder template resmi (order, lunas, siap ambil, resi) siap — isi env Meta Cloud untuk aktif.',
       requiredEnv: ['META_WA_TOKEN', 'META_WA_PHONE_ID', 'META_WA_APP_SECRET'],
     }),
     makeUnconfigured({
@@ -274,7 +275,8 @@ export async function buildIntegrationProviders(): Promise<IntegrationProviderIt
       name: 'Sentry Error Monitoring',
       category: 'observability',
       priority: 'P2',
-      summary: 'Pelacakan error runtime, latensi lambat, dan alert kegagalan webhook produksi.',
+      summary:
+        'Adapter Envelope API ringan siap (auto-redaksi secret/token) — isi SENTRY_DSN untuk live.',
       requiredEnv: ['SENTRY_DSN'],
     }),
   ];
