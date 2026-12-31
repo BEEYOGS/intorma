@@ -32,11 +32,14 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
   - `storeRepo.listWebhookEvents()`, `GET /api/admin/webhooks/events` (SPA + Next parity `app/api/admin/webhooks/events/route.ts`), dan panel **Log Webhook & Jadwal Exponential Backoff** di `AdminIntegrationsPage.tsx`.
   - Helper **PostHog** (anti-PII sanitizer) & **Cloudinary** (URL preview terpisah dari file master cetak) di `server/gateways/media-analytics.ts`, terdaftar jujur di `/admin/integrations`, plus tes `server/routes/webhook-monitor.test.ts`.
   - Full `npm test` pada `d96399c`: **1.547/1.547 lulus, 0 gagal** (`78/78` halaman statis Next.js, `0` warning).
-- **Batch 12 (lokal pada entri ini):**
+- **Batch 12 (`365501e`) — sudah di-push ke `main`:**
   - `src/pages/admin/AdminFieldPage.tsx`: kartu lipat **Estimasi Jarak & Rute Lapangan** terhubung ke `POST /api/integrations/maps/route` (Google Maps Routes saat key tersedia, fallback Haversine garis lurus `estimateOnly: true` saat `GOOGLE_MAPS_API_KEY` belum diisi).
   - `src/pages/customer/OrderPage.tsx`: menyematkan `ShippingEstimatorCard` di ringkasan pesanan untuk hitung berat volumetrik Blood WASM & cek tarif kurir Biteship langsung saat memesan.
   - Paritas penuh Next.js `app/admin/integrations/page.tsx`: daftar simbol ekspor Blood WASM + panel **Log Webhook & Jadwal Exponential Backoff** (`GET /api/admin/webhooks/events?limit=12`, query `?limit=` ter-clamp `1..100` di `app/api/admin/webhooks/events/route.ts`).
-  - Verifikasi Batch 12: `npm run lint` exit 0, tes terkait + `obsidian-geist-v2.test.ts` + `route-meta.test.ts` **31/31 lulus**, `npm run build` exit 0 (`api/index.js` `1.084,57` kB), `npm run next:build` exit 0 (`78/78` halaman statis, `0` warning).
+- **Batch 13 (lokal pada entri ini):**
+  - Timestamp **Webhook terakhir diterima** (`lastReceivedByProvider`) tampil langsung pada setiap kartu provider di `AdminIntegrationsPage.tsx` dan `app/admin/integrations/page.tsx` (termasuk alias `gowa` → `whatsapp`/`wa`).
+  - Kartu tool **Pratinjau Faktur Accurate Online (Read-Only)** di `AdminIntegrationsPage.tsx` terhubung ke `POST /api/integrations/accurate/preview-invoice` dengan format nominal rupiah bertitik (`formatIdInput`/`digitsOnly`, `DD/MM/YYYY`, `sourceOfTruth: 'intorma'`).
+  - Full `npm test` Batch 13: **1.547/1.547 lulus, 0 gagal** (`71,4` dtk); `npm run lint` exit 0; `npm run build` exit 0 (`api/index.js` `1.084,57` kB); `npm run next:build` exit 0 (`78/78` halaman statis, `0` warning).
 - **Batasan jujur:** seluruh adapter eksternal tanpa API key (Biteship, Meta Cloud WA, Cloudflare R2, Resend, Vision OCR, Sentry) mengembalikan status `503 unconfigured` secara jujur tanpa tarif/kirim palsu. Fitur panggilan suara/video WA, kunci E2EE pribadi, pesan sementara, dan blokir/laporkan WA tetap `platform_limited`.
 
 ---

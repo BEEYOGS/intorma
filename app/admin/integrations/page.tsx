@@ -15,6 +15,7 @@ interface WebhookLogPayload {
     received_at: string;
   }>;
   total: number;
+  lastReceivedByProvider?: Record<string, string>;
   retryBackoffScheduleSec: number[];
   backoffEngine: string;
 }
@@ -227,6 +228,17 @@ export default function NextAdminIntegrationsPage() {
                   <p className="mt-2 text-[11px] text-[var(--v2-text-faint)]">
                     {latest?.message ?? p.detail}
                   </p>
+                  {(() => {
+                    const map = webhooks?.lastReceivedByProvider;
+                    const ts =
+                      map?.[p.id] ?? (p.id === 'gowa' ? map?.whatsapp ?? map?.wa : undefined);
+                    if (!ts) return null;
+                    return (
+                      <p className="mt-1 font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
+                        Webhook terakhir: {new Date(ts).toLocaleString('id-ID')}
+                      </p>
+                    );
+                  })()}
                 </div>
                 <button
                   type="button"

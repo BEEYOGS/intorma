@@ -16,6 +16,7 @@ import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/Toast';
 import { api, getAdminToken, isAdminAuthError } from '../../lib/api';
+import { digitsOnly, formatIdInput } from '../../lib/format';
 import { AppLink } from '../../lib/router';
 import type {
   AdminIntegrationsStatus,
@@ -142,6 +143,64 @@ export function AdminIntegrationsPage() {
   const [tplExtra, setTplExtra] = useState('JNE · JNE123456789');
   const [tplOut, setTplOut] = useState<{ previewText: string; payload: Record<string, unknown> } | null>(null);
   const [tplBusy, setTplBusy] = useState(false);
+  // Tool preview mapper faktur Accurate Online (read-only, sourceOfTruth: 'intorma')
+  const [accOrderCode, setAccOrderCode] = useState('INT-011226001');
+  const [accCustomer, setAccCustomer] = useState('Pelanggan Studio');
+  const [accItem, setAccItem] = useState('Spanduk Flexi 280g');
+  const [accQty, setAccQty] = useState('2');
+  const [accUnitPrice, setAccUnitPrice] = useState('150000');
+  const [accBusy, setAccBusy] = useState(false);
+  const [accOut, setAccOut] = useState<{
+    configured: boolean;
+    note: string;
+    payload: Record<string, unknown>;
+  } | null>(null);
+
+  const previewAccurateInvoice = async () => {
+    const token = getAdminToken();
+    if (!token) {
+      showToast('Masuk sebagai admin dulu untuk pratinjau faktur Accurate.', 'info');
+      return;
+    }
+    setAccBusy(true);
+    try {
+      const res = await fetch('/api/integrations/accurate/preview-invoice', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          orderCode: accOrderCode.trim(),
+          customerName: accCustomer.trim(),
+          transDateIso: new Date().toISOString(),
+          itemName: accItem.trim(),
+          quantity: Number(accQty) || 1,
+          unitPrice: Number(accUnitPrice) || 0,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        configured?: boolean;
+        note?: string;
+        error?: string;
+        payload?: Record<string, unknown>;
+      };
+      if (!res.ok || !json.ok || !json.payload) {
+        showToast(json.error || 'Gagal menyusun payload faktur Accurate.', 'error');
+        return;
+      }
+      setAccOut({
+        configured: Boolean(json.configured),
+        note: json.note || '',
+        payload: json.payload,
+      });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menghubungi server.', 'error');
+    } finally {
+      setAccBusy(false);
+    }
+  };
 
   const previewMetaTemplate = async () => {
     const token = getAdminToken();
@@ -481,6 +540,18 @@ export function AdminIntegrationsPage() {
                     <p className="mt-2.5 text-[11px] leading-snug text-[var(--v2-text-faint)]">
                       {latest?.message ?? provider.detail}
                     </p>
+                    {(() => {
+                      const map = webhookLog?.lastReceivedByProvider;
+                      const ts =
+                        map?.[provider.id] ??
+                        (provider.id === 'gowa' ? map?.whatsapp ?? map?.wa : undefined);
+                      if (!ts) return null;
+                      return (
+                        <p className="mt-1.5 font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
+                          Webhook terakhir: {new Date(ts).toLocaleString('id-ID')}
+                        </p>
+                      );
+                    })()}
 
                     <div className="mt-3 border-t-[0.5px] border-[var(--v2-border-muted)] pt-2.5">
                       <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
@@ -768,6 +839,68 @@ export function AdminIntegrationsPage() {
             )}
           </section>
         </div>
+
+        <section className="oc-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[13px] font-semibold text-[var(--v2-text-base)]">
+                Pratinjau Faktur Accurate Online (Read-Only)
+              </h3>
+              <p className="mt-0.5 text-[11.5px] text-[var(--v2-text-muted)]">
+                Menyusun payload faktur standar Accurate dengan format tanggal <span className="font-mono">DD/MM/YYYY</span> (<span className="font-mono">sourceOfTruth: intorma</span>). Tidak pernah menulis ke Accurate tanpa kredensial &amp; antrean sinkronisasi resmi.
+              </p>
+            </div>
+            <span className="oc-tag">ERP mapper</span>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            <label className="text-[10px] text-[var(--v2-text-faint)]">
+              Kode order
+              <input value={accOrderCode} onChange={(e) => setAccOrderCode(e.target.value)} className="oc-input mt-1 font-mono" />
+            </label>
+            <label className="text-[10px] text-[var(--v2-text-faint)]">
+              Nama pelanggan
+              <input value={accCustomer} onChange={(e) => setAccCustomer(e.target.value)} className="oc-input mt-1" />
+            </label>
+            <label className="text-[10px] text-[var(--v2-text-faint)]">
+              Nama item
+              <input value={accItem} onChange={(e) => setAccItem(e.target.value)} className="oc-input mt-1" />
+            </label>
+            <label className="text-[10px] text-[var(--v2-text-faint)]">
+              Qty
+              <input inputMode="numeric" value={accQty} onChange={(e) => setAccQty(digitsOnly(e.target.value))} className="oc-input mt-1 font-mono" />
+            </label>
+            <label className="text-[10px] text-[var(--v2-text-faint)]">
+              Harga satuan (Rp)
+              <input
+                inputMode="numeric"
+                value={formatIdInput(accUnitPrice)}
+                onChange={(e) => setAccUnitPrice(digitsOnly(e.target.value))}
+                className="oc-input mt-1 font-mono"
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            disabled={accBusy}
+            onClick={() => void previewAccurateInvoice()}
+            className="oc-btn oc-btn-neutral mt-3 min-h-9 w-full text-[12px] sm:w-auto sm:px-4"
+          >
+            {accBusy ? 'Menyusun…' : 'Susun Pratinjau Payload Faktur'}
+          </button>
+          {accOut && (
+            <div className="mt-3 space-y-2 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className={accOut.configured ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-warning-fg)]'}>
+                  {accOut.note}
+                </span>
+                <span className="oc-tag">{accOut.configured ? 'kredensial siap' : 'preview lokal'}</span>
+              </div>
+              <pre className="oc-chat-scrollbar max-h-52 overflow-auto rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[#080808] p-2.5 font-mono text-[10.5px] text-[var(--v2-text-muted)]">
+                {JSON.stringify(accOut.payload, null, 2)}
+              </pre>
+            </div>
+          )}
+        </section>
 
         <section className="oc-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
