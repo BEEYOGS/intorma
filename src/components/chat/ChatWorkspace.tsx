@@ -863,7 +863,7 @@ function MessageAttachmentCard({ attachment, onOpenLightbox, onOpenStickerPrevie
             }}
             aria-label="Perbesar video"
             title="Buka di layar penuh"
-            className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-black/65 text-white hover:bg-black/85"
+            className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-black/65 text-white backdrop-blur-xs hover:bg-black/85"
           >
             <ZoomIn aria-hidden="true" className="size-3.5" />
           </button>
@@ -906,7 +906,7 @@ function MessageAttachmentCard({ attachment, onOpenLightbox, onOpenStickerPrevie
           <span className="block max-w-44 truncate text-[12px] font-medium">
             {attachment.name || 'Dokumen'}
           </span>
-          <span className="block font-mono text-[9.5px] text-[var(--v2-text-faint)]">
+          <span className="block font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
             {fileKindLabel(attachment.mime)}
             {attachment.size > 0 ? ` · ${formatFileSize(attachment.size)}` : ''}
           </span>
@@ -6056,7 +6056,7 @@ export function ChatWorkspace({
                       type="button"
                       onClick={() => void toggleMessagePin(pinnedMessage)}
                       aria-label="Lepas sematan pesan"
-                      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[var(--v2-text-faint)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                      className="relative inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[var(--v2-text-faint)] before:absolute before:-inset-1.5 before:content-[''] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
                     >
                       <X aria-hidden="true" className="size-3.5" />
                     </button>
@@ -8547,7 +8547,7 @@ export function ChatWorkspace({
           aria-modal="true"
           aria-label="Pratinjau media sebelum kirim"
           onClick={clearWaMediaDraft}
-          className="absolute inset-0 z-50 flex flex-col bg-black/85 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] flex flex-col bg-black/85 p-4 backdrop-blur-xs"
         >
           <div
             onClick={(event) => event.stopPropagation()}
@@ -8963,7 +8963,7 @@ export function ChatWorkspace({
           aria-modal="true"
           aria-label="Kamera"
           onClick={stopCamera}
-          className="absolute inset-0 z-50 grid place-items-center bg-black/80 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] grid place-items-center bg-black/80 p-4 backdrop-blur-xs"
         >
           <div
             onClick={(event) => event.stopPropagation()}
@@ -9001,7 +9001,7 @@ export function ChatWorkspace({
           aria-modal="true"
           aria-label="Kirim kontak"
           onClick={() => setContactModalOpen(false)}
-          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4 backdrop-blur-xs"
         >
           <div
             onClick={(event) => event.stopPropagation()}
@@ -9058,7 +9058,7 @@ export function ChatWorkspace({
           aria-modal="true"
           aria-label="Buat polling WhatsApp"
           onClick={() => setPollModalOpen(false)}
-          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4 backdrop-blur-xs"
         >
           <form
             onSubmit={(event) => void handleSendWaPoll(event)}
@@ -9132,7 +9132,7 @@ export function ChatWorkspace({
           aria-modal="true"
           aria-label="Buat acara"
           onClick={() => setEventModalOpen(false)}
-          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4 backdrop-blur-xs"
         >
           <form
             onSubmit={(event) => void handleSendEvent(event)}
@@ -9497,7 +9497,7 @@ export function ChatWorkspace({
                     disabled={deletingStatusId === currentSnap.id}
                     onClick={() => void handleDeleteStatus(currentSnap)}
                     aria-label="Hapus Snap"
-                    className="inline-flex size-9 items-center justify-center rounded-full text-rose-300 hover:bg-[rgba(255,255,255,0.1)] disabled:opacity-40"
+                    className="inline-flex size-9 items-center justify-center rounded-full text-[var(--v2-danger-fg)] hover:bg-[rgba(255,255,255,0.1)] disabled:opacity-40"
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                   </button>
@@ -9930,11 +9930,11 @@ export function ChatWorkspace({
           aria-modal="true"
           aria-label="Pintasan keyboard"
           onClick={() => setShortcutsOpen(false)}
-          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4 backdrop-blur-xs"
         >
           <div
             onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-md rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+            className="oc-chat-scrollbar max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
           >
             <div className="flex items-center justify-between border-b-[0.5px] border-[var(--v2-border-muted)] pb-3">
               <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">
@@ -9985,11 +9985,11 @@ export function ChatWorkspace({
           aria-modal="true"
           aria-label="Info pesan"
           onClick={() => setInfoMessage(null)}
-          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4 backdrop-blur-xs"
         >
           <div
             onClick={(event) => event.stopPropagation()}
-            className="w-full max-w-sm rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
+            className="oc-chat-scrollbar max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-4 shadow-[var(--v2-elevation-floating)]"
           >
             <div className="flex items-center justify-between gap-2 pb-3 border-b-[0.5px] border-[var(--v2-border-muted)]">
               <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">Info pesan</h3>
@@ -10031,14 +10031,14 @@ export function ChatWorkspace({
               </div>
               <div className="flex items-center justify-between py-2">
                 <dt className="text-[var(--v2-text-faint)]">Dikirim</dt>
-                <dd className="font-mono text-[11px] text-[var(--v2-text-base)]">
+                <dd className="font-mono text-[11px] tabular-nums text-[var(--v2-text-base)]">
                   {formatDateLong(infoMessage.created_at)} · {messageClock(infoMessage.created_at)}
                 </dd>
               </div>
               {infoMessage.receipt_at && (
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-[var(--v2-text-faint)]">Tanda terima WA</dt>
-                  <dd className="font-mono text-[11px] text-[var(--v2-text-base)]">
+                  <dd className="font-mono text-[11px] tabular-nums text-[var(--v2-text-base)]">
                     {messageClock(infoMessage.receipt_at)}
                   </dd>
                 </div>
@@ -10046,7 +10046,7 @@ export function ChatWorkspace({
               {infoMessage.edited_at && (
                 <div className="flex items-center justify-between py-2">
                   <dt className="text-[var(--v2-text-faint)]">Diedit</dt>
-                  <dd className="font-mono text-[11px] text-[var(--v2-text-base)]">
+                  <dd className="font-mono text-[11px] tabular-nums text-[var(--v2-text-base)]">
                     {messageClock(infoMessage.edited_at)}
                   </dd>
                 </div>
@@ -10070,7 +10070,7 @@ export function ChatWorkspace({
           aria-modal="true"
           aria-label="Edit pesan"
           onClick={() => setEditingMessage(null)}
-          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4 backdrop-blur-xs"
         >
           <form
             onSubmit={(event) => void handleSaveEdit(event)}
@@ -10113,7 +10113,7 @@ export function ChatWorkspace({
           aria-modal="true"
           aria-label="Teruskan pesan"
           onClick={() => setForwardMessage(null)}
-          className="absolute inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4 backdrop-blur-xs"
         >
           <div
             onClick={(event) => event.stopPropagation()}
