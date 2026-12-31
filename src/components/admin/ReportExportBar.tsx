@@ -73,7 +73,7 @@ export function ReportExportBar({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-[var(--v2-border-muted)] pt-2.5 sm:justify-end sm:border-t-0 sm:pt-0">
+      <div className="flex items-center justify-between gap-2 border-t-[0.5px] border-[var(--v2-border-muted)] pt-2.5 sm:justify-end sm:border-t-0 sm:pt-0">
         <span className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
           {count} baris
         </span>

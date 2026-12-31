@@ -107,7 +107,7 @@ function ChecklistMini({ tasks }: { tasks?: ProductionTask[] }) {
   return (
     <p
       title={`${progress.done} dari ${progress.total} tahap produksi selesai`}
-      className={`mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] tabular-nums ${
+      className={`inline-flex items-center gap-1 font-mono text-[10px] tabular-nums ${
         progress.complete ? 'text-[var(--success-fg)]' : 'text-[var(--text-muted)]'
       }`}
     >
@@ -122,7 +122,7 @@ function QcOrderBadge({ qc, status }: { qc?: Order['qc']; status: OrderStatus })
   const qcStatus = qc?.status ?? 'tidak_wajib';
   if (qcStatus === 'rework') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-danger-fg)]">
+      <p className="inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-danger-fg)]">
         <ShieldCheck aria-hidden="true" className="size-3" />
         QC rework
       </p>
@@ -130,7 +130,7 @@ function QcOrderBadge({ qc, status }: { qc?: Order['qc']; status: OrderStatus })
   }
   if (qcStatus === 'belum' && (status === 'dikerjakan' || status === 'revisi')) {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">
+      <p className="inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">
         <ShieldCheck aria-hidden="true" className="size-3" />
         QC belum
       </p>
@@ -144,7 +144,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
   const stage = workflow.design_stage;
   if (stage === 'revisi') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-danger-fg)]">
+      <p className="inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-danger-fg)]">
         <PenTool aria-hidden="true" className="size-3" />
         Revisi desain
       </p>
@@ -152,7 +152,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
   }
   if (stage === 'verifikasi') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">
+      <p className="inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">
         <PenTool aria-hidden="true" className="size-3" />
         Cek desain
       </p>
@@ -724,8 +724,8 @@ export function AdminOrdersPage() {
       active="orders"
       title="Pesanan & Produksi"
       actions={
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
-          <Button size="sm" onClick={() => setShowCreate(true)} className="h-8 min-h-8 px-2.5 py-0 text-xs">
+        <div className="flex shrink-0 items-center justify-end gap-1.5">
+          <Button size="sm" onClick={() => setShowCreate(true)} className="h-8 min-h-8 whitespace-nowrap px-2.5 py-0 text-xs">
             <Plus className="size-3.5" />
             <span className="hidden sm:inline">Order Manual</span>
             <span className="sm:hidden">Baru</span>
@@ -759,8 +759,8 @@ export function AdminOrdersPage() {
               }`}
             >
               <Columns3 className="size-3.5" />
-              <span className="hidden xl:inline">Papan Produksi</span>
-              <span className="hidden sm:inline xl:hidden">Papan</span>
+              <span className="hidden 2xl:inline">Papan Produksi</span>
+              <span className="hidden sm:inline 2xl:hidden">Papan</span>
             </button>
           </div>
         </div>
@@ -773,7 +773,7 @@ export function AdminOrdersPage() {
       ) : (
         <div className="space-y-6">
           {/* Operational KPIs */}
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)] sm:grid-cols-4">
             <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
               <p className="text-xs text-[var(--text-muted)]">Total Pesanan</p>
               <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums">
@@ -1241,7 +1241,7 @@ export function AdminOrdersPage() {
                           {o.service_label}
                         </p>
                         <p className="truncate text-xs text-[var(--v2-text-muted)]">
-                          {o.name} · <span className="font-mono tabular-nums">+{o.wa}</span>
+                          {o.name} · <span className="font-mono tabular-nums">+{String(o.wa).replace(/^\+/, '')}</span>
                         </p>
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                           <ChecklistMini tasks={o.production_tasks} />
@@ -1423,7 +1423,7 @@ export function AdminOrdersPage() {
                           <td className="min-w-[140px] px-3 py-3 whitespace-nowrap">
                             <p className="truncate font-medium text-[var(--v2-text-base)]">{o.name}</p>
                             <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
-                              +{o.wa}
+                              +{String(o.wa).replace(/^\+/, '')}
                             </p>
                           </td>
                           <td className="min-w-[180px] px-3 py-3">

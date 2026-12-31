@@ -548,7 +548,7 @@ export function AdminShell({
                 className="comfort-target relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--text-primary)] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
               >
                 <Zap aria-hidden="true" className="size-3.5 shrink-0 text-[var(--accent)]" />
-                <span className="hidden xl:inline">Core Engine</span>
+                <span className="hidden 2xl:inline">Core Engine</span>
               </AppLink>
             )}
             <InboxButtons
