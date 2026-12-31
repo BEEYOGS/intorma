@@ -44,20 +44,31 @@ interface DraftFormState {
 }
 
 function riskTone(risk: ConfigDefinition['riskLevel'], locked: boolean): string {
-  if (locked) return 'border-[var(--border-strong)] text-[var(--text-primary)]';
-  if (risk === 'critical') return 'border-[var(--danger)]/50 text-[var(--danger-fg)]';
-  if (risk === 'high') return 'border-[var(--warning)]/50 text-[var(--warning-fg)]';
-  if (risk === 'medium') return 'border-[var(--accent)]/50 text-[var(--accent)]';
-  return 'border-[var(--border)] text-[var(--text-muted)]';
+  if (locked) {
+    return 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]';
+  }
+  if (risk === 'critical') {
+    return 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]';
+  }
+  if (risk === 'high') {
+    return 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]';
+  }
+  if (risk === 'medium') {
+    return 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]';
+  }
+  return 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]';
 }
 
 export default function OwnerControlCenterPage() {
   const [data, setData] = useState<ConfigSnapshotResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [unauthorized, setUnauthorized] = useState(false);
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<ConfigDomain | 'all' | 'umk' | 'audit' | 'unsupported'>('all');
+  const [activeTab, setActiveTab] = useState<
+    ConfigDomain | 'all' | 'umk' | 'audit' | 'unsupported'
+  >('all');
   const [forms, setForms] = useState<Record<string, DraftFormState>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [lastImpact, setLastImpact] = useState<{
@@ -66,24 +77,45 @@ export default function OwnerControlCenterPage() {
     examples: Array<{ label: string; before: string; after: string }>;
   } | null>(null);
   const [rollbackReasons, setRollbackReasons] = useState<Record<string, string>>({});
-  const [wageDrafts, setWageDrafts] = useState<Record<string, { decree: string; sourceUrl: string }>>({});
+  const [wageDrafts, setWageDrafts] = useState<
+    Record<string, { decree: string; sourceUrl: string }>
+  >({});
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    setUnauthorized(false);
     try {
       const res = await fetch('/api/admin/config', {
         headers: { authorization: `Bearer ${getNextAdminToken()}` },
         cache: 'no-store',
       });
-      const json = (await res.json().catch(() => ({}))) as ConfigSnapshotResponse & { error?: string };
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Akses Pusat Kebijakan membutuhkan sesi OWNER aktif.');
+      }
+      const json = (await res.json().catch(() => ({}))) as Partial<ConfigSnapshotResponse> & {
+        error?: string;
+      };
       if (!res.ok) throw new Error(json.error || `Akses ditolak (${res.status}).`);
-      setData(json);
+      const definitions = Array.isArray(json.definitions) ? json.definitions : [];
+      const effective = json.effective ?? {};
+      setData({
+        cacheEpoch: json.cacheEpoch ?? 0,
+        definitions,
+        effective,
+        versions: Array.isArray(json.versions) ? json.versions : [],
+        auditLogs: Array.isArray(json.auditLogs) ? json.auditLogs : [],
+        wageRules: Array.isArray(json.wageRules) ? json.wageRules : [],
+        unsupportedCapabilities: Array.isArray(json.unsupportedCapabilities)
+          ? json.unsupportedCapabilities
+          : [],
+      });
       setForms((prev) => {
         const next = { ...prev };
-        for (const def of json.definitions) {
+        for (const def of definitions) {
           if (!next[def.key]) {
-            const eff = json.effective[def.key]?.value ?? def.defaultValue;
+            const eff = effective[def.key]?.value ?? def.defaultValue;
             next[def.key] = {
               value: Array.isArray(eff) ? eff.join(', ') : String(eff ?? ''),
               reason: '',
@@ -114,7 +146,12 @@ export default function OwnerControlCenterPage() {
     if (!data) return [];
     const q = query.trim().toLowerCase();
     return data.definitions.filter((d) => {
-      if (activeTab !== 'all' && activeTab !== 'umk' && activeTab !== 'audit' && activeTab !== 'unsupported') {
+      if (
+        activeTab !== 'all' &&
+        activeTab !== 'umk' &&
+        activeTab !== 'audit' &&
+        activeTab !== 'unsupported'
+      ) {
         if (d.domain !== activeTab) return false;
       }
       if (!q) return true;
@@ -127,7 +164,10 @@ export default function OwnerControlCenterPage() {
     if (def.valueType === 'integer') return Number.parseInt(raw, 10);
     if (def.valueType === 'decimal') return Number.parseFloat(raw);
     if (def.valueType === 'string_list') {
-      return raw.split(',').map((s) => s.trim()).filter(Boolean);
+      return raw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
     }
     return raw;
   };
@@ -153,10 +193,17 @@ export default function OwnerControlCenterPage() {
           effectiveFrom: form.effectiveFrom ? new Date(form.effectiveFrom).toISOString() : undefined,
         }),
       });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi OWNER diperlukan untuk menyimpan draft.');
+      }
       const json = (await res.json().catch(() => ({}))) as {
         error?: string;
         draft?: ConfigVersionRecord;
-        impact?: { summary: string; examples: Array<{ label: string; before: string; after: string }> };
+        impact?: {
+          summary: string;
+          examples: Array<{ label: string; before: string; after: string }>;
+        };
       };
       if (!res.ok) throw new Error(json.error || 'Gagal menyimpan draft.');
       setNotice(`Draft v${json.draft?.version_number ?? ''} untuk ${def.label} tersimpan.`);
@@ -178,7 +225,14 @@ export default function OwnerControlCenterPage() {
         method: 'POST',
         headers: { authorization: `Bearer ${getNextAdminToken()}` },
       });
-      const json = (await res.json().catch(() => ({}))) as { error?: string; cacheEpoch?: number };
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi OWNER diperlukan untuk mempublikasikan konfigurasi.');
+      }
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        cacheEpoch?: number;
+      };
       if (!res.ok) throw new Error(json.error || 'Gagal mempublikasikan versi.');
       setNotice(`${label} berhasil dipublikasikan (cache epoch ${json.cacheEpoch ?? '-'}).`);
       await load();
@@ -207,9 +261,18 @@ export default function OwnerControlCenterPage() {
         },
         body: JSON.stringify({ reason }),
       });
-      const json = (await res.json().catch(() => ({}))) as { error?: string; restored?: ConfigVersionRecord };
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi OWNER diperlukan untuk rollback.');
+      }
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        restored?: ConfigVersionRecord;
+      };
       if (!res.ok) throw new Error(json.error || 'Gagal melakukan rollback.');
-      setNotice(`Rollback ${label} selesai sebagai versi baru v${json.restored?.version_number ?? ''}.`);
+      setNotice(
+        `Rollback ${label} selesai sebagai versi baru v${json.restored?.version_number ?? ''}.`,
+      );
       setRollbackReasons((prev) => ({ ...prev, [versionId]: '' }));
       await load();
     } catch (err) {
@@ -220,7 +283,10 @@ export default function OwnerControlCenterPage() {
   };
 
   const handleVerifyWage = async (rule: WageMinimumRule) => {
-    const draft = wageDrafts[rule.id] ?? { decree: rule.decree_number, sourceUrl: rule.source_document_url };
+    const draft = wageDrafts[rule.id] ?? {
+      decree: rule.decree_number,
+      sourceUrl: rule.source_document_url,
+    };
     setBusyKey(rule.id);
     setError('');
     setNotice('');
@@ -238,6 +304,10 @@ export default function OwnerControlCenterPage() {
           verification_status: 'verified',
         }),
       });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi OWNER diperlukan untuk memverifikasi UMK.');
+      }
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || 'Gagal memverifikasi aturan UMK.');
       setNotice(`${rule.regency_name} (${rule.minimum_type}) diverifikasi dengan nomor SK resmi.`);
@@ -251,40 +321,46 @@ export default function OwnerControlCenterPage() {
 
   const handleExportConfig = async () => {
     setError('');
-    const res = await fetch('/api/admin/config/export', {
-      headers: { authorization: `Bearer ${getNextAdminToken()}` },
-    });
-    if (!res.ok) {
-      setError('Gagal mengekspor pengaturan.');
-      return;
+    setNotice('');
+    try {
+      const res = await fetch('/api/admin/config/export', {
+        headers: { authorization: `Bearer ${getNextAdminToken()}` },
+      });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi OWNER diperlukan untuk mengekspor pengaturan.');
+      }
+      if (!res.ok) throw new Error('Gagal mengekspor pengaturan.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `intorma-config-non-secret-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice('Pengaturan berhasil diekspor (tanpa rahasia/kredensial).');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengekspor pengaturan.');
     }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `intorma-config-non-secret-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice('Pengaturan berhasil diekspor (tanpa rahasia/kredensial).');
   };
 
   return (
     <NextAdminShell title="Pusat Kebijakan & UMK">
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <Link
               href="/admin/pengaturan"
-              className="inline-flex min-h-9 items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              className="inline-flex min-h-8 items-center gap-1.5 text-xs text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               Kembali ke Pengaturan
             </Link>
-            <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold tracking-tight">
-              <ShieldCheck className="size-5 text-[var(--accent)]" aria-hidden="true" />
+            <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+              <ShieldCheck className="size-5 text-[var(--v2-text-accent)]" aria-hidden="true" />
               Pusat Kebijakan &amp; UMK
             </h1>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            <p className="mt-1 text-xs tabular-nums text-[var(--v2-text-muted)]">
               Atur kebijakan bisnis berversi tanpa mengubah kode. Aturan keamanan &amp; hukum wajib tetap dikunci sistem.
               {data ? ` · Versi cache: ${data.cacheEpoch}` : ''}
             </p>
@@ -293,7 +369,7 @@ export default function OwnerControlCenterPage() {
             <button
               type="button"
               onClick={() => void handleExportConfig()}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3.5 text-xs font-medium hover:bg-[var(--surface-hover)]"
+              className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium"
             >
               <Download className="size-3.5" aria-hidden="true" />
               Ekspor Pengaturan
@@ -301,7 +377,7 @@ export default function OwnerControlCenterPage() {
             <button
               type="button"
               onClick={() => void load()}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3.5 text-xs font-medium hover:bg-[var(--surface-hover)]"
+              className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium"
             >
               <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
               Muat Ulang
@@ -309,21 +385,48 @@ export default function OwnerControlCenterPage() {
           </div>
         </div>
 
-        {notice && <p role="status" className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)]">{notice}</p>}
-        {error && <p role="alert" className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-xs text-[var(--danger-fg)]">{error}</p>}
+        {notice && (
+          <div
+            role="status"
+            className="rounded-[6px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-3 py-2 text-xs text-[var(--v2-success-fg)]"
+          >
+            {notice}
+          </div>
+        )}
+        {error && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2.5 text-xs text-[var(--v2-danger-fg)]"
+          >
+            <span>{error}</span>
+            {unauthorized && (
+              <Link
+                href="/admin/login"
+                className="rounded-[4px] bg-[var(--v2-bg-button-contrast)] px-2.5 py-1 text-[11px] font-semibold text-[var(--v2-text-inverse)]"
+              >
+                Masuk Admin
+              </Link>
+            )}
+          </div>
+        )}
 
         {lastImpact && (
-          <section className="card space-y-2 border-[var(--accent)]/40 p-4">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)]">
+          <section className="oc-card space-y-2 border-[var(--v2-info-border)] p-4">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--v2-text-accent)]">
               Simulasi Dampak (Read-only) — {lastImpact.key}
             </p>
-            <p className="text-xs text-[var(--text-secondary)]">{lastImpact.summary}</p>
+            <p className="text-xs text-[var(--v2-text-muted)]">{lastImpact.summary}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {lastImpact.examples.map((ex) => (
-                <div key={ex.label} className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-2.5 text-xs">
-                  <p className="font-medium">{ex.label}</p>
-                  <p className="mt-1 font-mono text-[var(--text-muted)]">Sebelum: {ex.before}</p>
-                  <p className="font-mono text-[var(--text-primary)]">Sesudah: {ex.after}</p>
+                <div
+                  key={ex.label}
+                  className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-2.5 text-xs"
+                >
+                  <p className="font-medium text-[var(--v2-text-base)]">{ex.label}</p>
+                  <p className="mt-1 font-mono text-[var(--v2-text-faint)]">
+                    Sebelum: {ex.before}
+                  </p>
+                  <p className="font-mono text-[var(--v2-text-base)]">Sesudah: {ex.after}</p>
                 </div>
               ))}
             </div>
@@ -332,31 +435,36 @@ export default function OwnerControlCenterPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-faint)]"
+              aria-hidden="true"
+            />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari key / kebijakan…"
               aria-label="Cari konfigurasi"
-              className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-9 pr-3 text-xs"
+              className="oc-input h-9 w-full rounded-[4px] pl-9 pr-3 text-xs"
             />
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {([
-              ['all', 'Semua'],
-              ...domains.map((d) => [d, CONFIG_DOMAIN_LABELS[d].split(',')[0]] as const),
-              ['umk', 'UMK'],
-              ['audit', 'Riwayat Audit'],
-              ['unsupported', 'Belum Tersedia'],
-            ] as const).map(([key, label]) => (
+            {(
+              [
+                ['all', 'Semua'],
+                ...domains.map((d) => [d, CONFIG_DOMAIN_LABELS[d].split(',')[0]] as const),
+                ['umk', 'UMK'],
+                ['audit', 'Riwayat Audit'],
+                ['unsupported', 'Belum Tersedia'],
+              ] as const
+            ).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setActiveTab(key)}
-                className={`min-h-11 cursor-pointer rounded-md border px-3 text-xs font-medium transition-colors ${
+                className={`min-h-9 cursor-pointer rounded-[4px] border-[0.5px] px-3 text-xs font-medium transition-colors ${
                   activeTab === key
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                    : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
+                    ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                    : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]'
                 }`}
               >
                 {label}
@@ -366,56 +474,76 @@ export default function OwnerControlCenterPage() {
         </div>
 
         {loading && !data ? (
-          <div className="card p-6 text-xs text-[var(--text-muted)]">Memuat registry konfigurasi…</div>
+          <div className="oc-card p-6 text-xs text-[var(--v2-text-muted)]">
+            Memuat registry konfigurasi…
+          </div>
         ) : activeTab === 'umk' ? (
           <section className="space-y-3">
-            <div className="card p-4 text-xs text-[var(--text-secondary)]">
-              <strong className="text-[var(--text-primary)]">Penting:</strong> Nilai UMK Kalimantan Barat 2027 di bawah berstatus{' '}
-              <span className="font-mono text-[var(--warning-fg)]">Perlu verifikasi SK</span> sampai dicocokkan dengan salinan SK Gubernur resmi dan dokumen sumber diisi.
+            <div className="oc-card p-4 text-xs text-[var(--v2-text-muted)]">
+              <strong className="text-[var(--v2-text-base)]">Penting:</strong> Nilai UMK Kalimantan Barat 2027 di bawah berstatus{' '}
+              <span className="font-mono text-[var(--v2-warning-fg)]">Perlu verifikasi SK</span>{' '}
+              sampai dicocokkan dengan salinan SK Gubernur resmi dan dokumen sumber diisi.
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               {(data?.wageRules ?? []).map((rule) => {
-                const draft = wageDrafts[rule.id] ?? { decree: rule.decree_number, sourceUrl: rule.source_document_url };
+                const draft = wageDrafts[rule.id] ?? {
+                  decree: rule.decree_number,
+                  sourceUrl: rule.source_document_url,
+                };
                 return (
-                  <article key={rule.id} className="card space-y-3 p-4">
+                  <article key={rule.id} className="oc-card space-y-3 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-semibold">{rule.regency_name}</p>
-                        <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                        <p className="text-sm font-semibold text-[var(--v2-text-base)]">
+                          {rule.regency_name}
+                        </p>
+                        <p className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
                           {rule.minimum_type} · {rule.regency_code} · berlaku {rule.valid_from}
                         </p>
                       </div>
                       <span
-                        className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                        className={`rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                           rule.verification_status === 'verified'
-                            ? 'border-[var(--success)]/40 text-[var(--success-fg)]'
-                            : 'border-[var(--warning)]/40 text-[var(--warning-fg)]'
+                            ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                            : 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
                         }`}
                       >
-                        {rule.verification_status === 'verified' ? 'Terverifikasi SK' : 'Perlu verifikasi SK'}
+                        {rule.verification_status === 'verified'
+                          ? 'Terverifikasi SK'
+                          : 'Perlu verifikasi SK'}
                       </span>
                     </div>
-                    <p className="font-mono text-xl font-semibold tabular-nums text-[var(--accent)]">
+                    <p className="font-mono text-xl font-semibold tabular-nums text-[var(--v2-text-accent)]">
                       {rupiah(rule.amount)}
                     </p>
                     <div className="grid gap-2">
                       <input
                         value={draft.decree}
-                        onChange={(e) => setWageDrafts((prev) => ({ ...prev, [rule.id]: { ...draft, decree: e.target.value } }))}
+                        onChange={(e) =>
+                          setWageDrafts((prev) => ({
+                            ...prev,
+                            [rule.id]: { ...draft, decree: e.target.value },
+                          }))
+                        }
                         placeholder="Nomor SK Gubernur (wajib untuk verified)"
-                        className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+                        className="oc-input h-10 rounded-[4px] px-3 text-xs"
                       />
                       <input
                         value={draft.sourceUrl}
-                        onChange={(e) => setWageDrafts((prev) => ({ ...prev, [rule.id]: { ...draft, sourceUrl: e.target.value } }))}
+                        onChange={(e) =>
+                          setWageDrafts((prev) => ({
+                            ...prev,
+                            [rule.id]: { ...draft, sourceUrl: e.target.value },
+                          }))
+                        }
                         placeholder="URL / referensi dokumen resmi"
-                        className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+                        className="oc-input h-10 rounded-[4px] px-3 text-xs"
                       />
                       <button
                         type="button"
                         disabled={busyKey === rule.id}
                         onClick={() => void handleVerifyWage(rule)}
-                        className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60"
+                        className="oc-btn oc-btn-contrast min-h-10 justify-center rounded-[4px] px-3 text-xs font-semibold disabled:opacity-60"
                       >
                         {busyKey === rule.id ? 'Menyimpan…' : 'Simpan & Verifikasi SK'}
                       </button>
@@ -426,32 +554,45 @@ export default function OwnerControlCenterPage() {
             </div>
           </section>
         ) : activeTab === 'audit' ? (
-          <section className="card overflow-x-auto">
+          <section className="overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
             <table className="w-full min-w-[680px] text-left text-xs">
-              <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-[10px] uppercase text-[var(--text-muted)]">
+              <thead className="border-b-[0.5px] border-[var(--v2-border-muted)] font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
                 <tr>
-                  <th className="px-3 py-2.5">Waktu</th>
-                  <th className="px-3 py-2.5">Aksi</th>
-                  <th className="px-3 py-2.5">Key</th>
-                  <th className="px-3 py-2.5">Aktor</th>
-                  <th className="px-3 py-2.5">Alasan</th>
+                  <th className="px-3.5 py-2.5">Waktu</th>
+                  <th className="px-3.5 py-2.5">Aksi</th>
+                  <th className="px-3.5 py-2.5">Key</th>
+                  <th className="px-3.5 py-2.5">Aktor</th>
+                  <th className="px-3.5 py-2.5">Alasan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border)]">
+              <tbody className="divide-y divide-[var(--v2-border-muted)]">
                 {(data?.auditLogs ?? []).length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-3 py-6 text-center text-[var(--text-muted)]">
+                    <td
+                      colSpan={5}
+                      className="px-3.5 py-6 text-center text-[var(--v2-text-faint)]"
+                    >
                       Belum ada riwayat perubahan konfigurasi.
                     </td>
                   </tr>
                 ) : (
                   (data?.auditLogs ?? []).map((log) => (
-                    <tr key={log.id}>
-                      <td className="px-3 py-2 whitespace-nowrap text-[var(--text-muted)]">{tanggalJam(log.created_at)}</td>
-                      <td className="px-3 py-2 font-mono">{log.action}</td>
-                      <td className="px-3 py-2 font-mono text-[var(--text-secondary)]">{log.config_key}</td>
-                      <td className="px-3 py-2 font-mono">{log.actor}</td>
-                      <td className="px-3 py-2 text-[var(--text-secondary)]">{log.reason || '-'}</td>
+                    <tr key={log.id} className="hover:bg-[var(--v2-row-hover)]">
+                      <td className="whitespace-nowrap px-3.5 py-2 tabular-nums text-[var(--v2-text-faint)]">
+                        {tanggalJam(log.created_at)}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[var(--v2-text-base)]">
+                        {log.action}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[var(--v2-text-muted)]">
+                        {log.config_key}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[var(--v2-text-base)]">
+                        {log.actor}
+                      </td>
+                      <td className="px-3.5 py-2 text-[var(--v2-text-muted)]">
+                        {log.reason || '—'}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -461,12 +602,12 @@ export default function OwnerControlCenterPage() {
         ) : activeTab === 'unsupported' ? (
           <section className="grid gap-3 md:grid-cols-2">
             {(data?.unsupportedCapabilities ?? []).map((cap) => (
-              <article key={cap.id} className="card space-y-2 p-4">
-                <p className="font-mono text-[10px] uppercase text-[var(--warning-fg)]">
+              <article key={cap.id} className="oc-card space-y-2 p-4">
+                <p className="font-mono text-[10px] uppercase text-[var(--v2-warning-fg)]">
                   Belum didukung — perlu pengembangan · {cap.area}
                 </p>
-                <h2 className="text-sm font-semibold">{cap.title}</h2>
-                <p className="text-xs text-[var(--text-secondary)]">{cap.reason}</p>
+                <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">{cap.title}</h2>
+                <p className="text-xs text-[var(--v2-text-muted)]">{cap.reason}</p>
               </article>
             ))}
           </section>
@@ -482,41 +623,53 @@ export default function OwnerControlCenterPage() {
               };
               const versionsForKey = (data?.versions ?? []).filter((v) => v.config_key === def.key);
               return (
-                <article key={def.key} className="card space-y-4 p-5">
+                <article key={def.key} className="oc-card space-y-4 p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-sm font-semibold">{def.label}</h2>
-                        <span className={`rounded-md border px-2 py-0.5 font-mono text-[10px] uppercase ${riskTone(def.riskLevel, def.lockedGuardrail)}`}>
+                        <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">
+                          {def.label}
+                        </h2>
+                        <span
+                          className={`rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] uppercase ${riskTone(def.riskLevel, def.lockedGuardrail)}`}
+                        >
                           {def.lockedGuardrail ? 'LOCKED' : def.riskLevel}
                         </span>
                       </div>
-                      <p className="font-mono text-[11px] text-[var(--text-muted)]">{def.key}</p>
-                      <p className="text-xs text-[var(--text-secondary)]">{def.description}</p>
-                      <p className="text-[11px] text-[var(--text-muted)]">{def.helpText}</p>
+                      <p className="font-mono text-[11px] text-[var(--v2-text-faint)]">{def.key}</p>
+                      <p className="text-xs text-[var(--v2-text-muted)]">{def.description}</p>
+                      <p className="text-[11px] text-[var(--v2-text-faint)]">{def.helpText}</p>
                     </div>
-                    <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-right">
-                      <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
-                        {eff?.source === 'system_default' ? 'Default Sistem' : `Override (${eff?.source ?? 'company'} v${eff?.versionNumber ?? 0})`}
+                    <div className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 py-2 text-right">
+                      <p className="font-mono text-[10px] uppercase text-[var(--v2-text-faint)]">
+                        {eff?.source === 'system_default'
+                          ? 'Default Sistem'
+                          : `Override (${eff?.source ?? 'company'} v${eff?.versionNumber ?? 0})`}
                       </p>
-                      <p className="font-mono text-sm font-semibold text-[var(--accent)]">
-                        {String(eff?.value ?? def.defaultValue)}{def.unit ? ` ${def.unit}` : ''}
+                      <p className="font-mono text-sm font-semibold tabular-nums text-[var(--v2-text-accent)]">
+                        {String(eff?.value ?? def.defaultValue)}
+                        {def.unit ? ` ${def.unit}` : ''}
                       </p>
                     </div>
                   </div>
 
                   {def.lockedGuardrail ? (
-                    <div className="flex items-center gap-2 rounded-md border border-[var(--border-strong)] bg-[var(--bg)] p-3 text-xs text-[var(--text-muted)]">
+                    <div className="flex items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] p-3 text-xs text-[var(--v2-text-muted)]">
                       <Lock className="size-4 shrink-0" aria-hidden="true" />
                       Guardrail wajib ini dijaga oleh backend dan tidak dapat dimatikan dari akun Owner.
                     </div>
                   ) : (
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                       {def.valueType === 'boolean' ? (
                         <Select
                           aria-label={def.label}
                           value={form.value}
-                          onChange={(e) => setForms((p) => ({ ...p, [def.key]: { ...form, value: e.target.value } }))}
+                          onChange={(e) =>
+                            setForms((p) => ({
+                              ...p,
+                              [def.key]: { ...form, value: e.target.value },
+                            }))
+                          }
                         >
                           <option value="true">Aktif (true)</option>
                           <option value="false">Nonaktif (false)</option>
@@ -525,49 +678,84 @@ export default function OwnerControlCenterPage() {
                         <Select
                           aria-label={def.label}
                           value={form.value}
-                          onChange={(e) => setForms((p) => ({ ...p, [def.key]: { ...form, value: e.target.value } }))}
+                          onChange={(e) =>
+                            setForms((p) => ({
+                              ...p,
+                              [def.key]: { ...form, value: e.target.value },
+                            }))
+                          }
                         >
                           {(def.validation.enumValues ?? []).map((opt) => (
-                            <option key={opt} value={opt}>{opt}</option>
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
                           ))}
                         </Select>
                       ) : (
                         <input
                           aria-label={def.label}
-                          type={def.valueType === 'integer' || def.valueType === 'decimal' ? 'number' : 'text'}
+                          type={
+                            def.valueType === 'integer' || def.valueType === 'decimal'
+                              ? 'number'
+                              : 'text'
+                          }
                           step={def.valueType === 'decimal' ? '0.1' : undefined}
                           value={form.value}
-                          onChange={(e) => setForms((p) => ({ ...p, [def.key]: { ...form, value: e.target.value } }))}
-                          className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+                          onChange={(e) =>
+                            setForms((p) => ({
+                              ...p,
+                              [def.key]: { ...form, value: e.target.value },
+                            }))
+                          }
+                          className="oc-input h-10 rounded-[4px] px-3 text-xs tabular-nums"
                         />
                       )}
                       <DateTimePicker
                         aria-label={`Tanggal efektif ${def.label}`}
                         value={form.effectiveFrom}
-                        onChange={(val) => setForms((p) => ({ ...p, [def.key]: { ...form, effectiveFrom: val } }))}
+                        onChange={(val) =>
+                          setForms((p) => ({
+                            ...p,
+                            [def.key]: { ...form, effectiveFrom: val },
+                          }))
+                        }
                       />
                       <input
                         aria-label={`Alasan ${def.label}`}
-                        placeholder={def.riskLevel === 'high' || def.riskLevel === 'critical' ? 'Alasan (wajib min 5 kar.)' : 'Alasan perubahan'}
+                        placeholder={
+                          def.riskLevel === 'high' || def.riskLevel === 'critical'
+                            ? 'Alasan (wajib min 5 kar.)'
+                            : 'Alasan perubahan'
+                        }
                         value={form.reason}
-                        onChange={(e) => setForms((p) => ({ ...p, [def.key]: { ...form, reason: e.target.value } }))}
-                        className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+                        onChange={(e) =>
+                          setForms((p) => ({
+                            ...p,
+                            [def.key]: { ...form, reason: e.target.value },
+                          }))
+                        }
+                        className="oc-input h-10 rounded-[4px] px-3 text-xs"
                       />
                       <div className="flex gap-2">
-                        {(def.riskLevel === 'critical') && (
+                        {def.riskLevel === 'critical' && (
                           <input
                             aria-label={`Dokumen sumber ${def.label}`}
                             placeholder="No./URL dokumen sumber"
                             value={form.sourceDocument}
-                            onChange={(e) => setForms((p) => ({ ...p, [def.key]: { ...form, sourceDocument: e.target.value } }))}
-                            className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+                            onChange={(e) =>
+                              setForms((p) => ({
+                                ...p,
+                                [def.key]: { ...form, sourceDocument: e.target.value },
+                              }))
+                            }
+                            className="oc-input h-10 w-full rounded-[4px] px-3 text-xs"
                           />
                         )}
                         <button
                           type="button"
                           disabled={busyKey === def.key}
                           onClick={() => void handleCreateDraft(def)}
-                          className="min-h-11 shrink-0 cursor-pointer rounded-md bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60"
+                          className="oc-btn oc-btn-contrast min-h-10 shrink-0 rounded-[4px] px-3.5 text-xs font-semibold disabled:opacity-60"
                         >
                           {busyKey === def.key ? '…' : 'Simpan Draft'}
                         </button>
@@ -576,17 +764,29 @@ export default function OwnerControlCenterPage() {
                   )}
 
                   {versionsForKey.length > 0 && (
-                    <div className="space-y-2 border-t border-[var(--border)] pt-3">
-                      <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Riwayat Versi</p>
+                    <div className="space-y-2 border-t-[0.5px] border-[var(--v2-border-muted)] pt-3">
+                      <p className="font-mono text-[10px] uppercase text-[var(--v2-text-faint)]">
+                        Riwayat Versi
+                      </p>
                       <div className="space-y-2">
                         {versionsForKey.slice(0, 5).map((ver) => (
-                          <div key={ver.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs">
+                          <div
+                            key={ver.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 py-2 text-xs"
+                          >
                             <div className="space-y-0.5">
-                              <span className="font-mono font-semibold">v{ver.version_number}</span>{' '}
-                              <span className="font-mono text-[var(--accent)]">{String(ver.value_json)}</span>{' '}
-                              <span className="font-mono text-[10px] uppercase text-[var(--text-muted)]">[{ver.status}]</span>
-                              <p className="text-[11px] text-[var(--text-muted)]">
-                                {ver.created_by} · efektif {tanggalJam(ver.effective_from)}{ver.reason ? ` · ${ver.reason}` : ''}
+                              <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
+                                v{ver.version_number}
+                              </span>{' '}
+                              <span className="font-mono text-[var(--v2-text-accent)]">
+                                {String(ver.value_json)}
+                              </span>{' '}
+                              <span className="font-mono text-[10px] uppercase text-[var(--v2-text-faint)]">
+                                [{ver.status}]
+                              </span>
+                              <p className="text-[11px] tabular-nums text-[var(--v2-text-faint)]">
+                                {ver.created_by} · efektif {tanggalJam(ver.effective_from)}
+                                {ver.reason ? ` · ${ver.reason}` : ''}
                               </p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
@@ -594,8 +794,13 @@ export default function OwnerControlCenterPage() {
                                 <button
                                   type="button"
                                   disabled={busyKey === ver.id}
-                                  onClick={() => void handlePublish(ver.id, `${def.label} v${ver.version_number}`)}
-                                  className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)]"
+                                  onClick={() =>
+                                    void handlePublish(
+                                      ver.id,
+                                      `${def.label} v${ver.version_number}`,
+                                    )
+                                  }
+                                  className="oc-btn oc-btn-contrast min-h-9 rounded-[4px] px-3 text-xs font-semibold disabled:opacity-60"
                                 >
                                   Publikasikan
                                 </button>
@@ -605,14 +810,24 @@ export default function OwnerControlCenterPage() {
                                   <input
                                     placeholder="Alasan rollback…"
                                     value={rollbackReasons[ver.id] ?? ''}
-                                    onChange={(e) => setRollbackReasons((p) => ({ ...p, [ver.id]: e.target.value }))}
-                                    className="min-h-11 w-40 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs"
+                                    onChange={(e) =>
+                                      setRollbackReasons((p) => ({
+                                        ...p,
+                                        [ver.id]: e.target.value,
+                                      }))
+                                    }
+                                    className="oc-input h-9 w-40 rounded-[4px] px-2.5 text-xs"
                                   />
                                   <button
                                     type="button"
                                     disabled={busyKey === ver.id}
-                                    onClick={() => void handleRollback(ver.id, `${def.label} v${ver.version_number}`)}
-                                    className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-[var(--border-strong)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+                                    onClick={() =>
+                                      void handleRollback(
+                                        ver.id,
+                                        `${def.label} v${ver.version_number}`,
+                                      )
+                                    }
+                                    className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium disabled:opacity-60"
                                   >
                                     <RotateCcw className="size-3.5" aria-hidden="true" />
                                     Rollback
