@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Lock, RefreshCw, Users } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
@@ -81,6 +82,7 @@ export default function AdminHrPage() {
   const [data, setData] = useState<HrSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [unauthorized, setUnauthorized] = useState(false);
   const [notice, setNotice] = useState('');
   const [periodKey, setPeriodKey] = useState(() => new Date().toISOString().slice(0, 7));
   const [reopenReason, setReopenReason] = useState('');
@@ -145,15 +147,33 @@ export default function AdminHrPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    setUnauthorized(false);
     try {
       const res = await fetch('/api/admin/ops/hr', {
         headers: { authorization: `Bearer ${getNextAdminToken()}` },
         cache: 'no-store',
       });
-      const json = (await res.json().catch(() => ({}))) as HrSnapshot & { error?: string };
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin belum aktif. Masuk terlebih dahulu.');
+      }
+      const json = (await res.json().catch(() => ({}))) as Partial<HrSnapshot> & { error?: string };
       if (!res.ok) throw new Error(json.error || `Gagal memuat data HR (${res.status}).`);
-      setData(json);
-      const first = json.employees[0];
+      const employees = Array.isArray(json.employees) ? json.employees : [];
+      const snapshot: HrSnapshot = {
+        employees,
+        attendanceEvents: Array.isArray(json.attendanceEvents) ? json.attendanceEvents : [],
+        attendanceAdjustments: Array.isArray(json.attendanceAdjustments) ? json.attendanceAdjustments : [],
+        leaveRequests: Array.isArray(json.leaveRequests) ? json.leaveRequests : [],
+        leaveBalances: Array.isArray(json.leaveBalances) ? json.leaveBalances : [],
+        workSchedules: Array.isArray(json.workSchedules) ? json.workSchedules : [],
+        overtimeRequests: Array.isArray(json.overtimeRequests) ? json.overtimeRequests : [],
+        payrollAdjustments: Array.isArray(json.payrollAdjustments) ? json.payrollAdjustments : [],
+        salaryRevisions: Array.isArray(json.salaryRevisions) ? json.salaryRevisions : [],
+        payrollPeriods: Array.isArray(json.payrollPeriods) ? json.payrollPeriods : [],
+      };
+      setData(snapshot);
+      const first = employees[0];
       if (first) {
         const firstId = first.id;
         setAttEmpId((v) => v || firstId);
@@ -181,57 +201,71 @@ export default function AdminHrPage() {
   const postHrAction = async (payload: Record<string, unknown>, okMsg: string, onOk?: () => void) => {
     setError('');
     setNotice('');
-    const res = await fetch('/api/admin/ops/hr/actions', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${getNextAdminToken()}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    const json = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) {
-      setError(json.error || 'Aksi HR gagal.');
-      return;
+    try {
+      const res = await fetch('/api/admin/ops/hr/actions', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${getNextAdminToken()}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin berakhir. Masuk ulang untuk menjalankan aksi HR.');
+      }
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error || 'Aksi HR gagal.');
+      }
+      setNotice(okMsg);
+      onOk?.();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menjalankan aksi HR.');
     }
-    setNotice(okMsg);
-    onOk?.();
-    await load();
   };
 
   const handleAddEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setNotice('');
-    const res = await fetch('/api/admin/ops/hr', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${getNextAdminToken()}`,
-      },
-      body: JSON.stringify({
-        employee_code: empCode,
-        full_name: fullName,
-        regency_code: regencyCode,
-        job_grade: grade,
-        employment_type: empType,
-        employment_start_date: startDate,
-        has_probation_flag: probation,
-        probation_months: probation ? 3 : 0,
-        basic_salary: Number.parseInt(digitsOnly(basicSalary), 10) || 0,
-        fixed_allowances: Number.parseInt(digitsOnly(fixedAllow), 10) || 0,
-        non_fixed_allowances: Number.parseInt(digitsOnly(nonFixedAllow), 10) || 0,
-      }),
-    });
-    const json = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-    if (!res.ok) {
-      setError(json.error || 'Gagal menambah karyawan.');
-      return;
+    try {
+      const res = await fetch('/api/admin/ops/hr', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${getNextAdminToken()}`,
+        },
+        body: JSON.stringify({
+          employee_code: empCode,
+          full_name: fullName,
+          regency_code: regencyCode,
+          job_grade: grade,
+          employment_type: empType,
+          employment_start_date: startDate,
+          has_probation_flag: probation,
+          probation_months: probation ? 3 : 0,
+          basic_salary: Number.parseInt(digitsOnly(basicSalary), 10) || 0,
+          fixed_allowances: Number.parseInt(digitsOnly(fixedAllow), 10) || 0,
+          non_fixed_allowances: Number.parseInt(digitsOnly(nonFixedAllow), 10) || 0,
+        }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin berakhir. Masuk ulang untuk menambah karyawan.');
+      }
+      const json = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+      if (!res.ok) {
+        throw new Error(json.error || 'Gagal menambah karyawan.');
+      }
+      setNotice(`Karyawan ${fullName} tersimpan.`);
+      setEmpCode('');
+      setFullName('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menambah karyawan.');
     }
-    setNotice(`Karyawan ${fullName} tersimpan.`);
-    setEmpCode('');
-    setFullName('');
-    await load();
   };
 
   const empName = (id: string) => {
@@ -378,9 +412,9 @@ export default function AdminHrPage() {
         kind: 'salary_revision',
         employeeId: srEmpId,
         effectiveDate: srEffectiveDate,
-        basicSalary: Number.parseInt(srBasic, 10) || 0,
-        fixedAllowances: Number.parseInt(srFixed, 10) || 0,
-        nonFixedAllowances: Number.parseInt(srNonFixed, 10) || 0,
+        basicSalary: Number.parseInt(digitsOnly(srBasic), 10) || 0,
+        fixedAllowances: Number.parseInt(digitsOnly(srFixed), 10) || 0,
+        nonFixedAllowances: Number.parseInt(digitsOnly(srNonFixed), 10) || 0,
         reason: srReason,
       },
       `Revisi gaji ${empName(srEmpId)} efektif ${srEffectiveDate} disimpan.`,
@@ -431,8 +465,30 @@ export default function AdminHrPage() {
           </button>
         </div>
 
-        {notice && <p role="status" className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)]">{notice}</p>}
-        {error && <p role="alert" className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-xs text-[var(--danger-fg)]">{error}</p>}
+        {notice && (
+          <div
+            role="status"
+            className="rounded-[6px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-3 py-2 text-xs text-[var(--v2-success-fg)]"
+          >
+            {notice}
+          </div>
+        )}
+        {error && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2.5 text-xs text-[var(--v2-danger-fg)]"
+          >
+            <span>{error}</span>
+            {unauthorized && (
+              <Link
+                href="/admin/login"
+                className="rounded-[4px] bg-[var(--v2-bg-button-contrast)] px-2.5 py-1 text-[11px] font-semibold text-[var(--v2-text-inverse)]"
+              >
+                Masuk Admin
+              </Link>
+            )}
+          </div>
+        )}
 
         <section className="card space-y-4 p-5">
           <h2 className="text-base font-semibold">Tambah Karyawan</h2>

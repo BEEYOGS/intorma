@@ -52,6 +52,9 @@ export default function AdminSistemPage() {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [unauthorized, setUnauthorized] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [backingUp, setBackingUp] = useState(false);
   const [driveProbe, setDriveProbe] = useState<DriveProbeState | null>(null);
   const [probingDrive, setProbingDrive] = useState(false);
   const [gowaPanel, setGowaPanel] = useState<GowaPanelState | null>(null);
@@ -60,7 +63,8 @@ export default function AdminSistemPage() {
   const checkDrive = useCallback(async () => {
     const token = getNextAdminToken();
     if (!token) {
-      setError('Sesi admin belum aktif. Silakan masuk di /admin/login.');
+      setUnauthorized(true);
+      setError('Sesi admin belum aktif. Masuk terlebih dahulu.');
       return;
     }
     setProbingDrive(true);
@@ -69,11 +73,12 @@ export default function AdminSistemPage() {
       const res = await fetch('/api/admin/drive/check', {
         headers: { authorization: `Bearer ${token}` },
       });
-      if (res.ok) {
-        setDriveProbe((await res.json()) as DriveProbeState);
-      } else {
-        setError(`Gagal memeriksa Google Drive (HTTP ${res.status}).`);
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin berakhir. Masuk ulang untuk memeriksa Drive.');
       }
+      if (!res.ok) throw new Error(`Gagal memeriksa Google Drive (HTTP ${res.status}).`);
+      setDriveProbe((await res.json()) as DriveProbeState);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghubungi server.');
     } finally {
@@ -84,7 +89,8 @@ export default function AdminSistemPage() {
   const loadGowaQr = useCallback(async () => {
     const token = getNextAdminToken();
     if (!token) {
-      setError('Sesi admin belum aktif. Silakan masuk di /admin/login.');
+      setUnauthorized(true);
+      setError('Sesi admin belum aktif. Masuk terlebih dahulu.');
       return;
     }
     setLoadingQr(true);
@@ -93,11 +99,12 @@ export default function AdminSistemPage() {
       const res = await fetch('/api/admin/wa/gowa/qr', {
         headers: { authorization: `Bearer ${token}` },
       });
-      if (res.ok) {
-        setGowaPanel((await res.json()) as GowaPanelState);
-      } else {
-        setError(`Gagal memuat status/QR GoWA (HTTP ${res.status}).`);
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin berakhir. Masuk ulang untuk memuat QR GoWA.');
       }
+      if (!res.ok) throw new Error(`Gagal memuat status/QR GoWA (HTTP ${res.status}).`);
+      setGowaPanel((await res.json()) as GowaPanelState);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghubungi server.');
     } finally {
@@ -105,27 +112,72 @@ export default function AdminSistemPage() {
     }
   }, []);
 
+  const downloadBackup = useCallback(async () => {
+    const token = getNextAdminToken();
+    if (!token) {
+      setUnauthorized(true);
+      setError('Sesi admin belum aktif. Masuk terlebih dahulu.');
+      return;
+    }
+    setBackingUp(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await fetch('/api/admin/backup', {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi OWNER diperlukan untuk mengunduh backup.');
+      }
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(json.error || `Gagal mengekspor backup (HTTP ${res.status}).`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `intorma-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice('Backup JSON database berhasil diunduh.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengekspor backup database.');
+    } finally {
+      setBackingUp(false);
+    }
+  }, []);
+
   const load = useCallback(async () => {
     const token = getNextAdminToken();
     if (!token) {
-      setError('Sesi admin belum aktif. Silakan masuk di /admin/login.');
+      setUnauthorized(true);
+      setError('Sesi admin belum aktif. Masuk terlebih dahulu.');
       setLoading(false);
       return;
     }
     setLoading(true);
     setError('');
+    setUnauthorized(false);
     try {
       const headers = { authorization: `Bearer ${token}` };
       const [intRes, audRes] = await Promise.all([
         fetch('/api/admin/integrations', { headers }),
         fetch('/api/admin/audits?limit=120', { headers }),
       ]);
-      if (intRes.ok) setDiag((await intRes.json()) as IntegrationsData);
+      if (intRes.status === 401 || intRes.status === 403 || audRes.status === 401 || audRes.status === 403) {
+        setUnauthorized(true);
+        setError('Akses diagnostik & audit membutuhkan sesi OWNER/ADMIN aktif.');
+      }
+      if (intRes.ok) {
+        setDiag((await intRes.json()) as IntegrationsData);
+      }
       if (audRes.ok) {
-        const json = (await audRes.json()) as { audits?: AuditEntry[] };
-        setAudits(json.audits ?? []);
-      } else {
-        setError('Akses diagnostik & audit membutuhkan role OWNER/ADMIN.');
+        const json = (await audRes.json().catch(() => ({}))) as { audits?: AuditEntry[] };
+        setAudits(Array.isArray(json.audits) ? json.audits : []);
+      } else if (audRes.status !== 401 && audRes.status !== 403) {
+        setError(`Gagal memuat audit log (HTTP ${audRes.status}).`);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat status sistem.');
@@ -141,17 +193,57 @@ export default function AdminSistemPage() {
   const filteredAudits = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return audits;
-    return audits.filter((a) => `${a.actor} ${a.action} ${a.target} ${a.detail}`.toLowerCase().includes(q));
+    return audits.filter((a) =>
+      `${a.actor} ${a.action} ${a.target} ${a.detail}`.toLowerCase().includes(q),
+    );
   }, [audits, query]);
 
   const cards = diag
     ? [
-        { label: 'Database', value: diag.database.driver.toUpperCase(), hint: `${diag.database.latencyMs} ms`, ok: diag.database.ok },
-        { label: 'WhatsApp', value: diag.whatsapp.provider.toUpperCase(), hint: diag.whatsapp.configured ? 'Aktif' : 'Belum diset', ok: diag.whatsapp.configured },
-        { label: 'Midtrans', value: diag.midtrans.enabled ? (diag.midtrans.production ? 'PRODUCTION' : 'SANDBOX') : 'MANUAL', hint: diag.midtrans.mismatch ? 'KEY MISMATCH!' : diag.midtrans.enabled ? 'Aktif' : 'Transfer manual', ok: diag.midtrans.enabled && !diag.midtrans.mismatch },
-        { label: 'Google Drive', value: diag.drive.enabled ? 'TERHUBUNG' : 'OPSIONAL', hint: diag.drive.enabled ? 'Resumable upload' : 'Fallback link', ok: diag.drive.enabled },
-        { label: 'Web Push', value: diag.security.vapidConfigured ? 'AKTIF' : 'OFFLINE', hint: 'VAPID', ok: diag.security.vapidConfigured },
-        { label: 'Cron Scheduler', value: diag.security.cronConfigured ? 'TERKUNCI' : 'LOKAL', hint: 'CRON_SECRET', ok: diag.security.cronConfigured },
+        {
+          label: 'Database',
+          value: diag.database.driver.toUpperCase(),
+          hint: `${diag.database.latencyMs} ms`,
+          ok: diag.database.ok,
+        },
+        {
+          label: 'WhatsApp',
+          value: diag.whatsapp.provider.toUpperCase(),
+          hint: diag.whatsapp.configured ? 'Aktif' : 'Belum diset',
+          ok: diag.whatsapp.configured,
+        },
+        {
+          label: 'Midtrans',
+          value: diag.midtrans.enabled
+            ? diag.midtrans.production
+              ? 'PRODUCTION'
+              : 'SANDBOX'
+            : 'MANUAL',
+          hint: diag.midtrans.mismatch
+            ? 'KEY MISMATCH!'
+            : diag.midtrans.enabled
+              ? 'Aktif'
+              : 'Transfer manual',
+          ok: diag.midtrans.enabled && !diag.midtrans.mismatch,
+        },
+        {
+          label: 'Google Drive',
+          value: diag.drive.enabled ? 'TERHUBUNG' : 'OPSIONAL',
+          hint: diag.drive.enabled ? 'Resumable upload' : 'Fallback link',
+          ok: diag.drive.enabled,
+        },
+        {
+          label: 'Web Push',
+          value: diag.security.vapidConfigured ? 'AKTIF' : 'OFFLINE',
+          hint: 'VAPID',
+          ok: diag.security.vapidConfigured,
+        },
+        {
+          label: 'Cron Scheduler',
+          value: diag.security.cronConfigured ? 'TERKUNCI' : 'LOKAL',
+          hint: 'CRON_SECRET',
+          ok: diag.security.cronConfigured,
+        },
       ]
     : [];
 
@@ -159,23 +251,27 @@ export default function AdminSistemPage() {
     <NextAdminShell title="Sistem & Audit">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Sistem, Gateway &amp; Audit Log</h1>
-          <p className="text-xs text-[var(--text-muted)]">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+            Sistem, Gateway &amp; Audit Log
+          </h1>
+          <p className="text-xs text-[var(--v2-text-muted)]">
             Diagnostik koneksi real-time dan jejak audit aktivitas sensitif.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <a
-            href="/api/admin/backup"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={backingUp}
+            onClick={() => void downloadBackup()}
+            className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium disabled:opacity-50"
           >
             <Download className="size-3.5" aria-hidden="true" />
             Backup JSON
-          </a>
+          </button>
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+            className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium"
           >
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
             Uji Ulang
@@ -183,53 +279,97 @@ export default function AdminSistemPage() {
         </div>
       </div>
 
-      {error && <p className="text-xs text-[var(--danger-fg)]">{error}</p>}
+      {notice && (
+        <div
+          role="status"
+          className="rounded-[6px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-3 py-2 text-xs text-[var(--v2-success-fg)]"
+        >
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2.5 text-xs text-[var(--v2-danger-fg)]"
+        >
+          <span>{error}</span>
+          {unauthorized && (
+            <Link
+              href="/admin/login"
+              className="rounded-[4px] bg-[var(--v2-bg-button-contrast)] px-2.5 py-1 text-[11px] font-semibold text-[var(--v2-text-inverse)]"
+            >
+              Masuk Admin
+            </Link>
+          )}
+        </div>
+      )}
 
       {cards.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {cards.map((c) => (
-            <div key={c.label} className="card p-4">
+            <div key={c.label} className="oc-card p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
                   {c.label}
                 </p>
                 <span
-                  className={`size-2 rounded-full ${c.ok ? 'bg-[var(--success)]' : 'bg-[var(--text-muted)]'}`}
+                  className={`size-2 rounded-[2px] ${
+                    c.ok ? 'bg-[var(--v2-success-fg)]' : 'bg-[var(--v2-text-faint)]'
+                  }`}
                 />
               </div>
-              <p className="mt-1 font-mono text-base font-semibold">{c.value}</p>
-              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{c.hint}</p>
+              <p className="mt-1 font-mono text-base font-semibold text-[var(--v2-text-base)]">
+                {c.value}
+              </p>
+              <p className="mt-0.5 text-xs tabular-nums text-[var(--v2-text-muted)]">{c.hint}</p>
             </div>
           ))}
         </div>
       )}
 
-      {/* Panel Diagnostik Google Drive & WhatsApp GoWA */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="card space-y-3 p-5">
-          <div className="flex items-center justify-between gap-2">
+        <section className="oc-card space-y-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold">Uji Koneksi Google Drive</h2>
-              <p className="text-xs text-[var(--text-muted)]">Verifikasi token OAuth / Service Account &amp; izin baca folder.</p>
+              <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">
+                Uji Koneksi Google Drive
+              </h2>
+              <p className="text-xs text-[var(--v2-text-muted)]">
+                Verifikasi token OAuth / Service Account &amp; izin baca folder.
+              </p>
             </div>
             <button
               type="button"
               onClick={() => void checkDrive()}
               disabled={probingDrive}
-              className="min-h-10 cursor-pointer rounded-md border border-[var(--border-strong)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)] disabled:opacity-60"
+              className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium disabled:opacity-60"
             >
               {probingDrive ? 'Menguji…' : 'Uji Drive'}
             </button>
           </div>
           {driveProbe && (
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs space-y-1">
-              <p className={driveProbe.ok ? 'font-semibold text-[var(--success-fg)]' : 'font-semibold text-[var(--warning-fg)]'}>
-                {driveProbe.ok ? 'Terhubung & aman' : 'Perlu perhatian'} · {driveProbe.authMode.toUpperCase()} ({driveProbe.latencyMs} ms)
+            <div className="space-y-1 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 text-xs">
+              <p
+                className={
+                  driveProbe.ok
+                    ? 'font-semibold tabular-nums text-[var(--v2-success-fg)]'
+                    : 'font-semibold tabular-nums text-[var(--v2-warning-fg)]'
+                }
+              >
+                {driveProbe.ok ? 'Terhubung & aman' : 'Perlu perhatian'} ·{' '}
+                {driveProbe.authMode.toUpperCase()} ({driveProbe.latencyMs} ms)
               </p>
               {driveProbe.folderName && (
-                <p className="text-[var(--text-secondary)]">Folder: <span className="font-mono">{driveProbe.folderName}</span></p>
+                <p className="text-[var(--v2-text-muted)]">
+                  Folder:{' '}
+                  <span className="font-mono text-[var(--v2-text-base)]">
+                    {driveProbe.folderName}
+                  </span>
+                </p>
               )}
-              {driveProbe.error && <p className="text-[var(--danger-fg)]">{driveProbe.error}</p>}
+              {driveProbe.error && (
+                <p className="text-[var(--v2-danger-fg)]">{driveProbe.error}</p>
+              )}
             </div>
           )}
         </section>
@@ -240,41 +380,54 @@ export default function AdminSistemPage() {
               <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">
                 WhatsApp GoWA{gowaPanel?.status?.device ? ` (${gowaPanel.status.device})` : ''}
               </h2>
-              <p className="text-xs text-[var(--v2-text-muted)]">Cek status device &amp; ambil QR login pairing GoWA.</p>
+              <p className="text-xs text-[var(--v2-text-muted)]">
+                Cek status device &amp; ambil QR login pairing GoWA.
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Link href="/admin/integrations" className="oc-btn oc-btn-neutral min-h-10 text-xs">
+              <Link
+                href="/admin/integrations"
+                className="oc-btn oc-btn-neutral inline-flex min-h-9 items-center rounded-[4px] px-3 text-xs"
+              >
                 Integrasi &amp; API
               </Link>
               <button
                 type="button"
                 onClick={() => void loadGowaQr()}
                 disabled={loadingQr}
-                className="oc-btn oc-btn-primary min-h-10 cursor-pointer text-xs disabled:opacity-60"
+                className="oc-btn oc-btn-contrast min-h-9 rounded-[4px] px-3 text-xs font-semibold disabled:opacity-60"
               >
                 {loadingQr ? 'Memuat…' : 'Ambil QR Login'}
               </button>
             </div>
           </div>
           {gowaPanel && (
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs space-y-2">
-              <p className="text-[var(--text-secondary)]">
-                Provider aktif: <strong className="font-mono uppercase">{gowaPanel.status?.provider ?? '-'}</strong> · Status:{' '}
-                <strong className="font-mono uppercase">{gowaPanel.status?.sessionStatus ?? 'offline'}</strong>
+            <div className="space-y-2 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 text-xs">
+              <p className="text-[var(--v2-text-muted)]">
+                Provider aktif:{' '}
+                <strong className="font-mono uppercase text-[var(--v2-text-base)]">
+                  {gowaPanel.status?.provider ?? '-'}
+                </strong>{' '}
+                · Status:{' '}
+                <strong className="font-mono uppercase text-[var(--v2-text-base)]">
+                  {gowaPanel.status?.sessionStatus ?? 'offline'}
+                </strong>
               </p>
               {gowaPanel.qr?.qrLink ? (
                 <div className="space-y-2 pt-1">
                   <img
                     src={gowaPanel.qr.qrLink}
                     alt="QR Login WhatsApp GoWA"
-                    className="mx-auto size-48 rounded-md bg-white p-2"
+                    className="mx-auto size-48 rounded-[6px] bg-white p-2"
                   />
-                  <p className="text-center text-[11px] text-[var(--text-muted)]">
+                  <p className="text-center text-[11px] tabular-nums text-[var(--v2-text-muted)]">
                     Scan dari WhatsApp HP (Perangkat Tertaut) · Nomor: {gowaPanel.qr.device}
                   </p>
                 </div>
               ) : (
-                <p className="text-[var(--text-muted)]">{gowaPanel.qr?.message || gowaPanel.status?.error}</p>
+                <p className="text-[var(--v2-text-faint)]">
+                  {gowaPanel.qr?.message || gowaPanel.status?.error}
+                </p>
               )}
             </div>
           )}
@@ -283,46 +436,58 @@ export default function AdminSistemPage() {
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">Audit Log ({filteredAudits.length})</h2>
+          <h2 className="text-sm font-semibold tabular-nums text-[var(--v2-text-base)]">
+            Audit Log ({filteredAudits.length})
+          </h2>
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-faint)]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter aksi / aktor…"
-              className="min-h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-8 pr-3 text-xs"
+              className="oc-input h-9 w-full rounded-[4px] pl-8 pr-3 text-xs"
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+        <div className="overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
           <table className="w-full min-w-[680px] text-left text-xs">
-            <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+            <thead className="border-b-[0.5px] border-[var(--v2-border-muted)] font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
               <tr>
-                <th className="px-3 py-2.5">Waktu</th>
-                <th className="px-3 py-2.5">Aktor</th>
-                <th className="px-3 py-2.5">Aksi</th>
-                <th className="px-3 py-2.5">Target</th>
-                <th className="px-3 py-2.5">Detail</th>
+                <th className="px-3.5 py-2.5">Waktu</th>
+                <th className="px-3.5 py-2.5">Aktor</th>
+                <th className="px-3.5 py-2.5">Aksi</th>
+                <th className="px-3.5 py-2.5">Target</th>
+                <th className="px-3.5 py-2.5">Detail</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border)]">
-              {filteredAudits.length === 0 ? (
+            <tbody className="divide-y divide-[var(--v2-border-muted)]">
+              {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-3 py-6 text-center text-[var(--text-muted)]">
+                  <td colSpan={5} className="px-3.5 py-6 text-center text-[var(--v2-text-muted)]">
+                    Memuat catatan audit…
+                  </td>
+                </tr>
+              ) : filteredAudits.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-3.5 py-6 text-center text-[var(--v2-text-faint)]">
                     Belum ada catatan audit.
                   </td>
                 </tr>
               ) : (
                 filteredAudits.map((a) => (
-                  <tr key={a.id}>
-                    <td className="px-3 py-2 whitespace-nowrap text-[var(--text-muted)]">
+                  <tr key={a.id} className="hover:bg-[var(--v2-row-hover)]">
+                    <td className="whitespace-nowrap px-3.5 py-2 tabular-nums text-[var(--v2-text-faint)]">
                       {tanggalJam(a.created_at)}
                     </td>
-                    <td className="px-3 py-2 font-mono">{a.actor}</td>
-                    <td className="px-3 py-2 font-mono font-medium">{a.action}</td>
-                    <td className="px-3 py-2 font-mono text-[var(--text-muted)]">{a.target}</td>
-                    <td className="px-3 py-2 text-[var(--text-secondary)]">{a.detail}</td>
+                    <td className="px-3.5 py-2 font-mono text-[var(--v2-text-base)]">{a.actor}</td>
+                    <td className="px-3.5 py-2 font-mono font-medium text-[var(--v2-text-base)]">
+                      {a.action}
+                    </td>
+                    <td className="px-3.5 py-2 font-mono text-[var(--v2-text-muted)]">
+                      {a.target}
+                    </td>
+                    <td className="px-3.5 py-2 text-[var(--v2-text-muted)]">{a.detail}</td>
                   </tr>
                 ))
               )}
