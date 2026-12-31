@@ -35,6 +35,7 @@ import {
   isConversationUnreplied,
   isSoundStickerAttachment,
   isStickerAttachment,
+  isViewOnceAttachment,
   loadChatDrafts,
   loadChatNotes,
   loadChatThemes,
@@ -44,6 +45,7 @@ import {
   messageClock,
   messageMatchesQuery,
   parseReplyQuote,
+  parseViewOnceMarker,
   parseWaFormatting,
   parseWaText,
   phoneSearchVariants,
@@ -859,4 +861,31 @@ test('groupTimelineAlbums menggabungkan >=4 foto/video beruntun dan menghormati 
   assert.equal(waCountryHint('6282173706658'), 'Nomor Indonesia');
   assert.equal(waCountryHint('6591234567'), 'Nomor Singapura');
   assert.equal(waCountryHint('447700900123'), 'Nomor internasional');
+});
+
+test('parseViewOnceMarker, isViewOnceAttachment, dan conversationMediaPreview mengenali media sekali lihat', () => {
+  assert.deepEqual(parseViewOnceMarker('[Foto sekali lihat]'), {
+    kind: 'image',
+    label: 'Foto sekali lihat',
+    caption: '',
+  });
+  assert.deepEqual(parseViewOnceMarker('[Video sekali lihat]\nCek dulu'), {
+    kind: 'video',
+    label: 'Video sekali lihat',
+    caption: 'Cek dulu',
+  });
+  assert.deepEqual(
+    parseViewOnceMarker('Ini caption', { name: 'sekali-lihat-gambar-wa.jpg', mime: 'image/jpeg' }),
+    { kind: 'image', label: 'Foto sekali lihat', caption: 'Ini caption' },
+  );
+  assert.equal(isViewOnceAttachment({ name: 'sekali-lihat-gambar-wa.jpg' }), true);
+  assert.equal(isViewOnceAttachment({ name: 'gambar-wa.jpg' }), false);
+  assert.deepEqual(conversationMediaPreview({ last_message: '[Foto sekali lihat]' }), {
+    kind: 'view_once',
+    text: 'Foto sekali lihat',
+  });
+  assert.deepEqual(conversationMediaPreview({ last_message: '[Pesan suara sekali lihat]\nhalo' }), {
+    kind: 'view_once',
+    text: 'Pesan suara sekali lihat',
+  });
 });

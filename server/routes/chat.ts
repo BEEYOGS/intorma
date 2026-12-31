@@ -102,14 +102,20 @@ function waAttachmentFromGowaMsg(msg: {
   mediaType: string | null;
   filename: string | null;
   fileLength: number | null;
+  viewOnce?: boolean;
 }): { code: string; name: string; mime: string; size: number } | null {
   const mt = String(msg.mediaType ?? '').trim().toLowerCase();
   if (!mt || mt === 'call' || mt === 'location' || mt === 'contact' || mt === 'vcard') return null;
+  if (msg.viewOnce && (mt === 'view_once' || mt === 'viewonce')) return null;
   const cleanId = msg.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 56);
   if (!cleanId) return null;
+  const baseName = defaultFilenameForWaMedia(mt, msg.filename);
+  const name = msg.viewOnce && !/^sekali[-_ ]?lihat/i.test(baseName)
+    ? `sekali-lihat-${baseName}`
+    : baseName;
   return {
     code: `wamedia-${cleanId}`,
-    name: defaultFilenameForWaMedia(mt, msg.filename),
+    name,
     mime: mimeFromWaMediaType(mt, msg.filename),
     size: Math.max(0, Number(msg.fileLength ?? 0) || 0),
   };
@@ -117,6 +123,9 @@ function waAttachmentFromGowaMsg(msg: {
 
 function captionBodyForGowaMsg(content: string, hasAttachment: boolean): string {
   if (!hasAttachment) return content;
+  if (/^\[(Foto|Video|Pesan suara|Media) sekali lihat\]/i.test(content.trim())) {
+    return content;
+  }
   return /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker|Media) WhatsApp/.test(content.trim())
     ? ''
     : content;

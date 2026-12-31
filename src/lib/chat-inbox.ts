@@ -1311,8 +1311,74 @@ export type PreviewMediaKind =
   | 'doc'
   | 'audio'
   | 'sticker'
+  | 'view_once'
   | 'album'
   | 'text';
+
+export type ViewOnceKind = 'image' | 'video' | 'audio' | 'media';
+
+export interface ParsedViewOnce {
+  kind: ViewOnceKind;
+  label: string;
+  caption: string;
+}
+
+const VIEW_ONCE_PREFIX_RE = /^\[(Foto|Video|Pesan suara|Media) sekali lihat\](?:\r?\n([\s\S]*))?$/i;
+
+export function isViewOnceAttachment(
+  attachment: { name?: string | null } | null | undefined,
+): boolean {
+  const name = String(attachment?.name ?? '').toLowerCase();
+  return name.includes('sekali-lihat') || name.includes('sekali_lihat') || name.includes('view-once') || name.includes('view_once');
+}
+
+export function parseViewOnceMarker(
+  body: string,
+  attachment?: { name?: string | null; mime?: string | null } | null,
+): ParsedViewOnce | null {
+  const trimmed = String(body ?? '').trim();
+  const match = VIEW_ONCE_PREFIX_RE.exec(trimmed);
+  if (match) {
+    const token = match[1].toLowerCase();
+    const kind: ViewOnceKind = token === 'foto'
+      ? 'image'
+      : token === 'video'
+        ? 'video'
+        : token === 'pesan suara'
+          ? 'audio'
+          : 'media';
+    const label =
+      kind === 'image'
+        ? 'Foto sekali lihat'
+        : kind === 'video'
+          ? 'Video sekali lihat'
+          : kind === 'audio'
+            ? 'Pesan suara sekali lihat'
+            : 'Media sekali lihat';
+    return { kind, label, caption: String(match[2] ?? '').trim() };
+  }
+  if (isViewOnceAttachment(attachment)) {
+    const mime = String(attachment?.mime ?? '').toLowerCase();
+    const name = String(attachment?.name ?? '').toLowerCase();
+    const kind: ViewOnceKind = mime.startsWith('video/') || name.includes('video')
+      ? 'video'
+      : mime.startsWith('audio/') || name.includes('suara') || name.includes('audio')
+        ? 'audio'
+        : mime.startsWith('image/') || name.includes('foto') || name.includes('image') || name.includes('gambar')
+          ? 'image'
+          : 'media';
+    const label =
+      kind === 'image'
+        ? 'Foto sekali lihat'
+        : kind === 'video'
+          ? 'Video sekali lihat'
+          : kind === 'audio'
+            ? 'Pesan suara sekali lihat'
+            : 'Media sekali lihat';
+    return { kind, label, caption: trimmed };
+  }
+  return null;
+}
 
 export interface ConversationMediaPreview {
   kind: PreviewMediaKind;
@@ -1400,6 +1466,10 @@ export function conversationMediaPreview(
   if (!raw) return { kind: 'text', text: 'Belum ada pesan' };
   const lower = raw.toLowerCase();
 
+  const viewOnceParsed = parseViewOnceMarker(raw);
+  if (viewOnceParsed) {
+    return { kind: 'view_once', text: viewOnceParsed.label };
+  }
   if (lower === '[gambar whatsapp]' || lower.startsWith('[gambar whatsapp:')) {
     return { kind: 'photo', text: 'Foto' };
   }

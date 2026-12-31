@@ -127,6 +127,7 @@ import {
   isPlaceholderName,
   isSoundStickerAttachment,
   isStickerAttachment,
+  isViewOnceAttachment,
   loadChatDrafts,
   loadChatNotes,
   loadChatThemes,
@@ -135,6 +136,7 @@ import {
   messageClock,
   messageMatchesQuery,
   parseReplyQuote,
+  parseViewOnceMarker,
   parseWaText,
   quoteSnippet,
   resolveChatTheme,
@@ -154,6 +156,7 @@ import {
   type ChatMode,
   type ChatThemeId,
   type LinkPreviewMeta,
+  type ParsedViewOnce,
   type PreviewMediaKind,
   type StorageLike,
   type UnreadDividerMarker,
@@ -1000,7 +1003,96 @@ function shortenQuickReply(template: string): string {
   return template.length > 28 ? `${template.slice(0, 27)}…` : template;
 }
 
+/** Ikon lingkaran putus-putus dengan angka 1 khas media sekali lihat WhatsApp. */
+function ViewOnceGlyph({ className = 'size-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <path
+        d="M12 3a9 9 0 0 1 9 9"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+      <path
+        d="M20.2 15.6A9 9 0 0 1 12 21M8.4 20.2a9 9 0 0 1-5-6.2M3.3 10.2A9 9 0 0 1 8.5 3.7"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeDasharray="2.5 3.2"
+      />
+      <path
+        d="M10.8 9.2 12.6 8v8"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ViewOnceMessageCard({
+  info,
+  hasUrl,
+  opened,
+  mediaUnavailable,
+  onOpen,
+}: {
+  info: ParsedViewOnce;
+  hasUrl: boolean;
+  opened: boolean;
+  mediaUnavailable: boolean;
+  onOpen: () => void;
+}) {
+  if (hasUrl && !opened && !mediaUnavailable) {
+    return (
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpen();
+        }}
+        className="mb-1 flex min-h-11 w-full min-w-[210px] items-center gap-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] px-3 py-2 text-left transition-colors hover:bg-[var(--v2-bg-layer-03)] focus-visible:outline-2 focus-visible:outline-[var(--v2-border-focus)]"
+      >
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)]">
+          <ViewOnceGlyph className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[12.5px] font-medium text-[var(--v2-text-base)]">
+            {info.label}
+          </span>
+          <span className="block text-[10.5px] text-[var(--v2-text-muted)]">
+            Ketuk untuk membuka sekali
+          </span>
+        </span>
+      </button>
+    );
+  }
+  return (
+    <div className="mb-1 flex min-w-[210px] items-start gap-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]/65 px-3 py-2 text-left">
+      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-faint)]">
+        <ViewOnceGlyph className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[12.5px] font-medium text-[var(--v2-text-muted)]">
+          {opened ? `${info.label} · Dibuka` : info.label}
+        </span>
+        <span className="mt-0.5 block text-[10.5px] leading-snug text-[var(--v2-text-faint)]">
+          {opened
+            ? 'Sudah dibuka pada sesi ini.'
+            : mediaUnavailable
+              ? 'WhatsApp membatasi unduhan media ini di perangkat tertaut. Buka dari HP WhatsApp utama.'
+              : 'Provider tidak menyertakan berkas media ini. Pesan tetap dicatat — buka dari HP WhatsApp utama.'}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 function PreviewMediaIcon({ kind }: { kind: PreviewMediaKind }) {
+  if (kind === 'view_once') {
+    return <ViewOnceGlyph className="size-3.5 shrink-0 text-[var(--v2-text-accent)]" />;
+  }
   if (kind === 'photo' || kind === 'album') {
     return <ImageIcon aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-faint)]" />;
   }
@@ -1200,6 +1292,36 @@ export function ChatWorkspace({
   const stickerRecChunksRef = useRef<Blob[]>([]);
   const stickerRecTimerRef = useRef<number | null>(null);
   const [stickerPreviewMessage, setStickerPreviewMessage] = useState<ChatMessage | null>(null);
+  const [viewOnceModal, setViewOnceModal] = useState<{
+    message: ChatMessage;
+    info: ParsedViewOnce;
+  } | null>(null);
+  const [viewOnceFailedIds, setViewOnceFailedIds] = useState<string[]>([]);
+  const [openedViewOnceIds, setOpenedViewOnceIds] = useState<string[]>(() => {
+    try {
+      const raw = window.sessionStorage.getItem('intorma-view-once-opened');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+  const markViewOnceOpened = useCallback((id: string) => {
+    setOpenedViewOnceIds((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev.slice(-199), id];
+      try {
+        window.sessionStorage.setItem('intorma-view-once-opened', JSON.stringify(next));
+      } catch {
+        // abaikan jika sessionStorage penuh/diblokir
+      }
+      return next;
+    });
+  }, []);
+  const markViewOnceUnavailable = useCallback((id: string) => {
+    setViewOnceFailedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setViewOnceModal((current) => (current?.message.id === id ? null : current));
+  }, []);
   const [lightboxMessageId, setLightboxMessageId] = useState<string | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState(1);
   const [detailsTab, setDetailsTab] = useState<'info' | 'media' | 'docs' | 'links' | 'starred'>('info');
@@ -1477,6 +1599,8 @@ export function ChatWorkspace({
           Boolean(m.attachment?.url) &&
           !m.deleted_at &&
           !isStickerAttachment(m.attachment) &&
+          !isViewOnceAttachment(m.attachment) &&
+          !parseViewOnceMarker(m.body, m.attachment) &&
           (mime.startsWith('image/') || mime.startsWith('video/'))
         );
       }),
@@ -6426,7 +6550,7 @@ export function ChatWorkspace({
                                   const parsedQuote = message.body
                                     ? parseReplyQuote(message.body)
                                     : null;
-                                  const displayBody = parsedQuote
+                                  const rawDisplayBody = parsedQuote
                                     ? parsedQuote.body
                                     : message.body;
                                   const searching = Boolean(threadQuery.trim());
@@ -6437,6 +6561,12 @@ export function ChatWorkspace({
                                   const actionsVisible = actionMessageId === message.id;
                                   const menuOpen = menuMessageId === message.id;
                                   const isDeleted = Boolean(message.deleted_at);
+                                  const parsedViewOnce = !isDeleted
+                                    ? parseViewOnceMarker(rawDisplayBody, message.attachment)
+                                    : null;
+                                  const displayBody = parsedViewOnce
+                                    ? parsedViewOnce.caption
+                                    : rawDisplayBody;
                                   const isSelected = selectedIds.includes(message.id);
                                   const receipt = resolveMessageReceipt(
                                     message,
@@ -6589,7 +6719,18 @@ export function ChatWorkspace({
                                               </p>
                                             ) : (
                                               <>
-                                                {message.attachment && (
+                                                {parsedViewOnce ? (
+                                                  <ViewOnceMessageCard
+                                                    info={parsedViewOnce}
+                                                    hasUrl={Boolean(message.attachment?.url)}
+                                                    opened={openedViewOnceIds.includes(message.id)}
+                                                    mediaUnavailable={viewOnceFailedIds.includes(message.id)}
+                                                    onOpen={() => {
+                                                      setViewOnceModal({ message, info: parsedViewOnce });
+                                                      markViewOnceOpened(message.id);
+                                                    }}
+                                                  />
+                                                ) : message.attachment ? (
                                                   <MessageAttachmentCard
                                                     attachment={message.attachment}
                                                     onOpenStickerPreview={() => setStickerPreviewMessage(message)}
@@ -6606,7 +6747,7 @@ export function ChatWorkspace({
                                                         : undefined
                                                     }
                                                   />
-                                                )}
+                                                ) : null}
                                                 {linkPreview && (
                                                   <LinkPreviewCard
                                                     preview={linkPreview}
@@ -10108,6 +10249,101 @@ export function ChatWorkspace({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {viewOnceModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={viewOnceModal.info.label}
+          onClick={() => setViewOnceModal(null)}
+          className="fixed inset-0 z-[70] flex flex-col bg-[#080808]/95 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 border-b-[0.5px] border-[var(--v2-border-base)] pb-3"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-8 place-items-center rounded-full bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)]">
+                <ViewOnceGlyph className="size-4" />
+              </span>
+              <div>
+                <p className="text-[13px] font-semibold text-[var(--v2-text-base)]">
+                  {viewOnceModal.info.label}
+                </p>
+                <p className="font-mono text-[10px] text-[var(--v2-text-faint)]">
+                  {viewOnceModal.message.sender_name || 'WhatsApp'} · {messageClock(viewOnceModal.message.created_at)}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewOnceModal(null)}
+              aria-label="Tutup media sekali lihat"
+              className="inline-flex size-9 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+          <div
+            onClick={() => setViewOnceModal(null)}
+            className="grid min-h-0 flex-1 place-items-center p-4"
+          >
+            {viewOnceModal.message.attachment?.url ? (
+              viewOnceModal.info.kind === 'video' ||
+              viewOnceModal.message.attachment.mime.startsWith('video/') ? (
+                <video
+                  src={viewOnceModal.message.attachment.url}
+                  controls
+                  autoPlay
+                  playsInline
+                  onError={() => {
+                    markViewOnceUnavailable(viewOnceModal.message.id);
+                    showToast('WhatsApp membatasi unduhan video sekali lihat ini di perangkat tertaut.', 'info');
+                  }}
+                  onClick={(event) => event.stopPropagation()}
+                  className="max-h-[72vh] max-w-[min(760px,90vw)] rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-black"
+                />
+              ) : viewOnceModal.info.kind === 'audio' ||
+                viewOnceModal.message.attachment.mime.startsWith('audio/') ? (
+                <div
+                  onClick={(event) => event.stopPropagation()}
+                  className="w-full max-w-md rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4"
+                >
+                  <WaAudioPlayer
+                    url={viewOnceModal.message.attachment.url}
+                    seed={viewOnceModal.message.id}
+                    label={viewOnceModal.info.label}
+                    size={viewOnceModal.message.attachment.size}
+                    onError={() => {
+                      markViewOnceUnavailable(viewOnceModal.message.id);
+                      showToast('WhatsApp membatasi unduhan pesan suara sekali lihat ini di perangkat tertaut.', 'info');
+                    }}
+                  />
+                </div>
+              ) : (
+                <img
+                  src={viewOnceModal.message.attachment.url}
+                  alt={viewOnceModal.info.caption || viewOnceModal.info.label}
+                  onError={() => {
+                    markViewOnceUnavailable(viewOnceModal.message.id);
+                    showToast('WhatsApp membatasi unduhan foto sekali lihat ini di perangkat tertaut.', 'info');
+                  }}
+                  onClick={(event) => event.stopPropagation()}
+                  className="max-h-[72vh] max-w-[min(760px,90vw)] rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] object-contain"
+                />
+              )
+            ) : null}
+          </div>
+          {viewOnceModal.info.caption && (
+            <p
+              onClick={(event) => event.stopPropagation()}
+              className="mx-auto max-w-xl pb-2 text-center text-[13px] text-[var(--v2-text-base)]"
+            >
+              {viewOnceModal.info.caption}
+            </p>
+          )}
         </div>
       )}
 

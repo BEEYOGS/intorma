@@ -837,6 +837,7 @@ export interface GowaChatMessageRecord {
   fileLength: number | null;
   repliedToId: string | null;
   reactions: Array<{ emoji: string; senderJid: string }>;
+  viewOnce?: boolean;
 }
 
 function isGowaConfigured(env: ReturnType<typeof getEnv>): boolean {
@@ -845,14 +846,52 @@ function isGowaConfigured(env: ReturnType<typeof getEnv>): boolean {
   );
 }
 
+function isGowaRecordViewOnce(item: {
+  media_type?: unknown;
+  view_once?: unknown;
+  is_view_once?: unknown;
+  viewOnce?: unknown;
+  context_metadata?: string | null;
+}): boolean {
+  if (item.view_once || item.is_view_once || item.viewOnce) return true;
+  const media = String(item.media_type ?? '').trim().toLowerCase();
+  if (media.includes('view_once') || media.includes('viewonce')) return true;
+  if (typeof item.context_metadata === 'string' && item.context_metadata.trim()) {
+    try {
+      const ctx = JSON.parse(item.context_metadata) as Record<string, unknown>;
+      if (ctx.view_once || ctx.is_view_once || ctx.viewOnce) return true;
+    } catch {
+      /* abaikan context_metadata korup */
+    }
+  }
+  return false;
+}
+
 export function extractGowaMessageText(item: {
   content?: unknown;
+  caption?: unknown;
   media_type?: unknown;
   filename?: unknown;
+  view_once?: unknown;
+  is_view_once?: unknown;
+  viewOnce?: unknown;
+  context_metadata?: string | null;
 }): string {
-  const raw = String(item.content ?? '').trim();
-  if (raw) return raw;
+  const raw = String(item.content ?? item.caption ?? '').trim();
   const media = String(item.media_type ?? '').trim().toLowerCase();
+  const isViewOnce = isGowaRecordViewOnce(item);
+  if (isViewOnce) {
+    const label = media.includes('video')
+      ? '[Video sekali lihat]'
+      : media.includes('audio') || media === 'ptt'
+        ? '[Pesan suara sekali lihat]'
+        : media.includes('image') || media.includes('photo')
+          ? '[Foto sekali lihat]'
+          : '[Media sekali lihat]';
+    if (!raw) return label;
+    return /^\[(foto|video|pesan suara|media) sekali lihat\]/i.test(raw) ? raw : `${label}\n${raw}`;
+  }
+  if (raw) return raw;
   const filename = String(item.filename ?? '').trim().slice(0, 80);
   if (!media) return '';
   if (media === 'image') return filename ? `[Gambar WhatsApp: ${filename}]` : '[Gambar WhatsApp]';
@@ -923,11 +962,15 @@ export function parseGowaMessagesResponse(payload: unknown): {
         sender_jid?: string;
         sender_display_name?: string;
         content?: string;
+        caption?: string | null;
         timestamp?: string;
         is_from_me?: boolean;
         media_type?: string | null;
         filename?: string | null;
         file_length?: number | null;
+        view_once?: boolean | null;
+        is_view_once?: boolean | null;
+        viewOnce?: boolean | null;
         context_metadata?: string | null;
         reactions?: Array<{ emoji?: string; sender_jid?: string; sender?: string }>;
       }>;
@@ -960,6 +1003,7 @@ export function parseGowaMessagesResponse(payload: unknown): {
           }))
           .filter((item) => Boolean(item.emoji))
       : [];
+    const viewOnce = isGowaRecordViewOnce(r);
     messages.push({
       id,
       chatJid: String(r.chat_jid ?? '').trim(),
@@ -973,6 +1017,7 @@ export function parseGowaMessagesResponse(payload: unknown): {
       fileLength: typeof r.file_length === 'number' ? r.file_length : null,
       repliedToId,
       reactions,
+      ...(viewOnce ? { viewOnce: true } : {}),
     });
   }
   const total =

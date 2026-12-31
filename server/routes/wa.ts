@@ -36,12 +36,95 @@ export interface ParsedWaWebhookMessage {
   isFromMe: boolean;
   provider: 'gowa' | 'cloud' | 'fonnte' | 'openwa';
   timestamp?: string | null;
+  viewOnce?: boolean;
+  viewOnceKind?: 'image' | 'video' | 'audio' | 'media';
   media?: {
     kind: string;
     name: string;
     mime: string;
     size: number;
   } | null;
+}
+
+function viewOnceLabel(kind: 'image' | 'video' | 'audio' | 'media'): string {
+  if (kind === 'image') return '[Foto sekali lihat]';
+  if (kind === 'video') return '[Video sekali lihat]';
+  if (kind === 'audio') return '[Pesan suara sekali lihat]';
+  return '[Media sekali lihat]';
+}
+
+function withViewOncePrefix(
+  kind: 'image' | 'video' | 'audio' | 'media',
+  caption: string,
+): string {
+  const label = viewOnceLabel(kind);
+  const cleanCaption = caption.trim();
+  if (!cleanCaption) return label;
+  if (/^\[(foto|video|pesan suara|media) sekali lihat\]/i.test(cleanCaption)) {
+    return cleanCaption;
+  }
+  return `${label}\n${cleanCaption}`;
+}
+
+function unwrapWaProtoMessage(root: unknown): {
+  inner: Record<string, any> | null;
+  sawViewOnce: boolean;
+} {
+  let current = root && typeof root === 'object' ? (root as Record<string, any>) : null;
+  let sawViewOnce = false;
+  for (let depth = 0; depth < 5 && current; depth += 1) {
+    if (current.viewOnceMessage?.message && typeof current.viewOnceMessage.message === 'object') {
+      sawViewOnce = true;
+      current = current.viewOnceMessage.message as Record<string, any>;
+      continue;
+    }
+    if (current.viewOnceMessageV2?.message && typeof current.viewOnceMessageV2.message === 'object') {
+      sawViewOnce = true;
+      current = current.viewOnceMessageV2.message as Record<string, any>;
+      continue;
+    }
+    if (
+      current.viewOnceMessageV2Extension?.message &&
+      typeof current.viewOnceMessageV2Extension.message === 'object'
+    ) {
+      sawViewOnce = true;
+      current = current.viewOnceMessageV2Extension.message as Record<string, any>;
+      continue;
+    }
+    if (current.ephemeralMessage?.message && typeof current.ephemeralMessage.message === 'object') {
+      current = current.ephemeralMessage.message as Record<string, any>;
+      continue;
+    }
+    if (
+      current.documentWithCaptionMessage?.message &&
+      typeof current.documentWithCaptionMessage.message === 'object'
+    ) {
+      current = current.documentWithCaptionMessage.message as Record<string, any>;
+      continue;
+    }
+    if (current.editedMessage?.message && typeof current.editedMessage.message === 'object') {
+      current = current.editedMessage.message as Record<string, any>;
+      continue;
+    }
+    break;
+  }
+  if (
+    current &&
+    (current.imageMessage?.viewOnce ||
+      current.videoMessage?.viewOnce ||
+      current.audioMessage?.viewOnce)
+  ) {
+    sawViewOnce = true;
+  }
+  return { inner: current, sawViewOnce };
+}
+
+function viewOnceFilename(kind: 'image' | 'video' | 'audio' | 'media', rawName?: unknown): string {
+  const base = defaultFilenameForWaMedia(
+    kind === 'media' ? 'image' : kind,
+    rawName,
+  );
+  return /^sekali[-_ ]?lihat/i.test(base) ? base : `sekali-lihat-${base}`;
 }
 
 function normalizeWaJid(raw: unknown): string {
@@ -82,17 +165,44 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
     if (!msg) return null;
     const wa = normalizeWaJid(msg.from);
     if (!wa) return null;
-    const rawText = String(msg.text?.body ?? msg.button?.text ?? msg.interactive?.button_reply?.title ?? '').trim();
-    const fallbackMedia = msg.image
-      ? '[Gambar WhatsApp]'
-      : msg.document
-        ? `[Dokumen WhatsApp${msg.document.filename ? `: ${String(msg.document.filename).slice(0, 80)}` : ''}]`
-        : msg.video
-          ? '[Video WhatsApp]'
-          : msg.audio
-            ? '[Pesan suara WhatsApp]'
-            : '';
-    const text = rawText || fallbackMedia;
+    const rawText = String(
+      msg.text?.body ??
+        msg.button?.text ??
+        msg.interactive?.button_reply?.title ??
+        msg.image?.caption ??
+        msg.video?.caption ??
+        msg.document?.caption ??
+        '',
+    ).trim();
+    const isMetaViewOnce = Boolean(
+      msg.view_once ||
+        msg.viewOnce ||
+        msg.image?.view_once ||
+        msg.video?.view_once ||
+        msg.audio?.view_once ||
+        String(msg.type ?? '').toLowerCase().includes('view_once'),
+    );
+    const metaViewOnceKind: 'image' | 'video' | 'audio' | 'media' = msg.video
+      ? 'video'
+      : msg.audio
+        ? 'audio'
+        : msg.image
+          ? 'image'
+          : 'media';
+    const fallbackMedia = isMetaViewOnce
+      ? viewOnceLabel(metaViewOnceKind)
+      : msg.image
+        ? '[Gambar WhatsApp]'
+        : msg.document
+          ? `[Dokumen WhatsApp${msg.document.filename ? `: ${String(msg.document.filename).slice(0, 80)}` : ''}]`
+          : msg.video
+            ? '[Video WhatsApp]'
+            : msg.audio
+              ? '[Pesan suara WhatsApp]'
+              : msg.type === 'unsupported'
+                ? '[Pesan WhatsApp tidak didukung oleh Cloud API]'
+                : '';
+    const text = isMetaViewOnce ? withViewOncePrefix(metaViewOnceKind, rawText) : rawText || fallbackMedia;
     if (!text) return null;
     return {
       wa,
@@ -101,10 +211,11 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
       messageId: msg.id ? String(msg.id).trim() : null,
       isFromMe: false,
       provider: 'cloud',
+      ...(isMetaViewOnce ? { viewOnce: true, viewOnceKind: metaViewOnceKind } : {}),
     };
   }
 
-  // 2. GoWA v10 ({ event: 'message', payload: { id, chat_id, from, from_name, is_from_me, body } })
+  // 2. GoWA v10 ({ event: 'message', payload: { id, chat_id, from, from_name, is_from_me, body, view_once } })
   const event = String(b.event ?? '').trim().toLowerCase();
   if (event && event !== 'message' && event !== 'messages.upsert' && event !== 'message.created') {
     return null;
@@ -117,9 +228,48 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
       : p.from ?? p.chat_id ?? p.sender;
     const wa = normalizeWaJid(peerRaw);
     if (!wa) return null;
-    const rawText = String(p.body ?? p.text ?? p.message?.conversation ?? p.message?.extendedTextMessage?.text ?? '').trim();
+    const protoFromMessage = unwrapWaProtoMessage(p.message);
+    const protoFromRaw = unwrapWaProtoMessage(p.raw?.message ?? p.raw);
+    const protoInner = protoFromMessage.inner ?? protoFromRaw.inner;
     const mediaInfo = p.media_info && typeof p.media_info === 'object' ? (p.media_info as Record<string, any>) : null;
     const rawMediaType = typeof p.media_type === 'string' ? String(p.media_type).trim().toLowerCase() : '';
+    const imageObj = p.image && typeof p.image === 'object' ? (p.image as Record<string, any>) : null;
+    const videoObj = p.video && typeof p.video === 'object' ? (p.video as Record<string, any>) : null;
+    const audioObj = p.audio && typeof p.audio === 'object' ? (p.audio as Record<string, any>) : null;
+    const isViewOnce = Boolean(
+      p.view_once ||
+        p.viewOnce ||
+        p.is_view_once ||
+        p.isViewOnce ||
+        p.view_once_image ||
+        p.view_once_video ||
+        p.view_once_audio ||
+        imageObj?.view_once ||
+        imageObj?.viewOnce ||
+        videoObj?.view_once ||
+        videoObj?.viewOnce ||
+        audioObj?.view_once ||
+        audioObj?.viewOnce ||
+        mediaInfo?.view_once ||
+        mediaInfo?.is_view_once ||
+        mediaInfo?.viewOnce ||
+        rawMediaType.includes('view_once') ||
+        rawMediaType.includes('viewonce') ||
+        protoFromMessage.sawViewOnce ||
+        protoFromRaw.sawViewOnce,
+    );
+    const rawText = String(
+      p.body ??
+        p.text ??
+        p.caption ??
+        imageObj?.caption ??
+        videoObj?.caption ??
+        protoInner?.conversation ??
+        protoInner?.extendedTextMessage?.text ??
+        protoInner?.imageMessage?.caption ??
+        protoInner?.videoMessage?.caption ??
+        '',
+    ).trim();
     const isAudioSticker = Boolean(
       p.audio_sticker ||
         p.audioSticker ||
@@ -135,13 +285,16 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
         rawMediaType === 'audio_sticker' ||
         rawMediaType === 'audiosticker',
     );
+    const hasProtoImage = Boolean(protoInner?.imageMessage);
+    const hasProtoVideo = Boolean(protoInner?.videoMessage);
+    const hasProtoAudio = Boolean(protoInner?.audioMessage);
     const detectedMediaKind = isAudioSticker
       ? 'audio_sticker'
-      : p.image
+      : p.image || p.view_once_image || hasProtoImage
         ? 'image'
-        : p.video
+        : p.video || p.view_once_video || hasProtoVideo
           ? 'video'
-          : p.audio
+          : p.audio || p.view_once_audio || hasProtoAudio
             ? 'audio'
             : p.document
               ? 'document'
@@ -155,9 +308,26 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
                       : mediaInfo.mime_type.startsWith('audio/')
                         ? 'audio'
                         : 'document'
-                  : rawMediaType;
-    const fallbackMedia =
-      detectedMediaKind === 'image'
+                  : rawMediaType.includes('video')
+                    ? 'video'
+                    : rawMediaType.includes('audio') || rawMediaType === 'ptt'
+                      ? 'audio'
+                      : rawMediaType.includes('image') || rawMediaType.includes('photo')
+                        ? 'image'
+                        : rawMediaType.includes('view_once') || rawMediaType.includes('viewonce')
+                          ? ''
+                          : rawMediaType;
+    const viewOnceKind: 'image' | 'video' | 'audio' | 'media' =
+      detectedMediaKind === 'video'
+        ? 'video'
+        : detectedMediaKind === 'audio' || detectedMediaKind === 'ptt'
+          ? 'audio'
+          : detectedMediaKind === 'image'
+            ? 'image'
+            : 'media';
+    const fallbackMedia = isViewOnce
+      ? viewOnceLabel(viewOnceKind)
+      : detectedMediaKind === 'image'
         ? '[Gambar WhatsApp]'
         : detectedMediaKind === 'document'
           ? '[Dokumen WhatsApp]'
@@ -170,24 +340,42 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
                 : detectedMediaKind === 'sticker'
                   ? '[Stiker WhatsApp]'
                   : '';
-    const text = rawText || fallbackMedia;
+    const text = isViewOnce ? withViewOncePrefix(viewOnceKind, rawText) : rawText || fallbackMedia;
     if (!text) return null;
-    const mediaObj = detectedMediaKind
-      ? {
-          kind: detectedMediaKind,
-          name: defaultFilenameForWaMedia(
-            detectedMediaKind,
-            p.filename ?? mediaInfo?.filename ?? p.document?.filename,
-          ),
-          mime:
-            detectedMediaKind === 'audio_sticker'
-              ? 'image/webp'
-              : typeof mediaInfo?.mime_type === 'string' && mediaInfo.mime_type
-                ? mediaInfo.mime_type
-                : mimeFromWaMediaType(detectedMediaKind, p.filename ?? mediaInfo?.filename),
-          size: Number(mediaInfo?.file_length ?? p.file_length ?? 0) || 0,
-        }
-      : null;
+    const hasDownloadableMediaHint = Boolean(
+      isAudioSticker ||
+        p.image ||
+        p.video ||
+        p.audio ||
+        p.document ||
+        p.sticker ||
+        p.view_once_image ||
+        p.view_once_video ||
+        p.view_once_audio ||
+        hasProtoImage ||
+        hasProtoVideo ||
+        hasProtoAudio ||
+        mediaInfo?.mime_type ||
+        (rawMediaType && !rawMediaType.startsWith('view_once') && rawMediaType !== 'viewonce'),
+    );
+    const effectiveMediaKind = detectedMediaKind || (isViewOnce && hasDownloadableMediaHint ? 'image' : '');
+    const rawFilename = p.filename ?? mediaInfo?.filename ?? p.document?.filename;
+    const mediaObj =
+      effectiveMediaKind && hasDownloadableMediaHint
+        ? {
+            kind: effectiveMediaKind,
+            name: isViewOnce
+              ? viewOnceFilename(viewOnceKind, rawFilename)
+              : defaultFilenameForWaMedia(effectiveMediaKind, rawFilename),
+            mime:
+              effectiveMediaKind === 'audio_sticker'
+                ? 'image/webp'
+                : typeof mediaInfo?.mime_type === 'string' && mediaInfo.mime_type
+                  ? mediaInfo.mime_type
+                  : mimeFromWaMediaType(effectiveMediaKind, rawFilename),
+            size: Number(mediaInfo?.file_length ?? p.file_length ?? 0) || 0,
+          }
+        : null;
     return {
       wa,
       senderName: cleanWaDisplayName(
@@ -203,6 +391,7 @@ export function parseIncomingWaWebhook(body: unknown): ParsedWaWebhookMessage | 
       isFromMe,
       provider: 'gowa',
       ...(parseWebhookTimestamp(p.timestamp) ? { timestamp: parseWebhookTimestamp(p.timestamp) } : {}),
+      ...(isViewOnce ? { viewOnce: true, viewOnceKind } : {}),
       ...(mediaObj ? { media: mediaObj } : {}),
     };
   }
@@ -447,7 +636,7 @@ export function mountWaRoutes(app: express.Express): void {
           ? `wa-${parsed.messageId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 72)}`
           : null;
         // Cegah duplikat pesan ketika balasan dashboard (UUID) ter-echo balik lewat webhook is_from_me GoWA.
-        if (parsed.isFromMe && parsed.provider === 'gowa' && !parsed.media) {
+        if (parsed.isFromMe && parsed.provider === 'gowa' && !parsed.media && !parsed.viewOnce) {
           const echoMatch = await storeRepo
             .findStudioMessageForWaEcho(
               conversation.id,
@@ -486,9 +675,11 @@ export function mountWaRoutes(app: express.Express): void {
           conversationId: conversation.id,
           sender: parsed.isFromMe ? 'studio' : 'customer',
           senderName: parsed.isFromMe ? 'Studio (WhatsApp)' : displaySender,
-          body: waMediaAttachment && /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker) WhatsApp/.test(parsed.text)
-            ? ''
-            : parsed.text,
+          body: parsed.viewOnce
+            ? parsed.text
+            : waMediaAttachment && /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker) WhatsApp/.test(parsed.text)
+              ? ''
+              : parsed.text,
           clientMessageId: safeId && safeId.length >= 8 ? safeId : null,
           createdAt: parsed.timestamp ?? null,
           attachment: waMediaAttachment,

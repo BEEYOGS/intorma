@@ -154,6 +154,13 @@ export async function buildMessagingCapabilities(): Promise<MessagingCapabilitie
         : 'Tergantung dukungan webhook provider.',
     },
     {
+      key: 'view_once_media',
+      label: 'Deteksi pesan sekali lihat (Foto/Video/Suara)',
+      layer: 'platform_limited',
+      status: isGowa ? (connected ? 'available' : 'requires_connection') : 'limited',
+      note: 'Pesan sekali lihat selalu dicatat agar tidak hilang di inbox. Unduhan isi media bergantung pada ketersediaan file dari provider/GoWA; WhatsApp membatasi pembukaan ulang media sekali lihat pada perangkat tertaut.',
+    },
+    {
       key: 'wa_calls_e2ee',
       label: 'Panggilan suara/video & kunci enkripsi WA pribadi',
       layer: 'platform_limited',

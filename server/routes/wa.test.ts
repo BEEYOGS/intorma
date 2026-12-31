@@ -672,3 +672,164 @@ test('Stiker Suara WA: inspeksi RIFF/WEBP, token audio, dan deteksi webhook', as
   });
   assert.equal(parsed2?.media?.kind, 'audio_sticker');
 });
+
+test('parseIncomingWaWebhook dan webhook end-to-end tidak pernah menghilangkan pesan sekali lihat (view-once)', async () => {
+  // 1. GoWA v10 flat view_once + path gambar
+  const gowaFlat = parseIncomingWaWebhook({
+    event: 'message',
+    payload: {
+      id: 'VO_IMG_1',
+      chat_id: '628123456789@s.whatsapp.net',
+      from: '628123456789@s.whatsapp.net',
+      from_name: 'Teman Uji',
+      is_from_me: false,
+      image: 'statics/media/1752405060-image.jpeg',
+      view_once: true,
+    },
+  });
+  assert.equal(gowaFlat?.viewOnce, true);
+  assert.equal(gowaFlat?.viewOnceKind, 'image');
+  assert.equal(gowaFlat?.text, '[Foto sekali lihat]');
+  assert.equal(gowaFlat?.media?.name, 'sekali-lihat-gambar-wa.jpg');
+
+  // 2. GoWA view_once: true TANPA path media (dulu hilang karena body kosong!)
+  const gowaNoMedia = parseIncomingWaWebhook({
+    event: 'message',
+    payload: {
+      id: 'VO_EMPTY_2',
+      chat_id: '628123456789@s.whatsapp.net',
+      from: '628123456789@s.whatsapp.net',
+      from_name: 'Teman Uji',
+      is_from_me: false,
+      view_once: true,
+      media_type: 'view_once_image',
+    },
+  });
+  assert.equal(gowaNoMedia?.viewOnce, true);
+  assert.equal(gowaNoMedia?.text, '[Foto sekali lihat]');
+  assert.equal(gowaNoMedia?.media, undefined);
+
+  // 3. Nested ephemeralMessage -> viewOnceMessageV2 -> videoMessage dengan caption
+  const nestedVideo = parseIncomingWaWebhook({
+    event: 'message',
+    payload: {
+      id: 'VO_VID_3',
+      chat_id: '628123456789@s.whatsapp.net',
+      from: '628123456789@s.whatsapp.net',
+      is_from_me: false,
+      message: {
+        ephemeralMessage: {
+          message: {
+            viewOnceMessageV2: {
+              message: {
+                videoMessage: { caption: 'Cek warna cetakan ya' },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  assert.equal(nestedVideo?.viewOnce, true);
+  assert.equal(nestedVideo?.viewOnceKind, 'video');
+  assert.equal(nestedVideo?.text, '[Video sekali lihat]\nCek warna cetakan ya');
+  assert.equal(nestedVideo?.media?.name, 'sekali-lihat-video-wa.mp4');
+
+  // 4. Meta Cloud API view_once
+  const metaVo = parseIncomingWaWebhook({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              contacts: [{ profile: { name: 'Teman Meta' } }],
+              messages: [
+                {
+                  id: 'wamid.VO4',
+                  from: '628123456789',
+                  type: 'image',
+                  image: { view_once: true, caption: 'Sekali lihat' },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(metaVo?.viewOnce, true);
+  assert.equal(metaVo?.text, '[Foto sekali lihat]\nSekali lihat');
+
+  // 5. GoWA chat history parser juga menangkap view_once tanpa content
+  const { parseGowaMessagesResponse } = await import('../gateways/whatsapp');
+  const hist = parseGowaMessagesResponse({
+    results: {
+      data: [
+        {
+          id: 'HIST_VO_1',
+          chat_jid: '628123456789@s.whatsapp.net',
+          content: '',
+          media_type: 'image',
+          view_once: true,
+          timestamp: '2026-12-31T06:00:00Z',
+          is_from_me: false,
+        },
+      ],
+    },
+  });
+  assert.equal(hist.messages.length, 1);
+  assert.equal(hist.messages[0]?.viewOnce, true);
+  assert.equal(hist.messages[0]?.content, '[Foto sekali lihat]');
+
+  // 6. End-to-end POST webhook view-once tanpa path media tetap tersimpan dan tampil di inbox admin
+  const raw = JSON.stringify({
+    event: 'message',
+    payload: {
+      id: 'GOWA_VO_E2E_01',
+      chat_id: '628777666555@s.whatsapp.net',
+      from: '628777666555@s.whatsapp.net',
+      from_name: 'Teman Foto',
+      is_from_me: false,
+      view_once: true,
+      image: 'statics/media/vo-sample.jpg',
+      caption: 'Bukti cetak',
+    },
+  });
+  const sig = `sha256=${crypto.createHmac('sha256', 'gowa-hmac-test-secret').update(raw).digest('hex')}`;
+  const wh = await fetch(`${baseUrl}/api/wa/webhook`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-hub-signature-256': sig },
+    body: raw,
+  });
+  assert.equal(wh.status, 200);
+  const whJson = (await wh.json()) as { ok: boolean; saved: boolean };
+  assert.equal(whJson.ok, true);
+  assert.equal(whJson.saved, true);
+
+  const login = await fetch(`${baseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ password: 'wa-webhook-test-password' }),
+  });
+  const { token } = (await login.json()) as { token: string };
+  const convRes = await fetch(`${baseUrl}/api/chat/conversations`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const convData = (await convRes.json()) as {
+    conversations: Array<{ id: string; customer_wa: string; last_message: string }>;
+  };
+  const conv = convData.conversations.find((c) => c.customer_wa === '628777666555');
+  assert.ok(conv, 'percakapan berisi foto sekali lihat harus muncul di inbox');
+  assert.match(conv.last_message, /^\[Foto sekali lihat\]/);
+
+  const msgRes = await fetch(`${baseUrl}/api/chat/conversations/${conv.id}/messages`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const msgData = (await msgRes.json()) as {
+    messages: Array<{ body: string; attachment: { name: string } | null }>;
+  };
+  assert.equal(msgData.messages.length, 1);
+  assert.equal(msgData.messages[0]?.body, '[Foto sekali lihat]\nBukti cetak');
+  assert.equal(msgData.messages[0]?.attachment?.name, 'sekali-lihat-gambar-wa.jpg');
+});
