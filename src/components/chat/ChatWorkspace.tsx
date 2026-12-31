@@ -360,7 +360,7 @@ function WaAudioPlayer({
             el.currentTime = ratio * duration;
             setCurrentTime(el.currentTime);
           }}
-          className="flex h-7 cursor-pointer items-center gap-[2px]"
+          className="flex h-7 cursor-pointer items-center gap-[2px] rounded-[4px] focus-visible:outline-2 focus-visible:outline-[var(--v2-border-focus)]"
         >
           {bars.map((pct, i) => {
             const filled = (i + 0.5) / bars.length <= progress;
@@ -384,7 +384,7 @@ function WaAudioPlayer({
         type="button"
         onClick={cycleRate}
         aria-label={`Kecepatan putar ${rate}x`}
-        className="shrink-0 rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--v2-text-base)] hover:bg-[var(--v2-bg-layer-03)]"
+        className="shrink-0 rounded-full border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[var(--v2-text-base)] hover:bg-[var(--v2-bg-layer-03)]"
       >
         {rate}x
       </button>
@@ -8306,7 +8306,7 @@ export function ChatWorkspace({
                         {mode === 'admin' && (
                           <div className="flex items-start justify-between gap-3 px-3 py-2.5">
                             <dt className="text-[var(--v2-text-faint)]">WhatsApp</dt>
-                            <dd className="text-right font-mono text-[var(--v2-text-base)]">
+                            <dd className="text-right font-mono tabular-nums text-[var(--v2-text-base)]">
                               {formatWaDisplay(activeConversation.customer_wa)}
                             </dd>
                           </div>
@@ -8325,7 +8325,7 @@ export function ChatWorkspace({
                         </div>
                         <div className="flex items-start justify-between gap-3 px-3 py-2.5">
                           <dt className="text-[var(--v2-text-faint)]">Pesan dimuat</dt>
-                          <dd className="text-right font-medium text-[var(--v2-text-base)]">
+                          <dd className="text-right font-medium tabular-nums text-[var(--v2-text-base)]">
                             {messages.length}
                             {hasMore ? '+' : ''}
                           </dd>
@@ -8618,7 +8618,7 @@ export function ChatWorkspace({
                           <button
                             type="button"
                             onClick={clearStickerAudioDraft}
-                            className="shrink-0 text-rose-400 hover:text-rose-300"
+                            className="shrink-0 text-[var(--v2-danger-fg)] hover:brightness-110"
                           >
                             Hapus suara
                           </button>
@@ -8651,7 +8651,7 @@ export function ChatWorkspace({
                           onClick={() => void toggleStickerAudioRecord()}
                           className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                             stickerRecActive
-                              ? 'bg-rose-500 text-white hover:bg-rose-600'
+                              ? 'border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)] hover:brightness-110'
                               : 'border border-white/20 bg-[rgba(255,255,255,0.05)] text-white hover:bg-[rgba(255,255,255,0.1)]'
                           }`}
                         >
@@ -9731,8 +9731,8 @@ export function ChatWorkspace({
             )}
             <p className="mt-3 font-mono text-xs tabular-nums text-[var(--v2-text-muted)]">
               {videoNoteStatus === 'recording' ? (
-                <span className="inline-flex items-center gap-1.5 text-rose-400">
-                  <span className="size-2 animate-pulse rounded-full bg-rose-500" />
+                <span className="inline-flex items-center gap-1.5 text-[var(--v2-danger-fg)]">
+                  <span className="size-2 animate-pulse rounded-full bg-[var(--v2-danger-fg)]" />
                   Merekam {formatDuration(videoNoteSeconds)} / 1:00
                 </span>
               ) : videoNoteStatus === 'preview' ? (
@@ -9746,7 +9746,7 @@ export function ChatWorkspace({
                 <button
                   type="button"
                   onClick={startVideoNoteRecording}
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-rose-600 px-5 text-xs font-semibold text-white hover:bg-rose-500"
+                  className="inline-flex h-10 items-center gap-2 rounded-full border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-5 text-xs font-semibold text-[var(--v2-danger-fg)] hover:brightness-110"
                 >
                   <VideoMsg aria-hidden="true" className="size-4" />
                   Mulai Rekam
@@ -9914,7 +9914,7 @@ export function ChatWorkspace({
                 type="button"
                 disabled={runningChatAction}
                 onClick={() => void runConfirmChatAction()}
-                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] bg-rose-600 px-4 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-40"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-4 text-xs font-semibold text-[var(--v2-danger-fg)] hover:brightness-110 disabled:opacity-40"
               >
                 {runningChatAction && <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />}
                 {confirmChatAction.kind === 'clear' ? 'Bersihkan' : 'Hapus'}
