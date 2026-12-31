@@ -137,6 +137,7 @@ import {
   mergeMessages,
   messageClock,
   messageMatchesQuery,
+  parseForwardedMarker,
   parseReplyQuote,
   parseViewOnceMarker,
   parseWaText,
@@ -6355,9 +6356,11 @@ export function ChatWorkspace({
                                   const parsedQuote = message.body
                                     ? parseReplyQuote(message.body)
                                     : null;
-                                  const rawDisplayBody = parsedQuote
+                                  const rawWithFwd = parsedQuote
                                     ? parsedQuote.body
                                     : message.body;
+                                  const parsedFwd = parseForwardedMarker(rawWithFwd);
+                                  const rawDisplayBody = parsedFwd.body;
                                   const searching = Boolean(threadQuery.trim());
                                   const matched = searching
                                     ? messageMatchesQuery(message, threadQuery)
@@ -6402,9 +6405,9 @@ export function ChatWorkspace({
                                         (message.attachment.mime.startsWith('image/') ||
                                           message.attachment.mime.startsWith('video/')),
                                     );
-                                  const isForwardedMsg = Boolean(
-                                    message.client_message_id?.startsWith('fwd-'),
-                                  );
+                                  const isForwardedMsg =
+                                    parsedFwd.forwarded ||
+                                    Boolean(message.client_message_id?.startsWith('fwd-'));
                                   const linkPreview =
                                     !isDeleted && !isStickerBubble && !message.attachment && displayBody
                                       ? extractLinkPreview(displayBody)
@@ -6458,8 +6461,29 @@ export function ChatWorkspace({
                                             {isSelected && <Check aria-hidden="true" className="size-3.5" />}
                                           </button>
                                         )}
+                                        {!own && !selectMode && (
+                                          <div className="w-7 shrink-0 self-start">
+                                            {item.firstInGroup && (
+                                              <WaAvatar
+                                                name={
+                                                  mode === 'admin'
+                                                    ? message.sender_name ||
+                                                      displayConversationName(activeConversation, mode)
+                                                    : 'Tim in.torma'
+                                                }
+                                                src={
+                                                  mode === 'admin'
+                                                    ? activeConversation.avatar_url
+                                                    : undefined
+                                                }
+                                                sizeClass="size-7"
+                                                textClass="text-[9px]"
+                                              />
+                                            )}
+                                          </div>
+                                        )}
                                         <div
-                                          className={`relative flex w-fit max-w-[88%] flex-col sm:max-w-[74%] ${
+                                          className={`relative flex w-fit max-w-[84%] flex-col sm:max-w-[74%] ${
                                             own ? 'ml-auto items-end' : 'items-start'
                                           }`}
                                         >
@@ -6904,10 +6928,25 @@ export function ChatWorkspace({
                                               {mode === 'admin' && (
                                                 <button
                                                   type="button"
+                                                  onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    setMenuMessageId(menuOpen ? null : message.id);
+                                                    setMenuEmojiExpanded(false);
+                                                  }}
+                                                  aria-label="Beri reaksi"
+                                                  title="Beri reaksi"
+                                                  className="relative inline-flex size-7 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                                                >
+                                                  <Sticker aria-hidden="true" className="size-3.5" />
+                                                </button>
+                                              )}
+                                              {mode === 'admin' && (
+                                                <button
+                                                  type="button"
                                                   onClick={() => setForwardMessage(message)}
                                                   aria-label="Teruskan pesan"
                                                   title="Teruskan pesan"
-                                                  className="relative inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors before:absolute before:-inset-2 before:content-[''] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                                                  className="relative inline-flex size-7 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
                                                 >
                                                   <svg
                                                     aria-hidden="true"
@@ -7668,27 +7707,40 @@ export function ChatWorkspace({
                           </p>
                         ) : (
                           <ul className="space-y-1.5">
-                            {docItems.map((m) => (
-                              <li key={m.id}>
-                                <a
-                                  href={m.attachment?.url || undefined}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="flex items-center gap-2.5 rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-2.5 hover:bg-[var(--v2-bg-layer-02)]"
-                                >
-                                  <FileText aria-hidden="true" className="size-4 shrink-0 text-[var(--v2-text-muted)]" />
-                                  <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-xs font-medium text-[var(--v2-text-base)]">
-                                      {m.attachment?.name}
+                            {docItems.map((m) => {
+                              const docBadge = fileFormatBadge(m.attachment?.name, m.attachment?.mime);
+                              return (
+                                <li key={m.id}>
+                                  <a
+                                    href={m.attachment?.url || undefined}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group/side-doc flex items-center gap-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-2.5 transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-02)]"
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className={`relative flex h-9 w-7 shrink-0 flex-col items-center justify-end overflow-hidden rounded-[4px] border-[0.5px] pb-0.5 ${docBadge.boxClass}`}
+                                    >
+                                      <span
+                                        className={`absolute inset-x-0 top-0 h-[8px] opacity-30 ${docBadge.tagClass}`}
+                                      />
+                                      <span className="font-mono text-[7.5px] font-bold leading-none">
+                                        {docBadge.ext}
+                                      </span>
                                     </span>
-                                    <span className="block font-mono text-[9.5px] text-[var(--v2-text-faint)]">
-                                      {formatFileSize(m.attachment?.size ?? 0)} · {messageClock(m.created_at)}
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block truncate text-xs font-medium text-[var(--v2-text-base)]">
+                                        {m.attachment?.name}
+                                      </span>
+                                      <span className="block font-mono text-[9.5px] tabular-nums text-[var(--v2-text-faint)]">
+                                        {docBadge.ext} · {formatFileSize(m.attachment?.size ?? 0)} · {messageClock(m.created_at)}
+                                      </span>
                                     </span>
-                                  </span>
-                                  <Download aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-faint)]" />
-                                </a>
-                              </li>
-                            ))}
+                                    <Download aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-faint)] transition-colors group-hover/side-doc:text-[var(--v2-text-base)]" />
+                                  </a>
+                                </li>
+                              );
+                            })}
                           </ul>
                         )
                       ) : detailsTab === 'starred' ? (

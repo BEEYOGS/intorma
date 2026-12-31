@@ -366,13 +366,22 @@ export function flattenPreview(value: string, maxLength = 120): string {
   return flat.length > maxLength ? `${flat.slice(0, Math.max(1, maxLength - 1)).trimEnd()}…` : flat;
 }
 
+const FORWARDED_PREFIX_RE = /^\[Diteruskan\](?:\r?\n([\s\S]*))?$/i;
+
+export function parseForwardedMarker(body: string): { forwarded: boolean; body: string } {
+  const raw = String(body ?? '').trim();
+  const match = FORWARDED_PREFIX_RE.exec(raw);
+  if (!match) return { forwarded: false, body: String(body ?? '') };
+  return { forwarded: true, body: String(match[1] ?? '').trim() };
+}
+
 export function conversationPreview(
   conversation: Pick<ChatConversation, 'last_message'>,
 ): string {
-  const raw = String(conversation.last_message ?? '').trim();
-  if (!raw) return 'Belum ada pesan';
-  const parsed = parseReplyQuote(raw);
-  const text = flattenPreview(stripWaFormatting(parsed ? parsed.body || parsed.text : raw));
+  const stripped = parseForwardedMarker(String(conversation.last_message ?? '')).body.trim();
+  if (!stripped) return 'Belum ada pesan';
+  const parsed = parseReplyQuote(stripped);
+  const text = flattenPreview(stripWaFormatting(parsed ? parsed.body || parsed.text : stripped));
   return text || 'Belum ada pesan';
 }
 
@@ -1620,7 +1629,7 @@ export function conversationMediaPreview(
       text: formatMediaCountSummary(photos, videos),
     };
   }
-  const raw = String(conversation.last_message ?? '').trim();
+  const raw = parseForwardedMarker(String(conversation.last_message ?? '')).body.trim();
   if (!raw) return { kind: 'text', text: 'Belum ada pesan' };
   const lower = raw.toLowerCase();
 

@@ -833,3 +833,45 @@ test('parseIncomingWaWebhook dan webhook end-to-end tidak pernah menghilangkan p
   assert.equal(msgData.messages[0]?.body, '[Foto sekali lihat]\nBukti cetak');
   assert.equal(msgData.messages[0]?.attachment?.name, 'sekali-lihat-gambar-wa.jpg');
 });
+
+test('parseIncomingWaWebhook mengenali pesan diteruskan (forwarded) dari GoWA dan Meta Cloud', () => {
+  const gowaFwd = parseIncomingWaWebhook({
+    event: 'message',
+    payload: {
+      id: 'FWD_1',
+      chat_id: '628123456789@s.whatsapp.net',
+      from: '628123456789@s.whatsapp.net',
+      is_from_me: false,
+      body: 'DTF MOCHI.cdr',
+      document: 'statics/media/mochi.zip',
+      filename: 'DTF MOCHI.cdr.zip',
+      context_info: { is_forwarded: true },
+    },
+  });
+  assert.equal(gowaFwd?.forwarded, true);
+  assert.equal(gowaFwd?.text, 'DTF MOCHI.cdr');
+
+  const metaFwd = parseIncomingWaWebhook({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              messages: [
+                {
+                  id: 'wamid.FWD2',
+                  from: '628123456789',
+                  type: 'text',
+                  text: { body: 'Halo' },
+                  context: { forwarded: true },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(metaFwd?.forwarded, true);
+});

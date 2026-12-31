@@ -17497,8 +17497,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "8d6cb90c",
-		builtAt: "2026-12-31T07:38:04.738Z",
+		commit: "8a777813",
+		builtAt: "2026-12-31T08:01:01.115Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -21833,6 +21833,7 @@ function parseIncomingWaWebhook(body) {
 		const isMetaViewOnce = Boolean(msg.view_once || msg.viewOnce || msg.image?.view_once || msg.video?.view_once || msg.audio?.view_once || String(msg.type ?? "").toLowerCase().includes("view_once"));
 		const metaViewOnceKind = msg.video ? "video" : msg.audio ? "audio" : msg.image ? "image" : "media";
 		const fallbackMedia = isMetaViewOnce ? viewOnceLabel(metaViewOnceKind) : msg.image ? "[Gambar WhatsApp]" : msg.document ? `[Dokumen WhatsApp${msg.document.filename ? `: ${String(msg.document.filename).slice(0, 80)}` : ""}]` : msg.video ? "[Video WhatsApp]" : msg.audio ? "[Pesan suara WhatsApp]" : msg.type === "unsupported" ? "[Pesan WhatsApp tidak didukung oleh Cloud API]" : "";
+		const isMetaForwarded = Boolean(msg.context?.forwarded);
 		const text = isMetaViewOnce ? withViewOncePrefix(metaViewOnceKind, rawText) : rawText || fallbackMedia;
 		if (!text) return null;
 		return {
@@ -21845,7 +21846,8 @@ function parseIncomingWaWebhook(body) {
 			...isMetaViewOnce ? {
 				viewOnce: true,
 				viewOnceKind: metaViewOnceKind
-			} : {}
+			} : {},
+			...isMetaForwarded ? { forwarded: true } : {}
 		};
 	}
 	const event = String(b.event ?? "").trim().toLowerCase();
@@ -21883,6 +21885,7 @@ function parseIncomingWaWebhook(body) {
 			mime: effectiveMediaKind === "audio_sticker" ? "image/webp" : typeof mediaInfo?.mime_type === "string" && mediaInfo.mime_type ? mediaInfo.mime_type : mimeFromWaMediaType(effectiveMediaKind, rawFilename),
 			size: Number(mediaInfo?.file_length ?? p.file_length ?? 0) || 0
 		} : null;
+		const isForwarded = Boolean(p.is_forwarded || p.forwarded || p.isForwarded || p.context_info?.is_forwarded || p.context_info?.isForwarded || p.contextInfo?.is_forwarded || p.contextInfo?.isForwarded || protoInner?.extendedTextMessage?.contextInfo?.isForwarded || protoInner?.imageMessage?.contextInfo?.isForwarded || protoInner?.videoMessage?.contextInfo?.isForwarded || protoInner?.documentMessage?.contextInfo?.isForwarded || protoInner?.audioMessage?.contextInfo?.isForwarded || protoInner?.stickerMessage?.contextInfo?.isForwarded);
 		return {
 			wa,
 			senderName: cleanWaDisplayName(p.from_name ?? p.push_name ?? p.pushname ?? p.notify_name ?? p.sender_display_name ?? p.contact_name),
@@ -21895,6 +21898,7 @@ function parseIncomingWaWebhook(body) {
 				viewOnce: true,
 				viewOnceKind
 			} : {},
+			...isForwarded ? { forwarded: true } : {},
 			...mediaObj ? { media: mediaObj } : {}
 		};
 	}
@@ -22090,7 +22094,11 @@ function mountWaRoutes(app) {
 					conversationId: conversation.id,
 					sender: parsed.isFromMe ? "studio" : "customer",
 					senderName: parsed.isFromMe ? "Studio (WhatsApp)" : displaySender,
-					body: parsed.viewOnce ? parsed.text : waMediaAttachment && /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker) WhatsApp/.test(parsed.text) ? "" : parsed.text,
+					body: (() => {
+						const baseBody = parsed.viewOnce ? parsed.text : waMediaAttachment && /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker) WhatsApp/.test(parsed.text) ? "" : parsed.text;
+						if (!parsed.forwarded) return baseBody;
+						return baseBody ? `[Diteruskan]\n${baseBody}` : "[Diteruskan]";
+					})(),
 					clientMessageId: safeId && safeId.length >= 8 ? safeId : null,
 					createdAt: parsed.timestamp ?? null,
 					attachment: waMediaAttachment

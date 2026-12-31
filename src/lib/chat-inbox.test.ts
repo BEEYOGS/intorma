@@ -45,6 +45,7 @@ import {
   mergeMessages,
   messageClock,
   messageMatchesQuery,
+  parseForwardedMarker,
   parseReplyQuote,
   parseViewOnceMarker,
   parseWaFormatting,
@@ -909,4 +910,17 @@ test('fileFormatBadge, senderNameColorClass, dan link nomor telepon dalam pesan 
   const monoPhone = parseWaText('```+62 838-7873-3180```');
   assert.equal(monoPhone.length, 1);
   assert.equal(monoPhone[0]?.href, undefined);
+
+  assert.deepEqual(parseForwardedMarker('[Diteruskan]\nDTF MOCHI.cdr'), {
+    forwarded: true,
+    body: 'DTF MOCHI.cdr',
+  });
+  assert.deepEqual(parseForwardedMarker('Pesan biasa'), {
+    forwarded: false,
+    body: 'Pesan biasa',
+  });
+  assert.deepEqual(conversationMediaPreview({ last_message: '[Diteruskan]\n[Gambar WhatsApp]' }), {
+    kind: 'photo',
+    text: 'Foto',
+  });
 });
