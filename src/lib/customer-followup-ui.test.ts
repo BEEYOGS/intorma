@@ -50,7 +50,7 @@ test('drawer menampilkan jurnal follow-up dengan formulir berizin dan target sen
   );
   assert.match(journal, /<select[\s\S]*?min-h-11/);
   assert.match(journal, /<textarea[\s\S]*?min-h-11/);
-  assert.match(journal, /type="date"[\s\S]*?min-h-11/);
+  assert.match(journal, /<DatePicker[\s\S]*?id="customer-followup-next"[\s\S]*?min=\{todayDateInput\}/);
   assert.match(journal, /role="alert"/);
   assert.match(journal, /role="status"/);
   assert.match(journal, /Catatan follow-up tersimpan\./);

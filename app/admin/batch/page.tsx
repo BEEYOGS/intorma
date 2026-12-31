@@ -42,7 +42,7 @@ export default function AdminBatchPage() {
   const summary = useMemo(() => summarizeJerseySizes(rows), [rows]);
 
   const exportCsv = () => {
-    const blob = new Blob([jerseyBatchToCsv(rows)], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob(['\uFEFF' + jerseyBatchToCsv(rows)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -55,8 +55,10 @@ export default function AdminBatchPage() {
     <NextAdminShell title="Batch Jersey">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Batch Jersey (plugjrsy)</h1>
-          <p className="text-xs text-[var(--text-muted)]">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+            Batch Jersey (plugjrsy)
+          </h1>
+          <p className="text-xs tabular-nums text-[var(--v2-text-muted)]">
             Toleransi susut press sublimasi ±{JERSEY_PRESS_SHRINKAGE_CM} cm dihitung otomatis per ukuran.
           </p>
         </div>
@@ -64,23 +66,26 @@ export default function AdminBatchPage() {
           <button
             type="button"
             onClick={() => setShowImport((v) => !v)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium cursor-pointer"
+            className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium"
           >
             <Upload className="size-3.5" /> Import CSV/Excel
           </button>
           <button
             type="button"
             onClick={() =>
-              setRows((prev) => [...prev, { id: String(Date.now()), name: '', number: '', size: 'L', notes: '' }])
+              setRows((prev) => [
+                ...prev,
+                { id: String(Date.now()), name: '', number: '', size: 'L', notes: '' },
+              ])
             }
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium cursor-pointer"
+            className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium"
           >
             <Plus className="size-3.5" /> Tambah Baris
           </button>
           <button
             type="button"
             onClick={exportCsv}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] cursor-pointer"
+            className="oc-btn oc-btn-contrast min-h-9 rounded-[4px] px-3 text-xs font-semibold"
           >
             <Download className="size-3.5" /> Unduh CSV
           </button>
@@ -88,29 +93,30 @@ export default function AdminBatchPage() {
       </div>
 
       {showImport && (
-        <div className="card space-y-3 p-4">
-          <p className="text-xs font-medium">
-            Tempel roster dari Excel/CSV (kolom: <code className="font-mono">nama, nomor, ukuran</code>):
+        <div className="oc-card space-y-3 p-4">
+          <p className="text-xs font-medium text-[var(--v2-text-base)]">
+            Tempel roster dari Excel/CSV (kolom:{' '}
+            <code className="font-mono text-[var(--v2-text-accent)]">nama, nomor, ukuran</code>):
           </p>
           <textarea
             rows={4}
             value={importText}
             onChange={(e) => setImportText(e.target.value)}
             placeholder={'nama,nomor,ukuran\nRAMA,9,L\nDINA,11,M'}
-            className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] p-2.5 font-mono text-xs"
+            className="oc-input w-full rounded-[4px] p-2.5 font-mono text-xs"
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={applyImport}
-              className="min-h-9 cursor-pointer rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)]"
+              className="oc-btn oc-btn-contrast min-h-9 rounded-[4px] px-3 text-xs font-semibold"
             >
               Terapkan ke Tabel
             </button>
             <button
               type="button"
               onClick={() => setShowImport(false)}
-              className="min-h-9 cursor-pointer rounded-md border border-[var(--border)] px-3 text-xs"
+              className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs"
             >
               Tutup
             </button>
@@ -118,61 +124,74 @@ export default function AdminBatchPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 text-xs font-mono">
-        <span className="rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1">
+      <div className="flex flex-wrap gap-1.5 font-mono text-[11px] tabular-nums">
+        <span className="rounded-[4px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] px-2.5 py-1 text-[var(--v2-text-base)]">
           Total: {rows.length} pcs
         </span>
         {summary.map((s) => (
-          <span key={s.size} className="rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1">
+          <span
+            key={s.size}
+            className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-2.5 py-1 text-[var(--v2-text-muted)]"
+          >
             {s.size}: {s.count}
           </span>
         ))}
       </div>
 
-      <div className="card overflow-x-auto">
+      <div className="overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
         <table className="w-full min-w-[680px] border-collapse text-left text-xs">
-          <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-[10px] uppercase text-[var(--text-muted)]">
+          <thead className="border-b-[0.5px] border-[var(--v2-border-muted)] font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
             <tr>
-              <th className="px-3 py-2">#</th>
-              <th className="px-3 py-2">Napung</th>
-              <th className="px-3 py-2">Nopung</th>
-              <th className="px-3 py-2">Ukuran</th>
-              <th className="px-3 py-2">Ukuran Press (+2 cm)</th>
-              <th className="px-3 py-2">Hapus</th>
+              <th className="px-3.5 py-2.5">#</th>
+              <th className="px-3.5 py-2.5">Napung</th>
+              <th className="px-3.5 py-2.5">Nopung</th>
+              <th className="px-3.5 py-2.5">Ukuran</th>
+              <th className="px-3.5 py-2.5">Ukuran Press (+2 cm)</th>
+              <th className="px-3.5 py-2.5 text-right">Hapus</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border)]">
+          <tbody className="divide-y divide-[var(--v2-border-muted)]">
             {evaluated.map((row, idx) => (
-              <tr key={row.id}>
-                <td className="px-3 py-2 font-mono">{idx + 1}</td>
-                <td className="px-3 py-2">
+              <tr key={row.id} className="hover:bg-[var(--v2-row-hover)]">
+                <td className="px-3.5 py-2 font-mono tabular-nums text-[var(--v2-text-faint)]">
+                  {idx + 1}
+                </td>
+                <td className="px-3.5 py-2">
                   <input
                     value={row.name}
                     onChange={(e) =>
-                      setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))
+                      setRows((prev) =>
+                        prev.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)),
+                      )
                     }
-                    className="min-h-9 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2"
+                    className="oc-input h-9 w-full rounded-[4px] px-2.5 text-xs"
                   />
                   {row.warnings.length > 0 && (
-                    <p className="mt-1 text-[10px] text-[var(--danger-fg)]">{row.warnings.join(' · ')}</p>
+                    <p className="mt-1 text-[10px] text-[var(--v2-danger-fg)]">
+                      {row.warnings.join(' · ')}
+                    </p>
                   )}
                 </td>
-                <td className="px-3 py-2 w-24">
+                <td className="w-24 px-3.5 py-2">
                   <input
                     value={row.number}
                     onChange={(e) =>
-                      setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, number: e.target.value } : r)))
+                      setRows((prev) =>
+                        prev.map((r) => (r.id === row.id ? { ...r, number: e.target.value } : r)),
+                      )
                     }
-                    className="min-h-9 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2"
+                    className="oc-input h-9 w-full rounded-[4px] px-2.5 font-mono text-xs tabular-nums"
                   />
                 </td>
-                <td className="px-3 py-2 w-28">
+                <td className="w-28 px-3.5 py-2">
                   <Select
                     aria-label="Ukuran jersey"
                     size="sm"
                     value={row.normalizedSize}
                     onChange={(e) =>
-                      setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, size: e.target.value } : r)))
+                      setRows((prev) =>
+                        prev.map((r) => (r.id === row.id ? { ...r, size: e.target.value } : r)),
+                      )
                     }
                     className="w-full"
                   >
@@ -183,17 +202,17 @@ export default function AdminBatchPage() {
                     ))}
                   </Select>
                 </td>
-                <td className="px-3 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
+                <td className="px-3.5 py-2 font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">
                   {row.adjustedPressSize}
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-3.5 py-2 text-right">
                   <button
                     type="button"
                     onClick={() => setRows((prev) => prev.filter((r) => r.id !== row.id))}
-                    className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                    className="oc-btn oc-btn-neutral inline-flex size-8 items-center justify-center rounded-[4px] text-[var(--v2-danger-fg)]"
                     aria-label="Hapus baris"
                   >
-                    <Trash2 className="size-4" />
+                    <Trash2 className="size-3.5" />
                   </button>
                 </td>
               </tr>

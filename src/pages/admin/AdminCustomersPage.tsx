@@ -7,6 +7,7 @@ import { api } from '../../lib/api';
 import { rupiah, tanggal, tanggalJam, waHref, normalizeWA } from '../../lib/format';
 import { copyText } from '../../lib/clipboard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { DatePicker } from '../../components/ui/DatePicker';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import type { CustomerFollowUp, CustomerFollowUpOutcome, CustomerSummary } from '../../lib/types';
 import { BADGE_TONE_CLASS, evaluateCustomerBadges } from '../../lib/customer-badges';
@@ -916,13 +917,13 @@ export function AdminCustomersPage() {
                       >
                         Jadwal berikutnya (opsional)
                       </label>
-                      <input
+                      <DatePicker
                         id="customer-followup-next"
-                        type="date"
                         value={followUpNextDate}
                         min={todayDateInput}
-                        onChange={(e) => setFollowUpNextDate(e.target.value)}
-                        className="mt-1 min-h-11 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 font-mono text-base sm:text-xs tabular-nums text-[var(--v2-text-base)] shadow-[var(--v2-elevation-input)] focus:border-[var(--v2-border-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
+                        onChange={setFollowUpNextDate}
+                        aria-label="Jadwal berikutnya"
+                        className="mt-1 w-full"
                       />
                     </div>
                     <button
