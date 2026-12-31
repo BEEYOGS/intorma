@@ -66,6 +66,7 @@ const ADMIN_LINKS = [
   { href: '/admin/mesin', label: 'Biaya Mesin', Icon: Calculator },
   { href: '/admin/keuangan', label: 'Keuangan & Stok', Icon: BarChart3 },
   { href: '/admin/kalender', label: 'Kalender', Icon: CalendarDays },
+  { href: '/admin/integrations', label: 'Integrasi & API', Icon: Settings2 },
   { href: '/admin/sistem', label: 'Sistem & Audit', Icon: ServerCog },
   { href: '/admin/insiden', label: 'Insiden & Masalah', Icon: Activity },
   { href: '/admin/hr', label: 'HR & Payroll', Icon: Users },

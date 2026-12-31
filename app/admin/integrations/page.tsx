@@ -1,0 +1,155 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
+import type { IntegrationProviderItem, IntegrationTestResult } from '../../../src/lib/types';
+
+export default function NextAdminIntegrationsPage() {
+  const [providers, setProviders] = useState<IntegrationProviderItem[]>([]);
+  const [blood, setBlood] = useState<{ loaded: boolean; engine: string; bytes: number; exports: string[] } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const [results, setResults] = useState<Record<string, IntegrationTestResult>>({});
+
+  const load = useCallback(async () => {
+    const token = getNextAdminToken();
+    if (!token) {
+      setError('Sesi admin belum aktif.');
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const headers = { authorization: `Bearer ${token}` };
+      const [intRes, bloodRes] = await Promise.all([
+        fetch('/api/admin/integrations', { headers }),
+        fetch('/api/admin/blood-status', { headers }),
+      ]);
+      const intJson = (await intRes.json()) as { providers?: IntegrationProviderItem[]; error?: string };
+      if (!intRes.ok) {
+        setError(intJson.error || 'Gagal memuat status integrasi.');
+        return;
+      }
+      setProviders(intJson.providers ?? []);
+      if (bloodRes.ok) {
+        setBlood((await bloodRes.json()) as NonNullable<typeof blood>);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat status integrasi.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const runTest = async (id: string) => {
+    const token = getNextAdminToken();
+    if (!token) return;
+    setTestingId(id);
+    try {
+      const res = await fetch(`/api/admin/integrations/test/${encodeURIComponent(id)}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const json = (await res.json()) as IntegrationTestResult;
+        setResults((prev) => ({ ...prev, [id]: json }));
+      }
+    } finally {
+      setTestingId(null);
+    }
+  };
+
+  return (
+    <NextAdminShell title="Integrasi & API">
+      <div className="space-y-4">
+        <div className="oc-card flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <h2 className="text-[14px] font-semibold text-[var(--v2-text-base)]">
+              Pusat Integrasi API (Next.js Parity)
+            </h2>
+            <p className="mt-1 text-[12px] text-[var(--v2-text-muted)]">
+              Hanya menampilkan keberadaan variabel environment — tanpa nilai rahasia atau status palsu.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="oc-btn oc-btn-neutral min-h-9"
+          >
+            {loading ? 'Memuat…' : 'Muat ulang'}
+          </button>
+        </div>
+
+        {error && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)]/60 p-3.5 text-xs">
+            <span className="text-[var(--v2-danger-fg)]">{error}</span>
+            <Link href="/admin/login" className="oc-btn oc-btn-primary min-h-9">
+              Masuk Admin
+            </Link>
+          </div>
+        )}
+
+        {blood && (
+          <section className="oc-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-[13px] font-semibold text-[var(--v2-text-base)]">
+                Blood Lang WebAssembly Runtime
+              </h3>
+              <span className="oc-tag">{blood.engine}</span>
+            </div>
+            <p className="mt-1 font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">
+              {blood.bytes.toLocaleString('id-ID')} B · {blood.exports.length} ekspor aktif
+            </p>
+          </section>
+        )}
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {providers.map((p) => {
+            const latest = results[p.id];
+            const status = latest?.status ?? p.status;
+            const badgeClass =
+              status === 'connected'
+                ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                : status === 'degraded'
+                  ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                  : status === 'error'
+                    ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]'
+                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]';
+            return (
+              <article key={p.id} className="oc-card flex flex-col justify-between p-4">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-[13px] font-semibold text-[var(--v2-text-base)]">{p.name}</h3>
+                    <span className={`rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] ${badgeClass}`}>
+                      {status}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[12px] text-[var(--v2-text-muted)]">{p.summary}</p>
+                  <p className="mt-2 text-[11px] text-[var(--v2-text-faint)]">
+                    {latest?.message ?? p.detail}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void runTest(p.id)}
+                  disabled={testingId === p.id}
+                  className="oc-btn oc-btn-neutral mt-3 min-h-9 w-full text-[12px]"
+                >
+                  {testingId === p.id ? 'Menguji…' : 'Tes Koneksi'}
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </NextAdminShell>
+  );
+}
