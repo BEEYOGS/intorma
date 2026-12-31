@@ -10,6 +10,7 @@ import { logger } from '../logger';
 import { formatStudioWhatsAppStatusUpdate } from '../../src/lib/gateway-config';
 import { lookupWhatsAppStatus, sendWhatsAppMessage } from '../gateways/whatsapp';
 import { notifyCustomer } from '../gateways/notifications';
+import { buildIntegrationProviders, testIntegrationProvider } from '../lib/integrations-registry';
 import { isPushConfigured } from '../gateways/push';
 import { extractDriveFileId, getDriveFileMeta } from '../gateways/drive';
 import { normalizeCode, normalizeWA } from '../../src/lib/format';
@@ -238,13 +239,14 @@ export function mountAdminRoutes(app: express.Express): void {
     const auth = await checkAdminPermission(req, res, 'settings:manage');
     if (!auth) return;
     const env = getEnv();
-    const [dbHealth, waStatus, pushSubscriptions, pushConfigured] = await Promise.all([
+    const [dbHealth, waStatus, pushSubscriptions, pushConfigured, providers] = await Promise.all([
       storeRepo.checkHealth(),
       lookupWhatsAppStatus(),
       storeRepo.countPushSubscriptions('admin').catch(
         logger.swallow(0, { msg: 'countPushSubscriptions failed (integrations)' }),
       ),
       isPushConfigured(),
+      buildIntegrationProviders(),
     ]);
     res.json({
       siteUrl: env.siteUrl,
@@ -270,7 +272,19 @@ export function mountAdminRoutes(app: express.Express): void {
         adminPasswordEnabled: env.adminPasswordEnabled,
         waWebhookSecretConfigured: Boolean(env.waWebhookSecret),
       },
+      providers,
     });
+  });
+
+  app.post('/api/admin/integrations/test/:provider', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'settings:manage');
+    if (!auth) return;
+    const providerId = String(req.params.provider ?? '').trim();
+    const result = await testIntegrationProvider(providerId);
+    if (!result) {
+      return res.status(404).json({ error: 'Provider integrasi tidak dikenali.' });
+    }
+    return res.json(result);
   });
 
   // Admin dashboard state (dipagari permission dan di-scope per role).

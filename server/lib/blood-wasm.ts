@@ -23,6 +23,12 @@ interface BloodWasmExports {
     invoiceAmt: bigint,
     orderAmt: bigint,
   ) => bigint;
+  intorma_wa_receipt_transition_allowed?: (currentCode: bigint, nextCode: bigint) => bigint;
+  intorma_inbox_can_send_remote?: (
+    isInternalNote: bigint,
+    isConnected: bigint,
+    hasCapability: bigint,
+  ) => bigint;
 }
 
 let cachedExports: BloodWasmExports | null | undefined;
@@ -132,4 +138,56 @@ export async function bloodWaReceiptCode(
         ? 2
         : 1;
   return { code: fallback, engine: 'ts-fallback' };
+}
+
+export function receiptStatusToBloodCode(status: '' | 'sent' | 'delivered' | 'read' | string): BloodReceiptCode {
+  if (status === 'read') return 3;
+  if (status === 'delivered') return 2;
+  if (status === 'sent') return 1;
+  return 0;
+}
+
+/**
+ * Penjaga transisi receipt monotonik lewat Blood WASM:
+ * receipt terlambat dari webhook tidak pernah boleh menurunkan status
+ * (mis. read -> delivered -> sent).
+ */
+export async function bloodWaReceiptTransitionAllowed(
+  currentCode: number,
+  nextCode: number,
+): Promise<{ allowed: boolean; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const cur = Number.isFinite(currentCode) ? Math.trunc(currentCode) : -1;
+  const nxt = Number.isFinite(nextCode) ? Math.trunc(nextCode) : -1;
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_wa_receipt_transition_allowed === 'function') {
+    const allowed = wasm.intorma_wa_receipt_transition_allowed(BigInt(cur), BigInt(nxt)) !== 0n;
+    return { allowed, engine: 'blood-wasm' };
+  }
+  const allowed = cur >= 0 && cur <= 3 && nxt >= 0 && nxt <= 3 && nxt >= cur;
+  return { allowed, engine: 'ts-fallback' };
+}
+
+/**
+ * Penjaga pengiriman remote inbox lewat Blood WASM:
+ * catatan internal tim TIDAK pernah boleh dikirim ke provider WhatsApp.
+ */
+export async function bloodInboxCanSendRemote(
+  isInternalNote: boolean,
+  isConnected: boolean,
+  hasCapability: boolean,
+): Promise<{ allowed: boolean; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_inbox_can_send_remote === 'function') {
+    const allowed =
+      wasm.intorma_inbox_can_send_remote(
+        isInternalNote ? 1n : 0n,
+        isConnected ? 1n : 0n,
+        hasCapability ? 1n : 0n,
+      ) !== 0n;
+    return { allowed, engine: 'blood-wasm' };
+  }
+  return {
+    allowed: !isInternalNote && isConnected && hasCapability,
+    engine: 'ts-fallback',
+  };
 }

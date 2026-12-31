@@ -23,6 +23,11 @@ import { emptyWorkflow, normalizeWorkflow } from '../src/lib/workflow';
 import { emptyPickup, normalizePickup } from '../src/lib/pickup';
 import type { PickupRecord } from '../src/lib/pickup';
 import { calculateInventoryBalance } from '../src/lib/inventory';
+import {
+  bloodWaReceiptCode,
+  bloodWaReceiptTransitionAllowed,
+  receiptStatusToBloodCode,
+} from './lib/blood-wasm';
 import { maskPhonesInText } from '../src/lib/phone-mask';
 import { ROLE_KEYS } from '../src/lib/rbac';
 import {
@@ -5972,6 +5977,12 @@ export const storeRepo = {
   ): Promise<number> {
     const wa = normalizeWA(waInput);
     const ts = timestampIso ? safeIso(timestampIso) : new Date().toISOString();
+    const targetReceipt = await bloodWaReceiptCode(
+      receiptStatusToBloodCode(status),
+      false,
+      waMessageIds.length > 0,
+      false,
+    );
     const clientIds = waMessageIds
       .map((id) => `wa-${String(id ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 72)}`)
       .filter((id) => id.length >= 4);
@@ -6001,11 +6012,17 @@ export const storeRepo = {
           metaList.push(meta);
           store.waMessageMeta = metaList;
           updated += 1;
-        } else if (receiptRank(status) >= receiptRank(meta.receipt_status)) {
-          meta.receipt_status = status;
-          meta.receipt_at = ts;
-          meta.updated_at = ts;
-          updated += 1;
+        } else {
+          const transition = await bloodWaReceiptTransitionAllowed(
+            receiptStatusToBloodCode(meta.receipt_status),
+            targetReceipt.code,
+          );
+          if (transition.allowed) {
+            meta.receipt_status = status;
+            meta.receipt_at = ts;
+            meta.updated_at = ts;
+            updated += 1;
+          }
         }
       }
       if (status === 'read' && conv) {
@@ -6027,6 +6044,15 @@ export const storeRepo = {
         [clientIds],
       )) as Array<{ id: unknown; conversation_id: unknown; client_message_id: unknown }>;
       for (const r of rows) {
+        const prevRows = (await sql.query(
+          'select receipt_status from wa_message_meta where message_id = $1 limit 1',
+          [String(r.id)],
+        )) as Array<{ receipt_status?: unknown }>;
+        const transition = await bloodWaReceiptTransitionAllowed(
+          receiptStatusToBloodCode(String(prevRows[0]?.receipt_status ?? '')),
+          targetReceipt.code,
+        );
+        if (!transition.allowed) continue;
         await this.upsertMessageMeta({
           messageId: String(r.id),
           conversationId: String(r.conversation_id),
@@ -6040,11 +6066,21 @@ export const storeRepo = {
     if (rawIds.length > 0) {
       try {
         const metaMatches = (await sql.query(
-          `select message_id, conversation_id, wa_message_id from wa_message_meta
+          `select message_id, conversation_id, wa_message_id, receipt_status from wa_message_meta
            where wa_message_id = any($1::text[])`,
           [rawIds],
-        )) as Array<{ message_id: unknown; conversation_id: unknown; wa_message_id: unknown }>;
+        )) as Array<{
+          message_id: unknown;
+          conversation_id: unknown;
+          wa_message_id: unknown;
+          receipt_status?: unknown;
+        }>;
         for (const r of metaMatches) {
+          const transition = await bloodWaReceiptTransitionAllowed(
+            receiptStatusToBloodCode(String(r.receipt_status ?? '')),
+            targetReceipt.code,
+          );
+          if (!transition.allowed) continue;
           await this.upsertMessageMeta({
             messageId: String(r.message_id),
             conversationId: String(r.conversation_id),

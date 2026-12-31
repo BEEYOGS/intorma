@@ -86,6 +86,7 @@ import type {
   ChatMessage,
   ChatMessageAttachment,
   ChatSender,
+  MessagingCapabilitiesResponse,
   WaContact,
   WaStatus,
 } from '../../lib/types';
@@ -102,6 +103,7 @@ import {
   conversationPreview,
   dedupeEchoMessages,
   displayConversationName,
+  extractLinkPreview,
   fileKindLabel,
   filterAndSortConversations,
   formatFileSize,
@@ -136,6 +138,7 @@ import {
   type ChatDraftMap,
   type ChatFilter,
   type ChatMode,
+  type LinkPreviewMeta,
   type StorageLike,
   type UnreadDividerMarker,
 } from '../../lib/chat-inbox';
@@ -980,6 +983,47 @@ function shortenQuickReply(template: string): string {
   return template.length > 28 ? `${template.slice(0, 27)}…` : template;
 }
 
+function LinkPreviewCard({
+  preview,
+  own,
+}: {
+  preview: LinkPreviewMeta;
+  own: boolean;
+}) {
+  return (
+    <a
+      href={preview.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => event.stopPropagation()}
+      className={`mb-2 flex items-start gap-2.5 overflow-hidden rounded-[6px] border-[0.5px] p-2 transition-colors ${
+        own
+          ? 'border-[var(--v2-info-border)]/45 bg-[#0b101d] hover:border-[var(--v2-border-focus)]/60'
+          : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] hover:border-[var(--v2-border-strong)]'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] font-mono text-[11px] font-semibold tracking-wider text-[var(--v2-text-accent)]"
+      >
+        {preview.badge}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[12px] font-semibold leading-snug text-[var(--v2-text-base)]">
+          {preview.title}
+        </span>
+        <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-[var(--v2-text-muted)]">
+          {preview.description}
+        </span>
+        <span className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-[var(--v2-text-faint)]">
+          <ExternalLink aria-hidden="true" className="size-2.5" />
+          <span className="truncate">{preview.hostname}</span>
+        </span>
+      </span>
+    </a>
+  );
+}
+
 function formatDateLong(iso: string | null | undefined): string {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -1063,6 +1107,7 @@ export function ChatWorkspace({
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [syncingWa, setSyncingWa] = useState(false);
   const [syncingThreadWa, setSyncingThreadWa] = useState(false);
+  const [capabilities, setCapabilities] = useState<MessagingCapabilitiesResponse | null>(null);
   const [exportingChat, setExportingChat] = useState(false);
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [editingName, setEditingName] = useState(false);
@@ -1246,6 +1291,22 @@ export function ChatWorkspace({
     conversations.find((conversation) => conversation.id === activeId) ?? null;
   const activeConversationRef = useRef<ChatConversation | null>(activeConversation);
   activeConversationRef.current = activeConversation;
+
+  useEffect(() => {
+    if (mode !== 'admin' || !detailsOpen || capabilities) return;
+    let cancelled = false;
+    void api
+      .chatCapabilities()
+      .then((report) => {
+        if (!cancelled) setCapabilities(report);
+      })
+      .catch(() => {
+        // Opsional: biarkan panel detail tetap berfungsi bila endpoint gagal.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, detailsOpen, capabilities]);
 
   const visibleConversations = useMemo(() => {
     const base = filterAndSortConversations(conversations, { query, filter, pinnedIds });
@@ -5629,12 +5690,7 @@ export function ChatWorkspace({
                   <div
                     ref={scrollRef}
                     onScroll={handleScroll}
-                    style={{
-                      backgroundImage:
-                        'radial-gradient(rgba(255,255,255,0.032) 1px, transparent 1px)',
-                      backgroundSize: '18px 18px',
-                    }}
-                    className="h-full min-h-0 overflow-y-auto overscroll-contain bg-[var(--v2-bg-deep)] px-3 py-4 sm:px-5"
+                    className="oc-chat-wallpaper h-full min-h-0 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5"
                     aria-live="polite"
                     aria-label="Isi percakapan"
                   >
@@ -5687,18 +5743,10 @@ export function ChatWorkspace({
                               aria-label={day.label || 'Pesan'}
                               className="mb-4 last:mb-0"
                             >
-                              <div className="sticky top-0 z-10 -mx-3 mb-2 flex items-center gap-3 bg-[var(--v2-bg-deep)]/95 px-3 py-2 backdrop-blur-sm sm:-mx-5 sm:px-5">
-                                <span
-                                  aria-hidden="true"
-                                  className="h-px flex-1 bg-[var(--v2-border-muted)]"
-                                />
-                                <span className="rounded-full border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
+                              <div className="pointer-events-none sticky top-2 z-10 mb-3 flex justify-center py-0.5">
+                                <span className="rounded-[6px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)]/95 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--v2-text-muted)] shadow-[var(--v2-elevation-raised)] backdrop-blur-md">
                                   {day.label}
                                 </span>
-                                <span
-                                  aria-hidden="true"
-                                  className="h-px flex-1 bg-[var(--v2-border-muted)]"
-                                />
                               </div>
                               <ol className="space-y-1">
                                 {day.items.map((item) => {
@@ -5741,6 +5789,10 @@ export function ChatWorkspace({
                                     !parsedQuote &&
                                     !displayBody &&
                                     Boolean(message.attachment && isStickerAttachment(message.attachment));
+                                  const linkPreview =
+                                    !isDeleted && !isStickerBubble && !message.attachment && displayBody
+                                      ? extractLinkPreview(displayBody)
+                                      : null;
                                   const showUnreadDivider =
                                     unreadDivider !== null &&
                                     unreadDivider.conversationId === activeConversation.id &&
@@ -5820,14 +5872,14 @@ export function ChatWorkspace({
                                             className={`relative max-w-full ${
                                               isStickerBubble
                                                 ? 'bg-transparent p-0'
-                                                : `rounded-[14px] border-[0.5px] px-3 py-1.5 ${
+                                                : `rounded-[8px] border-[0.5px] px-3 py-2 ${
                                                     own
-                                                      ? `border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] ${item.firstInGroup ? 'rounded-tr-[4px]' : ''}`
-                                                      : `border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] ${item.firstInGroup ? 'rounded-tl-[4px]' : ''}`
+                                                      ? 'border-[var(--v2-info-border)]/55 bg-[#121929]'
+                                                      : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]'
                                                   } ${failed ? 'border-[var(--v2-danger-border)]' : ''}`
                                             } ${
                                               activeMatch ? 'ring-2 ring-[var(--v2-border-focus)]' : ''
-                                            } ${isSelected ? 'rounded-[12px] ring-1 ring-[var(--v2-text-accent)]' : ''}`}
+                                            } ${isSelected ? 'rounded-[8px] ring-1 ring-[var(--v2-text-accent)]' : ''}`}
                                           >
                                             {!failed && !isDeleted && !selectMode && (
                                               <button
@@ -5888,6 +5940,9 @@ export function ChatWorkspace({
                                                     }
                                                   />
                                                 )}
+                                                {linkPreview && (
+                                                  <LinkPreviewCard preview={linkPreview} own={own} />
+                                                )}
                                                 <div
                                                   className={
                                                     isStickerBubble
@@ -5906,10 +5961,10 @@ export function ChatWorkspace({
                                                   <span
                                                     className={
                                                       isStickerBubble
-                                                        ? `inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 font-mono text-[9.5px] leading-none backdrop-blur-xs ${
+                                                        ? `inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 font-mono text-[9.5px] leading-none tabular-nums backdrop-blur-xs ${
                                                             failed ? 'text-[var(--v2-danger-fg)]' : 'text-white/85'
                                                           }`
-                                                        : `float-right ml-2.5 mt-1 inline-flex items-center gap-1 font-mono text-[9.5px] leading-none ${
+                                                        : `float-right ml-3 mt-1.5 inline-flex items-center gap-1 pl-1 font-mono text-[9.5px] leading-none tabular-nums ${
                                                             failed
                                                               ? 'text-[var(--v2-danger-fg)]'
                                                               : 'text-[var(--v2-text-faint)]'
@@ -7221,6 +7276,66 @@ export function ChatWorkspace({
                         </div>
                       </dl>
 
+                      {mode === 'admin' && capabilities && (
+                        <section
+                          aria-label="Status kapabilitas inbox"
+                          className="mt-4 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                              Kapabilitas · {capabilities.activeProvider.toUpperCase()}
+                            </p>
+                            <span
+                              className={`rounded-[4px] border-[0.5px] px-1.5 py-0.5 font-mono text-[9.5px] ${
+                                capabilities.connected
+                                  ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                                  : capabilities.configured
+                                    ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]'
+                              }`}
+                            >
+                              {capabilities.connected
+                                ? 'Terhubung'
+                                : capabilities.configured
+                                  ? 'Menunggu sesi'
+                                  : 'Belum diatur'}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 font-mono text-[10px] text-[var(--v2-text-faint)]">
+                            Engine: {capabilities.bloodEngine} · catatan internal diblokir dari remote
+                          </p>
+                          <ul className="mt-2.5 space-y-1.5 text-[11px]">
+                            {capabilities.capabilities.slice(0, 8).map((cap) => (
+                              <li key={cap.key} className="flex items-start justify-between gap-2">
+                                <span className="text-[var(--v2-text-muted)]">{cap.label}</span>
+                                <span
+                                  className={`shrink-0 font-mono text-[9.5px] ${
+                                    cap.status === 'available'
+                                      ? 'text-[var(--v2-success-fg)]'
+                                      : cap.status === 'requires_connection'
+                                        ? 'text-[var(--v2-warning-fg)]'
+                                        : 'text-[var(--v2-text-faint)]'
+                                  }`}
+                                >
+                                  {cap.status === 'available'
+                                    ? 'aktif'
+                                    : cap.status === 'requires_connection'
+                                      ? 'butuh WA'
+                                      : 'terbatas'}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                          <AppLink
+                            href="/admin/integrations"
+                            className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 text-[11px] font-medium text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-02)]"
+                          >
+                            <ExternalLink aria-hidden="true" className="size-3" />
+                            <span>Buka Integration Center</span>
+                          </AppLink>
+                        </section>
+                      )}
+
                       <p className="mt-3 text-[10px] leading-relaxed text-[var(--v2-text-faint)]">
                         {mode === 'admin'
                           ? 'Sematan dan draf tersimpan di peramban ini saja. Pesan tetap tersimpan di server studio.'
@@ -7252,12 +7367,7 @@ export function ChatWorkspace({
             </div>
           ) : (
             <div
-              style={{
-                backgroundImage:
-                  'radial-gradient(rgba(255,255,255,0.032) 1px, transparent 1px)',
-                backgroundSize: '18px 18px',
-              }}
-              className="relative flex h-full min-h-80 flex-col items-center justify-center bg-[var(--v2-bg-deep)] px-6 text-center"
+              className="oc-chat-wallpaper relative flex h-full min-h-80 flex-col items-center justify-center px-6 text-center"
             >
               <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]/80 p-1 backdrop-blur-xs">
                 <button

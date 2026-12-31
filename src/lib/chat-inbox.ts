@@ -1167,4 +1167,143 @@ export function syncStatusLabel(
   return 'Tersinkron lama';
 }
 
+export interface LinkPreviewMeta {
+  url: string;
+  hostname: string;
+  title: string;
+  description: string;
+  badge: string;
+}
+
+const URL_EXTRACT_RE = /https?:\/\/[^\s<>"'`]+/i;
+
+function isPrivateOrLocalHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  if (!h || h === 'localhost' || h === '0.0.0.0' || h.endsWith('.local') || h.endsWith('.internal')) {
+    return true;
+  }
+  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
+  if (/^169\.254\./.test(h) || h === '::1' || h === '[::1]') return true;
+  return false;
+}
+
+/**
+ * Ekstraksi pratinjau tautan aman di sisi klien (nol SSRF, tanpa fetch server).
+ * Hanya menerima skema http/https menuju host publik dan membuang tanda baca akhir.
+ */
+export function extractLinkPreview(text: string): LinkPreviewMeta | null {
+  const raw = String(text ?? '');
+  const match = URL_EXTRACT_RE.exec(raw);
+  if (!match) return null;
+  const trimmed = match[0].replace(/[),.;:!?\]}>]+$/, '');
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  const hostname = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+  if (isPrivateOrLocalHost(hostname)) return null;
+
+  const pathParts = parsed.pathname.split('/').filter(Boolean);
+  const pathText = pathParts.join('/');
+
+  if (hostname === 'github.com' && pathParts.length >= 2) {
+    const repo = `${pathParts[0]}/${pathParts[1].replace(/\.git$/i, '')}`;
+    return {
+      url: parsed.href,
+      hostname,
+      title: `GitHub — ${repo}`,
+      description:
+        pathParts.length > 2
+          ? `Membuka ${pathText.slice(0, 80)}`
+          : 'Repositori kode sumber dan dokumentasi proyek di GitHub.',
+      badge: 'GH',
+    };
+  }
+  if (hostname === 'drive.google.com' || hostname === 'docs.google.com') {
+    return {
+      url: parsed.href,
+      hostname,
+      title: hostname === 'docs.google.com' ? 'Google Docs / Sheets' : 'Google Drive',
+      description: 'Tautan berkas desain atau dokumen eksternal pada Google Workspace.',
+      badge: 'GD',
+    };
+  }
+  if (hostname === 'in-torma.vercel.app' || hostname === 'intorma.id') {
+    if (pathParts[0] === 'lacak') {
+      return {
+        url: parsed.href,
+        hostname,
+        title: `Lacak Pesanan in.torma${pathParts[1] ? ` · ${pathParts[1]}` : ''}`,
+        description: 'Pantau progres produksi, bukti bayar, dan jadwal serah terima.',
+        badge: 'IN',
+      };
+    }
+    if (pathParts[0] === 'nota') {
+      return {
+        url: parsed.href,
+        hostname,
+        title: `Nota Digital in.torma${pathParts[1] ? ` · ${pathParts[1]}` : ''}`,
+        description: 'Ringkasan tagihan resmi dan status pembayaran pesanan.',
+        badge: 'IN',
+      };
+    }
+    return {
+      url: parsed.href,
+      hostname,
+      title: 'in.torma Studio',
+      description: 'Pemesanan percetakan, kalkulator estimasi, dan pelacakan pesanan.',
+      badge: 'IN',
+    };
+  }
+  if (hostname === 'youtube.com' || hostname === 'youtu.be' || hostname === 'm.youtube.com') {
+    return {
+      url: parsed.href,
+      hostname: 'youtube.com',
+      title: 'Video YouTube',
+      description: 'Buka tautan video pada tab baru.',
+      badge: 'YT',
+    };
+  }
+  if (hostname === 'instagram.com') {
+    return {
+      url: parsed.href,
+      hostname,
+      title: pathParts[0] ? `Instagram · @${pathParts[0]}` : 'Instagram',
+      description: 'Tautan profil atau postingan Instagram.',
+      badge: 'IG',
+    };
+  }
+  if (hostname === 'maps.google.com' || hostname === 'maps.app.goo.gl') {
+    return {
+      url: parsed.href,
+      hostname,
+      title: 'Google Maps',
+      description: 'Tautan lokasi pengiriman atau titik temu.',
+      badge: 'MP',
+    };
+  }
+  if (hostname === 'figma.com' || hostname === 'canva.com') {
+    return {
+      url: parsed.href,
+      hostname,
+      title: hostname === 'figma.com' ? 'Desain Figma' : 'Desain Canva',
+      description: 'Tautan pratinjau file desain pelanggan.',
+      badge: hostname === 'figma.com' ? 'FG' : 'CV',
+    };
+  }
+
+  return {
+    url: parsed.href,
+    hostname,
+    title: hostname,
+    description: pathText ? `/${pathText.slice(0, 76)}` : parsed.href.slice(0, 76),
+    badge: hostname.slice(0, 2).toUpperCase(),
+  };
+}
+
+
 

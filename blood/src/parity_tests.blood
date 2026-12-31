@@ -728,4 +728,16 @@ test "parity: GoWA kontak, nama placeholder, media label, dan proteksi nama" {
     assert wa_receipt_code(2, false, false, false) == 2
     assert wa_receipt_code(3, false, false, false) == 3
     assert wa_receipt_code(0, false, true, true) == 3
+    assert wa_receipt_transition_allowed(0, 1)
+    assert wa_receipt_transition_allowed(1, 2)
+    assert wa_receipt_transition_allowed(2, 3)
+    assert wa_receipt_transition_allowed(3, 3)
+    assert !wa_receipt_transition_allowed(3, 2)
+    assert !wa_receipt_transition_allowed(2, 1)
+    assert !wa_receipt_transition_allowed(-1, 1)
+    assert !wa_receipt_transition_allowed(1, 4)
+    assert inbox_can_send_remote(false, true, true)
+    assert !inbox_can_send_remote(true, true, true)
+    assert !inbox_can_send_remote(false, false, true)
+    assert !inbox_can_send_remote(false, true, false)
 }

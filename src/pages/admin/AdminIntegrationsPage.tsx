@@ -1,0 +1,397 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Database,
+  ExternalLink,
+  HardDrive,
+  Link2,
+  Loader2,
+  MessageCircle,
+  RefreshCw,
+  Settings2,
+} from '../../components/ui/d2-icons';
+import { AdminShell } from '../../components/layout/AdminShell';
+import { Button } from '../../components/ui/Button';
+import { useToast } from '../../components/ui/Toast';
+import { api } from '../../lib/api';
+import { AppLink } from '../../lib/router';
+import type {
+  AdminIntegrationsStatus,
+  IntegrationCategory,
+  IntegrationProviderItem,
+  IntegrationStatus,
+  IntegrationTestResult,
+} from '../../lib/types';
+
+const STATUS_META: Record<
+  IntegrationStatus,
+  { label: string; badgeClass: string; dotClass: string }
+> = {
+  connected: {
+    label: 'Terhubung',
+    badgeClass:
+      'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
+    dotClass: 'bg-[var(--v2-success-fg)]',
+  },
+  degraded: {
+    label: 'Terbatas / Cek',
+    badgeClass:
+      'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+    dotClass: 'bg-[var(--v2-warning-fg)]',
+  },
+  error: {
+    label: 'Bermasalah',
+    badgeClass:
+      'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]',
+    dotClass: 'bg-[var(--v2-danger-fg)]',
+  },
+  unconfigured: {
+    label: 'Belum diatur',
+    badgeClass:
+      'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]',
+    dotClass: 'bg-[var(--v2-text-faint)]',
+  },
+};
+
+const CATEGORY_LABEL: Record<IntegrationCategory | 'all', string> = {
+  all: 'Semua',
+  core: 'Inti',
+  messaging: 'Pesan & WA',
+  payment: 'Pembayaran',
+  storage: 'Penyimpanan',
+  shipping: 'Pengiriman',
+  email: 'Email',
+  ocr: 'OCR',
+  observability: 'Monitoring',
+};
+
+const PRIORITY_STYLE: Record<IntegrationProviderItem['priority'], string> = {
+  active:
+    'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]',
+  P0: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+  P1: 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]',
+  P2: 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)]',
+};
+
+function CategoryIcon({ category }: { category: IntegrationCategory }) {
+  if (category === 'core') return <Database aria-hidden="true" className="size-4 text-[var(--v2-text-accent)]" />;
+  if (category === 'messaging') return <MessageCircle aria-hidden="true" className="size-4 text-[var(--v2-success-fg)]" />;
+  if (category === 'storage') return <HardDrive aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />;
+  if (category === 'observability') return <Activity aria-hidden="true" className="size-4 text-[var(--v2-warning-fg)]" />;
+  if (category === 'payment') return <Settings2 aria-hidden="true" className="size-4 text-[var(--v2-text-accent)]" />;
+  return <Link2 aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />;
+}
+
+export function AdminIntegrationsPage() {
+  const { showToast } = useToast();
+  const [data, setData] = useState<AdminIntegrationsStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [category, setCategory] = useState<IntegrationCategory | 'all'>('all');
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const [lastResults, setLastResults] = useState<Record<string, IntegrationTestResult>>({});
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await api.adminIntegrations();
+      setData(result);
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : 'Status integrasi tidak dapat dimuat. Pastikan sesi admin aktif.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const providers = useMemo(() => data?.providers ?? [], [data]);
+  const filtered = useMemo(() => {
+    if (category === 'all') return providers;
+    return providers.filter((item) => item.category === category);
+  }, [providers, category]);
+
+  const summary = useMemo(() => {
+    const total = providers.length;
+    const connected = providers.filter((p) => p.status === 'connected').length;
+    const attention = providers.filter((p) => p.status === 'degraded' || p.status === 'error').length;
+    const unconfigured = providers.filter((p) => p.status === 'unconfigured').length;
+    return { total, connected, attention, unconfigured };
+  }, [providers]);
+
+  const runTest = async (provider: IntegrationProviderItem) => {
+    setTestingId(provider.id);
+    try {
+      const result = await api.adminTestIntegration(provider.id);
+      setLastResults((prev) => ({ ...prev, [provider.id]: result }));
+      showToast(result.message, result.ok ? 'success' : result.status === 'unconfigured' ? 'info' : 'error');
+      await load();
+    } catch (caught) {
+      showToast(
+        caught instanceof Error ? caught.message : `Gagal menguji ${provider.name}.`,
+        'error',
+      );
+    } finally {
+      setTestingId(null);
+    }
+  };
+
+  const categories = Object.keys(CATEGORY_LABEL) as Array<IntegrationCategory | 'all'>;
+
+  return (
+    <AdminShell
+      active="integrations"
+      title="Integrasi & API"
+      actions={
+        <div className="flex items-center gap-2">
+          <AppLink
+            href="/admin/pesan"
+            className="oc-btn oc-btn-neutral hidden h-9 sm:inline-flex"
+          >
+            <MessageCircle aria-hidden="true" className="size-3.5" />
+            <span>Inbox WA</span>
+          </AppLink>
+          <Button variant="secondary" size="sm" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Muat ulang</span>
+          </Button>
+        </div>
+      }
+    >
+      <div className="mx-auto w-full max-w-6xl space-y-4">
+        <div className="oc-card flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
+            <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">
+              Pusat Integrasi &amp; Kesehatan API
+            </h2>
+            <p className="mt-1 text-[12px] leading-relaxed text-[var(--v2-text-muted)]">
+              Status diverifikasi langsung dari runtime server tanpa menampilkan nilai secret.
+              Integrasi tanpa kredensial ditampilkan jujur sebagai belum diatur.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 py-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">Total</p>
+              <p className="mt-0.5 font-mono text-[16px] font-semibold tabular-nums text-[var(--v2-text-base)]">
+                {summary.total}
+              </p>
+            </div>
+            <div className="rounded-[6px] border-[0.5px] border-[var(--v2-success-border)]/60 bg-[var(--v2-success-bg)]/45 px-3 py-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-success-fg)]">Terhubung</p>
+              <p className="mt-0.5 font-mono text-[16px] font-semibold tabular-nums text-[var(--v2-success-fg)]">
+                {summary.connected}
+              </p>
+            </div>
+            <div className="rounded-[6px] border-[0.5px] border-[var(--v2-warning-border)]/60 bg-[var(--v2-warning-bg)]/45 px-3 py-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-warning-fg)]">Perlu cek</p>
+              <p className="mt-0.5 font-mono text-[16px] font-semibold tabular-nums text-[var(--v2-warning-fg)]">
+                {summary.attention}
+              </p>
+            </div>
+            <div className="rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-3 py-2">
+              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-muted)]">Belum diatur</p>
+              <p className="mt-0.5 font-mono text-[16px] font-semibold tabular-nums text-[var(--v2-text-base)]">
+                {summary.unconfigured}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-[8px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)]/60 p-3.5 text-xs"
+          >
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-danger-fg)]" />
+            <div className="min-w-0">
+              <p className="font-medium text-[var(--v2-danger-fg)]">Gagal memuat status integrasi</p>
+              <p className="mt-0.5 text-[var(--v2-text-muted)]">{error}</p>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter kategori integrasi">
+          {categories.map((key) => {
+            const active = category === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setCategory(key)}
+                className={`inline-flex min-h-9 items-center rounded-[6px] border-[0.5px] px-3 text-[12px] font-medium transition-colors ${
+                  active
+                    ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)]'
+                    : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-base)] hover:text-[var(--v2-text-base)]'
+                }`}
+              >
+                {CATEGORY_LABEL[key]}
+              </button>
+            );
+          })}
+        </div>
+
+        {loading && providers.length === 0 ? (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5].map((idx) => (
+              <div
+                key={idx}
+                className="h-48 animate-pulse rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]"
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((provider) => {
+              const latest = lastResults[provider.id];
+              const displayStatus = latest?.status ?? provider.status;
+              const meta = STATUS_META[displayStatus];
+              const latency = latest?.latencyMs ?? provider.latencyMs;
+              const isTesting = testingId === provider.id;
+
+              return (
+                <article
+                  key={provider.id}
+                  className="oc-card flex flex-col justify-between p-4"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)]">
+                          <CategoryIcon category={provider.category} />
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="truncate text-[13px] font-semibold text-[var(--v2-text-base)]">
+                            {provider.name}
+                          </h3>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
+                            {CATEGORY_LABEL[provider.category]}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-[4px] border-[0.5px] px-1.5 py-0.5 font-mono text-[10px] font-medium ${PRIORITY_STYLE[provider.priority]}`}
+                      >
+                        {provider.priority === 'active' ? 'Aktif' : provider.priority}
+                      </span>
+                    </div>
+
+                    <p className="mt-3 text-[12px] leading-relaxed text-[var(--v2-text-muted)]">
+                      {provider.summary}
+                    </p>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-[4px] border-[0.5px] px-2 py-0.5 text-[11px] font-medium ${meta.badgeClass}`}
+                      >
+                        <span aria-hidden="true" className={`size-1.5 rounded-full ${meta.dotClass}`} />
+                        {meta.label}
+                      </span>
+                      {latency !== null && (
+                        <span className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
+                          {latency} ms
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="mt-2.5 text-[11px] leading-snug text-[var(--v2-text-faint)]">
+                      {latest?.message ?? provider.detail}
+                    </p>
+
+                    <div className="mt-3 border-t-[0.5px] border-[var(--v2-border-muted)] pt-2.5">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
+                        Kunci environment
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {provider.requiredEnv.map((envName) => {
+                          const ok = provider.presentEnv.includes(envName);
+                          return (
+                            <span
+                              key={envName}
+                              className={`inline-flex items-center gap-1 rounded-[4px] border-[0.5px] px-1.5 py-0.5 font-mono text-[10px] ${
+                                ok
+                                  ? 'border-[var(--v2-success-border)]/70 bg-[var(--v2-success-bg)]/40 text-[var(--v2-success-fg)]'
+                                  : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-faint)]'
+                              }`}
+                            >
+                              {ok && <CheckCircle2 aria-hidden="true" className="size-2.5" />}
+                              <span>{envName}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => void runTest(provider)}
+                      disabled={isTesting}
+                      className="oc-btn oc-btn-neutral min-h-9 flex-1 text-[12px]"
+                    >
+                      {isTesting ? (
+                        <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw aria-hidden="true" className="size-3.5" />
+                      )}
+                      <span>{isTesting ? 'Menguji…' : 'Tes Koneksi'}</span>
+                    </button>
+                    {provider.id === 'gowa' && (
+                      <AppLink
+                        href="/admin/pesan"
+                        title="Buka Inbox Studio"
+                        className="oc-btn oc-btn-ghost min-h-9 px-2.5"
+                      >
+                        <ExternalLink aria-hidden="true" className="size-3.5" />
+                      </AppLink>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {data?.security && (
+          <section className="oc-card p-4">
+            <h3 className="text-[13px] font-semibold text-[var(--v2-text-base)]">
+              Keamanan Webhook &amp; Runtime
+            </h3>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { label: 'ADMIN_SECRET permanen', ok: Boolean(data.security.adminSecretConfigured) },
+                { label: 'WA_WEBHOOK_SECRET', ok: Boolean(data.security.waWebhookSecretConfigured) },
+                { label: 'CRON_SECRET', ok: Boolean(data.security.cronConfigured) },
+                { label: 'VAPID Web Push', ok: Boolean(data.security.vapidConfigured) },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 py-2 text-[11px]"
+                >
+                  <span className="truncate text-[var(--v2-text-muted)]">{item.label}</span>
+                  <span
+                    className={`shrink-0 font-mono text-[10px] ${
+                      item.ok ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-warning-fg)]'
+                    }`}
+                  >
+                    {item.ok ? 'siap' : 'kosong'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </AdminShell>
+  );
+}

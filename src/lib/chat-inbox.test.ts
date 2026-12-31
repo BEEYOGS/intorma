@@ -12,6 +12,7 @@ import {
   dedupeEchoMessages,
   displayConversationName,
   draftsStorageKey,
+  extractLinkPreview,
   fileKindLabel,
   filterAndSortConversations,
   findUnreadDivider,
@@ -700,4 +701,33 @@ test('ekspor obrolan: urutan, lampiran, pesan dihapus, dan catatan pemotongan', 
   });
   assert.match(empty, /^Jumlah pesan: 0$/m);
   assert.match(empty, /\nBelum ada pesan\.$/);
+});
+
+test('extractLinkPreview menghasilkan kartu tautan aman dan menolak host privat/non-http', () => {
+  const gh = extractLinkPreview('Cek repo https://github.com/BEEYOGS/intorma.');
+  assert.ok(gh);
+  assert.equal(gh.url, 'https://github.com/BEEYOGS/intorma');
+  assert.equal(gh.hostname, 'github.com');
+  assert.equal(gh.title, 'GitHub — BEEYOGS/intorma');
+  assert.equal(gh.badge, 'GH');
+
+  const track = extractLinkPreview('Pantau order di https://in-torma.vercel.app/lacak/INT-001)');
+  assert.ok(track);
+  assert.equal(track.url, 'https://in-torma.vercel.app/lacak/INT-001');
+  assert.match(track.title, /Lacak Pesanan in\.torma/);
+
+  const drive = extractLinkPreview('File desain: https://drive.google.com/file/d/abc123/view');
+  assert.ok(drive);
+  assert.equal(drive.badge, 'GD');
+
+  const generic = extractLinkPreview('Info https://example.com/panduan/cetak?a=1');
+  assert.ok(generic);
+  assert.equal(generic.hostname, 'example.com');
+
+  assert.equal(extractLinkPreview('javascript:alert(1)'), null);
+  assert.equal(extractLinkPreview('data:text/html,<script>alert(1)</script>'), null);
+  assert.equal(extractLinkPreview('http://localhost:3000/admin'), null);
+  assert.equal(extractLinkPreview('http://127.0.0.1/secret'), null);
+  assert.equal(extractLinkPreview('http://192.168.1.1/router'), null);
+  assert.equal(extractLinkPreview('Tidak ada tautan di sini.'), null);
 });

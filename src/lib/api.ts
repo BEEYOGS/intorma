@@ -13,9 +13,11 @@ import type {
   CustomerSummary,
   DriveVerifyResult,
   GatewayFlags,
+  IntegrationTestResult,
   InventoryItem,
   InventoryMovement,
   InventoryMovementType,
+  MessagingCapabilitiesResponse,
   MidtransChargeResult,
   NotificationPage,
   NotificationPreferences,
@@ -822,6 +824,20 @@ export const api = {
 
   adminIntegrations: () =>
     requestJson<AdminIntegrationsStatus>('/api/admin/integrations', {
+      headers: adminHeaders(),
+    }),
+
+  adminTestIntegration: (provider: string) =>
+    requestJson<IntegrationTestResult>(
+      `/api/admin/integrations/test/${encodeURIComponent(provider)}`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+      },
+    ),
+
+  chatCapabilities: () =>
+    requestJson<MessagingCapabilitiesResponse>('/api/chat/capabilities', {
       headers: adminHeaders(),
     }),
 

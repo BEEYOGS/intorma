@@ -72,3 +72,13 @@ pub fn c_wa_name_update_code(current_is_placeholder: i64, candidate_is_placehold
 pub fn c_wa_receipt_code(ack_code: i64, is_pending: i64, has_wa_id: i64, created_le_peer_read: i64) -> i64 {
     wa_receipt_code(ack_code, is_pending != 0, has_wa_id != 0, created_le_peer_read != 0)
 }
+
+@export("intorma_wa_receipt_transition_allowed")
+pub fn c_wa_receipt_transition_allowed(current_code: i64, next_code: i64) -> i64 {
+    if wa_receipt_transition_allowed(current_code, next_code) { 1 } else { 0 }
+}
+
+@export("intorma_inbox_can_send_remote")
+pub fn c_inbox_can_send_remote(is_internal_note: i64, is_connected: i64, has_capability: i64) -> i64 {
+    if inbox_can_send_remote(is_internal_note != 0, is_connected != 0, has_capability != 0) { 1 } else { 0 }
+}

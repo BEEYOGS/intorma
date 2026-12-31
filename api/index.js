@@ -3411,6 +3411,131 @@ var init_inventory = __esmMin((() => {
 		}
 	];
 }));
+// server/lib/blood-wasm.ts
+/**
+* Runtime bridge ke modul WebAssembly hasil kompilasi Blood Lang
+* (`blood/` -> `public/wasm/intorma_core.wasm`, 5.3 KB).
+*
+* Berjalan di sisi server Node.js sehingga CSP browser (`script-src 'self'`)
+* tetap ketat tanpa `'wasm-unsafe-eval'`.
+*/
+function findWasmPath() {
+	const candidates = [path.resolve(process.cwd(), "public", "wasm", "intorma_core.wasm"), path.resolve(process.cwd(), "dist", "wasm", "intorma_core.wasm")];
+	for (const candidate of candidates) if (fs.existsSync(candidate)) return candidate;
+	return null;
+}
+async function loadBloodWasm() {
+	if (cachedExports !== void 0) return cachedExports;
+	if (loadPromise) return loadPromise;
+	loadPromise = (async () => {
+		try {
+			const filePath = findWasmPath();
+			if (!filePath) {
+				cachedExports = null;
+				return null;
+			}
+			const bytes = fs.readFileSync(filePath);
+			const { instance } = await WebAssembly.instantiate(bytes, {});
+			const exportsObj = instance.exports;
+			if (typeof exportsObj.intorma_wa_name_update_code !== "function") {
+				cachedExports = null;
+				return null;
+			}
+			cachedExports = exportsObj;
+			return cachedExports;
+		} catch {
+			cachedExports = null;
+			return null;
+		}
+	})();
+	return loadPromise;
+}
+/**
+* Keputusan pembaruan nama kontak WA lewat modul Blood WASM:
+* - `0`: pertahankan nama sekarang (kandidat placeholder/kosong)
+* - `1`: upgrade nama placeholder menjadi nama asli
+* - `2`: perbarui nama asli dengan nama asli baru
+*/
+async function bloodWaNameUpdateCode(currentIsPlaceholder, candidateIsPlaceholder) {
+	const wasm = await loadBloodWasm();
+	if (wasm) {
+		const code = Number(wasm.intorma_wa_name_update_code(currentIsPlaceholder ? 1n : 0n, candidateIsPlaceholder ? 1n : 0n));
+		return {
+			code: code === 1 ? 1 : code === 2 ? 2 : 0,
+			engine: "blood-wasm"
+		};
+	}
+	return {
+		code: candidateIsPlaceholder ? 0 : currentIsPlaceholder ? 1 : 2,
+		engine: "ts-fallback"
+	};
+}
+/**
+* Keputusan status centang pesan keluar lewat modul Blood WASM (paritas
+* `resolveMessageReceipt` di klien):
+* - `0`: pending (belum terkirim)
+* - `1`: sent (satu centang abu-abu)
+* - `2`: delivered (dua centang abu-abu)
+* - `3`: read (dua centang biru)
+*/
+async function bloodWaReceiptCode(ackCode, isPending, hasWaId, createdLePeerRead) {
+	const ack = Number.isFinite(ackCode) ? Math.trunc(ackCode) : 0;
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_wa_receipt_code === "function") {
+		const raw = Number(wasm.intorma_wa_receipt_code(BigInt(ack), isPending ? 1n : 0n, hasWaId ? 1n : 0n, createdLePeerRead ? 1n : 0n));
+		if (raw >= 0 && raw <= 3) return {
+			code: raw,
+			engine: "blood-wasm"
+		};
+	}
+	return {
+		code: isPending ? 0 : ack >= 3 || createdLePeerRead ? 3 : ack === 2 || hasWaId ? 2 : 1,
+		engine: "ts-fallback"
+	};
+}
+function receiptStatusToBloodCode(status) {
+	if (status === "read") return 3;
+	if (status === "delivered") return 2;
+	if (status === "sent") return 1;
+	return 0;
+}
+/**
+* Penjaga transisi receipt monotonik lewat Blood WASM:
+* receipt terlambat dari webhook tidak pernah boleh menurunkan status
+* (mis. read -> delivered -> sent).
+*/
+async function bloodWaReceiptTransitionAllowed(currentCode, nextCode) {
+	const cur = Number.isFinite(currentCode) ? Math.trunc(currentCode) : -1;
+	const nxt = Number.isFinite(nextCode) ? Math.trunc(nextCode) : -1;
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_wa_receipt_transition_allowed === "function") return {
+		allowed: wasm.intorma_wa_receipt_transition_allowed(BigInt(cur), BigInt(nxt)) !== 0n,
+		engine: "blood-wasm"
+	};
+	return {
+		allowed: cur >= 0 && cur <= 3 && nxt >= 0 && nxt <= 3 && nxt >= cur,
+		engine: "ts-fallback"
+	};
+}
+/**
+* Penjaga pengiriman remote inbox lewat Blood WASM:
+* catatan internal tim TIDAK pernah boleh dikirim ke provider WhatsApp.
+*/
+async function bloodInboxCanSendRemote(isInternalNote, isConnected, hasCapability) {
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_inbox_can_send_remote === "function") return {
+		allowed: wasm.intorma_inbox_can_send_remote(isInternalNote ? 1n : 0n, isConnected ? 1n : 0n, hasCapability ? 1n : 0n) !== 0n,
+		engine: "blood-wasm"
+	};
+	return {
+		allowed: !isInternalNote && isConnected && hasCapability,
+		engine: "ts-fallback"
+	};
+}
+var cachedExports, loadPromise;
+var init_blood_wasm = __esmMin((() => {
+	loadPromise = null;
+}));
 // src/lib/phone-mask.ts
 /** Normalisasi ke bentuk 62... agar 08..., 62..., dan +62 ... dibandingkan sama. */
 function normalisasiNomor(nilai) {
@@ -11414,6 +11539,7 @@ var init_store = __esmMin((() => {
 	init_workflow();
 	init_pickup();
 	init_inventory();
+	init_blood_wasm();
 	init_phone_mask();
 	init_rbac();
 	init_customer_followup();
@@ -14673,6 +14799,7 @@ var init_store = __esmMin((() => {
 		async applyWaReceipt(waInput, waMessageIds, status, timestampIso) {
 			const wa = normalizeWA(waInput);
 			const ts = timestampIso ? safeIso(timestampIso) : (/* @__PURE__ */ new Date()).toISOString();
+			const targetReceipt = await bloodWaReceiptCode(receiptStatusToBloodCode(status), false, waMessageIds.length > 0, false);
 			const clientIds = waMessageIds.map((id) => `wa-${String(id ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 72)}`).filter((id) => id.length >= 4);
 			const sql = await getReadySql();
 			let updated = 0;
@@ -14698,7 +14825,7 @@ var init_store = __esmMin((() => {
 						metaList.push(meta);
 						store.waMessageMeta = metaList;
 						updated += 1;
-					} else if (receiptRank(status) >= receiptRank(meta.receipt_status)) {
+					} else if ((await bloodWaReceiptTransitionAllowed(receiptStatusToBloodCode(meta.receipt_status), targetReceipt.code)).allowed) {
 						meta.receipt_status = status;
 						meta.receipt_at = ts;
 						meta.updated_at = ts;
@@ -14718,6 +14845,8 @@ var init_store = __esmMin((() => {
 				const rows = await sql.query(`select id, conversation_id, client_message_id from chat_messages
          where client_message_id = any($1::text[])`, [clientIds]);
 				for (const r of rows) {
+					const prevRows = await sql.query("select receipt_status from wa_message_meta where message_id = $1 limit 1", [String(r.id)]);
+					if (!(await bloodWaReceiptTransitionAllowed(receiptStatusToBloodCode(String(prevRows[0]?.receipt_status ?? "")), targetReceipt.code)).allowed) continue;
 					await this.upsertMessageMeta({
 						messageId: String(r.id),
 						conversationId: String(r.conversation_id),
@@ -14729,9 +14858,10 @@ var init_store = __esmMin((() => {
 				}
 			}
 			if (rawIds.length > 0) try {
-				const metaMatches = await sql.query(`select message_id, conversation_id, wa_message_id from wa_message_meta
+				const metaMatches = await sql.query(`select message_id, conversation_id, wa_message_id, receipt_status from wa_message_meta
            where wa_message_id = any($1::text[])`, [rawIds]);
 				for (const r of metaMatches) {
+					if (!(await bloodWaReceiptTransitionAllowed(receiptStatusToBloodCode(String(r.receipt_status ?? "")), targetReceipt.code)).allowed) continue;
 					await this.upsertMessageMeta({
 						messageId: String(r.message_id),
 						conversationId: String(r.conversation_id),
@@ -17066,8 +17196,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "e913caef",
-		builtAt: "2026-12-30T13:39:38.731Z",
+		commit: "062d7591",
+		builtAt: "2026-12-31T02:39:29.232Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -21285,72 +21415,12 @@ async function drainQuietQueue(now = /* @__PURE__ */ new Date()) {
 	}
 	return result;
 }
-// server/lib/blood-wasm.ts
-/**
-* Runtime bridge ke modul WebAssembly hasil kompilasi Blood Lang
-* (`blood/` -> `public/wasm/intorma_core.wasm`, 5.3 KB).
-*
-* Berjalan di sisi server Node.js sehingga CSP browser (`script-src 'self'`)
-* tetap ketat tanpa `'wasm-unsafe-eval'`.
-*/
-var cachedExports;
-var loadPromise = null;
-function findWasmPath() {
-	const candidates = [path.resolve(process.cwd(), "public", "wasm", "intorma_core.wasm"), path.resolve(process.cwd(), "dist", "wasm", "intorma_core.wasm")];
-	for (const candidate of candidates) if (fs.existsSync(candidate)) return candidate;
-	return null;
-}
-async function loadBloodWasm() {
-	if (cachedExports !== void 0) return cachedExports;
-	if (loadPromise) return loadPromise;
-	loadPromise = (async () => {
-		try {
-			const filePath = findWasmPath();
-			if (!filePath) {
-				cachedExports = null;
-				return null;
-			}
-			const bytes = fs.readFileSync(filePath);
-			const { instance } = await WebAssembly.instantiate(bytes, {});
-			const exportsObj = instance.exports;
-			if (typeof exportsObj.intorma_wa_name_update_code !== "function") {
-				cachedExports = null;
-				return null;
-			}
-			cachedExports = exportsObj;
-			return cachedExports;
-		} catch {
-			cachedExports = null;
-			return null;
-		}
-	})();
-	return loadPromise;
-}
-/**
-* Keputusan pembaruan nama kontak WA lewat modul Blood WASM:
-* - `0`: pertahankan nama sekarang (kandidat placeholder/kosong)
-* - `1`: upgrade nama placeholder menjadi nama asli
-* - `2`: perbarui nama asli dengan nama asli baru
-*/
-async function bloodWaNameUpdateCode(currentIsPlaceholder, candidateIsPlaceholder) {
-	const wasm = await loadBloodWasm();
-	if (wasm) {
-		const code = Number(wasm.intorma_wa_name_update_code(currentIsPlaceholder ? 1n : 0n, candidateIsPlaceholder ? 1n : 0n));
-		return {
-			code: code === 1 ? 1 : code === 2 ? 2 : 0,
-			engine: "blood-wasm"
-		};
-	}
-	return {
-		code: candidateIsPlaceholder ? 0 : currentIsPlaceholder ? 1 : 2,
-		engine: "ts-fallback"
-	};
-}
 // server/routes/wa.ts
 init_env();
 init_store();
 init_gateway_config();
 init_messages();
+init_blood_wasm();
 function normalizeWaJid(raw) {
 	return parseWaPeerNumber(raw);
 }
@@ -21824,6 +21894,308 @@ function mountReviewRoutes(app) {
 		await storeRepo.addAudit("pelanggan", "REVIEW_SUBMITTED", review.order_code || review.name, cleanComment);
 		res.status(201).json({ review });
 	});
+}
+// server/lib/integrations-registry.ts
+init_env();
+init_store();
+function checkEnvPresence(keys) {
+	const presentEnv = [];
+	const missingEnv = [];
+	for (const key of keys) if ((process.env[key] ?? "").trim()) presentEnv.push(key);
+	else missingEnv.push(key);
+	return {
+		presentEnv,
+		missingEnv
+	};
+}
+function makeUnconfigured(spec) {
+	const { presentEnv, missingEnv } = checkEnvPresence(spec.requiredEnv);
+	const configured = missingEnv.length === 0;
+	return {
+		...spec,
+		status: configured ? "degraded" : "unconfigured",
+		configured,
+		presentEnv,
+		missingEnv,
+		latencyMs: null,
+		testable: true,
+		detail: configured ? "Environment tersedia, namun adapter produksi belum diaktifkan di runtime ini." : `Belum dikonfigurasi (${missingEnv.join(", ")} belum diisi).`
+	};
+}
+async function buildIntegrationProviders() {
+	const env = getEnv();
+	const [dbHealth, waStatus, pushConfigured, pushSubscriptions] = await Promise.all([
+		storeRepo.checkHealth(),
+		lookupWhatsAppStatus(),
+		isPushConfigured(),
+		storeRepo.countPushSubscriptions("admin").catch(() => 0)
+	]);
+	const gowaSession = waStatus.sessionStatus?.toLowerCase() ?? "";
+	const waConnected = Boolean(waStatus.configured && waStatus.reachable && (!gowaSession || [
+		"connected",
+		"open",
+		"online",
+		"authenticated",
+		"ready",
+		"true"
+	].includes(gowaSession)));
+	const waStatusLabel = !waStatus.configured ? "unconfigured" : waConnected ? "connected" : waStatus.reachable ? "degraded" : "error";
+	const midtransStatus = !env.midtrans.enabled ? "unconfigured" : env.midtrans.mismatch ? "degraded" : "connected";
+	const driveStatus = env.driveEnabled ? "connected" : "unconfigured";
+	const dbEnv = checkEnvPresence(["DATABASE_URL"]);
+	const midtransEnv = checkEnvPresence(["MIDTRANS_SERVER_KEY", "MIDTRANS_CLIENT_KEY"]);
+	const waEnv = checkEnvPresence(env.waProvider === "gowa" ? [
+		"GOWA_BASE_URL",
+		"GOWA_USERNAME",
+		"GOWA_PASSWORD"
+	] : env.waProvider === "cloud" ? ["META_WA_TOKEN", "META_WA_PHONE_ID"] : env.waProvider === "fonnte" ? ["FONNTE_TOKEN"] : ["OPENWA_BASE_URL", "OPENWA_API_KEY"]);
+	const driveEnv = checkEnvPresence(["GOOGLE_DRIVE_FOLDER_ID"]);
+	const vapidEnv = checkEnvPresence(["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"]);
+	return [
+		{
+			id: "postgres",
+			name: dbHealth.driver === "postgres" ? "PostgreSQL / Neon Database" : "Penyimpanan Lokal JSON",
+			category: "core",
+			priority: "active",
+			status: dbHealth.ok ? dbHealth.driver === "postgres" ? "connected" : "degraded" : "error",
+			configured: dbHealth.driver === "postgres",
+			summary: dbHealth.driver === "postgres" ? "Basis data transaksional utama untuk pesanan, inbox, HR, dan audit." : "Berjalan di mode lokal JSON tanpa DATABASE_URL (khusus dev/uji).",
+			requiredEnv: ["DATABASE_URL"],
+			presentEnv: dbEnv.presentEnv,
+			missingEnv: dbEnv.missingEnv,
+			latencyMs: dbHealth.latencyMs,
+			testable: true,
+			detail: dbHealth.ok ? `Driver ${dbHealth.driver} merespons dalam ${dbHealth.latencyMs} ms.` : "Pemeriksaan kesehatan basis data gagal."
+		},
+		{
+			id: "midtrans",
+			name: "Midtrans Snap & Core API",
+			category: "payment",
+			priority: "active",
+			status: midtransStatus,
+			configured: env.midtrans.enabled,
+			summary: "Gateway pembayaran QRIS, Virtual Account, dan e-wallet otomatis.",
+			requiredEnv: ["MIDTRANS_SERVER_KEY", "MIDTRANS_CLIENT_KEY"],
+			presentEnv: midtransEnv.presentEnv,
+			missingEnv: midtransEnv.missingEnv,
+			latencyMs: null,
+			testable: true,
+			detail: !env.midtrans.enabled ? "MIDTRANS_SERVER_KEY belum dikonfigurasi." : env.midtrans.mismatch ? `Mode environment (${env.midtrans.environment}) tidak cocok dengan prefix kunci (${env.midtrans.keyEnvironment}).` : `Mode ${env.midtrans.environment} siap${env.midtransClientKeyConfigured ? " (client key terpasang)." : " (client key belum diisi)."}`
+		},
+		{
+			id: "gowa",
+			name: `WhatsApp Gateway (${env.waProvider.toUpperCase()})`,
+			category: "messaging",
+			priority: "active",
+			status: waStatusLabel,
+			configured: waStatus.configured,
+			summary: "Bridge WhatsApp aktif untuk pesan dua arah, media, reaksi, dan webhook inbox.",
+			requiredEnv: env.waProvider === "gowa" ? [
+				"GOWA_BASE_URL",
+				"GOWA_USERNAME",
+				"GOWA_PASSWORD"
+			] : env.waProvider === "cloud" ? ["META_WA_TOKEN", "META_WA_PHONE_ID"] : env.waProvider === "fonnte" ? ["FONNTE_TOKEN"] : ["OPENWA_BASE_URL", "OPENWA_API_KEY"],
+			presentEnv: waEnv.presentEnv,
+			missingEnv: waEnv.missingEnv,
+			latencyMs: waStatus.configured ? waStatus.latencyMs : null,
+			testable: true,
+			detail: waStatus.error ? waStatus.error : waStatus.sessionStatus ? `Sesi: ${waStatus.sessionStatus}${waStatus.device ? ` · ${waStatus.device}` : ""}` : waConnected ? "Gateway merespons normal." : "Gateway belum terhubung."
+		},
+		{
+			id: "google_drive",
+			name: "Google Drive Storage",
+			category: "storage",
+			priority: "active",
+			status: driveStatus,
+			configured: env.driveEnabled,
+			summary: "Penyimpanan file desain cetak & lampiran pelanggan terintegrasi.",
+			requiredEnv: ["GOOGLE_DRIVE_FOLDER_ID"],
+			presentEnv: driveEnv.presentEnv,
+			missingEnv: driveEnv.missingEnv,
+			latencyMs: null,
+			testable: true,
+			detail: env.driveEnabled ? `Mode autentikasi: ${env.driveAuthMode}.` : "Kredensial Google Drive atau folder tujuan belum dikonfigurasi."
+		},
+		{
+			id: "web_push",
+			name: "Web Push (VAPID)",
+			category: "messaging",
+			priority: "active",
+			status: pushConfigured ? "connected" : "unconfigured",
+			configured: pushConfigured,
+			summary: "Notifikasi browser waktu nyata untuk admin dan pelanggan.",
+			requiredEnv: ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"],
+			presentEnv: vapidEnv.presentEnv,
+			missingEnv: vapidEnv.missingEnv,
+			latencyMs: null,
+			testable: true,
+			detail: pushConfigured ? `${pushSubscriptions} langganan admin aktif.` : "Kunci VAPID belum diisi di environment."
+		},
+		makeUnconfigured({
+			id: "biteship",
+			name: "Biteship Ongkir & Tracking",
+			category: "shipping",
+			priority: "P0",
+			summary: "Cek ongkir JNE/J&T/SiCepat/AnterAja, buat resi, dan pelacakan paket otomatis.",
+			requiredEnv: ["BITESHIP_API_KEY"]
+		}),
+		makeUnconfigured({
+			id: "meta_cloud_wa",
+			name: "WhatsApp Business Cloud API",
+			category: "messaging",
+			priority: "P0",
+			summary: "Kanal resmi Meta untuk template invoice, OTP, dan notifikasi pesanan tahan blokir.",
+			requiredEnv: [
+				"META_WA_TOKEN",
+				"META_WA_PHONE_ID",
+				"META_WA_APP_SECRET"
+			]
+		}),
+		makeUnconfigured({
+			id: "cloudflare_r2",
+			name: "Cloudflare R2 Object Storage",
+			category: "storage",
+			priority: "P1",
+			summary: "Penyimpanan aset media & thumbnail cepat dengan presigned URL bebas biaya egress.",
+			requiredEnv: [
+				"R2_ACCOUNT_ID",
+				"R2_ACCESS_KEY_ID",
+				"R2_SECRET_ACCESS_KEY",
+				"R2_BUCKET"
+			]
+		}),
+		makeUnconfigured({
+			id: "resend",
+			name: "Resend Transactional Email",
+			category: "email",
+			priority: "P1",
+			summary: "Pengiriman invoice PDF, bukti lunas, dan ringkasan harian owner ke email.",
+			requiredEnv: ["RESEND_API_KEY", "RESEND_FROM_EMAIL"]
+		}),
+		makeUnconfigured({
+			id: "google_cloud_vision",
+			name: "Google Cloud Vision OCR",
+			category: "ocr",
+			priority: "P2",
+			summary: "Ekstraksi otomatis nominal, tanggal, dan bank pengirim dari bukti transfer.",
+			requiredEnv: ["GOOGLE_VISION_API_KEY"]
+		}),
+		makeUnconfigured({
+			id: "sentry",
+			name: "Sentry Error Monitoring",
+			category: "observability",
+			priority: "P2",
+			summary: "Pelacakan error runtime, latensi lambat, dan alert kegagalan webhook produksi.",
+			requiredEnv: ["SENTRY_DSN"]
+		})
+	];
+}
+async function testIntegrationProvider(providerId) {
+	const startedAt = Date.now();
+	const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+	const id = String(providerId ?? "").trim().toLowerCase();
+	const env = getEnv();
+	if (id === "postgres") {
+		const db = await storeRepo.checkHealth();
+		return {
+			ok: db.ok,
+			provider: "postgres",
+			status: db.ok ? db.driver === "postgres" ? "connected" : "degraded" : "error",
+			latencyMs: db.latencyMs,
+			message: db.ok ? db.driver === "postgres" ? `Koneksi PostgreSQL sehat (${db.latencyMs} ms).` : `Berjalan di penyimpanan lokal JSON (${db.latencyMs} ms). Isi DATABASE_URL untuk produksi.` : "Koneksi basis data gagal.",
+			checkedAt
+		};
+	}
+	if (id === "gowa" || id === "whatsapp") {
+		const wa = await lookupWhatsAppStatus();
+		const session = wa.sessionStatus?.toLowerCase() ?? "";
+		const connected = Boolean(wa.configured && wa.reachable && (!session || [
+			"connected",
+			"open",
+			"online",
+			"authenticated",
+			"ready",
+			"true"
+		].includes(session)));
+		return {
+			ok: connected,
+			provider: "gowa",
+			status: !wa.configured ? "unconfigured" : connected ? "connected" : wa.reachable ? "degraded" : "error",
+			latencyMs: wa.latencyMs || Date.now() - startedAt,
+			message: !wa.configured ? wa.error || "Provider WhatsApp belum dikonfigurasi." : connected ? `Provider ${wa.provider.toUpperCase()} terhubung${wa.sessionStatus ? ` (${wa.sessionStatus})` : ""}.` : wa.error || `Provider ${wa.provider.toUpperCase()} merespons namun status sesi belum terhubung (${wa.sessionStatus ?? "unknown"}).`,
+			checkedAt
+		};
+	}
+	if (id === "midtrans") {
+		if (!env.midtrans.enabled) return {
+			ok: false,
+			provider: "midtrans",
+			status: "unconfigured",
+			latencyMs: Date.now() - startedAt,
+			message: "MIDTRANS_SERVER_KEY belum dikonfigurasi.",
+			checkedAt
+		};
+		const base = env.midtrans.environment === "production" ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
+		const auth = Buffer.from(`${env.midtransServerKey}:`).toString("base64");
+		try {
+			const response = await fetch(`${base}/v2/intorma-health-check/status`, {
+				headers: {
+					Authorization: `Basic ${auth}`,
+					Accept: "application/json"
+				},
+				signal: AbortSignal.timeout(5e3)
+			});
+			const latencyMs = Date.now() - startedAt;
+			const accepted = response.status === 404 || response.status === 200;
+			return {
+				ok: accepted && !env.midtrans.mismatch,
+				provider: "midtrans",
+				status: response.status === 401 ? "error" : env.midtrans.mismatch ? "degraded" : accepted ? "connected" : "degraded",
+				latencyMs,
+				message: response.status === 401 ? "MIDTRANS_SERVER_KEY ditolak (HTTP 401)." : env.midtrans.mismatch ? `Autentikasi merespons (HTTP ${response.status}), tetapi mode environment tidak cocok dengan prefix key.` : accepted ? `Midtrans ${env.midtrans.environment} merespons valid (${latencyMs} ms).` : `Midtrans mengembalikan HTTP ${response.status}.`,
+				checkedAt
+			};
+		} catch (error) {
+			return {
+				ok: false,
+				provider: "midtrans",
+				status: "error",
+				latencyMs: Date.now() - startedAt,
+				message: error instanceof Error ? `Gagal menghubungi Midtrans: ${error.message}` : "Gagal menghubungi Midtrans.",
+				checkedAt
+			};
+		}
+	}
+	if (id === "google_drive") return {
+		ok: env.driveEnabled,
+		provider: "google_drive",
+		status: env.driveEnabled ? "connected" : "unconfigured",
+		latencyMs: Date.now() - startedAt,
+		message: env.driveEnabled ? `Konfigurasi Google Drive lengkap (${env.driveAuthMode}).` : "GOOGLE_DRIVE_FOLDER_ID atau kredensial OAuth/Service Account belum lengkap.",
+		checkedAt
+	};
+	if (id === "web_push") {
+		const ok = await isPushConfigured();
+		const count = await storeRepo.countPushSubscriptions("admin").catch(() => 0);
+		return {
+			ok,
+			provider: "web_push",
+			status: ok ? "connected" : "unconfigured",
+			latencyMs: Date.now() - startedAt,
+			message: ok ? `VAPID aktif dengan ${count} langganan perangkat admin.` : "Kunci VAPID belum diisi di environment.",
+			checkedAt
+		};
+	}
+	const item = (await buildIntegrationProviders()).find((p) => p.id === id);
+	if (!item) return null;
+	return {
+		ok: false,
+		provider: item.id,
+		status: item.status,
+		latencyMs: Date.now() - startedAt,
+		message: item.configured ? `${item.name}: environment tersedia, adapter koneksi runtime belum diimplementasikan.` : `${item.name} belum dikonfigurasi (${item.missingEnv.join(", ")} kosong).`,
+		checkedAt
+	};
 }
 // src/lib/analytics.ts
 function buildCustomerSummaries(orders) {
@@ -23069,11 +23441,12 @@ function mountAdminRoutes(app) {
 	app.get("/api/admin/integrations", async (req, res) => {
 		if (!await checkAdminPermission(req, res, "settings:manage")) return;
 		const env = getEnv();
-		const [dbHealth, waStatus, pushSubscriptions, pushConfigured] = await Promise.all([
+		const [dbHealth, waStatus, pushSubscriptions, pushConfigured, providers] = await Promise.all([
 			storeRepo.checkHealth(),
 			lookupWhatsAppStatus(),
 			storeRepo.countPushSubscriptions("admin").catch(logger.swallow(0, { msg: "countPushSubscriptions failed (integrations)" })),
-			isPushConfigured()
+			isPushConfigured(),
+			buildIntegrationProviders()
 		]);
 		res.json({
 			siteUrl: env.siteUrl,
@@ -23098,8 +23471,15 @@ function mountAdminRoutes(app) {
 				pushSubscriptions,
 				adminPasswordEnabled: env.adminPasswordEnabled,
 				waWebhookSecretConfigured: Boolean(env.waWebhookSecret)
-			}
+			},
+			providers
 		});
+	});
+	app.post("/api/admin/integrations/test/:provider", async (req, res) => {
+		if (!await checkAdminPermission(req, res, "settings:manage")) return;
+		const result = await testIntegrationProvider(String(req.params.provider ?? "").trim());
+		if (!result) return res.status(404).json({ error: "Provider integrasi tidak dikenali." });
+		return res.json(result);
 	});
 	app.get("/api/admin/dashboard", async (req, res) => {
 		const auth = await checkAdminPermission(req, res, "dashboard:own");
@@ -24320,6 +24700,127 @@ function resolveChatCaller(req) {
 function isConversationId(value) {
 	return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value ?? ""));
 }
+// server/lib/messaging-capabilities.ts
+init_env();
+init_blood_wasm();
+async function buildMessagingCapabilities() {
+	const env = getEnv();
+	const status = await lookupWhatsAppStatus();
+	const session = status.sessionStatus?.toLowerCase() ?? null;
+	const connected = Boolean(status.configured && status.reachable && (session === null || session === "connected" || session === "open" || session === "online" || session === "authenticated" || session === "ready" || session === "true"));
+	const [remoteDecision, noteDecision] = await Promise.all([bloodInboxCanSendRemote(false, connected, status.configured), bloodInboxCanSendRemote(true, true, true)]);
+	const isGowa = env.waProvider === "gowa";
+	const isCloud = env.waProvider === "cloud";
+	const remoteStatus = (supported) => {
+		if (!supported) return "limited";
+		return connected ? "available" : "requires_connection";
+	};
+	const capabilities = [
+		{
+			key: "thread_search_filters",
+			label: "Pencarian, filter, semat, arsip & label",
+			layer: "app_native",
+			status: "available",
+			note: "Tersimpan di basis data in.torma dan lokal browser."
+		},
+		{
+			key: "drafts_export_shortcuts",
+			label: "Draf per utas, pintasan keyboard & ekspor .txt",
+			layer: "app_native",
+			status: "available",
+			note: "Berjalan lokal di browser tanpa ketergantungan provider."
+		},
+		{
+			key: "link_preview_safe",
+			label: "Pratinjau tautan aman (tanpa SSRF)",
+			layer: "app_native",
+			status: "available",
+			note: "Parsing deterministik di klien hanya untuk skema http/https."
+		},
+		{
+			key: "text_messaging",
+			label: "Pesan teks & balasan kutipan",
+			layer: "hybrid",
+			status: remoteStatus(true),
+			note: connected ? `Siap dikirim via ${env.waProvider}.` : "Tersimpan di portal in.torma; kirim WA menunggu koneksi provider."
+		},
+		{
+			key: "receipts_monotonic",
+			label: "Status centang monotonik (Blood WASM)",
+			layer: "hybrid",
+			status: "available",
+			note: "Transisi pending/sent/delivered/read dijaga modul Blood WASM."
+		},
+		{
+			key: "media_voice_video",
+			label: "Gambar, dokumen, video & pesan suara",
+			layer: "provider_native",
+			status: remoteStatus(isGowa || isCloud),
+			note: isGowa ? "Didukung oleh GoWA (butuh sesi perangkat terhubung)." : isCloud ? "Didukung oleh WhatsApp Cloud API resmi." : "Dukungan penuh media hanya tersedia di GoWA atau Cloud API."
+		},
+		{
+			key: "reactions_edit_revoke",
+			label: "Reaksi, edit, tarik pesan, bintang & pin",
+			layer: "hybrid",
+			status: remoteStatus(isGowa),
+			note: isGowa ? "Disinkronkan ke WhatsApp bila GoWA terhubung; metadata lokal tetap aktif." : "Tersimpan lokal di in.torma; sinkron WA membutuhkan GoWA."
+		},
+		{
+			key: "polls_location_contact",
+			label: "Polling, lokasi, kontak & stiker suara",
+			layer: "provider_native",
+			status: remoteStatus(isGowa),
+			note: isGowa ? "Didukung endpoint GoWA v10." : "Membutuhkan adapter GoWA v10."
+		},
+		{
+			key: "wa_status_snap",
+			label: "Status / Snap WhatsApp",
+			layer: "provider_native",
+			status: remoteStatus(isGowa),
+			note: isGowa ? "Ditangani lewat event status@broadcast & endpoint GoWA." : "Tidak didukung penuh di luar GoWA."
+		},
+		{
+			key: "presence_typing",
+			label: "Indikator mengetik & kehadiran",
+			layer: "provider_native",
+			status: remoteStatus(isGowa),
+			note: isGowa ? "Disinkronkan dari webhook chat_presence GoWA." : "Tergantung dukungan webhook provider."
+		},
+		{
+			key: "wa_calls_e2ee",
+			label: "Panggilan suara/video & kunci enkripsi WA pribadi",
+			layer: "platform_limited",
+			status: "limited",
+			note: "Dibatasi kebijakan & protokol WhatsApp; tidak dapat ditiru oleh web inbox."
+		},
+		{
+			key: "full_history_bypass",
+			label: "Impor riwayat tanpa batas dari perangkat lain",
+			layer: "platform_limited",
+			status: "limited",
+			note: "Hanya pesan yang tersedia melalui sesi provider yang diizinkan yang dapat disinkronkan."
+		}
+	];
+	const providerNotes = [];
+	if (!status.configured) providerNotes.push(status.error || "Provider WhatsApp belum dikonfigurasi pada environment server.");
+	else if (!status.reachable) providerNotes.push(status.error || `Endpoint provider ${env.waProvider} tidak dapat dijangkau.`);
+	else if (!connected && status.sessionStatus) providerNotes.push(`Status sesi ${env.waProvider}: ${status.sessionStatus}.`);
+	if (!env.waWebhookSecret && env.waProvider !== "cloud") providerNotes.push("WA_WEBHOOK_SECRET belum diatur — verifikasi webhook masuk perlu dikeraskan.");
+	if (!isCloud) providerNotes.push("WhatsApp Cloud API resmi disarankan untuk template notifikasi & stabilitas jangka panjang.");
+	return {
+		checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
+		activeProvider: env.waProvider,
+		configured: status.configured,
+		connected,
+		reachable: status.reachable,
+		sessionStatus: status.sessionStatus,
+		bloodEngine: remoteDecision.engine,
+		remoteSendAllowed: remoteDecision.allowed,
+		internalNoteRemoteBlocked: !noteDecision.allowed,
+		capabilities,
+		providerNotes
+	};
+}
 init_messages();
 init_env();
 init_store();
@@ -25453,6 +25954,13 @@ function mountChatRoutes(app) {
 		if (!conversation) return notFound(res, "Percakapan tidak ditemukan.");
 		await storeRepo.deleteChatConversation(conversation.id);
 		res.json({ ok: true });
+	});
+	app.get("/api/chat/capabilities", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller || caller.role !== "admin") return unauthorized(res, "Hanya admin studio yang dapat melihat kapabilitas inbox.");
+		const report = await buildMessagingCapabilities();
+		res.set("cache-control", "no-store");
+		res.json(report);
 	});
 	app.get("/api/chat/conversations/:id/updates", async (req, res) => {
 		const caller = resolveChatCaller(req);

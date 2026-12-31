@@ -13,6 +13,8 @@ Package {
             "intorma_matches_invoice_amt",
             "intorma_wa_name_update_code",
             "intorma_wa_receipt_code",
+            "intorma_wa_receipt_transition_allowed",
+            "intorma_inbox_can_send_remote",
         ],
     },
 }

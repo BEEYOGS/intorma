@@ -51,6 +51,7 @@ import {
   waStickerAudioAccessToken,
 } from '../gateways/whatsapp';
 import { isConversationId, resolveChatCaller, type ChatCaller } from '../lib/chat-auth';
+import { buildMessagingCapabilities } from '../lib/messaging-capabilities';
 import { badRequest, forbidden, notFound, unauthorized } from '../lib/responses';
 import { writeLimiter } from '../lib/rate-limit';
 import { logger } from '../logger';
@@ -1619,6 +1620,16 @@ export function mountChatRoutes(app: express.Express): void {
 
   // Kejadian baru untuk polling ringan saat tab aktif. Realtime terkelola
   // (Ably) belum diaktifkan karena belum ada kredensial yang dapat diuji.
+  app.get('/api/chat/capabilities', async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat melihat kapabilitas inbox.');
+    }
+    const report = await buildMessagingCapabilities();
+    res.set('cache-control', 'no-store');
+    res.json(report);
+  });
+
   app.get('/api/chat/conversations/:id/updates', async (req, res) => {
     const caller = resolveChatCaller(req);
     if (!caller) return unauthorized(res, 'Aktifkan sesi pelanggan atau admin terlebih dahulu.');

@@ -817,7 +817,7 @@ export interface AdminIntegrationsStatus {
   };
   whatsapp: {
     configured: boolean;
-    provider: 'fonnte' | 'cloud' | 'openwa';
+    provider: 'gowa' | 'fonnte' | 'cloud' | 'openwa';
     reachable: boolean;
     sessionStatus: string | null;
     device: string | null;
@@ -844,5 +844,71 @@ export interface AdminIntegrationsStatus {
     pushSubscriptions?: number;
     adminPasswordEnabled: boolean;
     waWebhookSecretConfigured: boolean;
+    adminSecretConfigured?: boolean;
   };
+  providers?: IntegrationProviderItem[];
+}
+
+export type IntegrationStatus = 'connected' | 'degraded' | 'error' | 'unconfigured';
+export type IntegrationCategory =
+  | 'core'
+  | 'messaging'
+  | 'payment'
+  | 'storage'
+  | 'shipping'
+  | 'email'
+  | 'ocr'
+  | 'observability';
+
+export interface IntegrationProviderItem {
+  id: string;
+  name: string;
+  category: IntegrationCategory;
+  priority: 'active' | 'P0' | 'P1' | 'P2';
+  status: IntegrationStatus;
+  configured: boolean;
+  summary: string;
+  requiredEnv: string[];
+  presentEnv: string[];
+  missingEnv: string[];
+  latencyMs: number | null;
+  testable: boolean;
+  detail?: string;
+}
+
+export interface IntegrationTestResult {
+  ok: boolean;
+  provider: string;
+  status: IntegrationStatus;
+  latencyMs: number;
+  message: string;
+  checkedAt: string;
+}
+
+export type CapabilitySupportLayer =
+  | 'app_native'
+  | 'provider_native'
+  | 'hybrid'
+  | 'platform_limited';
+
+export interface MessagingCapabilityItem {
+  key: string;
+  label: string;
+  layer: CapabilitySupportLayer;
+  status: 'available' | 'requires_connection' | 'limited';
+  note: string;
+}
+
+export interface MessagingCapabilitiesResponse {
+  checkedAt: string;
+  activeProvider: 'gowa' | 'cloud' | 'fonnte' | 'openwa';
+  configured: boolean;
+  connected: boolean;
+  reachable: boolean;
+  sessionStatus: string | null;
+  bloodEngine: 'blood-wasm' | 'ts-fallback';
+  remoteSendAllowed: boolean;
+  internalNoteRemoteBlocked: boolean;
+  capabilities: MessagingCapabilityItem[];
+  providerNotes: string[];
 }

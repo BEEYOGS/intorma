@@ -120,6 +120,9 @@ const AdminPhysicsPage = lazy(() =>
 const AdminSystemPage = lazy(() =>
   import('./pages/admin/AdminSystemPage').then((m) => ({ default: m.AdminSystemPage })),
 );
+const AdminIntegrationsPage = lazy(() =>
+  import('./pages/admin/AdminIntegrationsPage').then((m) => ({ default: m.AdminIntegrationsPage })),
+);
 const AdminOrdersPage = lazy(() =>
   import('./pages/admin/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage })),
 );
@@ -292,6 +295,7 @@ function RouteSwitch() {
   if (path === '/admin/qr') return <CreativeToolGuard><AdminQrBarcodePage /></CreativeToolGuard>;
   if (path === '/admin/konversi-data') return <CreativeToolGuard><AdminDataConvertPage /></CreativeToolGuard>;
   if (path === '/admin/fisika') return <CreativeToolGuard><AdminPhysicsPage /></CreativeToolGuard>;
+  if (path === '/admin/integrations' || path === '/admin/integrasi') return <AdminIntegrationsPage />;
   if (path === '/admin/sistem') return <AdminSystemPage />;
   if (path === '/admin/kalender') return <AdminCalendarPage />;
   if (path === '/admin/analitik') return <AdminAnalyticsPage />;

@@ -198,3 +198,16 @@ priv fn wa_receipt_code(ack_code: i64, is_pending: bool, has_wa_id: bool, create
     }
     1
 }
+
+// Monotonic receipt guard: late out-of-order receipts may never downgrade read -> delivered -> sent.
+pub fn wa_receipt_transition_allowed(current_code: i64, next_code: i64) -> bool {
+    if current_code < 0 || current_code > 3 || next_code < 0 || next_code > 3 {
+        return false
+    }
+    next_code >= current_code
+}
+
+// Remote dispatch guard: internal notes must NEVER be dispatched to WhatsApp provider.
+priv fn inbox_can_send_remote(is_internal_note: bool, is_connected: bool, has_capability: bool) -> bool {
+    !is_internal_note && is_connected && has_capability
+}

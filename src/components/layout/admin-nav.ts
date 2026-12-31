@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   FlaskConical,
   Layers3,
+  Link2,
   MapPinned,
   MessageSquare,
   MessageSquareQuote,
@@ -65,6 +66,7 @@ export type AdminNavKey =
   | 'incidents'
   | 'aset-training'
   | 'rules-spk'
+  | 'integrations'
   | 'system';
 
 export interface AdminNavItem {
@@ -383,6 +385,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Pengelolaan',
     icon: Activity,
     keywords: ['error', 'bug', 'insiden', 'p0', 'p1'],
+  },
+  {
+    key: 'integrations',
+    href: '/admin/integrations',
+    label: 'Integrasi & API',
+    group: 'Pengelolaan',
+    icon: Link2,
+    keywords: ['api', 'gateway', 'webhook', 'midtrans', 'gowa', 'whatsapp', 'biteship', 'resend', 'r2', 'ocr', 'sentry'],
   },
   {
     key: 'system',
