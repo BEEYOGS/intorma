@@ -7180,7 +7180,7 @@ export function ChatWorkspace({
                               key={template}
                               type="button"
                               onClick={() => applyQuickReply(template)}
-                              className="chip comfort-target shrink-0 px-2.5 text-[11px]"
+                              className="inline-flex min-h-8 shrink-0 items-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 text-[11px] font-medium text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
                             >
                               {shortenQuickReply(template)}
                             </button>
@@ -7256,7 +7256,7 @@ export function ChatWorkspace({
                             aria-label="Lampirkan berkas"
                             aria-expanded={mode === 'admin' ? attachMenuOpen : undefined}
                             title="Lampirkan media, dokumen, kontak, polling, atau stiker"
-                            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                            className={`inline-flex size-11 shrink-0 items-center justify-center rounded-[6px] transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                               attachMenuOpen
                                 ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
                                 : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]'
@@ -7504,7 +7504,7 @@ export function ChatWorkspace({
                             aria-label="Sisipkan emoji"
                             title="Sisipkan emoji"
                             aria-expanded={emojiOpen}
-                            className={`absolute bottom-0 right-0 inline-flex size-11 items-center justify-center rounded-full transition-colors ${
+                            className={`absolute bottom-0 right-0 inline-flex size-11 items-center justify-center rounded-[6px] transition-colors ${
                               emojiOpen
                                 ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
                                 : 'text-[var(--v2-text-faint)] hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]'
@@ -7521,7 +7521,7 @@ export function ChatWorkspace({
                               onClick={() => void openVideoNote()}
                               aria-label="Rekam pesan video singkat"
                               title="Pesan video singkat (maks 60 dtk)"
-                              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]"
+                              className="inline-flex size-11 shrink-0 items-center justify-center rounded-[6px] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]"
                             >
                               <VideoMsg aria-hidden="true" className="size-[18px]" />
                             </button>
@@ -7530,7 +7530,7 @@ export function ChatWorkspace({
                               onClick={() => void startVoiceRecording()}
                               aria-label="Rekam pesan suara"
                               title="Rekam voice note (PTT)"
-                              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]"
+                              className="inline-flex size-11 shrink-0 items-center justify-center rounded-[6px] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]"
                             >
                               <Mic aria-hidden="true" className="size-[18px]" />
                             </button>
@@ -7542,7 +7542,7 @@ export function ChatWorkspace({
                           disabled={(!composer.trim() && !attachment) || attaching || attachingHere}
                           aria-label="Kirim pesan"
                           title="Kirim pesan (Enter)"
-                          className="inline-flex size-11 shrink-0 items-center justify-center rounded-[4px] bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)] transition-colors hover:bg-[var(--v2-bg-button-contrast-hover)] disabled:cursor-not-allowed disabled:opacity-35"
+                          className="inline-flex size-11 shrink-0 items-center justify-center rounded-[6px] bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)] transition-colors hover:bg-[var(--v2-bg-button-contrast-hover)] disabled:cursor-not-allowed disabled:opacity-35"
                         >
                           <ArrowUp aria-hidden="true" className="size-4" />
                         </button>

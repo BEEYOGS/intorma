@@ -17497,8 +17497,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "8a777813",
-		builtAt: "2026-12-31T08:01:01.115Z",
+		commit: "e0a84155",
+		builtAt: "2026-12-31T08:02:23.921Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -18250,15 +18250,18 @@ function parseGowaMessagesResponse(payload) {
 		const content = extractGowaMessageText(r);
 		if (!content) continue;
 		let repliedToId = null;
+		let ctxForwarded = false;
 		if (typeof r.context_metadata === "string" && r.context_metadata.trim()) try {
 			const ctx = JSON.parse(r.context_metadata);
 			if (typeof ctx.replied_to_id === "string" && ctx.replied_to_id.trim()) repliedToId = ctx.replied_to_id.trim();
+			ctxForwarded = Boolean(ctx.is_forwarded || ctx.forwarded || ctx.isForwarded);
 		} catch {}
 		const reactions = Array.isArray(r.reactions) ? r.reactions.map((item) => ({
 			emoji: String(item.emoji ?? "").trim(),
 			senderJid: String(item.sender_jid ?? item.sender ?? "").trim()
 		})).filter((item) => Boolean(item.emoji)) : [];
 		const viewOnce = isGowaRecordViewOnce(r);
+		const forwarded = Boolean(r.is_forwarded || r.forwarded || r.isForwarded || ctxForwarded);
 		messages.push({
 			id,
 			chatJid: String(r.chat_jid ?? "").trim(),
@@ -18272,7 +18275,8 @@ function parseGowaMessagesResponse(payload) {
 			fileLength: typeof r.file_length === "number" ? r.file_length : null,
 			repliedToId,
 			reactions,
-			...viewOnce ? { viewOnce: true } : {}
+			...viewOnce ? { viewOnce: true } : {},
+			...forwarded ? { forwarded: true } : {}
 		});
 	}
 	return {
@@ -26416,10 +26420,11 @@ function waAttachmentFromGowaMsg(msg) {
 		size: Math.max(0, Number(msg.fileLength ?? 0) || 0)
 	};
 }
-function captionBodyForGowaMsg(content, hasAttachment) {
-	if (!hasAttachment) return content;
-	if (/^\[(Foto|Video|Pesan suara|Media) sekali lihat\]/i.test(content.trim())) return content;
-	return /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker|Media) WhatsApp/.test(content.trim()) ? "" : content;
+function captionBodyForGowaMsg(content, hasAttachment, forwarded) {
+	const base = !hasAttachment ? content : /^\[(Foto|Video|Pesan suara|Media) sekali lihat\]/i.test(content.trim()) ? content : /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker|Media) WhatsApp/.test(content.trim()) ? "" : content;
+	if (!forwarded) return base;
+	if (/^\[Diteruskan\]/i.test(base.trim())) return base;
+	return base ? `[Diteruskan]\n${base}` : "[Diteruskan]";
 }
 function enrichMessagesWithStickerAudio(messages, conversationWa, audioMetas) {
 	const byMessageId = new Map(audioMetas.map((m) => [m.message_id, m]));
@@ -27025,7 +27030,7 @@ function mountChatRoutes(app) {
 							conversationId: conv.id,
 							sender: msg.isFromMe ? "studio" : "customer",
 							senderName,
-							body: captionBodyForGowaMsg(msg.content, Boolean(waAtt)),
+							body: captionBodyForGowaMsg(msg.content, Boolean(waAtt), msg.forwarded),
 							clientMessageId: clientId,
 							createdAt: msg.timestamp || null,
 							attachment: waAtt
@@ -27076,7 +27081,7 @@ function mountChatRoutes(app) {
 					conversationId: conversation.id,
 					sender: msg.isFromMe ? "studio" : "customer",
 					senderName,
-					body: captionBodyForGowaMsg(msg.content, Boolean(waAtt)),
+					body: captionBodyForGowaMsg(msg.content, Boolean(waAtt), msg.forwarded),
 					clientMessageId: clientId,
 					createdAt: msg.timestamp || null,
 					attachment: waAtt

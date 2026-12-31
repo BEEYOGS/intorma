@@ -121,14 +121,22 @@ function waAttachmentFromGowaMsg(msg: {
   };
 }
 
-function captionBodyForGowaMsg(content: string, hasAttachment: boolean): string {
-  if (!hasAttachment) return content;
-  if (/^\[(Foto|Video|Pesan suara|Media) sekali lihat\]/i.test(content.trim())) {
-    return content;
-  }
-  return /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker|Media) WhatsApp/.test(content.trim())
-    ? ''
-    : content;
+function captionBodyForGowaMsg(
+  content: string,
+  hasAttachment: boolean,
+  forwarded?: boolean,
+): string {
+  const base =
+    !hasAttachment
+      ? content
+      : /^\[(Foto|Video|Pesan suara|Media) sekali lihat\]/i.test(content.trim())
+        ? content
+        : /^\[(Gambar|Video|Dokumen|Pesan suara|Stiker suara|Stiker|Media) WhatsApp/.test(content.trim())
+          ? ''
+          : content;
+  if (!forwarded) return base;
+  if (/^\[Diteruskan\]/i.test(base.trim())) return base;
+  return base ? `[Diteruskan]\n${base}` : '[Diteruskan]';
 }
 
 function enrichMessagesWithStickerAudio<T extends ChatMessageRecord>(
@@ -937,7 +945,7 @@ export function mountChatRoutes(app: express.Express): void {
               conversationId: conv.id,
               sender: msg.isFromMe ? 'studio' : 'customer',
               senderName,
-              body: captionBodyForGowaMsg(msg.content, Boolean(waAtt)),
+              body: captionBodyForGowaMsg(msg.content, Boolean(waAtt), msg.forwarded),
               clientMessageId: clientId,
               createdAt: msg.timestamp || null,
               attachment: waAtt,
@@ -1011,7 +1019,7 @@ export function mountChatRoutes(app: express.Express): void {
           conversationId: conversation.id,
           sender: msg.isFromMe ? 'studio' : 'customer',
           senderName,
-          body: captionBodyForGowaMsg(msg.content, Boolean(waAtt)),
+          body: captionBodyForGowaMsg(msg.content, Boolean(waAtt), msg.forwarded),
           clientMessageId: clientId,
           createdAt: msg.timestamp || null,
           attachment: waAtt,

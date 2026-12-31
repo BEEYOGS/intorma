@@ -838,6 +838,7 @@ export interface GowaChatMessageRecord {
   repliedToId: string | null;
   reactions: Array<{ emoji: string; senderJid: string }>;
   viewOnce?: boolean;
+  forwarded?: boolean;
 }
 
 function isGowaConfigured(env: ReturnType<typeof getEnv>): boolean {
@@ -971,6 +972,9 @@ export function parseGowaMessagesResponse(payload: unknown): {
         view_once?: boolean | null;
         is_view_once?: boolean | null;
         viewOnce?: boolean | null;
+        is_forwarded?: boolean | null;
+        forwarded?: boolean | null;
+        isForwarded?: boolean | null;
         context_metadata?: string | null;
         reactions?: Array<{ emoji?: string; sender_jid?: string; sender?: string }>;
       }>;
@@ -985,12 +989,19 @@ export function parseGowaMessagesResponse(payload: unknown): {
     const content = extractGowaMessageText(r);
     if (!content) continue;
     let repliedToId: string | null = null;
+    let ctxForwarded = false;
     if (typeof r.context_metadata === 'string' && r.context_metadata.trim()) {
       try {
-        const ctx = JSON.parse(r.context_metadata) as { replied_to_id?: unknown };
+        const ctx = JSON.parse(r.context_metadata) as {
+          replied_to_id?: unknown;
+          is_forwarded?: unknown;
+          forwarded?: unknown;
+          isForwarded?: unknown;
+        };
         if (typeof ctx.replied_to_id === 'string' && ctx.replied_to_id.trim()) {
           repliedToId = ctx.replied_to_id.trim();
         }
+        ctxForwarded = Boolean(ctx.is_forwarded || ctx.forwarded || ctx.isForwarded);
       } catch {
         /* abaikan context_metadata korup */
       }
@@ -1004,6 +1015,7 @@ export function parseGowaMessagesResponse(payload: unknown): {
           .filter((item) => Boolean(item.emoji))
       : [];
     const viewOnce = isGowaRecordViewOnce(r);
+    const forwarded = Boolean(r.is_forwarded || r.forwarded || r.isForwarded || ctxForwarded);
     messages.push({
       id,
       chatJid: String(r.chat_jid ?? '').trim(),
@@ -1018,6 +1030,7 @@ export function parseGowaMessagesResponse(payload: unknown): {
       repliedToId,
       reactions,
       ...(viewOnce ? { viewOnce: true } : {}),
+      ...(forwarded ? { forwarded: true } : {}),
     });
   }
   const total =

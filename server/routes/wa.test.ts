@@ -834,7 +834,7 @@ test('parseIncomingWaWebhook dan webhook end-to-end tidak pernah menghilangkan p
   assert.equal(msgData.messages[0]?.attachment?.name, 'sekali-lihat-gambar-wa.jpg');
 });
 
-test('parseIncomingWaWebhook mengenali pesan diteruskan (forwarded) dari GoWA dan Meta Cloud', () => {
+test('parseIncomingWaWebhook mengenali pesan diteruskan (forwarded) dari GoWA dan Meta Cloud', async () => {
   const gowaFwd = parseIncomingWaWebhook({
     event: 'message',
     payload: {
@@ -874,4 +874,30 @@ test('parseIncomingWaWebhook mengenali pesan diteruskan (forwarded) dari GoWA da
     ],
   });
   assert.equal(metaFwd?.forwarded, true);
+
+  const { parseGowaMessagesResponse } = await import('../gateways/whatsapp');
+  const histFwd = parseGowaMessagesResponse({
+    results: {
+      data: [
+        {
+          id: 'HIST_FWD_1',
+          chat_jid: '628123456789@s.whatsapp.net',
+          content: 'File cetak',
+          timestamp: '2026-12-31T08:00:00Z',
+          is_from_me: false,
+          is_forwarded: true,
+        },
+        {
+          id: 'HIST_FWD_2',
+          chat_jid: '628123456789@s.whatsapp.net',
+          content: 'File kedua',
+          timestamp: '2026-12-31T08:01:00Z',
+          is_from_me: false,
+          context_metadata: JSON.stringify({ is_forwarded: true }),
+        },
+      ],
+    },
+  });
+  assert.equal(histFwd.messages[0]?.forwarded, true);
+  assert.equal(histFwd.messages[1]?.forwarded, true);
 });
