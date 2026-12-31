@@ -40,6 +40,7 @@ interface BloodWasmExports {
     dailyCapacity: bigint,
     isExpress: bigint,
   ) => bigint;
+  intorma_webhook_backoff_sec?: (attempt: bigint) => bigint;
 }
 
 let cachedExports: BloodWasmExports | null | undefined;
@@ -252,6 +253,25 @@ export async function bloodEstimateProductionDays(
     ? Math.min(3, Math.floor(q / (cap * 2)) + 1)
     : Math.min(30, Math.floor((q + cap - 1) / cap) + 1);
   return { days: Math.max(1, fallback), engine: 'ts-fallback' };
+}
+
+/**
+ * Penjadwalan exponential backoff retry webhook (detik) via Blood WASM:
+ * 1->5s, 2->10s, 3->20s, 4->40s, 5->80s, 6->160s, >=7->300s.
+ */
+export async function bloodWebhookBackoffSec(
+  attempt: number,
+): Promise<{ seconds: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const n = Number.isFinite(attempt) ? Math.trunc(attempt) : 1;
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_webhook_backoff_sec === 'function') {
+    const seconds = Number(wasm.intorma_webhook_backoff_sec(BigInt(n)));
+    if (Number.isFinite(seconds) && seconds >= 5 && seconds <= 300) {
+      return { seconds, engine: 'blood-wasm' };
+    }
+  }
+  const fallback = n <= 1 ? 5 : n >= 7 ? 300 : Math.min(300, 5 * 2 ** (n - 1));
+  return { seconds: fallback, engine: 'ts-fallback' };
 }
 
 export async function getBloodWasmDiagnostics(): Promise<{

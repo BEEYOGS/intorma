@@ -17,6 +17,7 @@ Package {
             "intorma_inbox_can_send_remote",
             "intorma_chargeable_weight_g",
             "intorma_est_prod_days",
+            "intorma_webhook_backoff_sec",
         ],
     },
 }

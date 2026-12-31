@@ -121,6 +121,20 @@ export function AdminIntegrationsPage() {
     bytes: number;
     exports: string[];
   } | null>(null);
+  const [webhookLog, setWebhookLog] = useState<{
+    total: number;
+    backoffEngine: string;
+    retryBackoffScheduleSec: number[];
+    lastReceivedByProvider: Record<string, string>;
+    events: Array<{
+      provider: string;
+      event_key: string;
+      order_code: string;
+      status_code: string;
+      transaction_status: string;
+      received_at: string;
+    }>;
+  } | null>(null);
   const [tplName, setTplName] = useState<'order_confirmation' | 'payment_received' | 'order_ready_pickup' | 'shipping_waybill'>('shipping_waybill');
   const [tplPhone, setTplPhone] = useState('081234567890');
   const [tplCustomer, setTplCustomer] = useState('Raka Pratama');
@@ -239,6 +253,14 @@ export function AdminIntegrationsPage() {
           .then((r) => (r.ok ? r.json() : null))
           .then((d) => {
             if (d) setBloodDiag(d as NonNullable<typeof bloodDiag>);
+          })
+          .catch(() => undefined);
+        void fetch('/api/admin/webhooks/events?limit=12', {
+          headers: { authorization: `Bearer ${token}` },
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d) setWebhookLog(d as NonNullable<typeof webhookLog>);
           })
           .catch(() => undefined);
       }
@@ -746,6 +768,74 @@ export function AdminIntegrationsPage() {
             )}
           </section>
         </div>
+
+        <section className="oc-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[13px] font-semibold text-[var(--v2-text-base)]">
+                Log Webhook &amp; Jadwal Exponential Backoff
+              </h3>
+              <p className="mt-0.5 text-[11.5px] text-[var(--v2-text-muted)]">
+                Audit penerimaan webhook aktual dari tabel <span className="font-mono">webhook_events</span> (idempotency guard).
+              </p>
+            </div>
+            {webhookLog && (
+              <span className="oc-tag">
+                backoff: {webhookLog.backoffEngine}
+              </span>
+            )}
+          </div>
+          {webhookLog && (
+            <>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {webhookLog.retryBackoffScheduleSec.map((sec, idx) => (
+                  <span
+                    key={idx}
+                    className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2 py-0.5 font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]"
+                  >
+                    #{idx + 1}: {sec}s
+                  </span>
+                ))}
+              </div>
+              {webhookLog.events.length === 0 ? (
+                <p className="mt-3 text-[11.5px] text-[var(--v2-text-faint)]">
+                  Belum ada event webhook tercatat di penyimpanan ini.
+                </p>
+              ) : (
+                <div className="oc-chat-scrollbar mt-3 overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)]">
+                  <table className="w-full min-w-[520px] text-left font-mono text-[11px]">
+                    <thead className="bg-[var(--v2-bg-base)] text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
+                      <tr>
+                        <th className="px-3 py-2">Provider</th>
+                        <th className="px-3 py-2">Order</th>
+                        <th className="px-3 py-2">Status</th>
+                        <th className="px-3 py-2">Event Key</th>
+                        <th className="px-3 py-2">Diterima</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--v2-border-muted)]">
+                      {webhookLog.events.map((ev) => (
+                        <tr key={`${ev.provider}-${ev.event_key}`}>
+                          <td className="px-3 py-2 text-[var(--v2-text-base)]">{ev.provider}</td>
+                          <td className="px-3 py-2 text-[var(--v2-text-accent)]">{ev.order_code}</td>
+                          <td className="px-3 py-2 text-[var(--v2-text-muted)]">
+                            {ev.transaction_status || ev.status_code || '-'}
+                          </td>
+                          <td className="max-w-[180px] truncate px-3 py-2 text-[var(--v2-text-faint)]">
+                            {ev.event_key}
+                          </td>
+                          <td className="px-3 py-2 tabular-nums text-[var(--v2-text-faint)]">
+                            {new Date(ev.received_at).toLocaleString('id-ID')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+        </section>
       </div>
     </AdminShell>
   );

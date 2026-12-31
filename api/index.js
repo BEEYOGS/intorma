@@ -3582,6 +3582,25 @@ async function bloodEstimateProductionDays(queueCount, dailyCapacity, isExpress 
 		engine: "ts-fallback"
 	};
 }
+/**
+* Penjadwalan exponential backoff retry webhook (detik) via Blood WASM:
+* 1->5s, 2->10s, 3->20s, 4->40s, 5->80s, 6->160s, >=7->300s.
+*/
+async function bloodWebhookBackoffSec(attempt) {
+	const n = Number.isFinite(attempt) ? Math.trunc(attempt) : 1;
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_webhook_backoff_sec === "function") {
+		const seconds = Number(wasm.intorma_webhook_backoff_sec(BigInt(n)));
+		if (Number.isFinite(seconds) && seconds >= 5 && seconds <= 300) return {
+			seconds,
+			engine: "blood-wasm"
+		};
+	}
+	return {
+		seconds: n <= 1 ? 5 : n >= 7 ? 300 : Math.min(300, 5 * 2 ** (n - 1)),
+		engine: "ts-fallback"
+	};
+}
 async function getBloodWasmDiagnostics() {
 	const wasm = await loadBloodWasm();
 	const filePath = findWasmPath();
@@ -14250,6 +14269,26 @@ var init_store = __esmMin((() => {
 				String(input.transactionStatus ?? "")
 			])).length > 0;
 		},
+		async listWebhookEvents(limit = 50) {
+			const max = Math.max(1, Math.min(200, Math.floor(limit)));
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				return [...Array.isArray(store.webhookEvents) ? store.webhookEvents : []].sort((a, b) => String(b.received_at ?? "").localeCompare(String(a.received_at ?? ""))).slice(0, max);
+			}
+			return (await sql.query(`select provider, event_key, order_code, order_id_used, status_code, transaction_status, received_at
+       from webhook_events
+       order by received_at desc
+       limit $1`, [max])).map((row) => ({
+				provider: String(row.provider ?? ""),
+				event_key: String(row.event_key ?? ""),
+				order_code: String(row.order_code ?? ""),
+				order_id_used: String(row.order_id_used ?? ""),
+				status_code: String(row.status_code ?? ""),
+				transaction_status: String(row.transaction_status ?? ""),
+				received_at: safeIso(row.received_at)
+			}));
+		},
 		async settleMidtransOrder(orderCode, orderIdUsed) {
 			const clean = normalizeCode(orderCode);
 			const sql = await getReadySql();
@@ -17335,8 +17374,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "4113e1e8",
-		builtAt: "2026-12-31T03:28:16.706Z",
+		commit: "1d20bd74",
+		builtAt: "2026-12-31T03:36:07.981Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -23209,6 +23248,22 @@ async function buildIntegrationProviders() {
 			priority: "P2",
 			summary: "Mapper faktur penjualan siap (in.torma tetap single source of truth) — isi env Accurate.",
 			requiredEnv: ["ACCURATE_API_TOKEN", "ACCURATE_HOST"]
+		}),
+		makeUnconfigured({
+			id: "posthog",
+			name: "PostHog Product Analytics",
+			category: "observability",
+			priority: "P2",
+			summary: "Sanitizer event tanpa PII siap untuk funnel pesanan — isi POSTHOG_API_KEY untuk live.",
+			requiredEnv: ["POSTHOG_API_KEY"]
+		}),
+		makeUnconfigured({
+			id: "cloudinary",
+			name: "Cloudinary Preview Media",
+			category: "storage",
+			priority: "P2",
+			summary: "Builder URL preview terpisah dari master cetak siap — isi CLOUDINARY_CLOUD_NAME.",
+			requiredEnv: ["CLOUDINARY_CLOUD_NAME"]
 		})
 	];
 }
@@ -24608,6 +24663,33 @@ function mountAdminRoutes(app) {
 		if (!await checkAdminAnyPermission(req, res, ["settings:manage", "dashboard:all"])) return;
 		const diag = await getBloodWasmDiagnostics();
 		return res.json(diag);
+	});
+	app.get("/api/admin/webhooks/events", async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, ["settings:manage", "dashboard:all"])) return;
+		const rawLimit = Number(req.query.limit ?? 40);
+		const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.floor(rawLimit))) : 40;
+		const [events, ...backoffSteps] = await Promise.all([
+			storeRepo.listWebhookEvents(limit).catch(() => []),
+			bloodWebhookBackoffSec(1),
+			bloodWebhookBackoffSec(2),
+			bloodWebhookBackoffSec(3),
+			bloodWebhookBackoffSec(4),
+			bloodWebhookBackoffSec(5),
+			bloodWebhookBackoffSec(6),
+			bloodWebhookBackoffSec(7)
+		]);
+		const lastReceivedByProvider = {};
+		for (const ev of events) {
+			if (!ev.provider || lastReceivedByProvider[ev.provider]) continue;
+			lastReceivedByProvider[ev.provider] = ev.received_at;
+		}
+		return res.json({
+			events,
+			total: events.length,
+			lastReceivedByProvider,
+			retryBackoffScheduleSec: backoffSteps.map((s) => s.seconds),
+			backoffEngine: backoffSteps[0]?.engine ?? "ts-fallback"
+		});
 	});
 	app.get("/api/admin/dashboard", async (req, res) => {
 		const auth = await checkAdminPermission(req, res, "dashboard:own");

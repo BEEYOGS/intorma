@@ -5161,6 +5161,34 @@ export const storeRepo = {
     return rows.length > 0;
   },
 
+  async listWebhookEvents(limit = 50): Promise<WebhookEventRecord[]> {
+    const max = Math.max(1, Math.min(200, Math.floor(limit)));
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const rows = Array.isArray(store.webhookEvents) ? store.webhookEvents : [];
+      return [...rows]
+        .sort((a, b) => String(b.received_at ?? '').localeCompare(String(a.received_at ?? '')))
+        .slice(0, max);
+    }
+    const rows = (await sql.query(
+      `select provider, event_key, order_code, order_id_used, status_code, transaction_status, received_at
+       from webhook_events
+       order by received_at desc
+       limit $1`,
+      [max],
+    )) as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      provider: String(row.provider ?? ''),
+      event_key: String(row.event_key ?? ''),
+      order_code: String(row.order_code ?? ''),
+      order_id_used: String(row.order_id_used ?? ''),
+      status_code: String(row.status_code ?? ''),
+      transaction_status: String(row.transaction_status ?? ''),
+      received_at: safeIso(row.received_at),
+    }));
+  },
+
   async settleMidtransOrder(
     orderCode: string,
     orderIdUsed: string,

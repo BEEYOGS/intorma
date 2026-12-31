@@ -92,3 +92,8 @@ pub fn c_chargeable_weight_g(actual_grams: i64, length_cm: i64, width_cm: i64, h
 pub fn c_est_prod_days(queue_count: i64, daily_capacity: i64, is_express: i64) -> i64 {
     estimate_production_days(queue_count, daily_capacity, is_express)
 }
+
+@export("intorma_webhook_backoff_sec")
+pub fn c_webhook_backoff_sec(attempt: i64) -> i64 {
+    webhook_backoff_sec(attempt)
+}

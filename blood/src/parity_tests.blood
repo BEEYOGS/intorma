@@ -750,4 +750,11 @@ test "parity: GoWA kontak, nama placeholder, media label, dan proteksi nama" {
     assert estimate_production_days(12, 6, 0) == 3
     assert estimate_production_days(20, 6, 1) == 2
     assert estimate_production_days(100, 6, 1) == 3
+    assert webhook_backoff_sec(0) == 5
+    assert webhook_backoff_sec(1) == 5
+    assert webhook_backoff_sec(2) == 10
+    assert webhook_backoff_sec(3) == 20
+    assert webhook_backoff_sec(6) == 160
+    assert webhook_backoff_sec(7) == 300
+    assert webhook_backoff_sec(20) == 300
 }

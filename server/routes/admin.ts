@@ -11,7 +11,7 @@ import { formatStudioWhatsAppStatusUpdate } from '../../src/lib/gateway-config';
 import { lookupWhatsAppStatus, sendWhatsAppMessage } from '../gateways/whatsapp';
 import { notifyCustomer } from '../gateways/notifications';
 import { buildIntegrationProviders, testIntegrationProvider } from '../lib/integrations-registry';
-import { getBloodWasmDiagnostics } from '../lib/blood-wasm';
+import { bloodWebhookBackoffSec, getBloodWasmDiagnostics } from '../lib/blood-wasm';
 import { isPushConfigured } from '../gateways/push';
 import { extractDriveFileId, getDriveFileMeta } from '../gateways/drive';
 import { normalizeCode, normalizeWA } from '../../src/lib/format';
@@ -293,6 +293,35 @@ export function mountAdminRoutes(app: express.Express): void {
     if (!auth) return;
     const diag = await getBloodWasmDiagnostics();
     return res.json(diag);
+  });
+
+  app.get('/api/admin/webhooks/events', async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['settings:manage', 'dashboard:all']);
+    if (!auth) return;
+    const rawLimit = Number(req.query.limit ?? 40);
+    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.floor(rawLimit))) : 40;
+    const [events, ...backoffSteps] = await Promise.all([
+      storeRepo.listWebhookEvents(limit).catch(() => []),
+      bloodWebhookBackoffSec(1),
+      bloodWebhookBackoffSec(2),
+      bloodWebhookBackoffSec(3),
+      bloodWebhookBackoffSec(4),
+      bloodWebhookBackoffSec(5),
+      bloodWebhookBackoffSec(6),
+      bloodWebhookBackoffSec(7),
+    ]);
+    const lastReceivedByProvider: Record<string, string> = {};
+    for (const ev of events) {
+      if (!ev.provider || lastReceivedByProvider[ev.provider]) continue;
+      lastReceivedByProvider[ev.provider] = ev.received_at;
+    }
+    return res.json({
+      events,
+      total: events.length,
+      lastReceivedByProvider,
+      retryBackoffScheduleSec: backoffSteps.map((s) => s.seconds),
+      backoffEngine: backoffSteps[0]?.engine ?? 'ts-fallback',
+    });
   });
 
   // Admin dashboard state (dipagari permission dan di-scope per role).

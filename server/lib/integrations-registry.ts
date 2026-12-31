@@ -297,6 +297,24 @@ export async function buildIntegrationProviders(): Promise<IntegrationProviderIt
         'Mapper faktur penjualan siap (in.torma tetap single source of truth) — isi env Accurate.',
       requiredEnv: ['ACCURATE_API_TOKEN', 'ACCURATE_HOST'],
     }),
+    makeUnconfigured({
+      id: 'posthog',
+      name: 'PostHog Product Analytics',
+      category: 'observability',
+      priority: 'P2',
+      summary:
+        'Sanitizer event tanpa PII siap untuk funnel pesanan — isi POSTHOG_API_KEY untuk live.',
+      requiredEnv: ['POSTHOG_API_KEY'],
+    }),
+    makeUnconfigured({
+      id: 'cloudinary',
+      name: 'Cloudinary Preview Media',
+      category: 'storage',
+      priority: 'P2',
+      summary:
+        'Builder URL preview terpisah dari master cetak siap — isi CLOUDINARY_CLOUD_NAME.',
+      requiredEnv: ['CLOUDINARY_CLOUD_NAME'],
+    }),
   ];
 }
 

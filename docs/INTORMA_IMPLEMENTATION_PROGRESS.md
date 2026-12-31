@@ -26,6 +26,11 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
   - Blood Lang `intorma_est_prod_days` (`blood/src/shipping.blood`, WASM **6.017** B, **14** ekspor, `45/45` VM + native `--release`) + `bloodEstimateProductionDays()` + `GET /api/integrations/sla-estimate`.
   - Komponen pelanggan `src/components/ui/ShippingEstimatorCard.tsx` terpasang di `/kalkulator` (`CalculatorPage.tsx`) untuk hitung berat volumetrik live & tarif kurir Biteship otomatis saat env aktif.
   - Adapter ERP §3 `rekomendasi-api-in-torma.md`: **Google Maps Routes API + Haversine lokal** (`server/gateways/maps-routes.ts`, `POST /api/integrations/maps/route`), **Accurate Online invoice mapper** (`server/gateways/accurate.ts`, `POST /api/integrations/accurate/preview-invoice`, `sourceOfTruth: 'intorma'`), terdaftar jujur di `/admin/integrations`, beserta tes `server/routes/erp-ext.test.ts`.
+  - Full `npm test` pada `1d20bd7`: **1.544/1.544 lulus, 0 gagal** (`0` warning `WRN_ERL_DEPRECATED_DEFAULT_EXPORT`, `0` warning `next:build`).
+- **Batch 10–11 (lokal pada entri ini):**
+  - Blood Lang `webhook_backoff_sec` / `intorma_webhook_backoff_sec` (branch O(1) bebas loop, WASM **6.102** B, **15** ekspor, `45/45` VM + native `--release`).
+  - `storeRepo.listWebhookEvents()`, `GET /api/admin/webhooks/events` (SPA + Next parity `app/api/admin/webhooks/events/route.ts`), dan panel **Log Webhook & Jadwal Exponential Backoff** di `AdminIntegrationsPage.tsx`.
+  - Helper **PostHog** (anti-PII sanitizer) & **Cloudinary** (URL preview terpisah dari file master cetak) di `server/gateways/media-analytics.ts`, terdaftar jujur di `/admin/integrations`, plus tes `server/routes/webhook-monitor.test.ts`.
 - **Batasan jujur:** seluruh adapter eksternal tanpa API key (Biteship, Meta Cloud WA, Cloudflare R2, Resend, Vision OCR, Sentry) mengembalikan status `503 unconfigured` secara jujur tanpa tarif/kirim palsu. Fitur panggilan suara/video WA, kunci E2EE pribadi, pesan sementara, dan blokir/laporkan WA tetap `platform_limited`.
 
 ---

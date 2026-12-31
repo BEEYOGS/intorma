@@ -26,3 +26,15 @@ pub fn estimate_production_days(queue_count: i64, daily_capacity: i64, is_expres
     let days = ((q + cap - 1) / cap) + 1
     if days > 30 { 30 } else { days }
 }
+
+// Bounded exponential backoff (seconds) for webhook retry scheduling:
+// attempt 1 -> 5s, 2 -> 10s, 3 -> 20s, 4 -> 40s, 5 -> 80s, 6 -> 160s, >=7 -> 300s max.
+pub fn webhook_backoff_sec(attempt: i64) -> i64 {
+    if attempt <= 1 { return 5 }
+    if attempt == 2 { return 10 }
+    if attempt == 3 { return 20 }
+    if attempt == 4 { return 40 }
+    if attempt == 5 { return 80 }
+    if attempt == 6 { return 160 }
+    300
+}
