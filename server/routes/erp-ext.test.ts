@@ -23,7 +23,15 @@ delete process.env.GOOGLE_MAPS_API_KEY;
 delete process.env.ACCURATE_API_TOKEN;
 delete process.env.ACCURATE_HOST;
 
-const { bloodEstimateProductionDays } = await import('../lib/blood-wasm');
+const {
+  bloodChurnScore,
+  bloodEstimateProductionDays,
+  bloodImposeSheets,
+  bloodRfmTotal,
+  bloodRunwayTenths,
+  bloodSpandukAreaTotal,
+  bloodThrAllowance,
+} = await import('../lib/blood-wasm');
 const { haversineDistanceKm } = await import('../gateways/maps-routes');
 const { buildAccurateInvoicePayload } = await import('../gateways/accurate');
 const { createApiApp } = await import('../app');
@@ -128,4 +136,41 @@ test('endpoint /api/integrations/sla-estimate, maps/route, dan accurate/preview-
   assert.equal(accJson.ok, true);
   assert.equal(accJson.configured, false);
   assert.equal(accJson.payload.sourceOfTruth, 'intorma');
+
+  // Blood WASM unified compute endpoint + parity untuk seluruh 6 simbol tambahan
+  const [area, sheets, rfm, thr, churn, runway] = await Promise.all([
+    bloodSpandukAreaTotal(300, 100, 25_000),
+    bloodImposeSheets(325, 485, 90, 55, 100),
+    bloodRfmTotal(10, 12, 12_000_000),
+    bloodThrAllowance(6, 3_600_000),
+    bloodChurnScore(95, 30, 5, 1),
+    bloodRunwayTenths(30_000_000, 10_000_000, 4_000_000),
+  ]);
+  for (const r of [area, sheets, rfm, thr, churn, runway]) {
+    assert.equal(r.engine, 'blood-wasm');
+  }
+  assert.equal(area.total, 75_000);
+  assert.ok(sheets.sheets > 0);
+  assert.equal(rfm.total, 15);
+  assert.equal(thr.amount, 1_800_000);
+  assert.equal(churn.score, 90);
+  assert.equal(runway.tenths, 50);
+
+  const computeRes = await fetch(`${baseUrl}/api/integrations/blood/compute`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ op: 'thr_allowance', args: { tenureMonths: 12, fixedWage: 4_000_000 } }),
+  });
+  assert.equal(computeRes.status, 200);
+  const computeJson = (await computeRes.json()) as { ok: boolean; result: number; engine: string };
+  assert.equal(computeJson.ok, true);
+  assert.equal(computeJson.result, 4_000_000);
+  assert.equal(computeJson.engine, 'blood-wasm');
+
+  const badOp = await fetch(`${baseUrl}/api/integrations/blood/compute`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ op: 'unknown_op' }),
+  });
+  assert.equal(badOp.status, 400);
 });

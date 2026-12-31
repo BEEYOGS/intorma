@@ -19,18 +19,30 @@ const BUCKET_LABEL: Record<SlaBucket, string> = {
 export default function AdminDeadlinePage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [filter, setFilter] = useState('semua');
 
   const load = useCallback(async () => {
+    const token = getNextAdminToken();
+    if (!token) {
+      setError('Sesi admin belum aktif.');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
+    setError('');
     try {
       const res = await fetch('/api/admin/dashboard', {
-        headers: { authorization: `Bearer ${getNextAdminToken()}` },
+        headers: { authorization: `Bearer ${token}` },
       });
-      if (res.ok) {
-        const json = (await res.json()) as { orders?: Order[] };
-        setOrders(json.orders ?? []);
+      const json = (await res.json().catch(() => ({}))) as { orders?: Order[]; error?: string };
+      if (!res.ok) {
+        setError(json.error || `Gagal memuat radar deadline (HTTP ${res.status}).`);
+        return;
       }
+      setOrders(json.orders ?? []);
+    } catch {
+      setError('Gagal terhubung ke server.');
     } finally {
       setLoading(false);
     }
@@ -73,22 +85,34 @@ export default function AdminDeadlinePage() {
         </div>
       </div>
 
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)]/60 p-3.5 text-xs"
+        >
+          <span className="text-[var(--v2-danger-fg)]">{error}</span>
+          <Link href="/admin/login" className="oc-btn oc-btn-primary min-h-9">
+            Masuk Admin
+          </Link>
+        </div>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="card p-4">
-          <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Terlambat</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[var(--danger-fg)]">{radar.counts.OVERDUE}</p>
+        <div className="oc-card p-4">
+          <p className="font-mono text-[10px] uppercase text-[var(--v2-text-faint)]">Terlambat</p>
+          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-danger-fg)]">{radar.counts.OVERDUE}</p>
         </div>
-        <div className="card p-4">
-          <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">≤ 24 Jam</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[var(--warning-fg)]">{radar.counts.DUE_SOON}</p>
+        <div className="oc-card p-4">
+          <p className="font-mono text-[10px] uppercase text-[var(--v2-text-faint)]">≤ 24 Jam</p>
+          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-warning-fg)]">{radar.counts.DUE_SOON}</p>
         </div>
-        <div className="card p-4">
-          <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Aman</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[var(--success-fg)]">{radar.counts.ON_TRACK}</p>
+        <div className="oc-card p-4">
+          <p className="font-mono text-[10px] uppercase text-[var(--v2-text-faint)]">Aman</p>
+          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-success-fg)]">{radar.counts.ON_TRACK}</p>
         </div>
-        <div className="card p-4">
-          <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Tanpa Deadline</p>
-          <p className="mt-1 font-mono text-2xl font-semibold">{radar.counts.NO_DEADLINE}</p>
+        <div className="oc-card p-4">
+          <p className="font-mono text-[10px] uppercase text-[var(--v2-text-faint)]">Tanpa Deadline</p>
+          <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-text-base)]">{radar.counts.NO_DEADLINE}</p>
         </div>
       </div>
 

@@ -7,7 +7,17 @@
 import express from 'express';
 import { buildAccurateInvoicePayload, isAccurateConfigured } from '../gateways/accurate';
 import { computeFieldRoute } from '../gateways/maps-routes';
-import { bloodEstimateProductionDays } from '../lib/blood-wasm';
+import {
+  bloodChargeableWeightGrams,
+  bloodChurnScore,
+  bloodEstimateProductionDays,
+  bloodImposeSheets,
+  bloodRfmTotal,
+  bloodRunwayTenths,
+  bloodSpandukAreaTotal,
+  bloodThrAllowance,
+  bloodWebhookBackoffSec,
+} from '../lib/blood-wasm';
 import { checkAdminAnyPermission } from '../lib/middleware';
 import { writeLimiter } from '../lib/rate-limit';
 
@@ -73,5 +83,86 @@ export function mountErpExtRoutes(app: express.Express): void {
         ? 'Kredensial Accurate tersedia; siap dihubungkan ke antrean sinkronisasi.'
         : 'Preview payload valid (ACCURATE_API_TOKEN & ACCURATE_HOST belum diisi).',
     });
+  });
+
+  app.post('/api/integrations/blood/compute', writeLimiter(), async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, [
+      'dashboard:all',
+      'order:review',
+      'hr:manage',
+    ]);
+    if (!auth) return;
+    const body = (req.body ?? {}) as { op?: unknown; args?: Record<string, unknown> };
+    const op = String(body.op ?? '').trim();
+    const args = body.args && typeof body.args === 'object' ? body.args : {};
+    const num = (k: string, d = 0) => {
+      const v = Number(args[k] ?? d);
+      return Number.isFinite(v) ? v : d;
+    };
+
+    switch (op) {
+      case 'spanduk_area_total': {
+        const r = await bloodSpandukAreaTotal(num('widthCm'), num('heightCm'), num('rate'));
+        return res.json({ ok: true, op, result: r.total, engine: r.engine });
+      }
+      case 'impose_sheets': {
+        const r = await bloodImposeSheets(
+          num('sheetW'),
+          num('sheetH'),
+          num('itemW'),
+          num('itemH'),
+          num('qty'),
+        );
+        return res.json({ ok: true, op, result: r.sheets, engine: r.engine });
+      }
+      case 'rfm_total': {
+        const r = await bloodRfmTotal(num('days'), num('count'), num('spent'));
+        return res.json({ ok: true, op, result: r.total, engine: r.engine });
+      }
+      case 'thr_allowance': {
+        const r = await bloodThrAllowance(num('tenureMonths'), num('fixedWage'));
+        return res.json({ ok: true, op, result: r.amount, engine: r.engine });
+      }
+      case 'churn_score': {
+        const r = await bloodChurnScore(
+          num('daysSinceLast'),
+          num('avgCycleDays', 30),
+          num('orderCount'),
+          num('complaints'),
+        );
+        return res.json({ ok: true, op, result: r.score, engine: r.engine });
+      }
+      case 'runway_tenths': {
+        const r = await bloodRunwayTenths(
+          num('cashReserve'),
+          num('monthlyBurn'),
+          num('expectedRevenue'),
+        );
+        return res.json({ ok: true, op, result: r.tenths, engine: r.engine });
+      }
+      case 'chargeable_weight_g': {
+        const r = await bloodChargeableWeightGrams(
+          num('actualGrams'),
+          num('lengthCm'),
+          num('widthCm'),
+          num('heightCm'),
+        );
+        return res.json({ ok: true, op, result: r.grams, engine: r.engine });
+      }
+      case 'est_prod_days': {
+        const r = await bloodEstimateProductionDays(
+          num('queueCount'),
+          num('dailyCapacity', 6),
+          Boolean(args.express),
+        );
+        return res.json({ ok: true, op, result: r.days, engine: r.engine });
+      }
+      case 'webhook_backoff_sec': {
+        const r = await bloodWebhookBackoffSec(num('attempt', 1));
+        return res.json({ ok: true, op, result: r.seconds, engine: r.engine });
+      }
+      default:
+        return res.status(400).json({ error: 'Operasi Blood WASM tidak dikenali.' });
+    }
   });
 }

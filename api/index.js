@@ -3601,6 +3601,129 @@ async function bloodWebhookBackoffSec(attempt) {
 		engine: "ts-fallback"
 	};
 }
+function toSafeInt(v, fallback = 0) {
+	return Number.isFinite(v) ? Math.trunc(v) : fallback;
+}
+/** Hitung total spanduk area (min 1 m²) via Blood WASM (`checked_area_total`). */
+async function bloodSpandukAreaTotal(widthCm, heightCm, rate) {
+	const w = toSafeInt(widthCm);
+	const h = toSafeInt(heightCm);
+	const r = toSafeInt(rate);
+	if (w <= 0 || h <= 0 || w > 2e3 || h > 2e3 || r <= 0) return {
+		total: 0,
+		engine: "ts-fallback"
+	};
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_spanduk_area_total === "function") return {
+		total: Number(wasm.intorma_spanduk_area_total(BigInt(w), BigInt(h), BigInt(r))),
+		engine: "blood-wasm"
+	};
+	const rawAreaX100 = Math.floor((w * h + 50) / 100);
+	return {
+		total: Math.floor((r * Math.max(100, rawAreaX100) + 50) / 100),
+		engine: "ts-fallback"
+	};
+}
+/** Hitung kebutuhan lembar imposisi cetak (bleed 2mm, gap 2mm) via Blood WASM. */
+async function bloodImposeSheets(sheetW, sheetH, itemW, itemH, qty) {
+	const sw = toSafeInt(sheetW);
+	const sh = toSafeInt(sheetH);
+	const iw = toSafeInt(itemW);
+	const ih = toSafeInt(itemH);
+	const q = toSafeInt(qty);
+	if (sw <= 0 || sh <= 0 || iw <= 0 || ih <= 0 || q <= 0) return {
+		sheets: 0,
+		engine: "ts-fallback"
+	};
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_impose_sheets === "function") return {
+		sheets: Number(wasm.intorma_impose_sheets(BigInt(sw), BigInt(sh), BigInt(iw), BigInt(ih), BigInt(q))),
+		engine: "blood-wasm"
+	};
+	const fit = (outer, cell) => cell <= 0 || outer < cell ? 0 : Math.floor((outer + 2) / (cell + 2));
+	const cw = iw + 4;
+	const ch = ih + 4;
+	const perSheet = Math.max(fit(sw, cw) * fit(sh, ch), fit(sw, ch) * fit(sh, cw));
+	return {
+		sheets: perSheet > 0 ? Math.ceil(q / perSheet) : 0,
+		engine: "ts-fallback"
+	};
+}
+/** Skor RFM pelanggan (3–15) via Blood WASM. */
+async function bloodRfmTotal(daysSinceLastOrder, orderCount, totalSpent) {
+	const d = Math.max(0, toSafeInt(daysSinceLastOrder));
+	const c = Math.max(0, toSafeInt(orderCount));
+	const s = Math.max(0, toSafeInt(totalSpent));
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_rfm_total === "function") return {
+		total: Number(wasm.intorma_rfm_total(BigInt(d), BigInt(c), BigInt(s))),
+		engine: "blood-wasm"
+	};
+	const r = d <= 14 ? 5 : d <= 30 ? 4 : d <= 60 ? 3 : d <= 120 ? 2 : 1;
+	const f = c >= 12 ? 5 : c >= 7 ? 4 : c >= 4 ? 3 : c >= 2 ? 2 : 1;
+	const m = s >= 1e7 ? 5 : s >= 4e6 ? 4 : s >= 15e5 ? 3 : s >= 5e5 ? 2 : 1;
+	return {
+		total: r + f + m,
+		engine: "ts-fallback"
+	};
+}
+/** Perhitungan tunjangan THR proporsional (integer rupiah) via Blood WASM. */
+async function bloodThrAllowance(tenureMonths, fixedWage) {
+	const months = toSafeInt(tenureMonths);
+	const wage = Math.max(0, toSafeInt(fixedWage));
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_thr_allowance === "function") return {
+		amount: Number(wasm.intorma_thr_allowance(BigInt(months), BigInt(wage))),
+		engine: "blood-wasm"
+	};
+	return {
+		amount: months < 1 ? 0 : months >= 12 ? wage : Math.floor((months * wage + 6) / 12),
+		engine: "ts-fallback"
+	};
+}
+/** Skor risiko churn pelanggan (0–100) via Blood WASM. */
+async function bloodChurnScore(daysSinceLast, avgCycleDays, orderCount, complaints) {
+	const days = Math.max(0, toSafeInt(daysSinceLast));
+	const rawCycle = toSafeInt(avgCycleDays);
+	const cycle = Math.max(7, rawCycle === 0 ? 30 : rawCycle);
+	const count = Math.max(0, toSafeInt(orderCount));
+	const comp = Math.max(0, toSafeInt(complaints));
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_churn_score === "function") return {
+		score: Number(wasm.intorma_churn_score(BigInt(days), BigInt(rawCycle), BigInt(count), BigInt(comp))),
+		engine: "blood-wasm"
+	};
+	let score = 0;
+	if (days >= cycle * 3) score += 65;
+	else if (days >= cycle * 2) score += 45;
+	else if (days * 10 >= cycle * 12) score += 25;
+	if (comp > 0) score += 25;
+	if (count <= 1 && days > 45) score += 15;
+	return {
+		score: Math.min(100, score),
+		engine: "ts-fallback"
+	};
+}
+/** Runway kas dalam persepuluhan bulan (-1 bila arus kas surplus/impas) via Blood WASM. */
+async function bloodRunwayTenths(cashReserve, monthlyBurn, expectedRevenue) {
+	const reserve = Math.max(0, toSafeInt(cashReserve));
+	const burn = Math.max(0, toSafeInt(monthlyBurn));
+	const rev = Math.max(0, toSafeInt(expectedRevenue));
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_runway_tenths === "function") return {
+		tenths: Number(wasm.intorma_runway_tenths(BigInt(reserve), BigInt(burn), BigInt(rev))),
+		engine: "blood-wasm"
+	};
+	const netBurn = burn - rev;
+	if (netBurn <= 0) return {
+		tenths: -1,
+		engine: "ts-fallback"
+	};
+	return {
+		tenths: Math.floor((reserve * 10 + Math.floor(netBurn / 2)) / netBurn),
+		engine: "ts-fallback"
+	};
+}
 async function getBloodWasmDiagnostics() {
 	const wasm = await loadBloodWasm();
 	const filePath = findWasmPath();
@@ -17374,8 +17497,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "ac035071",
-		builtAt: "2026-12-31T04:23:38.469Z",
+		commit: "568b4f6c",
+		builtAt: "2026-12-31T04:27:48.404Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -23038,6 +23161,104 @@ function mountErpExtRoutes(app) {
 			payload: built.payload,
 			note: isAccurateConfigured() ? "Kredensial Accurate tersedia; siap dihubungkan ke antrean sinkronisasi." : "Preview payload valid (ACCURATE_API_TOKEN & ACCURATE_HOST belum diisi)."
 		});
+	});
+	app.post("/api/integrations/blood/compute", writeLimiter(), async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, [
+			"dashboard:all",
+			"order:review",
+			"hr:manage"
+		])) return;
+		const body = req.body ?? {};
+		const op = String(body.op ?? "").trim();
+		const args = body.args && typeof body.args === "object" ? body.args : {};
+		const num = (k, d = 0) => {
+			const v = Number(args[k] ?? d);
+			return Number.isFinite(v) ? v : d;
+		};
+		switch (op) {
+			case "spanduk_area_total": {
+				const r = await bloodSpandukAreaTotal(num("widthCm"), num("heightCm"), num("rate"));
+				return res.json({
+					ok: true,
+					op,
+					result: r.total,
+					engine: r.engine
+				});
+			}
+			case "impose_sheets": {
+				const r = await bloodImposeSheets(num("sheetW"), num("sheetH"), num("itemW"), num("itemH"), num("qty"));
+				return res.json({
+					ok: true,
+					op,
+					result: r.sheets,
+					engine: r.engine
+				});
+			}
+			case "rfm_total": {
+				const r = await bloodRfmTotal(num("days"), num("count"), num("spent"));
+				return res.json({
+					ok: true,
+					op,
+					result: r.total,
+					engine: r.engine
+				});
+			}
+			case "thr_allowance": {
+				const r = await bloodThrAllowance(num("tenureMonths"), num("fixedWage"));
+				return res.json({
+					ok: true,
+					op,
+					result: r.amount,
+					engine: r.engine
+				});
+			}
+			case "churn_score": {
+				const r = await bloodChurnScore(num("daysSinceLast"), num("avgCycleDays", 30), num("orderCount"), num("complaints"));
+				return res.json({
+					ok: true,
+					op,
+					result: r.score,
+					engine: r.engine
+				});
+			}
+			case "runway_tenths": {
+				const r = await bloodRunwayTenths(num("cashReserve"), num("monthlyBurn"), num("expectedRevenue"));
+				return res.json({
+					ok: true,
+					op,
+					result: r.tenths,
+					engine: r.engine
+				});
+			}
+			case "chargeable_weight_g": {
+				const r = await bloodChargeableWeightGrams(num("actualGrams"), num("lengthCm"), num("widthCm"), num("heightCm"));
+				return res.json({
+					ok: true,
+					op,
+					result: r.grams,
+					engine: r.engine
+				});
+			}
+			case "est_prod_days": {
+				const r = await bloodEstimateProductionDays(num("queueCount"), num("dailyCapacity", 6), Boolean(args.express));
+				return res.json({
+					ok: true,
+					op,
+					result: r.days,
+					engine: r.engine
+				});
+			}
+			case "webhook_backoff_sec": {
+				const r = await bloodWebhookBackoffSec(num("attempt", 1));
+				return res.json({
+					ok: true,
+					op,
+					result: r.seconds,
+					engine: r.engine
+				});
+			}
+			default: return res.status(400).json({ error: "Operasi Blood WASM tidak dikenali." });
+		}
 	});
 }
 // server/lib/integrations-registry.ts

@@ -75,10 +75,16 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
   - `app/admin/sistem/page.tsx`: menghapus nomor hardcoded `(089617607952)` dari judul kartu GoWA (membaca `gowaPanel?.status?.device` aktual) + menambahkan tombol tautan **`Integrasi & API`** (`/admin/integrations`).
   - `app/admin/engine/page.tsx` & `app/pajak/page.tsx`: mengganti nomor/nama pribadi hardcoded dengan placeholder netral / nilai kosong + gaya input v2.
   - Verifikasi penuh Batch 24: `npm run lint` exit 0, **full `npm test` 1.547/1.547 lulus, 0 gagal** (`70,2` dtk), `npm run build` exit 0 (`api/index.js` `1.084,57` kB), `npm run next:build` exit 0 (`78/78` halaman statis, `0` warning).
-- **Batch 25 — Auth Guard, Error Jujur & BOM CSV di Next `/admin` & `/admin/sistem` (lokal pada entri ini):**
-  - `app/admin/page.tsx`: menambahkan guard token admin + banner tunggal `role="alert"` ber-tombol **`Masuk Admin`** (menghapus duplikat `<p>{error}</p>`), menambahkan UTF-8 BOM pada ekspor CSV agar rapi di Excel, menambahkan empty state tabel `"Tidak ada pesanan pada filter ini."`, serta menyelaraskan wrapper/thead/`tabular-nums` ke Obsidian Geist Nyx v2.
+- **Batch 25 (`568b4f6`) — sudah di-push ke `main`:**
+  - `app/admin/page.tsx`: menambahkan guard token admin + banner tunggal `role="alert"` ber-tombol **`Masuk Admin`** (menghapus duplikat `<p>{error}</p>`), menambahkan UTF-8 BOM pada ekspor CSV agar rapi di Excel, menambahkan empty state tabel, serta menyelaraskan wrapper/thead/`tabular-nums` ke Obsidian Geist Nyx v2.
   - `app/admin/sistem/page.tsx`: mengganti kegagalan diam-diam pada `checkDrive()`, `loadGowaQr()`, dan `load()` dengan pemeriksaan token admin dan pelaporan error HTTP yang jelas.
   - Audit dependensi produksi (`npm audit --omit=dev --audit-level=high`): **0 kerentanan**.
+- **Batch 26 — Seluruh 15/15 Ekspor Blood WASM Terhubung + Auth Guard `/admin/deadline` (lokal pada entri ini):**
+  - `server/lib/blood-wasm.ts`: membungkus 6 simbol WASM tersisa (`intorma_spanduk_area_total`, `intorma_impose_sheets`, `intorma_rfm_total`, `intorma_thr_allowance`, `intorma_churn_score`, `intorma_runway_tenths`) dengan fallback TS matematis identik sehingga seluruh **15/15** ekspor `public/wasm/intorma_core.wasm` aktif di runtime Node.js.
+  - `server/routes/erp-ext.ts`: menambahkan endpoint terautentikasi **`POST /api/integrations/blood/compute`** (`dashboard:all`, `order:review`, `hr:manage`) untuk memanggil 9 operasi bisnis deterministik langsung lewat Blood WASM.
+  - `server/routes/erp-ext.test.ts`: menambahkan uji paritas langsung terhadap 6 simbol baru (`engine: 'blood-wasm'`) serta uji HTTP `200`/`400` endpoint compute.
+  - `app/admin/deadline/page.tsx`: memperbaiki kegagalan diam-diam `!res.ok` + menambahkan guard token admin, banner `role="alert"` ber-tombol **`Masuk Admin`**, serta kartu `oc-card` + `tabular-nums`.
+  - Verifikasi: `npm run lint` exit 0, **31/31** tes (`erp-ext`, `shipping`, `webhook-monitor`, `obsidian-geist-v2`, `route-meta`) lulus, `npm run build` exit 0 (`api/index.js` `1.092,00` kB), `npm run next:build` exit 0 (`78/78` halaman statis, `0` warning).
 - **Batasan jujur:** seluruh adapter eksternal tanpa API key (Biteship, Meta Cloud WA, Cloudflare R2, Resend, Vision OCR, Sentry) mengembalikan status `503 unconfigured` secara jujur tanpa tarif/kirim palsu. Fitur panggilan suara/video WA, kunci E2EE pribadi, pesan sementara, dan blokir/laporkan WA tetap `platform_limited`.
 
 ---

@@ -41,6 +41,27 @@ interface BloodWasmExports {
     isExpress: bigint,
   ) => bigint;
   intorma_webhook_backoff_sec?: (attempt: bigint) => bigint;
+  intorma_spanduk_area_total?: (widthCm: bigint, heightCm: bigint, rate: bigint) => bigint;
+  intorma_impose_sheets?: (
+    sheetW: bigint,
+    sheetH: bigint,
+    itemW: bigint,
+    itemH: bigint,
+    qty: bigint,
+  ) => bigint;
+  intorma_rfm_total?: (days: bigint, count: bigint, spent: bigint) => bigint;
+  intorma_thr_allowance?: (tenureMonths: bigint, fixedWage: bigint) => bigint;
+  intorma_churn_score?: (
+    daysSinceLast: bigint,
+    avgCycleDays: bigint,
+    orderCount: bigint,
+    complaints: bigint,
+  ) => bigint;
+  intorma_runway_tenths?: (
+    cashReserve: bigint,
+    monthlyBurn: bigint,
+    expectedRev: bigint,
+  ) => bigint;
 }
 
 let cachedExports: BloodWasmExports | null | undefined;
@@ -272,6 +293,161 @@ export async function bloodWebhookBackoffSec(
   }
   const fallback = n <= 1 ? 5 : n >= 7 ? 300 : Math.min(300, 5 * 2 ** (n - 1));
   return { seconds: fallback, engine: 'ts-fallback' };
+}
+
+function toSafeInt(v: number, fallback = 0): number {
+  return Number.isFinite(v) ? Math.trunc(v) : fallback;
+}
+
+/** Hitung total spanduk area (min 1 m²) via Blood WASM (`checked_area_total`). */
+export async function bloodSpandukAreaTotal(
+  widthCm: number,
+  heightCm: number,
+  rate: number,
+): Promise<{ total: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const w = toSafeInt(widthCm);
+  const h = toSafeInt(heightCm);
+  const r = toSafeInt(rate);
+  if (w <= 0 || h <= 0 || w > 2000 || h > 2000 || r <= 0) {
+    return { total: 0, engine: 'ts-fallback' };
+  }
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_spanduk_area_total === 'function') {
+    return {
+      total: Number(wasm.intorma_spanduk_area_total(BigInt(w), BigInt(h), BigInt(r))),
+      engine: 'blood-wasm',
+    };
+  }
+  const rawAreaX100 = Math.floor((w * h + 50) / 100);
+  const chargedX100 = Math.max(100, rawAreaX100);
+  return { total: Math.floor((r * chargedX100 + 50) / 100), engine: 'ts-fallback' };
+}
+
+/** Hitung kebutuhan lembar imposisi cetak (bleed 2mm, gap 2mm) via Blood WASM. */
+export async function bloodImposeSheets(
+  sheetW: number,
+  sheetH: number,
+  itemW: number,
+  itemH: number,
+  qty: number,
+): Promise<{ sheets: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const sw = toSafeInt(sheetW);
+  const sh = toSafeInt(sheetH);
+  const iw = toSafeInt(itemW);
+  const ih = toSafeInt(itemH);
+  const q = toSafeInt(qty);
+  if (sw <= 0 || sh <= 0 || iw <= 0 || ih <= 0 || q <= 0) {
+    return { sheets: 0, engine: 'ts-fallback' };
+  }
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_impose_sheets === 'function') {
+    return {
+      sheets: Number(
+        wasm.intorma_impose_sheets(BigInt(sw), BigInt(sh), BigInt(iw), BigInt(ih), BigInt(q)),
+      ),
+      engine: 'blood-wasm',
+    };
+  }
+  const fit = (outer: number, cell: number) =>
+    cell <= 0 || outer < cell ? 0 : Math.floor((outer + 2) / (cell + 2));
+  const cw = iw + 4;
+  const ch = ih + 4;
+  const perSheet = Math.max(fit(sw, cw) * fit(sh, ch), fit(sw, ch) * fit(sh, cw));
+  return { sheets: perSheet > 0 ? Math.ceil(q / perSheet) : 0, engine: 'ts-fallback' };
+}
+
+/** Skor RFM pelanggan (3–15) via Blood WASM. */
+export async function bloodRfmTotal(
+  daysSinceLastOrder: number,
+  orderCount: number,
+  totalSpent: number,
+): Promise<{ total: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const d = Math.max(0, toSafeInt(daysSinceLastOrder));
+  const c = Math.max(0, toSafeInt(orderCount));
+  const s = Math.max(0, toSafeInt(totalSpent));
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_rfm_total === 'function') {
+    return {
+      total: Number(wasm.intorma_rfm_total(BigInt(d), BigInt(c), BigInt(s))),
+      engine: 'blood-wasm',
+    };
+  }
+  const r = d <= 14 ? 5 : d <= 30 ? 4 : d <= 60 ? 3 : d <= 120 ? 2 : 1;
+  const f = c >= 12 ? 5 : c >= 7 ? 4 : c >= 4 ? 3 : c >= 2 ? 2 : 1;
+  const m = s >= 10_000_000 ? 5 : s >= 4_000_000 ? 4 : s >= 1_500_000 ? 3 : s >= 500_000 ? 2 : 1;
+  return { total: r + f + m, engine: 'ts-fallback' };
+}
+
+/** Perhitungan tunjangan THR proporsional (integer rupiah) via Blood WASM. */
+export async function bloodThrAllowance(
+  tenureMonths: number,
+  fixedWage: number,
+): Promise<{ amount: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const months = toSafeInt(tenureMonths);
+  const wage = Math.max(0, toSafeInt(fixedWage));
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_thr_allowance === 'function') {
+    return {
+      amount: Number(wasm.intorma_thr_allowance(BigInt(months), BigInt(wage))),
+      engine: 'blood-wasm',
+    };
+  }
+  const amount = months < 1 ? 0 : months >= 12 ? wage : Math.floor((months * wage + 6) / 12);
+  return { amount, engine: 'ts-fallback' };
+}
+
+/** Skor risiko churn pelanggan (0–100) via Blood WASM. */
+export async function bloodChurnScore(
+  daysSinceLast: number,
+  avgCycleDays: number,
+  orderCount: number,
+  complaints: number,
+): Promise<{ score: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const days = Math.max(0, toSafeInt(daysSinceLast));
+  const rawCycle = toSafeInt(avgCycleDays);
+  const cycle = Math.max(7, rawCycle === 0 ? 30 : rawCycle);
+  const count = Math.max(0, toSafeInt(orderCount));
+  const comp = Math.max(0, toSafeInt(complaints));
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_churn_score === 'function') {
+    return {
+      score: Number(
+        wasm.intorma_churn_score(BigInt(days), BigInt(rawCycle), BigInt(count), BigInt(comp)),
+      ),
+      engine: 'blood-wasm',
+    };
+  }
+  let score = 0;
+  if (days >= cycle * 3) score += 65;
+  else if (days >= cycle * 2) score += 45;
+  else if (days * 10 >= cycle * 12) score += 25;
+  if (comp > 0) score += 25;
+  if (count <= 1 && days > 45) score += 15;
+  return { score: Math.min(100, score), engine: 'ts-fallback' };
+}
+
+/** Runway kas dalam persepuluhan bulan (-1 bila arus kas surplus/impas) via Blood WASM. */
+export async function bloodRunwayTenths(
+  cashReserve: number,
+  monthlyBurn: number,
+  expectedRevenue: number,
+): Promise<{ tenths: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const reserve = Math.max(0, toSafeInt(cashReserve));
+  const burn = Math.max(0, toSafeInt(monthlyBurn));
+  const rev = Math.max(0, toSafeInt(expectedRevenue));
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_runway_tenths === 'function') {
+    return {
+      tenths: Number(wasm.intorma_runway_tenths(BigInt(reserve), BigInt(burn), BigInt(rev))),
+      engine: 'blood-wasm',
+    };
+  }
+  const netBurn = burn - rev;
+  if (netBurn <= 0) return { tenths: -1, engine: 'ts-fallback' };
+  return {
+    tenths: Math.floor((reserve * 10 + Math.floor(netBurn / 2)) / netBurn),
+    engine: 'ts-fallback',
+  };
 }
 
 export async function getBloodWasmDiagnostics(): Promise<{
