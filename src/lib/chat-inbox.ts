@@ -582,6 +582,7 @@ type WaInlineMark = '*' | '_' | '~';
 const WA_INLINE_MARKS = new Set<string>(['*', '_', '~']);
 const WA_WORD_CHAR = /[A-Za-z0-9]/;
 const WA_URL_PATTERN = /(https?:\/\/[^\s<>"'`]+|www\.[^\s<>"'`]+)/gi;
+const WA_PHONE_PATTERN = /(?<![A-Za-z0-9/])(?:\+62|62|0)[\s-]?8\d{1,3}[\s-]?\d{3,4}[\s-]?\d{3,5}(?![A-Za-z0-9])/g;
 
 type WaInlineFlags = Pick<WaTextSegment, 'bold' | 'italic' | 'strike'>;
 
@@ -726,6 +727,31 @@ function trimUrlTail(raw: string): string {
   }
 }
 
+function phoneifyPlainText(
+  text: string,
+  flags: Pick<WaTextSegment, 'bold' | 'italic' | 'strike' | 'mono'>,
+): WaTextSegment[] {
+  const out: WaTextSegment[] = [];
+  const re = new RegExp(WA_PHONE_PATTERN.source, WA_PHONE_PATTERN.flags);
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    const raw = match[0];
+    const digits = normalizeWA(raw);
+    if (digits.length < 10 || digits.length > 15) continue;
+    const start = match.index;
+    if (start > last) {
+      pushWaSegment(out, makeWaSegment(text.slice(last, start), flags));
+    }
+    pushWaSegment(out, makeWaSegment(raw, flags, `https://wa.me/${digits}`));
+    last = start + raw.length;
+  }
+  if (last < text.length) {
+    pushWaSegment(out, makeWaSegment(text.slice(last), flags));
+  }
+  return out;
+}
+
 function linkifyWaSegment(segment: WaTextSegment): WaTextSegment[] {
   if (segment.mono || !segment.text) return [segment];
   const out: WaTextSegment[] = [];
@@ -744,16 +770,22 @@ function linkifyWaSegment(segment: WaTextSegment): WaTextSegment[] {
     if (!url) continue;
     const start = match.index;
     if (start > last) {
-      pushWaSegment(out, makeWaSegment(segment.text.slice(last, start), flags));
+      for (const piece of phoneifyPlainText(segment.text.slice(last, start), flags)) {
+        pushWaSegment(out, piece);
+      }
     }
     const href = /^https?:\/\//i.test(url) ? url : `https://${url}`;
     pushWaSegment(out, makeWaSegment(url, flags, href));
     const rest = raw.slice(url.length);
-    if (rest) pushWaSegment(out, makeWaSegment(rest, flags));
+    if (rest) {
+      for (const piece of phoneifyPlainText(rest, flags)) pushWaSegment(out, piece);
+    }
     last = start + raw.length;
   }
   if (last < segment.text.length) {
-    pushWaSegment(out, makeWaSegment(segment.text.slice(last), flags));
+    for (const piece of phoneifyPlainText(segment.text.slice(last), flags)) {
+      pushWaSegment(out, piece);
+    }
   }
   return out;
 }
@@ -788,6 +820,132 @@ export function fileKindLabel(mime: string): string {
   if (value.startsWith('audio/')) return 'Audio';
   if (value === 'application/pdf' || value.startsWith('text/')) return 'Dokumen';
   return 'Berkas';
+}
+
+export interface FileFormatBadgeMeta {
+  ext: string;
+  label: string;
+  boxClass: string;
+  tagClass: string;
+}
+
+/**
+ * Badge format berkas percetakan & arsip (ZIP, CDR, PSD, AI, PDF, SVG, XLSX, dll.)
+ * agar kartu dokumen di inbox jauh lebih informatif daripada satu ikon abu-abu generik.
+ */
+export function fileFormatBadge(name?: string | null, mime?: string | null): FileFormatBadgeMeta {
+  const cleanName = String(name ?? '').trim().toLowerCase();
+  const extMatch = /\.([a-z0-9]{1,5})$/i.exec(cleanName);
+  const rawExt = extMatch?.[1]?.toUpperCase() ?? '';
+  const m = String(mime ?? '').toLowerCase();
+  const ext =
+    rawExt ||
+    (m === 'application/pdf'
+      ? 'PDF'
+      : m.includes('zip')
+        ? 'ZIP'
+        : m.includes('svg')
+          ? 'SVG'
+          : m.includes('spreadsheet') || m.includes('excel')
+            ? 'XLSX'
+            : m.includes('word')
+              ? 'DOCX'
+              : m.startsWith('image/')
+                ? 'IMG'
+                : m.startsWith('video/')
+                  ? 'VID'
+                  : m.startsWith('audio/')
+                    ? 'AUD'
+                    : 'FILE');
+
+  if (ext === 'ZIP' || ext === 'RAR' || ext === '7Z' || ext === 'TAR' || ext === 'GZ') {
+    return {
+      ext,
+      label: ext,
+      boxClass: 'border-[#52525b]/70 bg-[#27272a] text-[#fafafa]',
+      tagClass: 'bg-[#3f3f46] text-[#e4e4e7]',
+    };
+  }
+  if (ext === 'CDR') {
+    return {
+      ext,
+      label: 'CorelDRAW',
+      boxClass: 'border-[#1d783c]/80 bg-[#14361d] text-[#6bd586]',
+      tagClass: 'bg-[#1d783c] text-[#fafafa]',
+    };
+  }
+  if (ext === 'PSD' || ext === 'PSB') {
+    return {
+      ext,
+      label: 'Photoshop',
+      boxClass: 'border-[#2c47c8]/80 bg-[#021945] text-[#93c5fd]',
+      tagClass: 'bg-[#2c47c8] text-[#fafafa]',
+    };
+  }
+  if (ext === 'AI' || ext === 'EPS') {
+    return {
+      ext,
+      label: 'Illustrator',
+      boxClass: 'border-[#ac8833]/80 bg-[#4b4025] text-[#f2cf76]',
+      tagClass: 'bg-[#ac8833] text-[#161616]',
+    };
+  }
+  if (ext === 'PDF') {
+    return {
+      ext,
+      label: 'PDF',
+      boxClass: 'border-[#97252b]/80 bg-[#461516] text-[#f17471]',
+      tagClass: 'bg-[#97252b] text-[#fafafa]',
+    };
+  }
+  if (ext === 'XLSX' || ext === 'XLS' || ext === 'CSV') {
+    return {
+      ext,
+      label: ext,
+      boxClass: 'border-[#1d783c]/80 bg-[#14361d] text-[#6bd586]',
+      tagClass: 'bg-[#1d783c] text-[#fafafa]',
+    };
+  }
+  if (ext === 'DOCX' || ext === 'DOC' || ext === 'TXT' || ext === 'RTF') {
+    return {
+      ext,
+      label: ext,
+      boxClass: 'border-[#2c47c8]/75 bg-[#021945] text-[#a2bcff]',
+      tagClass: 'bg-[#2c47c8] text-[#fafafa]',
+    };
+  }
+  if (ext === 'SVG' || ext === 'PNG' || ext === 'JPG' || ext === 'JPEG' || ext === 'WEBP') {
+    return {
+      ext,
+      label: ext,
+      boxClass: 'border-[#0f766e]/80 bg-[#042f2e] text-[#5eead4]',
+      tagClass: 'bg-[#0f766e] text-[#fafafa]',
+    };
+  }
+  return {
+    ext: ext.slice(0, 4),
+    label: fileKindLabel(mime ?? ''),
+    boxClass: 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]',
+    tagClass: 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]',
+  };
+}
+
+const SENDER_NAME_COLORS = [
+  'text-[#c4b5fd]',
+  'text-[#93c5fd]',
+  'text-[#86efac]',
+  'text-[#fcd34d]',
+  'text-[#fda4af]',
+  'text-[#67e8f9]',
+] as const;
+
+export function senderNameColorClass(seed: string): string {
+  const s = String(seed ?? '');
+  let hash = 0;
+  for (let i = 0; i < s.length; i += 1) {
+    hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  }
+  return SENDER_NAME_COLORS[hash % SENDER_NAME_COLORS.length];
 }
 
 /**

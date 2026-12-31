@@ -110,6 +110,7 @@ import {
   dedupeEchoMessages,
   displayConversationName,
   extractLinkPreview,
+  fileFormatBadge,
   fileKindLabel,
   filterAndSortConversations,
   formatFileSize,
@@ -146,6 +147,7 @@ import {
   saveChatNotes,
   saveChatThemes,
   savePinnedConversationIds,
+  senderNameColorClass,
   summarizeTrailingMedia,
   syncStatusLabel,
   togglePinnedId,
@@ -819,7 +821,7 @@ function MessageAttachmentCard({ attachment, onOpenLightbox, onOpenStickerPrevie
 
   if (isImage && !previewBroken) {
     return (
-      <div className="mb-1 first:mt-0">
+      <div className="mb-1 first:mt-0 last:mb-0">
         <button
           type="button"
           onClick={(event) => {
@@ -849,7 +851,7 @@ function MessageAttachmentCard({ attachment, onOpenLightbox, onOpenStickerPrevie
 
   if (isVideo && !previewBroken) {
     return (
-      <div className="relative mb-1 max-w-[280px] overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-black sm:max-w-[320px]">
+      <div className="relative mb-1 max-w-[280px] overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-black last:mb-0 sm:max-w-[320px]">
         <video
           src={attachment.url}
           controls
@@ -889,6 +891,7 @@ function MessageAttachmentCard({ attachment, onOpenLightbox, onOpenStickerPrevie
     );
   }
 
+  const badge = fileFormatBadge(attachment.name, attachment.mime);
   return (
     <div className="mb-1 first:mt-0">
       {(isImage || isVideo || isAudio) && previewBroken && (
@@ -901,22 +904,32 @@ function MessageAttachmentCard({ attachment, onOpenLightbox, onOpenStickerPrevie
         target="_blank"
         rel="noopener noreferrer"
         onClick={(event) => event.stopPropagation()}
-        className="relative inline-flex min-h-11 max-w-full items-center gap-2.5 rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]/80 px-3 py-1.5 text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-03)]"
+        className="group/doc relative flex min-h-14 w-full min-w-[232px] max-w-[310px] items-center gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[#0f0f11] px-3 py-2.5 text-[var(--v2-text-base)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[#151518]"
         title={`Unduh ${attachment.name}`}
       >
-        <span className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]">
-          <FileText aria-hidden="true" className="size-4" />
+        <span
+          aria-hidden="true"
+          className={`relative flex h-10 w-8 shrink-0 flex-col items-center justify-end overflow-hidden rounded-[4px] border-[0.5px] pb-1 ${badge.boxClass}`}
+        >
+          <span
+            className={`absolute inset-x-0 top-0 h-[10px] opacity-30 ${badge.tagClass}`}
+          />
+          <span className="font-mono text-[8.5px] font-bold leading-none tracking-[0.04em]">
+            {badge.ext}
+          </span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block max-w-44 truncate text-[12px] font-medium">
+          <span className="block truncate text-[12.5px] font-medium leading-tight text-[var(--v2-text-base)]">
             {attachment.name || 'Dokumen'}
           </span>
-          <span className="block font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
-            {fileKindLabel(attachment.mime)}
+          <span className="mt-0.5 block font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
+            {badge.ext}
             {attachment.size > 0 ? ` · ${formatFileSize(attachment.size)}` : ''}
           </span>
         </span>
-        <Download aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-muted)]" />
+        <span className="grid size-7 shrink-0 place-items-center rounded-[4px] border-[0.5px] border-transparent text-[var(--v2-text-faint)] transition-colors group-hover/doc:border-[var(--v2-border-base)] group-hover/doc:bg-[var(--v2-bg-layer-02)] group-hover/doc:text-[var(--v2-text-base)]">
+          <Download aria-hidden="true" className="size-3.5" />
+        </span>
       </a>
     </div>
   );
@@ -982,13 +995,18 @@ function FormattedText({ text, query }: { text: string; query: string }) {
         if (segment.italic) node = <em>{node}</em>;
         if (segment.bold) node = <strong className="font-semibold">{node}</strong>;
         if (segment.href) {
+          const isPhoneHref = segment.href.startsWith('https://wa.me/');
           node = (
             <a
               href={segment.href}
               target="_blank"
               rel="noopener noreferrer"
               onClick={(event) => event.stopPropagation()}
-              className="break-all text-[var(--v2-text-accent)] underline decoration-[var(--v2-text-accent)]/50 underline-offset-2 hover:decoration-current"
+              className={
+                isPhoneHref
+                  ? 'whitespace-nowrap font-medium tabular-nums text-[#a2bcff] hover:underline hover:underline-offset-2'
+                  : 'break-all text-[var(--v2-text-accent)] underline decoration-[var(--v2-text-accent)]/50 underline-offset-2 hover:decoration-current'
+              }
             >
               {node}
             </a>
@@ -6373,6 +6391,20 @@ export function ChatWorkspace({
                                     !parsedQuote &&
                                     !displayBody &&
                                     Boolean(message.attachment && isStickerAttachment(message.attachment));
+                                  const isMediaOnlyBubble =
+                                    !isDeleted &&
+                                    !isStickerBubble &&
+                                    !parsedViewOnce &&
+                                    !parsedQuote &&
+                                    !displayBody &&
+                                    Boolean(
+                                      message.attachment?.url &&
+                                        (message.attachment.mime.startsWith('image/') ||
+                                          message.attachment.mime.startsWith('video/')),
+                                    );
+                                  const isForwardedMsg = Boolean(
+                                    message.client_message_id?.startsWith('fwd-'),
+                                  );
                                   const linkPreview =
                                     !isDeleted && !isStickerBubble && !message.attachment && displayBody
                                       ? extractLinkPreview(displayBody)
@@ -6432,7 +6464,13 @@ export function ChatWorkspace({
                                           }`}
                                         >
                                           {item.firstInGroup && !own && (
-                                            <p className="mb-1 px-1 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                                            <p
+                                              className={`mb-1 px-0.5 text-[11.5px] font-semibold leading-none ${senderNameColorClass(
+                                                mode === 'admin'
+                                                  ? message.sender_name || activeConversation.customer_wa
+                                                  : 'in.torma',
+                                              )}`}
+                                            >
                                               {mode === 'admin'
                                                 ? message.sender_name || 'Pelanggan'
                                                 : 'Tim in.torma'}
@@ -6456,15 +6494,27 @@ export function ChatWorkspace({
                                             className={`relative max-w-full ${
                                               isStickerBubble
                                                 ? 'bg-transparent p-0'
-                                                : `rounded-[8px] border-[0.5px] px-3.5 py-2.5 ${
-                                                    own
-                                                      ? activeTheme.bubbleClass
-                                                      : 'border-[var(--v2-border-base)] bg-[#191919]'
-                                                  } ${failed ? 'border-[var(--v2-danger-border)]' : ''}`
+                                                : isMediaOnlyBubble
+                                                  ? `overflow-hidden rounded-[8px] border-[0.5px] p-1 ${
+                                                      own
+                                                        ? activeTheme.bubbleClass
+                                                        : 'border-[var(--v2-border-base)] bg-[#191919]'
+                                                    } ${failed ? 'border-[var(--v2-danger-border)]' : ''}`
+                                                  : `rounded-[8px] border-[0.5px] px-3.5 py-2.5 ${
+                                                      own
+                                                        ? activeTheme.bubbleClass
+                                                        : 'border-[var(--v2-border-base)] bg-[#191919]'
+                                                    } ${failed ? 'border-[var(--v2-danger-border)]' : ''}`
                                             } ${
                                               activeMatch ? 'ring-2 ring-[var(--v2-border-focus)]' : ''
                                             } ${isSelected ? 'rounded-[8px] ring-1 ring-[var(--v2-text-accent)]' : ''}`}
                                           >
+                                            {!isDeleted && isForwardedMsg && (
+                                              <p className="mb-1.5 flex items-center gap-1 text-[11px] italic leading-none text-[var(--v2-text-faint)]">
+                                                <ForwardGlyph className="size-3 shrink-0" />
+                                                <span>Diteruskan</span>
+                                              </p>
+                                            )}
                                             {!failed && !isDeleted && !selectMode && (
                                               <button
                                                 type="button"
@@ -6546,7 +6596,9 @@ export function ChatWorkspace({
                                                   className={
                                                     isStickerBubble
                                                       ? 'mt-1 flex justify-end'
-                                                      : 'text-[13px] leading-[1.45] text-[var(--v2-text-base)]'
+                                                      : isMediaOnlyBubble
+                                                        ? 'pointer-events-none absolute inset-x-1 bottom-1 flex justify-end rounded-b-[6px] bg-[linear-gradient(transparent,rgba(0,0,0,0.72))] px-2 pb-1.5 pt-5'
+                                                        : 'text-[13px] leading-[1.48] text-[var(--v2-text-base)]'
                                                   }
                                                 >
                                                   {displayBody && (
@@ -6563,11 +6615,15 @@ export function ChatWorkspace({
                                                         ? `inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 font-mono text-[9.5px] leading-none tabular-nums backdrop-blur-xs ${
                                                             failed ? 'text-[var(--v2-danger-fg)]' : 'text-white/85'
                                                           }`
-                                                        : `relative top-[2px] float-right ml-3 mt-1.5 inline-flex items-center gap-1 pl-1 font-mono text-[9.5px] leading-none tabular-nums ${
-                                                            failed
-                                                              ? 'text-[var(--v2-danger-fg)]'
-                                                              : 'text-[var(--v2-text-faint)]'
-                                                          }`
+                                                        : isMediaOnlyBubble
+                                                          ? `inline-flex items-center gap-1 font-mono text-[10px] leading-none tabular-nums ${
+                                                              failed ? 'text-[var(--v2-danger-fg)]' : 'text-white/95'
+                                                            }`
+                                                          : `relative top-[2px] float-right ml-3 mt-1.5 inline-flex items-center gap-1 pl-1 font-mono text-[9.5px] leading-none tabular-nums ${
+                                                              failed
+                                                                ? 'text-[var(--v2-danger-fg)]'
+                                                                : 'text-[var(--v2-text-faint)]'
+                                                            }`
                                                     }
                                                   >
                                                     {message.pinned && (

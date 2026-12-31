@@ -18,6 +18,7 @@ import {
   displayConversationName,
   draftsStorageKey,
   extractLinkPreview,
+  fileFormatBadge,
   fileKindLabel,
   filterAndSortConversations,
   findUnreadDivider,
@@ -58,6 +59,7 @@ import {
   saveChatNotes,
   saveChatThemes,
   savePinnedConversationIds,
+  senderNameColorClass,
   stripWaFormatting,
   summarizeTrailingMedia,
   syncStatusLabel,
@@ -888,4 +890,23 @@ test('parseViewOnceMarker, isViewOnceAttachment, dan conversationMediaPreview me
     kind: 'view_once',
     text: 'Pesan suara sekali lihat',
   });
+});
+
+test('fileFormatBadge, senderNameColorClass, dan link nomor telepon dalam pesan bekerja akurat', () => {
+  assert.equal(fileFormatBadge('DTF MOCHI.cdr.zip', 'application/zip').ext, 'ZIP');
+  assert.equal(fileFormatBadge('desain-banner.cdr', 'application/octet-stream').ext, 'CDR');
+  assert.equal(fileFormatBadge('poster.psd', 'application/octet-stream').ext, 'PSD');
+  assert.equal(fileFormatBadge('spk.pdf', 'application/pdf').ext, 'PDF');
+  assert.equal(fileFormatBadge('tanpa-ekstensi', 'application/pdf').ext, 'PDF');
+  assert.match(senderNameColorClass('teknik graphia adm'), /^text-\[#\w+\]$/);
+
+  const phoneSegs = parseWaText('Hubungi +62 838-7873-3180 atau 081234567890 ya');
+  const phoneLinks = phoneSegs.filter((s) => s.href?.startsWith('https://wa.me/'));
+  assert.equal(phoneLinks.length, 2);
+  assert.equal(phoneLinks[0]?.href, 'https://wa.me/6283878733180');
+  assert.equal(phoneLinks[1]?.href, 'https://wa.me/6281234567890');
+
+  const monoPhone = parseWaText('```+62 838-7873-3180```');
+  assert.equal(monoPhone.length, 1);
+  assert.equal(monoPhone[0]?.href, undefined);
 });
