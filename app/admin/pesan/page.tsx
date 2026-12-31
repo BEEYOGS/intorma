@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUp, MessageSquare, Plus, RefreshCw, Search } from '../../../src/components/ui/d2-icons';
+import { ArrowLeft, ArrowUp, Plus, RefreshCw, Search } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { formatWaDisplay } from '../../../src/lib/format';
 import { messageTime } from '../../../src/lib/messages';
@@ -189,39 +189,39 @@ export default function AdminPesanPage() {
         >
           <div className="space-y-2.5 border-b-[0.5px] border-[var(--v2-border-muted)] p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">
-                Percakapan
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--v2-text-base)]">
+                Utas · {conversations.length}
               </span>
               <button
                 type="button"
                 onClick={() => void loadConversations()}
                 aria-label="Muat ulang percakapan"
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
+                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[#080808] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
               >
                 <RefreshCw className={`size-3.5 ${loadingList ? 'animate-spin' : ''}`} />
               </button>
             </div>
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-faint)]" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-faint)]" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Cari nama atau nomor"
-                className="oc-input h-9 pl-9 pr-3 text-xs"
+                className="oc-input h-8 rounded-[4px] bg-[#080808] pl-8 pr-3 text-xs"
               />
             </div>
-            <form onSubmit={handleOpenNew} className="flex items-center gap-2">
+            <form onSubmit={handleOpenNew} className="flex items-center gap-1.5">
               <input
                 value={newWa}
                 onChange={(e) => setNewWa(e.target.value)}
-                placeholder="0812... buka chat"
-                className="oc-input h-9 min-w-0 flex-1 px-3 text-xs"
+                placeholder="0812… buka chat baru"
+                className="oc-input h-8 min-w-0 flex-1 rounded-[4px] bg-[#080808] px-2.5 text-xs"
               />
               <button
                 type="submit"
                 disabled={opening || !newWa.trim()}
                 aria-label="Buka percakapan baru"
-                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[6px] bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)] hover:bg-[var(--v2-bg-button-contrast-hover)] disabled:opacity-40"
+                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[4px] bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)] hover:bg-[var(--v2-bg-button-contrast-hover)] disabled:opacity-40"
               >
                 <Plus className="size-4" />
               </button>
@@ -292,18 +292,25 @@ export default function AdminPesanPage() {
         {/* Thread view */}
         <div className={`flex flex-col ${mobileThread ? 'flex' : 'hidden md:flex'}`}>
           {!activeConversation ? (
-            <div className="oc-chat-wallpaper flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-[var(--v2-text-muted)]">
-              <MessageSquare className="size-7 text-[var(--v2-text-faint)]" aria-hidden="true" />
-              <p className="text-[14px] font-semibold text-[var(--v2-text-base)]">
-                Pilih percakapan pelanggan
-              </p>
-              <p className="max-w-xs text-xs text-[var(--v2-text-muted)]">
-                Pilih dari daftar di kiri atau masukkan nomor WhatsApp pelanggan untuk memulai.
-              </p>
+            <div className="oc-chat-wallpaper flex flex-1 flex-col justify-between p-8">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8e8e8e]">
+                Ruang pesan · in.torma
+              </span>
+              <div className="max-w-sm space-y-2">
+                <p className="text-[22px] font-semibold tracking-[-0.03em] text-[#fafafa]">
+                  Pilih satu percakapan.
+                </p>
+                <p className="text-[12.5px] leading-relaxed text-[#aeaeae]">
+                  Pilih utas di panel kiri atau buka nomor WhatsApp pelanggan untuk mulai membalas.
+                </p>
+              </div>
+              <span className="font-mono text-[10px] text-[#8e8e8e]">
+                Enter kirim · Shift+Enter baris baru
+              </span>
             </div>
           ) : (
             <>
-              <div className="flex h-14 items-center gap-3 border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]/95 px-4 backdrop-blur-sm">
+              <div className="flex h-12 items-center gap-3 border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-4">
                 <button
                   type="button"
                   onClick={() => setMobileThread(false)}
@@ -379,7 +386,7 @@ export default function AdminPesanPage() {
                   type="submit"
                   disabled={sending || !composer.trim()}
                   aria-label="Kirim pesan"
-                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)] hover:bg-[var(--v2-bg-button-contrast-hover)] disabled:opacity-40"
+                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[4px] bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)] hover:bg-[var(--v2-bg-button-contrast-hover)] disabled:opacity-40"
                 >
                   <ArrowUp className="size-4" />
                 </button>
