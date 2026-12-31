@@ -226,16 +226,16 @@ export function AdminSystemPage() {
         {!health && loading ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {[0, 1, 2, 3].map((item) => (
-              <div key={item} className="h-52 animate-pulse rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]" />
+              <div key={item} className="h-52 animate-pulse rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]" />
             ))}
           </div>
         ) : health ? (
           <>
             <div
-              className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border px-3.5 py-2.5 text-xs ${
+              className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[6px] border-[0.5px] px-3.5 py-2.5 text-xs ${
                 health.ok
-                  ? 'border-[var(--success)]/25 bg-[var(--success)]/5 text-[var(--success-fg)]'
-                  : 'border-[var(--warning)]/30 bg-[var(--warning)]/5 text-[var(--warning-fg)]'
+                  ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                  : 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
               }`}
             >
               {health.ok ? <CheckCircle2 className="size-4" /> : <AlertTriangle className="size-4" />}

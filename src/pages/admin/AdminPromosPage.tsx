@@ -262,7 +262,7 @@ export function AdminPromosPage() {
                   </thead>
                   <tbody className="divide-y divide-[var(--border)] text-sm">
                     {promos.map((p) => (
-                      <tr key={p.id} className="hover:bg-[var(--surface-hover)] transition-colors">
+                      <tr key={p.id} className="transition-colors hover:bg-[var(--v2-row-hover)]">
                         <td className="py-3 px-4">
                           <p className="font-mono font-semibold text-[var(--text-primary)]">
                             {p.code}

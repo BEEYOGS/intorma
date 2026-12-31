@@ -144,21 +144,21 @@ export function AdminReviewsPage() {
                   <p className="text-[11px] text-[var(--text-muted)]">{tanggal(rev.created_at)}</p>
 
                   {rev.reply && replyTarget !== rev.id && (
-                    <div className="rounded-md border border-[var(--accent)]/25 bg-[var(--accent-soft)] p-3.5 space-y-1">
-                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)] ">
+                    <div className="space-y-1 rounded-[6px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] p-3.5">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--v2-info-fg)]">
                         Balasan studio
                       </p>
-                      <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
+                      <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--v2-text-base)]">
                         {rev.reply}
                       </p>
                     </div>
                   )}
 
                   {replyTarget === rev.id && (
-                    <div className="rounded-md border border-[var(--accent)]/30 bg-[var(--accent-soft)] p-3.5 space-y-2.5">
+                    <div className="space-y-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] p-3.5">
                       <label
                         htmlFor={`review-reply-${rev.id}`}
-                        className="block text-xs font-medium text-[var(--text-primary)]"
+                        className="block text-xs font-medium text-[var(--v2-text-base)]"
                       >
                         Balasan studio untuk {rev.name}
                       </label>

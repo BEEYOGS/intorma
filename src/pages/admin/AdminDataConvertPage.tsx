@@ -108,12 +108,12 @@ export function AdminDataConvertPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
-              <Upload className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+          <section className="oc-card p-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-[var(--v2-text-base)]">
+              <Upload className="h-4 w-4 text-[var(--v2-text-faint)]" aria-hidden="true" />
               Sumber berkas
             </div>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
+            <p className="mt-1 text-xs text-[var(--v2-text-faint)]">
               Didukung: XLSX/XLS, CSV, JSON, tabel HTML, tabel Markdown, TSV, TXT. PDF/gambar butuh OCR (belum didukung).
             </p>
             <input ref={inputRef} type="file" accept=".xlsx,.xls,.csv,.json,.html,.htm,.md,.txt,.tsv" className="hidden" onChange={onFile} />
@@ -122,7 +122,7 @@ export function AdminDataConvertPage() {
               onClick={() => inputRef.current?.click()}
               onDragOver={(e) => e.preventDefault()}
               onDrop={onDrop}
-              className="mt-3 flex min-h-[96px] w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-md)] border border-dashed border-[var(--border)] bg-[var(--bg)] px-4 py-5 text-center text-sm text-[var(--text-muted)] transition hover:border-[var(--text-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
+              className="mt-3 flex min-h-[96px] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-[6px] border border-dashed border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] px-4 py-5 text-center text-sm text-[var(--v2-text-muted)] transition hover:border-[var(--v2-border-focus)] hover:text-[var(--v2-text-base)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
               aria-label="Unggah berkas data. Bisa tarik dan lepas."
             >
               <Upload className="h-5 w-5" aria-hidden="true" />
@@ -130,44 +130,44 @@ export function AdminDataConvertPage() {
             </button>
 
             {status.kind === 'error' && (
-              <p className="mt-3 rounded-[var(--radius-md)] border border-[var(--danger,#dc2626)]/30 bg-[var(--danger,#dc2626)]/5 px-3 py-2 text-sm text-[var(--danger,#dc2626)]" role="alert">
+              <p className="mt-3 rounded-[4px] border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2 text-sm text-[var(--v2-danger-fg)]" role="alert">
                 {status.message}
               </p>
             )}
 
             {tabel && (
-              <dl className="mt-4 space-y-1 text-xs text-[var(--text-muted)]">
-                <div><dt className="inline">Berkas </dt><dd className="inline text-[var(--text-primary)] break-all">{status.kind === 'ready' ? status.nama : ''}</dd></div>
-                <div><dt className="inline">Format terdeteksi </dt><dd className="inline text-[var(--text-primary)] uppercase">{tabel.jenis}</dd></div>
-                <div><dt className="inline">Baris data </dt><dd className="inline text-[var(--text-primary)]">{tabel.baris.length.toLocaleString('id-ID')}</dd></div>
-                <div><dt className="inline">Kolom </dt><dd className="inline text-[var(--text-primary)]">{(tabel.header.length || tabel.baris[0]?.length || 0).toLocaleString('id-ID')}</dd></div>
+              <dl className="mt-4 space-y-1 text-xs text-[var(--v2-text-faint)]">
+                <div><dt className="inline">Berkas </dt><dd className="inline break-all text-[var(--v2-text-base)]">{status.kind === 'ready' ? status.nama : ''}</dd></div>
+                <div><dt className="inline">Format terdeteksi </dt><dd className="inline font-mono uppercase text-[var(--v2-text-base)]">{tabel.jenis}</dd></div>
+                <div><dt className="inline">Baris data </dt><dd className="inline font-mono tabular-nums text-[var(--v2-text-base)]">{tabel.baris.length.toLocaleString('id-ID')}</dd></div>
+                <div><dt className="inline">Kolom </dt><dd className="inline font-mono tabular-nums text-[var(--v2-text-base)]">{(tabel.header.length || tabel.baris[0]?.length || 0).toLocaleString('id-ID')}</dd></div>
               </dl>
             )}
 
             {tabel && tabel.catatan.length > 0 && (
-              <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-[var(--text-muted)]">
+              <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-[var(--v2-text-faint)]">
                 {tabel.catatan.map((c, i) => <li key={i}>{c}</li>)}
               </ul>
             )}
 
-            <p className="mt-4 text-[11px] text-[var(--text-muted)]">
+            <p className="mt-4 text-[11px] tabular-nums text-[var(--v2-text-faint)]">
               Batas: {MAKS_BARIS.toLocaleString('id-ID')} baris, {MAKS_KOLOM} kolom. Data tidak dikirim ke server.
             </p>
           </section>
 
-          <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <section className="oc-card p-4">
             <div className="flex items-center gap-2">
-              <Table2 className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
-              <h2 className="text-sm font-medium text-[var(--text-primary)]">Pratinjau tabel</h2>
-              {tabel && <span className="text-xs text-[var(--text-muted)]">(30 baris pertama)</span>}
+              <Table2 className="h-4 w-4 text-[var(--v2-text-faint)]" aria-hidden="true" />
+              <h2 className="text-sm font-medium text-[var(--v2-text-base)]">Pratinjau tabel</h2>
+              {tabel && <span className="text-xs text-[var(--v2-text-faint)]">(30 baris pertama)</span>}
             </div>
 
             {!tabel ? (
-              <div className="mt-4 flex min-h-[220px] items-center justify-center rounded-[var(--radius-md)] border border-dashed border-[var(--border)] text-sm text-[var(--text-muted)]">
+              <div className="mt-4 flex min-h-[220px] items-center justify-center rounded-[6px] border border-dashed border-[var(--v2-border-base)] text-sm text-[var(--v2-text-faint)]">
                 Belum ada data. Unggah berkas untuk melihat tabel.
               </div>
             ) : (
-              <div className="mt-4 overflow-auto rounded-[var(--radius-md)] border border-[var(--border)]">
+              <div className="oc-chat-scrollbar mt-4 overflow-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)]">
                 <table className="min-w-full border-collapse text-left text-xs">
                   {pratinjauKolom.length > 0 && (
                     <thead className="bg-[var(--bg)] text-[var(--text-primary)]">

@@ -231,9 +231,9 @@ export function AdminDesignToolsPage() {
   return (
     <AdminShell active="tools" title="Studio Desain">
       <div className="mx-auto w-full max-w-5xl space-y-4">
-        <div className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--success-fg)]" />
-          <p className="text-xs text-[var(--text-secondary)]">
+        <div className="flex items-start gap-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-3.5">
+          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-success-fg)]" />
+          <p className="text-xs text-[var(--v2-text-muted)]">
             Semua perhitungan berjalan di browser ini — tidak ada data pelanggan yang
             dikirim ke server. Salin ringkasan hasil ke catatan SPK atau WhatsApp tim produksi.
           </p>
@@ -317,7 +317,7 @@ export function AdminDesignToolsPage() {
               <p className="text-xs text-[var(--danger-fg)]">{plan.error}</p>
             ) : (
               <>
-                <div className="overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+                <div className="overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3">
                   <svg
                     viewBox={`-6 -6 ${numberValue(bannerWidth) + 12} ${numberValue(bannerHeight) + 12}`}
                     role="img"
@@ -514,9 +514,9 @@ export function AdminDesignToolsPage() {
                 </FormField>
               </div>
             </div>
-            <div className="rounded-md border border-dashed border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5">
-              <p className="font-mono text-[10px] text-[var(--text-muted)]">HASIL</p>
-              <p className="mt-1 break-all font-mono text-xs font-semibold">{normalizedFileName}</p>
+            <div className="rounded-[4px] border-[0.5px] border-dashed border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] px-3 py-2.5">
+              <p className="font-mono text-[10px] text-[var(--v2-text-faint)]">HASIL</p>
+              <p className="mt-1 break-all font-mono text-xs font-semibold text-[var(--v2-text-base)]">{normalizedFileName}</p>
             </div>
             <Button variant="secondary" size="sm" onClick={() => copy(normalizedFileName)}>
               <Copy className="size-3.5" /> Salin nama file
@@ -557,7 +557,7 @@ export function AdminDesignToolsPage() {
             <FormField id="lb-note" label="Catatan finishing">
               <Input id="lb-note" value={label.note} onChange={(event) => updateLabel('note', event.target.value)} />
             </FormField>
-            <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 font-mono text-[10px] leading-relaxed">{labelText}</pre>
+            <pre className="oc-chat-scrollbar max-h-48 overflow-auto whitespace-pre-wrap rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 font-mono text-[10px] leading-relaxed text-[var(--v2-text-muted)]">{labelText}</pre>
             <Button variant="secondary" size="sm" onClick={() => copy(labelText)}>
               <Copy className="size-3.5" /> Salin label
             </Button>
