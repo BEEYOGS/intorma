@@ -77,15 +77,15 @@ export function StudioModal({
     >
       <div
         ref={dialogRef}
-        className={`max-h-[92dvh] w-full ${maxWidthClass} overflow-y-auto overscroll-contain rounded-t-lg border border-[var(--border)] bg-[var(--bg)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-[var(--v2-elevation-floating)] sm:max-h-[90dvh] sm:rounded-lg sm:p-6`}
+        className={`max-h-[92dvh] w-full ${maxWidthClass} overflow-y-auto overscroll-contain rounded-t-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-[var(--v2-elevation-floating)] sm:max-h-[90dvh] sm:rounded-[8px] sm:p-6 oc-chat-scrollbar`}
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)]/60 sm:hidden" aria-hidden="true" />
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--v2-border-strong)] sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             {eyebrow && (
-              <p className="font-mono text-xs text-[var(--text-muted)]">{eyebrow}</p>
+              <p className="font-mono text-xs text-[var(--v2-text-faint)]">{eyebrow}</p>
             )}
-            <h2 id={titleId} className="mt-1 font-display text-xl font-semibold text-[var(--text-primary)]">
+            <h2 id={titleId} className="mt-1 font-display text-xl font-semibold text-[var(--v2-text-base)]">
               {title}
             </h2>
           </div>
@@ -93,16 +93,16 @@ export function StudioModal({
             type="button"
             onClick={onClose}
             aria-label={`Tutup ${title}`}
-            className="comfort-target relative -mr-1 -mt-1 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+            className="comfort-target relative -mr-1 -mt-1 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[var(--v2-text-faint)] transition-colors hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)]"
           >
-            <X className="size-4" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
 
         <div className="mt-4">{children}</div>
 
         {footer && (
-          <div className="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
+          <div className="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--v2-border-muted)] pt-4">
             {footer}
           </div>
         )}

@@ -175,9 +175,9 @@ export function PublicTrackTokenPage({ token }: { token: string }) {
                 </ol>
               </section>
 
-              <p className="text-center text-xs text-[var(--text-muted)]">
+              <p className="text-center text-xs text-[var(--v2-text-faint)]">
                 Untuk upload bukti bayar, persetujuan proof, atau chat dengan studio,{' '}
-                <AppLink href={`/lacak/${encodeURIComponent(data.order.code)}`} className="font-medium text-[var(--accent)] hover:underline">
+                <AppLink href={`/lacak/${encodeURIComponent(data.order.code)}`} className="font-medium text-[var(--v2-text-accent)] hover:underline">
                   buka halaman pesanan {data.order.code}
                 </AppLink>
                 .

@@ -39,8 +39,8 @@ export function GeistFrame({
 }) {
   return (
     <div
-      className={`relative mx-auto max-w-[1200px] border-x border-[var(--border)] ${
-        subtle ? 'bg-[var(--bg-subtle)]' : 'bg-[var(--bg)]'
+      className={`relative mx-auto max-w-[1200px] border-x border-[var(--v2-border-muted)] ${
+        subtle ? 'bg-[var(--v2-bg-deep)]' : 'bg-[var(--v2-bg-base)]'
       } ${className}`}
     >
       {crosshairs && (
@@ -72,7 +72,7 @@ export function GeistSection({
   return (
     <section
       id={id}
-      className={`${noBorderBottom ? '' : 'border-b border-[var(--border)]'} ${className}`}
+      className={`${noBorderBottom ? '' : 'border-b border-[var(--v2-border-muted)]'} ${className}`}
       {...rest}
     >
       <GeistFrame subtle={subtle} className={frameClassName}>
@@ -93,7 +93,7 @@ export function GeistGrid({
 }) {
   return (
     <div
-      className={`grid gap-px bg-[var(--border)] border border-[var(--border)] ${colsClass} ${className}`}
+      className={`grid gap-px border border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)] ${colsClass} ${className}`}
     >
       {children}
     </div>

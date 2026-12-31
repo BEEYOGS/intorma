@@ -84,43 +84,43 @@ export function InboxList({
   }
 
   return (
-    <section aria-label={heading} className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)]">
-      <header className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
-        <h2 className="font-display text-sm font-semibold text-[var(--text-primary)]">{heading}</h2>
-        <span className="font-mono text-2xs text-[var(--text-muted)]">
+    <section aria-label={heading} className="overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
+      <header className="flex items-center justify-between gap-3 border-b border-[var(--v2-border-muted)] px-4 py-3">
+        <h2 className="font-display text-sm font-semibold text-[var(--v2-text-base)]">{heading}</h2>
+        <span className="font-mono text-2xs tabular-nums text-[var(--v2-text-faint)]">
           {totalUnread > 0 ? `${totalUnread} belum dibaca` : 'Semua terbaca'}
         </span>
       </header>
-      <ul className="divide-y divide-[var(--border)]">
+      <ul className="divide-y divide-[var(--v2-border-muted)]">
         {threads.map((thread) => (
           <li key={thread.order_code}>
             <AppLink
               href={`/lacak/${encodeURIComponent(thread.order_code)}`}
-              className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]"
+              className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[var(--v2-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--v2-border-focus)]"
             >
-              <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface-elevated)] text-[var(--text-secondary)]">
+              <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]">
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className="truncate text-sm font-medium text-[var(--text-primary)]">
+                  <span className="truncate text-sm font-medium text-[var(--v2-text-base)]">
                     {viewer === 'studio' ? thread.customer_name || thread.order_code : thread.service_label || thread.order_code}
                   </span>
                   <time
-                    className="shrink-0 font-mono text-2xs text-[var(--text-muted)]"
+                    className="shrink-0 font-mono text-2xs tabular-nums text-[var(--v2-text-faint)]"
                     dateTime={thread.last_at}
                   >
                     {relativeTimeLabel(thread.last_at, now)}
                   </time>
                 </span>
-                <span className="mt-0.5 block truncate text-xs text-[var(--text-secondary)]">
+                <span className="mt-0.5 block truncate text-xs text-[var(--v2-text-muted)]">
                   {thread.last_sender === 'studio' ? 'Studio: ' : ''}
                   {messageSnippet(thread.last_body, 90)}
                 </span>
                 <span className="mt-1 flex items-center gap-2">
-                  <span className="font-mono text-2xs text-[var(--text-muted)]">{thread.order_code}</span>
+                  <span className="font-mono text-2xs tabular-nums text-[var(--v2-text-faint)]">{thread.order_code}</span>
                   {thread.unread > 0 && (
-                    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1.5 font-mono text-2xs font-semibold text-[var(--on-accent)]">
+                    <span className="inline-flex min-w-5 items-center justify-center rounded-[4px] bg-[var(--v2-bg-accent)] px-1.5 font-mono text-2xs font-semibold tabular-nums text-white">
                       {thread.unread}
                     </span>
                   )}

@@ -81,11 +81,11 @@ test('garis aksen tab aktif di bottom nav pelanggan DIHAPUS', () => {
     !/absolute top-0 h-\[2\.5px\]/.test(mobileNav),
     'tidak boleh ada garis absolute top-0 2.5px lagi',
   );
-  /* Penanda aktif pengganti harus ada: latar lembut di belakang ikon. */
+  /* Penanda aktif pengganti harus ada: chip obsidian v2 berbingkai tegas di belakang ikon. */
   assert.match(
     mobileNav,
-    /bg-\[var\(--accent-soft\)\][^"]*text-\[var\(--accent-on-soft\)\]/,
-    'tab aktif harus tetap ditandai latar --accent-soft',
+    /border-\[var\(--v2-border-strong\)\][^"]*bg-\[var\(--v2-bg-layer-02\)\][^"]*text-\[var\(--v2-text-base\)\]/,
+    'tab aktif harus tetap ditandai chip obsidian v2',
   );
   /* aria-current tetap dipakai untuk pembaca layar. */
   assert.match(mobileNav, /aria-current=\{active \? 'page' : undefined\}/);

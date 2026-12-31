@@ -8,9 +8,9 @@ export function ChatPage({ conversationId }: { conversationId?: string }) {
   const customer = getSavedCustomer();
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--v2-bg-deep)] text-[var(--v2-text-base)]">
       <Header />
-      <main id="konten" className="flex-1 bg-[var(--bg-subtle)]">
+      <main id="konten" className="flex-1 bg-[var(--v2-bg-base)]">
         <div className="shell flex flex-col py-3 sm:py-5 md:py-7">
           <div className="mb-3 flex flex-wrap items-end justify-between gap-2 sm:mb-4 sm:gap-3">
             <div>

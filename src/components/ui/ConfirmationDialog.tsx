@@ -54,23 +54,23 @@ export function ConfirmationDialog({
       aria-modal="true"
       aria-labelledby={titleId}
     >
-      <div className="w-full max-w-md rounded-t-lg border border-[var(--border)] bg-[var(--bg)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-[var(--v2-elevation-floating)] sm:rounded-lg sm:p-6">
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)]/60 sm:hidden" aria-hidden="true" />
+      <div className="w-full max-w-md rounded-t-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-[var(--v2-elevation-floating)] sm:rounded-[8px] sm:p-6">
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--v2-border-strong)] sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             {destructive && (
-              <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--danger)]/10 text-[var(--danger)]">
+              <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]">
                 <AlertTriangle aria-hidden="true" className="size-4" />
               </div>
             )}
             <div>
               <h2
                 id={titleId}
-                className="text-base font-semibold text-[var(--text-primary)]"
+                className="text-base font-semibold text-[var(--v2-text-base)]"
               >
                 {title}
               </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--v2-text-muted)]">
                 {description}
               </p>
             </div>
@@ -80,9 +80,9 @@ export function ConfirmationDialog({
             onClick={onCancel}
             disabled={loading}
             aria-label="Tutup dialog"
-            className="comfort-target relative -mr-1 -mt-1 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+            className="comfort-target relative -mr-1 -mt-1 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[var(--v2-text-faint)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
           >
-            <X className="size-4" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">

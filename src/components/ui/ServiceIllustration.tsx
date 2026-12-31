@@ -270,11 +270,11 @@ export function ServiceIllustration({
 
   return (
     <div
-      className={`relative flex items-center justify-center overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] ${className}`}
+      className={`relative flex items-center justify-center overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] ${className}`}
       aria-hidden="true"
     >
       <svg
-        className="pointer-events-none absolute inset-0 h-full w-full text-[var(--border)] opacity-60"
+        className="pointer-events-none absolute inset-0 h-full w-full text-[var(--v2-border-base)] opacity-60"
         viewBox="0 0 240 120"
         fill="none"
       >

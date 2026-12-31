@@ -17,7 +17,7 @@ function Badge({ count }: { count: number }) {
   return (
     <span
       aria-hidden="true"
-      className="absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--danger)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--on-accent)] shadow-[var(--v2-elevation-raised)]"
+      className="absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-1 font-mono text-[9px] font-semibold leading-none tabular-nums text-[var(--v2-danger-fg)] shadow-[var(--v2-elevation-raised)]"
     >
       {count > 99 ? '99+' : count}
     </span>
@@ -99,7 +99,7 @@ export function InboxButtons({
         href={chatHref}
         aria-label={`Buka pesan${chatUnread > 0 ? `, ${chatUnread} belum dibaca` : ''}`}
         title="Pesan"
-        className="comfort-target relative inline-flex size-9 items-center justify-center rounded-full before:absolute before:-inset-1 before:content-[''] text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)] sm:size-10"
+        className="comfort-target relative inline-flex size-9 items-center justify-center rounded-[4px] before:absolute before:-inset-1 before:content-[''] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)] sm:size-10"
       >
         <MessageSquare aria-hidden="true" className="size-[18px]" />
         <Badge count={chatUnread} />
@@ -108,7 +108,7 @@ export function InboxButtons({
         href={notificationsHref}
         aria-label={`Buka notifikasi${notificationUnread > 0 ? `, ${notificationUnread} belum dibaca` : ''}`}
         title="Notifikasi"
-        className="comfort-target relative inline-flex size-9 items-center justify-center rounded-full before:absolute before:-inset-1 before:content-[''] text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)] sm:size-10"
+        className="comfort-target relative inline-flex size-9 items-center justify-center rounded-[4px] before:absolute before:-inset-1 before:content-[''] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)] sm:size-10"
       >
         <Bell aria-hidden="true" className="size-[18px]" />
         <Badge count={notificationUnread} />

@@ -80,8 +80,8 @@ export function MobileBottomNav() {
                     <span
                       className={
                         active
-                          ? 'inline-flex h-7 w-9 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)] shadow-[var(--v2-elevation-raised)]'
-                          : 'inline-flex h-7 w-9 items-center justify-center rounded-[6px] text-[var(--v2-text-faint)] transition-colors group-hover:text-[var(--v2-text-base)]'
+                          ? 'inline-flex h-7 w-9 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                          : 'inline-flex h-7 w-9 items-center justify-center rounded-[4px] text-[var(--v2-text-faint)] transition-colors group-hover:text-[var(--v2-text-base)]'
                       }
                     >
                       <Icon aria-hidden="true" className="size-[18px]" strokeWidth={active ? 2.1 : 1.7} />

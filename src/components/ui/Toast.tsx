@@ -41,17 +41,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={toast.id}
             role="status"
-            className="pointer-events-auto flex items-start justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--text-primary)] shadow-[var(--v2-elevation-floating)]"
+            className="pointer-events-auto flex items-start justify-between gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-4 py-3 text-sm text-[var(--v2-text-base)] shadow-[var(--v2-elevation-floating)]"
           >
             <div className="flex items-start gap-2.5 min-w-0">
               {toast.tone === 'success' && (
-                <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--success)]" />
+                <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-success-fg)]" />
               )}
               {toast.tone === 'error' && (
-                <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--danger)]" />
+                <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-danger-fg)]" />
               )}
               {toast.tone === 'info' && (
-                <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--accent)]" />
+                <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-text-accent)]" />
               )}
               <span className="min-w-0 break-words leading-snug">{toast.message}</span>
             </div>
@@ -59,9 +59,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => dismiss(toast.id)}
               aria-label="Tutup notifikasi"
-              className="comfort-target relative inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] before:absolute before:-inset-1.5 before:content-[''] cursor-pointer"
+              className="comfort-target relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[var(--v2-text-faint)] before:absolute before:-inset-1.5 before:content-[''] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)]"
             >
-              <X className="size-3.5" />
+              <X className="size-3.5" aria-hidden="true" />
             </button>
           </div>
         ))}

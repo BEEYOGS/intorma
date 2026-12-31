@@ -8,9 +8,9 @@ export function NotificationsPage() {
   const customer = getSavedCustomer();
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--v2-bg-deep)] text-[var(--v2-text-base)]">
       <Header />
-      <main id="konten" className="flex-1 bg-[var(--bg-subtle)]">
+      <main id="konten" className="flex-1 bg-[var(--v2-bg-base)]">
         <div className="shell max-w-5xl py-7 md:py-10">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
             <div>
