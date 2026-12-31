@@ -21,14 +21,14 @@ export function NextCalculatorClient({ services }: { services: Service[] }) {
   }, [service, qty, widthCm, heightCm]);
 
   if (!service) {
-    return <p className="text-sm text-[var(--text-muted)]">Belum ada layanan dengan harga otomatis.</p>;
+    return <p className="text-sm text-[var(--v2-text-faint)]">Belum ada layanan dengan harga otomatis.</p>;
   }
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
-      <div className="card space-y-4 p-5">
+      <div className="oc-card space-y-4 p-5">
         <div className="block space-y-1 text-sm">
-          <span className="font-medium">Layanan</span>
+          <span className="font-medium text-[var(--v2-text-base)]">Layanan</span>
           <Select
             aria-label="Pilih layanan"
             value={service.id}
@@ -45,57 +45,57 @@ export function NextCalculatorClient({ services }: { services: Service[] }) {
         {service.pricing_model === 'area' ? (
           <div className="grid grid-cols-2 gap-3">
             <label className="block space-y-1 text-sm">
-              <span className="font-medium">Lebar (cm)</span>
+              <span className="font-medium text-[var(--v2-text-base)]">Lebar (cm)</span>
               <input
                 type="number"
                 min={1}
                 value={widthCm}
                 onChange={(e) => setWidthCm(e.target.value)}
-                className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+                className="min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)]"
               />
             </label>
             <label className="block space-y-1 text-sm">
-              <span className="font-medium">Tinggi (cm)</span>
+              <span className="font-medium text-[var(--v2-text-base)]">Tinggi (cm)</span>
               <input
                 type="number"
                 min={1}
                 value={heightCm}
                 onChange={(e) => setHeightCm(e.target.value)}
-                className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+                className="min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)]"
               />
             </label>
           </div>
         ) : (
           <label className="block space-y-1 text-sm">
-            <span className="font-medium">Jumlah ({service.unit_label || 'pcs'})</span>
+            <span className="font-medium text-[var(--v2-text-base)]">Jumlah ({service.unit_label || 'pcs'})</span>
             <input
               type="number"
               min={service.min_qty || 1}
               value={qty}
               onChange={(e) => setQty(e.target.value)}
-              className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+              className="min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)]"
             />
           </label>
         )}
       </div>
 
-      <div className="card flex flex-col justify-between gap-4 p-5">
+      <div className="oc-card flex flex-col justify-between gap-4 p-5">
         <div className="space-y-2">
-          <p className="font-mono text-xs uppercase text-[var(--text-muted)]">Estimasi Harga</p>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--v2-text-faint)]">Estimasi Harga</p>
           {quote?.error ? (
-            <p className="text-sm text-[var(--danger-fg)]">{quote.error}</p>
+            <p className="text-sm text-[var(--v2-danger-fg)]">{quote.error}</p>
           ) : (
             <>
-              <p className="font-mono text-3xl font-semibold text-[var(--accent)]">
+              <p className="font-mono text-3xl font-semibold tracking-tight tabular-nums text-[var(--v2-text-base)]">
                 {rupiah(quote?.price ?? 0)}
               </p>
-              <p className="text-xs text-[var(--text-secondary)]">{quote?.snapshot?.summary}</p>
+              <p className="text-xs text-[var(--v2-text-muted)]">{quote?.snapshot?.summary}</p>
             </>
           )}
         </div>
         <Link
           href={`/order?layanan=${encodeURIComponent(service.id)}&w=${encodeURIComponent(widthCm)}&h=${encodeURIComponent(heightCm)}`}
-          className="inline-flex min-h-11 items-center justify-center rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+          className="oc-btn-contrast inline-flex min-h-11 items-center justify-center rounded-[4px] px-4 text-sm font-semibold"
         >
           Lanjut Pesan →
         </Link>

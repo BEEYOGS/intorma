@@ -12,17 +12,17 @@ export default async function HomePage() {
 
   return (
     <NextShell>
-      <section className="border-b border-[var(--border)] py-14 md:py-20">
+      <section className="border-b border-[var(--v2-border-muted)] py-14 md:py-20">
         <div className="shell space-y-8">
           <div className="max-w-2xl space-y-4">
-            <p className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-1 font-mono text-[11px] text-[var(--text-secondary)]">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--success)]" />
+            <p className="inline-flex items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2.5 py-1 font-mono text-[11px] text-[var(--v2-text-muted)]">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--v2-success-fg)]" />
               Harga terbuka · Garansi revisi · File aman
             </p>
-            <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">
-              Ide kamu, <span className="border-b-2 border-[var(--accent)] pb-0.5">dibikin kelihatan.</span>
+            <h1 className="text-4xl font-semibold tracking-tight text-[var(--v2-text-base)] md:text-5xl">
+              Ide kamu, <span className="border-b-2 border-[var(--v2-bg-accent)] pb-0.5">dibikin kelihatan.</span>
             </h1>
-            <p className="text-base text-[var(--text-secondary)] md:text-lg">
+            <p className="text-base text-[var(--v2-text-muted)] md:text-lg">
               Studio desain &amp; cetak digital end-to-end. Hitung harga otomatis, cek pre-press sebelum produksi, dan pantau progres secara real-time.
             </p>
           </div>
@@ -32,11 +32,11 @@ export default async function HomePage() {
               type="search"
               name="q"
               placeholder="Cari layanan (spanduk, stiker, logo, jersey...)"
-              className="min-h-11 min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+              className="min-h-11 min-w-0 flex-1 rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3.5 text-sm text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)] focus:border-[var(--v2-border-focus)] focus:outline-none"
             />
             <button
               type="submit"
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 cursor-pointer"
+              className="oc-btn-contrast inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-[4px] px-4 text-sm font-semibold"
             >
               <Search aria-hidden="true" className="size-4" />
               Cari
@@ -53,12 +53,12 @@ export default async function HomePage() {
               <Link
                 key={href}
                 href={href}
-                className="card group flex flex-col justify-between gap-2 p-4 transition-colors hover:border-[var(--accent)]/60"
+                className="oc-card group flex flex-col justify-between gap-2 p-4 transition-colors hover:border-[var(--v2-border-strong)]"
               >
-                <Icon aria-hidden="true" className="size-4 text-[var(--accent)]" />
+                <Icon aria-hidden="true" className="size-4 text-[var(--v2-text-accent)]" />
                 <div>
-                  <p className="text-sm font-semibold">{title}</p>
-                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">{desc}</p>
+                  <p className="text-sm font-semibold text-[var(--v2-text-base)]">{title}</p>
+                  <p className="mt-0.5 text-xs tabular-nums text-[var(--v2-text-faint)]">{desc}</p>
                 </div>
               </Link>
             ))}
@@ -70,12 +70,12 @@ export default async function HomePage() {
         <div className="shell space-y-6">
           <div className="flex items-end justify-between gap-4">
             <div>
-              <h2 className="text-2xl font-semibold tracking-tight">Layanan Unggulan</h2>
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              <h2 className="text-2xl font-semibold tracking-tight text-[var(--v2-text-base)]">Layanan Unggulan</h2>
+              <p className="mt-1 text-sm text-[var(--v2-text-muted)]">
                 Seluruh estimasi harga dihitung ulang di server dari database layanan aktif.
               </p>
             </div>
-            <Link href="/katalog" className="text-sm font-medium text-[var(--accent)] hover:underline">
+            <Link href="/katalog" className="shrink-0 text-sm font-medium text-[var(--v2-text-accent)] hover:underline">
               Semua layanan →
             </Link>
           </div>
@@ -85,20 +85,20 @@ export default async function HomePage() {
               <Link
                 key={service.id}
                 href={`/order?layanan=${encodeURIComponent(service.id)}`}
-                className="card flex flex-col justify-between gap-4 p-5 transition-colors hover:border-[var(--accent)]/60"
+                className="oc-card flex flex-col justify-between gap-4 p-5 transition-colors hover:border-[var(--v2-border-strong)]"
               >
                 <div className="space-y-1.5">
                   <span className="inline-block rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">
                     {service.category}
                   </span>
-                  <h3 className="text-base font-semibold">{service.name}</h3>
-                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{service.blurb}</p>
+                  <h3 className="text-base font-semibold text-[var(--v2-text-base)]">{service.name}</h3>
+                  <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">{service.blurb}</p>
                 </div>
                 <div className="flex items-center justify-between border-t border-[var(--v2-border-muted)] pt-3 text-xs">
-                  <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+                  <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
                     {service.price_from > 0 ? `Mulai ${rupiah(service.price_from)}` : 'Sesuai brief'}
                   </span>
-                  <span className="tabular-nums text-[var(--text-muted)]">±{service.days} hari</span>
+                  <span className="tabular-nums text-[var(--v2-text-faint)]">±{service.days} hari</span>
                 </div>
               </Link>
             ))}

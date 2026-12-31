@@ -239,20 +239,20 @@ export function NextAdminShell({
               <Link
                 key={href}
                 href={href}
-                className={`inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors ${
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-[4px] px-3 text-sm font-medium transition-colors ${
                   active
                     ? 'bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--text-primary)]'
+                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)]'
                 }`}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
                 <span className="flex-1">{label}</span>
                 {href === '/admin/pesan' && unreadTotal > 0 && (
                   <span
-                    className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                    className={`inline-flex min-w-5 items-center justify-center rounded-[4px] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                       active
-                        ? 'bg-black/20 text-[var(--on-accent)]'
-                        : 'bg-[var(--accent)] text-[var(--on-accent)]'
+                        ? 'bg-black/15 text-[var(--v2-text-inverse)]'
+                        : 'bg-[var(--v2-bg-accent)] text-white'
                     }`}
                   >
                     {unreadTotal > 99 ? '99+' : unreadTotal}

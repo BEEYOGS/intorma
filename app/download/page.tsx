@@ -25,23 +25,23 @@ export default function DownloadPage() {
     <NextShell>
       <section className="shell max-w-4xl space-y-8 py-10 md:py-14">
         <div className="space-y-2">
-          <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--v2-text-faint)]">
             Pusat panduan &amp; unduhan
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight">Panduan File &amp; Aplikasi in.torma</h1>
-          <p className="text-sm text-[var(--text-secondary)]">
+          <h1 className="text-3xl font-semibold tracking-tight text-[var(--v2-text-base)]">Panduan File &amp; Aplikasi in.torma</h1>
+          <p className="text-sm text-[var(--v2-text-muted)]">
             Pastikan file desain siap produksi tanpa revisi ulang sebelum dikirim ke studio Singkawang.
           </p>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
           {guides.map(({ title, desc, Icon }) => (
-            <article key={title} className="card space-y-3 p-5">
-              <span className="inline-flex size-10 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent-on-soft)]">
+            <article key={title} className="oc-card space-y-3 p-5">
+              <span className="inline-flex size-10 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]">
                 <Icon className="size-5" aria-hidden="true" />
               </span>
-              <h2 className="text-base font-semibold">{title}</h2>
-              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{desc}</p>
+              <h2 className="text-base font-semibold text-[var(--v2-text-base)]">{title}</h2>
+              <p className="text-sm leading-relaxed text-[var(--v2-text-muted)]">{desc}</p>
             </article>
           ))}
         </div>
@@ -49,13 +49,13 @@ export default function DownloadPage() {
         <div className="flex flex-wrap gap-3">
           <Link
             href="/order"
-            className="inline-flex min-h-11 items-center rounded-md bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--on-accent)]"
+            className="oc-btn-contrast inline-flex min-h-11 items-center rounded-[4px] px-5 text-sm font-semibold"
           >
             Mulai Pesan Sekarang
           </Link>
           <Link
             href="/kalkulator"
-            className="inline-flex min-h-11 items-center rounded-md border border-[var(--border-strong)] px-5 text-sm font-medium hover:bg-[var(--surface-hover)]"
+            className="oc-btn-neutral inline-flex min-h-11 items-center rounded-[4px] px-5 text-sm font-medium"
           >
             Kalkulator Cetak
           </Link>

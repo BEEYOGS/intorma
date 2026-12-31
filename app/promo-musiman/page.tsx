@@ -5,57 +5,57 @@ import { Sparkles } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { computeSeasonalCashback, SEASONAL_PROMOS } from '../../src/lib/cashback-promo';
 import { buildWaShareUrl } from '../../src/lib/whatsapp-share';
-import { rupiah } from '../../src/lib/format';
+import { STUDIO_DEFAULT_WA } from '../../src/lib/gowa-config';
+import { digitsOnly, formatIdInput, rupiah } from '../../src/lib/format';
 
 export default function PromoMusimanPage() {
   const [estimateOrder, setEstimateOrder] = useState('500000');
-  const cleanAmount = useMemo(() => Number(estimateOrder) || 0, [estimateOrder]);
+  const cleanAmount = useMemo(() => Number.parseInt(digitsOnly(estimateOrder), 10) || 0, [estimateOrder]);
 
   return (
     <NextShell>
       <section className="shell max-w-5xl space-y-10 py-10 md:py-14">
         <div className="space-y-2">
-          <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.14em] text-[var(--accent)]">
+          <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.14em] text-[var(--v2-text-accent)]">
             <Sparkles className="size-3.5" aria-hidden="true" />
             Kalender promo tahunan Singkawang
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Promo Musiman &amp; Cashback Event</h1>
-          <p className="max-w-2xl text-sm text-[var(--text-secondary)]">
+          <h1 className="text-3xl font-semibold tracking-tight text-[var(--v2-text-base)] sm:text-4xl">Promo Musiman &amp; Cashback Event</h1>
+          <p className="max-w-2xl text-sm text-[var(--v2-text-muted)]">
             Simulasikan cashback otomatis untuk momen besar seperti Cap Go Meh, Ramadan, 17 Agustus, dan cetak kalender akhir tahun.
           </p>
         </div>
 
-        <label className="block max-w-xs text-xs text-[var(--text-muted)]">
+        <label className="block max-w-xs text-xs text-[var(--v2-text-faint)]">
           Simulasi Nilai Pesanan Anda (Rp)
           <input
-            type="number"
-            min={0}
-            step={50000}
-            value={estimateOrder}
-            onChange={(e) => setEstimateOrder(e.target.value)}
-            className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]"
+            type="text"
+            inputMode="numeric"
+            value={formatIdInput(estimateOrder)}
+            onChange={(e) => setEstimateOrder(digitsOnly(e.target.value))}
+            className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)]"
           />
         </label>
 
         <div className="grid gap-6 md:grid-cols-2">
           {SEASONAL_PROMOS.map((promo) => {
             const cb = computeSeasonalCashback(cleanAmount, promo);
-            const waUrl = buildWaShareUrl('6289617607952', `Halo in.torma! Saya ingin tanya ${promo.title} untuk estimasi order ${rupiah(cleanAmount)}.`);
+            const waUrl = buildWaShareUrl(STUDIO_DEFAULT_WA, `Halo in.torma! Saya ingin tanya ${promo.title} untuk estimasi order ${rupiah(cleanAmount)}.`);
             return (
-              <article key={promo.id} className="card flex flex-col justify-between gap-5 p-6">
+              <article key={promo.id} className="oc-card flex flex-col justify-between gap-5 p-6">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">{promo.period}</span>
-                    <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-on-soft)]">
+                    <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">{promo.period}</span>
+                    <span className="rounded-[4px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[var(--v2-info-fg)]">
                       Cashback {promo.cashbackPercent}%
                     </span>
                   </div>
-                  <h2 className="text-lg font-semibold">{promo.title}</h2>
-                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{promo.note}</p>
-                  <p className="pt-2 text-xs text-[var(--text-muted)]">
+                  <h2 className="text-lg font-semibold text-[var(--v2-text-base)]">{promo.title}</h2>
+                  <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">{promo.note}</p>
+                  <p className="pt-2 text-xs tabular-nums text-[var(--v2-text-faint)]">
                     Min. order {rupiah(promo.minOrder)} · Maks cashback {rupiah(promo.maxCashback)}
                   </p>
-                  <p className={`font-mono text-lg font-semibold tabular-nums ${cb > 0 ? 'text-[var(--success-fg)]' : 'text-[var(--text-muted)]'}`}>
+                  <p className={`font-mono text-lg font-semibold tabular-nums ${cb > 0 ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-text-faint)]'}`}>
                     {cb > 0 ? `Potensi Cashback: ${rupiah(cb)}` : 'Belum mencapai minimal order'}
                   </p>
                 </div>
@@ -63,7 +63,7 @@ export default function PromoMusimanPage() {
                   href={waUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-11 items-center justify-center rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+                  className="oc-btn-contrast inline-flex min-h-11 items-center justify-center rounded-[4px] px-4 text-sm font-semibold"
                 >
                   Klaim via WhatsApp
                 </a>

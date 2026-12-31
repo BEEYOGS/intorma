@@ -33,58 +33,58 @@ export default function NotaNcrPage() {
     <NextShell>
       <section className="shell max-w-4xl space-y-10 py-10 md:py-14">
         <div className="space-y-2">
-          <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.14em] text-[var(--accent)]">
+          <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.14em] text-[var(--v2-text-accent)]">
             <Receipt className="size-3.5" aria-hidden="true" />
             Kebutuhan toko, kantor &amp; tim
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight">Kalkulator Nota NCR &amp; Jersey Tim</h1>
-          <p className="text-sm text-[var(--text-secondary)]">
+          <h1 className="text-3xl font-semibold tracking-tight text-[var(--v2-text-base)]">Kalkulator Nota NCR &amp; Jersey Tim</h1>
+          <p className="text-sm text-[var(--v2-text-muted)]">
             Simulasikan harga cetak nota/kwitansi/surat jalan NCR per buku (isi 50 set) serta seragam jersey full print tim.
           </p>
         </div>
 
-        <div className="card grid gap-6 p-6 md:grid-cols-2">
+        <div className="oc-card grid gap-6 p-6 md:grid-cols-2">
           <div className="space-y-4">
-            <h2 className="text-base font-semibold">1. Nota / Kwitansi / Surat Jalan NCR</h2>
+            <h2 className="text-base font-semibold text-[var(--v2-text-base)]">1. Nota / Kwitansi / Surat Jalan NCR</h2>
             <div className="grid grid-cols-3 gap-3">
-              <div><span className="mb-1 block text-xs text-[var(--text-muted)]">Ukuran</span><Select aria-label="Ukuran nota" value={size} onChange={(e) => setSize(e.target.value as NcrSize)}><option value="f4">F4</option><option value="half_f4">1/2 F4</option><option value="third_f4">1/3 F4</option><option value="quarter_f4">1/4 F4</option></Select></div>
-              <div><span className="mb-1 block text-xs text-[var(--text-muted)]">Rangkap</span><Select aria-label="Rangkap ply" value={ply} onChange={(e) => setPly(e.target.value as '1' | '2' | '3' | '4')}><option value="1">1 Ply</option><option value="2">2 Ply</option><option value="3">3 Ply</option><option value="4">4 Ply</option></Select></div>
-              <label className="text-xs text-[var(--text-muted)]">Buku<input type="number" min={10} value={books} onChange={(e) => setBooks(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
+              <div><span className="mb-1 block text-xs text-[var(--v2-text-faint)]">Ukuran</span><Select aria-label="Ukuran nota" value={size} onChange={(e) => setSize(e.target.value as NcrSize)}><option value="f4">F4</option><option value="half_f4">1/2 F4</option><option value="third_f4">1/3 F4</option><option value="quarter_f4">1/4 F4</option></Select></div>
+              <div><span className="mb-1 block text-xs text-[var(--v2-text-faint)]">Rangkap</span><Select aria-label="Rangkap ply" value={ply} onChange={(e) => setPly(e.target.value as '1' | '2' | '3' | '4')}><option value="1">1 Ply</option><option value="2">2 Ply</option><option value="3">3 Ply</option><option value="4">4 Ply</option></Select></div>
+              <label className="text-xs text-[var(--v2-text-faint)]">Buku<input type="number" min={10} value={books} onChange={(e) => setBooks(e.target.value)} className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)]" /></label>
             </div>
-            <button type="button" onClick={() => setNumerator((v) => !v)} className={`min-h-10 cursor-pointer rounded-md border px-3 text-xs font-medium ${numerator ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]' : 'border-[var(--border)] text-[var(--text-secondary)]'}`}>
+            <button type="button" onClick={() => setNumerator((v) => !v)} className={`min-h-11 cursor-pointer rounded-[4px] border px-3 text-xs font-medium ${numerator ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]' : 'border-[var(--v2-border-muted)] text-[var(--v2-text-muted)]'}`}>
               {numerator ? '✓ ' : ''}Nomor Urut (Numerator)
             </button>
           </div>
-          <div className="flex flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
-            <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+          <div className="flex flex-col justify-center rounded-[6px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-5">
+            <p className="font-mono text-[10px] uppercase tabular-nums text-[var(--v2-text-faint)]">
               {rupiah(ncr.pricePerBook)} / buku · Diskon {ncr.discountPercent}%
             </p>
-            <p className="mt-1 font-mono text-3xl font-semibold text-[var(--accent)] tabular-nums">{rupiah(ncr.totalPrice)}</p>
+            <p className="mt-1 font-mono text-3xl font-semibold tabular-nums text-[var(--v2-text-base)]">{rupiah(ncr.totalPrice)}</p>
           </div>
         </div>
 
-        <div className="card grid gap-6 p-6 md:grid-cols-2">
+        <div className="oc-card grid gap-6 p-6 md:grid-cols-2">
           <div className="space-y-4">
-            <h2 className="text-base font-semibold">2. Jersey Full Print Sublimasi</h2>
-            <label className="block text-xs text-[var(--text-muted)]">Jumlah Set / Pcs<input type="number" min={1} value={qtyJersey} onChange={(e) => setQtyJersey(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
+            <h2 className="text-base font-semibold text-[var(--v2-text-base)]">2. Jersey Full Print Sublimasi</h2>
+            <label className="block text-xs text-[var(--v2-text-faint)]">Jumlah Set / Pcs<input type="number" min={1} value={qtyJersey} onChange={(e) => setQtyJersey(e.target.value)} className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)]" /></label>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setPants((v) => !v)} className={`min-h-10 cursor-pointer rounded-md border px-3 text-xs font-medium ${pants ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]' : 'border-[var(--border)] text-[var(--text-secondary)]'}`}>{pants ? '✓ ' : ''}Setelan Celana</button>
-              <button type="button" onClick={() => setLongSleeve((v) => !v)} className={`min-h-10 cursor-pointer rounded-md border px-3 text-xs font-medium ${longSleeve ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]' : 'border-[var(--border)] text-[var(--text-secondary)]'}`}>{longSleeve ? '✓ ' : ''}Lengan Panjang</button>
+              <button type="button" onClick={() => setPants((v) => !v)} className={`min-h-11 cursor-pointer rounded-[4px] border px-3 text-xs font-medium ${pants ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]' : 'border-[var(--v2-border-muted)] text-[var(--v2-text-muted)]'}`}>{pants ? '✓ ' : ''}Setelan Celana</button>
+              <button type="button" onClick={() => setLongSleeve((v) => !v)} className={`min-h-11 cursor-pointer rounded-[4px] border px-3 text-xs font-medium ${longSleeve ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]' : 'border-[var(--v2-border-muted)] text-[var(--v2-text-muted)]'}`}>{longSleeve ? '✓ ' : ''}Lengan Panjang</button>
             </div>
           </div>
-          <div className="flex flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
-            <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">
+          <div className="flex flex-col justify-center rounded-[6px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-5">
+            <p className="font-mono text-[10px] uppercase tabular-nums text-[var(--v2-text-faint)]">
               {rupiah(jersey.unitPrice)} / set · Diskon {jersey.discountPercent}%
             </p>
-            <p className="mt-1 font-mono text-3xl font-semibold text-[var(--accent)] tabular-nums">{rupiah(jersey.totalPrice)}</p>
+            <p className="mt-1 font-mono text-3xl font-semibold tabular-nums text-[var(--v2-text-base)]">{rupiah(jersey.totalPrice)}</p>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-3">
-          <Link href="/order" className="inline-flex min-h-11 items-center rounded-md bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--on-accent)]">
+          <Link href="/order" className="oc-btn-contrast inline-flex min-h-11 items-center rounded-[4px] px-5 text-sm font-semibold">
             Pesan Sekarang
           </Link>
-          <Link href="/paket" className="inline-flex min-h-11 items-center rounded-md border border-[var(--border)] px-5 text-sm font-medium hover:bg-[var(--surface-hover)]">
+          <Link href="/paket" className="oc-btn-neutral inline-flex min-h-11 items-center rounded-[4px] px-5 text-sm font-medium">
             Lihat Paket UMKM
           </Link>
         </div>

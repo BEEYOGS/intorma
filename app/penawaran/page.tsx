@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Plus, Printer, Trash2 } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { formatInvoiceNumber, terbilangRupiah } from '../../src/lib/invoice-number';
-import { rupiah } from '../../src/lib/format';
+import { digitsOnly, formatIdInput, rupiah } from '../../src/lib/format';
 
 interface LineItem {
   id: string;
@@ -23,7 +23,7 @@ export default function PenawaranPage() {
   ]);
 
   const subtotal = useMemo(
-    () => items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.unitPrice) || 0), 0),
+    () => items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number.parseInt(digitsOnly(it.unitPrice), 10) || 0), 0),
     [items],
   );
   const ppn = includePpn ? Math.round(subtotal * 0.11) : 0;
@@ -34,47 +34,48 @@ export default function PenawaranPage() {
       <section className="shell max-w-4xl space-y-6 py-10 print:py-2">
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div>
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--v2-text-faint)]">
               Dokumen resmi
             </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">Generator Surat Penawaran</h1>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--v2-text-base)]">Generator Surat Penawaran</h1>
           </div>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)]"
+            className="oc-btn-contrast inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[4px] px-4 text-sm font-semibold"
           >
-            <Printer className="size-4" /> Cetak / PDF
+            <Printer className="size-4" aria-hidden="true" /> Cetak / PDF
           </button>
         </div>
 
-        <article className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 print:rounded-none print:border-0 print:bg-white print:p-2 print:text-black">
-          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] pb-5 print:border-zinc-300">
+        <article className="oc-card p-6 sm:p-8 print:rounded-none print:border-0 print:bg-white print:p-2 print:text-black">
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--v2-border-muted)] pb-5 print:border-zinc-300">
             <div>
               <h2 className="text-2xl font-bold tracking-tight">in.torma</h2>
-              <p className="text-xs text-[var(--text-secondary)] print:text-zinc-600">
+              <p className="text-xs text-[var(--v2-text-muted)] print:text-zinc-600">
                 Studio Desain &amp; Cetak · Singkawang, Kalimantan Barat
               </p>
             </div>
-            <div className="text-right font-mono text-xs">
+            <div className="text-right font-mono text-xs tabular-nums">
               <p className="font-semibold">SURAT PENAWARAN</p>
-              <p className="text-[var(--text-muted)] print:text-zinc-500">{quoteNo}</p>
+              <p className="text-[var(--v2-text-faint)] print:text-zinc-500">{quoteNo}</p>
             </div>
           </header>
 
           <div className="my-5 grid gap-4 sm:grid-cols-2">
             <div>
-              <p className="font-mono text-[10px] uppercase text-[var(--text-muted)] print:text-zinc-500">
+              <p className="font-mono text-[10px] uppercase text-[var(--v2-text-faint)] print:text-zinc-500">
                 Kepada Yth.
               </p>
               <input
+                aria-label="Nama klien"
                 value={client}
                 onChange={(e) => setClient(e.target.value)}
-                className="mt-1 min-h-10 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm font-semibold print:border-0 print:bg-transparent print:px-0"
+                className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-sm font-semibold text-[var(--v2-text-base)] print:min-h-0 print:border-0 print:bg-transparent print:px-0 print:text-black"
               />
             </div>
             <div className="flex items-end sm:justify-end print:hidden">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs text-[var(--v2-text-muted)]">
                 <input
                   type="checkbox"
                   checked={includePpn}
@@ -85,51 +86,54 @@ export default function PenawaranPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-[var(--border)] text-left font-mono text-[10px] uppercase text-[var(--text-muted)] print:border-zinc-300">
+          <div className="overflow-x-auto oc-chat-scrollbar">
+            <table className="w-full min-w-[540px] text-sm">
+              <thead className="border-b border-[var(--v2-border-muted)] text-left font-mono text-[10px] uppercase text-[var(--v2-text-faint)] print:border-zinc-300">
                 <tr>
                   <th className="py-2">Deskripsi Item</th>
                   <th className="w-20 py-2">Qty</th>
-                  <th className="w-32 py-2">Harga Satuan</th>
+                  <th className="w-36 py-2">Harga Satuan</th>
                   <th className="w-32 py-2 text-right">Subtotal</th>
-                  <th className="w-10 py-2 print:hidden" />
+                  <th className="w-11 py-2 print:hidden" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border)] print:divide-zinc-200">
+              <tbody className="divide-y divide-[var(--v2-border-muted)] print:divide-zinc-200">
                 {items.map((it) => {
-                  const sub = (Number(it.qty) || 0) * (Number(it.unitPrice) || 0);
+                  const sub = (Number(it.qty) || 0) * (Number.parseInt(digitsOnly(it.unitPrice), 10) || 0);
                   return (
                     <tr key={it.id}>
                       <td className="py-2 pr-2">
                         <input
+                          aria-label="Deskripsi item"
                           value={it.desc}
                           onChange={(e) =>
                             setItems((p) => p.map((x) => (x.id === it.id ? { ...x, desc: e.target.value } : x)))
                           }
-                          className="min-h-9 w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 text-xs print:border-0 print:bg-transparent print:px-0"
+                          className="min-h-10 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2 text-xs text-[var(--v2-text-base)] print:min-h-0 print:border-0 print:bg-transparent print:px-0 print:text-black"
                         />
                       </td>
                       <td className="py-2 pr-2">
                         <input
+                          aria-label="Qty"
                           type="number"
                           min={1}
                           value={it.qty}
                           onChange={(e) =>
                             setItems((p) => p.map((x) => (x.id === it.id ? { ...x, qty: e.target.value } : x)))
                           }
-                          className="min-h-9 w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 text-xs tabular-nums print:border-0 print:bg-transparent print:px-0"
+                          className="min-h-10 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2 font-mono text-xs tabular-nums text-[var(--v2-text-base)] print:min-h-0 print:border-0 print:bg-transparent print:px-0 print:text-black"
                         />
                       </td>
                       <td className="py-2 pr-2">
                         <input
-                          type="number"
-                          min={0}
-                          value={it.unitPrice}
+                          aria-label="Harga satuan"
+                          type="text"
+                          inputMode="numeric"
+                          value={formatIdInput(it.unitPrice)}
                           onChange={(e) =>
-                            setItems((p) => p.map((x) => (x.id === it.id ? { ...x, unitPrice: e.target.value } : x)))
+                            setItems((p) => p.map((x) => (x.id === it.id ? { ...x, unitPrice: digitsOnly(e.target.value) } : x)))
                           }
-                          className="min-h-9 w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 font-mono text-xs print:border-0 print:bg-transparent print:px-0"
+                          className="min-h-10 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2 font-mono text-xs tabular-nums text-[var(--v2-text-base)] print:min-h-0 print:border-0 print:bg-transparent print:px-0 print:text-black"
                         />
                       </td>
                       <td className="py-2 text-right font-mono text-xs tabular-nums">{rupiah(sub)}</td>
@@ -138,9 +142,9 @@ export default function PenawaranPage() {
                           type="button"
                           onClick={() => setItems((p) => p.filter((x) => x.id !== it.id))}
                           aria-label="Hapus baris"
-                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded border border-[var(--border)] text-[var(--danger-fg)]"
+                          className="inline-flex size-10 cursor-pointer items-center justify-center rounded-[4px] border border-[var(--v2-danger-border)] text-[var(--v2-danger-fg)] hover:bg-[var(--v2-danger-bg)]"
                         >
-                          <Trash2 className="size-3.5" />
+                          <Trash2 className="size-3.5" aria-hidden="true" />
                         </button>
                       </td>
                     </tr>
@@ -155,27 +159,27 @@ export default function PenawaranPage() {
             onClick={() =>
               setItems((p) => [...p, { id: String(Date.now()), desc: '', qty: '1', unitPrice: '0' }])
             }
-            className="mt-3 inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium print:hidden"
+            className="oc-btn-neutral mt-3 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium print:hidden"
           >
-            <Plus className="size-3.5" /> Tambah Baris
+            <Plus className="size-3.5" aria-hidden="true" /> Tambah Baris
           </button>
 
-          <div className="mt-6 space-y-1.5 border-t border-[var(--border)] pt-4 text-sm print:border-zinc-300">
+          <div className="mt-6 space-y-1.5 border-t border-[var(--v2-border-muted)] pt-4 text-sm print:border-zinc-300">
             <div className="flex justify-between">
-              <span className="text-[var(--text-secondary)] print:text-zinc-600">Subtotal</span>
+              <span className="text-[var(--v2-text-muted)] print:text-zinc-600">Subtotal</span>
               <span className="font-mono tabular-nums">{rupiah(subtotal)}</span>
             </div>
             {includePpn && (
               <div className="flex justify-between">
-                <span className="text-[var(--text-secondary)] print:text-zinc-600">PPN 11%</span>
+                <span className="text-[var(--v2-text-muted)] print:text-zinc-600">PPN 11%</span>
                 <span className="font-mono tabular-nums">{rupiah(ppn)}</span>
               </div>
             )}
-            <div className="flex justify-between border-t border-[var(--border)] pt-2 text-base font-bold print:border-zinc-300">
+            <div className="flex justify-between border-t border-[var(--v2-border-muted)] pt-2 text-base font-bold print:border-zinc-300">
               <span>Total Penawaran</span>
               <span className="font-mono tabular-nums">{rupiah(total)}</span>
             </div>
-            <p className="pt-1 text-xs italic text-[var(--text-muted)] print:text-zinc-600">
+            <p className="pt-1 text-xs italic text-[var(--v2-text-faint)] print:text-zinc-600">
               Terbilang: {terbilangRupiah(total)}
             </p>
           </div>

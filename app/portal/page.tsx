@@ -46,46 +46,47 @@ export default function PortalPage() {
       <section className="shell space-y-6 py-10 md:py-14">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--v2-text-faint)]">
               Portal pelanggan
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Riwayat pesanan Anda</h1>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--v2-text-base)]">Riwayat pesanan Anda</h1>
           </div>
           <Link
             href="/pesan"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+            className="oc-btn-neutral inline-flex min-h-11 items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
           >
             <MessageSquare className="size-3.5" aria-hidden="true" />
             Chat Studio
           </Link>
         </div>
 
-        <form onSubmit={handleLoad} className="card flex flex-wrap gap-2 p-4">
+        <form onSubmit={handleLoad} className="oc-card flex flex-wrap gap-2 p-4">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--v2-text-faint)]" aria-hidden="true" />
             <input
               required
+              aria-label="Nomor WhatsApp pemesan"
               value={wa}
               onChange={(e) => setWa(e.target.value)}
               placeholder="Nomor WhatsApp pemesan (mis. 0812...)"
-              className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-9 pr-3 text-sm"
+              className="min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] pl-9 pr-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)]"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--on-accent)] disabled:opacity-50"
+            className="oc-btn-contrast min-h-11 cursor-pointer rounded-[4px] px-5 text-sm font-semibold disabled:opacity-50"
           >
             {loading ? 'Memuat…' : 'Buka Portal'}
           </button>
         </form>
 
-        {error && <p className="text-xs text-[var(--danger-fg)]">{error}</p>}
+        {error && <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">{error}</p>}
 
         {orders !== null && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-[var(--text-secondary)]">
+              <p className="text-sm tabular-nums text-[var(--v2-text-muted)]">
                 Menampilkan {filtered.length} dari {orders.length} pesanan.
               </p>
               <Select
@@ -103,7 +104,7 @@ export default function PortalPage() {
             </div>
 
             {filtered.length === 0 ? (
-              <p className="card p-6 text-center text-sm text-[var(--text-muted)]">
+              <p className="oc-card p-6 text-center text-sm text-[var(--v2-text-faint)]">
                 Belum ada pesanan yang cocok.
               </p>
             ) : (
@@ -111,22 +112,22 @@ export default function PortalPage() {
                 {filtered.map((o) => (
                   <article
                     key={o.code}
-                    className="card flex flex-wrap items-center justify-between gap-3 p-4"
+                    className="oc-card flex flex-wrap items-center justify-between gap-3 p-4"
                   >
                     <div className="space-y-1">
-                      <p className="font-mono text-xs text-[var(--text-muted)]">
+                      <p className="font-mono text-xs tabular-nums text-[var(--v2-text-faint)]">
                         {o.code} · {tanggalJam(o.created_at)}
                       </p>
-                      <p className="text-sm font-semibold">{o.service_label}</p>
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        Status: <span className="font-medium capitalize">{o.status}</span> ·{' '}
+                      <p className="text-sm font-semibold text-[var(--v2-text-base)]">{o.service_label}</p>
+                      <p className="text-xs tabular-nums text-[var(--v2-text-muted)]">
+                        Status: <span className="font-medium capitalize text-[var(--v2-text-base)]">{o.status}</span> ·{' '}
                         {o.paid ? 'Lunas' : 'Belum lunas'} ·{' '}
                         {o.price != null ? rupiah(o.price) : 'Menunggu harga'}
                       </p>
                     </div>
                     <Link
-                      href={`/lacak/${o.code}`}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+                      href={`/lacak/${encodeURIComponent(o.code)}`}
+                      className="oc-btn-neutral inline-flex min-h-11 items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
                     >
                       Lacak
                       <ArrowRight className="size-3.5" aria-hidden="true" />

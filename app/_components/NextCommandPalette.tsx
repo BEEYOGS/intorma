@@ -21,7 +21,7 @@ const DEFAULT_COMMANDS: NextCommandItem[] = [
   { label: 'Tutup Kasir, QC & Roll', href: '/admin/kasir', group: 'Operasional', keywords: 'kasir laci qc checklist roll promo' },
   { label: 'CRM Pelanggan', href: '/admin/pelanggan', group: 'Operasional', keywords: 'customer vip repeat' },
   { label: 'Pesan Pelanggan', href: '/admin/pesan', group: 'Operasional', keywords: 'chat inbox wa' },
-  { label: 'WA GoWA Live Inbox', href: '/admin/wa-inbox', group: 'Operasional', keywords: 'whatsapp gowa chat masuk 089617607952' },
+  { label: 'WA GoWA Live Inbox', href: '/admin/wa-inbox', group: 'Operasional', keywords: 'whatsapp gowa chat masuk inbox' },
   { label: 'Broadcast WhatsApp Aman', href: '/admin/wa-broadcast', group: 'Operasional', keywords: 'blast kirim massal wa gowa' },
   { label: 'Parser Order WhatsApp', href: '/admin/wa-parser', group: 'Operasional', keywords: 'ekstrak order wa sla countdown' },
   { label: 'Studio & SPK', href: '/admin/studio', group: 'Produksi', keywords: 'desain pdf folder' },
@@ -120,7 +120,7 @@ export function NextCommandPalette({ open, onClose }: { open: boolean; onClose: 
         className="relative w-full max-w-lg overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] shadow-[var(--v2-elevation-floating)]"
       >
         <div className="flex items-center gap-2.5 border-b border-[var(--v2-border-muted)] px-3.5 transition-colors focus-within:border-[var(--v2-border-focus)]">
-          <Search className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+          <Search className="size-4 shrink-0 text-[var(--v2-text-faint)]" aria-hidden="true" />
           <input
             ref={inputRef}
             value={query}
@@ -144,16 +144,16 @@ export function NextCommandPalette({ open, onClose }: { open: boolean; onClose: 
               }
             }}
             placeholder="Cari halaman, alat, atau aksi…"
-            className="h-12 w-full border-0 bg-transparent text-sm text-[var(--text-primary)] outline-none focus-visible:outline-none! focus-visible:shadow-none! focus-visible:border-transparent! placeholder:text-[var(--text-muted)]"
+            className="h-12 w-full border-0 bg-transparent text-sm text-[var(--v2-text-base)] outline-none focus-visible:outline-none! focus-visible:shadow-none! focus-visible:border-transparent! placeholder:text-[var(--v2-text-faint)]"
           />
-          <kbd className="rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+          <kbd className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--v2-text-faint)]">
             esc
           </kbd>
         </div>
 
-        <ul className="max-h-[52vh] overflow-y-auto p-1.5">
+        <ul className="max-h-[52vh] overflow-y-auto p-1.5 oc-chat-scrollbar">
           {results.length === 0 ? (
-            <li className="py-8 text-center text-xs text-[var(--text-muted)]">
+            <li className="py-8 text-center text-xs text-[var(--v2-text-faint)]">
               Tidak ada hasil untuk &ldquo;{query}&rdquo;.
             </li>
           ) : (
@@ -163,14 +163,14 @@ export function NextCommandPalette({ open, onClose }: { open: boolean; onClose: 
                   type="button"
                   onMouseEnter={() => setActive(idx)}
                   onClick={() => go(item)}
-                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-[6px] px-3 py-2 text-left text-sm transition-colors ${
+                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-[4px] px-3 py-2 text-left text-sm transition-colors ${
                     idx === active
-                      ? 'bg-[var(--v2-row-hover)] text-[var(--text-primary)]'
-                      : 'text-[var(--text-secondary)]'
+                      ? 'bg-[var(--v2-row-hover)] text-[var(--v2-text-base)]'
+                      : 'text-[var(--v2-text-muted)]'
                   }`}
                 >
                   <span className="truncate">{item.label}</span>
-                  <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                  <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
                     {item.group}
                   </span>
                 </button>

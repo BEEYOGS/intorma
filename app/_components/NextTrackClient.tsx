@@ -32,18 +32,18 @@ export function NextTrackClient({ token }: { token: string }) {
   }, [load]);
 
   if (loading && !data) {
-    return <p className="text-sm text-[var(--text-muted)]">Memuat status pesanan…</p>;
+    return <p className="text-sm text-[var(--v2-text-faint)]">Memuat status pesanan…</p>;
   }
   if (error) {
     return (
-      <div className="card space-y-3 p-6">
-        <p className="text-sm font-semibold text-[var(--danger-fg)]">{error}</p>
+      <div className="oc-card space-y-3 p-6">
+        <p role="alert" className="text-sm font-semibold text-[var(--v2-danger-fg)]">{error}</p>
         <button
           type="button"
           onClick={() => void load()}
-          className="inline-flex min-h-10 items-center gap-2 rounded-md border border-[var(--border)] px-3 text-xs font-medium cursor-pointer"
+          className="oc-btn-neutral inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[4px] px-3 text-xs font-medium"
         >
-          <RefreshCw className="size-3.5" /> Coba lagi
+          <RefreshCw className="size-3.5" aria-hidden="true" /> Coba lagi
         </button>
       </div>
     );
@@ -52,22 +52,22 @@ export function NextTrackClient({ token }: { token: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="card flex flex-wrap items-start justify-between gap-3 p-5">
+      <div className="oc-card flex flex-wrap items-start justify-between gap-3 p-5">
         <div>
-          <p className="font-mono text-xs text-[var(--text-muted)]">{data.order.code}</p>
-          <h2 className="text-lg font-semibold">{data.order.service_label}</h2>
-          <p className="text-sm text-[var(--text-secondary)]">{data.order.customer_name}</p>
+          <p className="font-mono text-xs tabular-nums text-[var(--v2-text-faint)]">{data.order.code}</p>
+          <h2 className="text-lg font-semibold text-[var(--v2-text-base)]">{data.order.service_label}</h2>
+          <p className="text-sm text-[var(--v2-text-muted)]">{data.order.customer_name}</p>
         </div>
         <button
           type="button"
           onClick={() => void load()}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium cursor-pointer"
+          className="oc-btn-neutral inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium"
         >
-          <RefreshCw className="size-3.5" /> Muat ulang
+          <RefreshCw className="size-3.5" aria-hidden="true" /> Muat ulang
         </button>
       </div>
 
-      <ol className="card space-y-2.5 p-5">
+      <ol className="oc-card space-y-2.5 p-5">
         {data.timeline.map((step) => {
           const Icon =
             step.state === 'cancelled'
@@ -77,19 +77,27 @@ export function NextTrackClient({ token }: { token: string }) {
                 : step.state === 'active'
                   ? Clock
                   : AlertCircle;
+          const iconColor =
+            step.state === 'cancelled'
+              ? 'text-[var(--v2-danger-fg)]'
+              : step.state === 'done'
+                ? 'text-[var(--v2-success-fg)]'
+                : step.state === 'active'
+                  ? 'text-[var(--v2-text-accent)]'
+                  : 'text-[var(--v2-text-faint)]';
           return (
             <li
               key={step.key}
-              className={`flex items-start gap-3 rounded-lg border px-3.5 py-3 ${
+              className={`flex items-start gap-3 rounded-[6px] border px-3.5 py-3 ${
                 step.state === 'active'
-                  ? 'border-[var(--accent)]/50 bg-[var(--accent-soft)]'
-                  : 'border-[var(--border)] bg-[var(--bg-subtle)]'
+                  ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]'
+                  : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]'
               }`}
             >
-              <Icon className="mt-0.5 size-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+              <Icon className={`mt-0.5 size-4 shrink-0 ${iconColor}`} aria-hidden="true" />
               <div>
-                <p className="text-sm font-medium">{step.label}</p>
-                <p className="text-xs text-[var(--text-secondary)]">{step.detail}</p>
+                <p className="text-sm font-medium text-[var(--v2-text-base)]">{step.label}</p>
+                <p className="text-xs text-[var(--v2-text-muted)]">{step.detail}</p>
               </div>
             </li>
           );

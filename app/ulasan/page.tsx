@@ -65,65 +65,67 @@ export default function UlasanPage() {
       <section className="shell space-y-8 py-10 md:py-14">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--v2-text-faint)]">
               Ulasan pelanggan
             </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Kata mereka tentang in.torma</h1>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--v2-text-base)]">Kata mereka tentang in.torma</h1>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm">
-            <Star className="size-4 [&_path]:fill-[var(--star)] text-[var(--star)]" aria-hidden="true" />
-            <span className="font-mono font-semibold tabular-nums">{average.toFixed(1)} / 5</span>
-            <span className="text-[var(--text-muted)]">({reviews.length} ulasan)</span>
+          <div className="inline-flex items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-3.5 py-2 text-sm">
+            <Star className="size-4 text-[var(--v2-warning-fg)] [&_path]:fill-[var(--v2-warning-fg)]" aria-hidden="true" />
+            <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">{average.toFixed(1)} / 5</span>
+            <span className="tabular-nums text-[var(--v2-text-faint)]">({reviews.length} ulasan)</span>
           </div>
         </div>
 
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
             {loading ? (
-              <p className="text-sm text-[var(--text-muted)]">Memuat ulasan…</p>
+              <p className="text-sm text-[var(--v2-text-faint)]">Memuat ulasan…</p>
             ) : reviews.length === 0 ? (
-              <p className="card p-6 text-sm text-[var(--text-muted)]">Belum ada ulasan.</p>
+              <p className="oc-card p-6 text-sm text-[var(--v2-text-faint)]">Belum ada ulasan.</p>
             ) : (
               reviews.map((r) => (
-                <article key={r.id} className="card space-y-3 p-5">
+                <article key={r.id} className="oc-card space-y-3 p-5">
                   <div className="flex items-center gap-1">
                     {Array.from({ length: 5 }, (_, i) => (
                       <Star
                         key={i}
                         className={`size-4 ${
                           i < r.rating
-                            ? '[&_path]:fill-[var(--star)] text-[var(--star)]'
-                            : 'text-[var(--border-strong)]'
+                            ? 'text-[var(--v2-warning-fg)] [&_path]:fill-[var(--v2-warning-fg)]'
+                            : 'text-[var(--v2-border-strong)]'
                         }`}
                       />
                     ))}
                   </div>
-                  <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                  <p className="text-sm leading-relaxed text-[var(--v2-text-muted)]">
                     &ldquo;{r.comment}&rdquo;
                   </p>
-                  <div className="border-t border-[var(--border)] pt-3">
-                    <p className="text-sm font-semibold">{r.name}</p>
-                    <p className="text-xs text-[var(--text-muted)]">{r.role}</p>
+                  <div className="border-t border-[var(--v2-border-muted)] pt-3">
+                    <p className="text-sm font-semibold text-[var(--v2-text-base)]">{r.name}</p>
+                    <p className="text-xs text-[var(--v2-text-faint)]">{r.role}</p>
                   </div>
                 </article>
               ))
             )}
           </div>
 
-          <form onSubmit={handleSubmit} className="card h-fit space-y-4 p-5">
-            <h2 className="text-base font-semibold">Tulis ulasan</h2>
+          <form onSubmit={handleSubmit} className="oc-card h-fit space-y-4 p-5">
+            <h2 className="text-base font-semibold text-[var(--v2-text-base)]">Tulis ulasan</h2>
             <input
               required
+              aria-label="Nama Anda"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nama Anda"
-              className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+              className="min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)]"
             />
             <input
+              aria-label="Profesi atau bisnis"
               value={role}
               onChange={(e) => setRole(e.target.value)}
               placeholder="Profesi / Bisnis (opsional)"
-              className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+              className="min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)]"
             />
             <div className="flex items-center gap-1.5">
               {[1, 2, 3, 4, 5].map((value) => (
@@ -132,13 +134,13 @@ export default function UlasanPage() {
                   type="button"
                   onClick={() => setRating(value)}
                   aria-label={`Rating ${value} bintang`}
-                  className="inline-flex size-9 cursor-pointer items-center justify-center rounded-md border border-[var(--border)]"
+                  className="inline-flex size-11 cursor-pointer items-center justify-center rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] hover:border-[var(--v2-border-strong)]"
                 >
                   <Star
                     className={`size-4 ${
                       value <= rating
-                        ? '[&_path]:fill-[var(--star)] text-[var(--star)]'
-                        : 'text-[var(--text-muted)]'
+                        ? 'text-[var(--v2-warning-fg)] [&_path]:fill-[var(--v2-warning-fg)]'
+                        : 'text-[var(--v2-text-faint)]'
                     }`}
                   />
                 </button>
@@ -147,17 +149,18 @@ export default function UlasanPage() {
             <textarea
               required
               rows={4}
+              aria-label="Komentar ulasan"
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="Ceritakan pengalaman Anda memesan di in.torma…"
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] p-3 text-sm"
+              className="w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 text-sm text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)]"
             />
-            {message && <p className="text-xs text-[var(--success-fg)]">{message}</p>}
-            {error && <p className="text-xs text-[var(--danger-fg)]">{error}</p>}
+            {message && <p className="text-xs text-[var(--v2-success-fg)]">{message}</p>}
+            {error && <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">{error}</p>}
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-11 w-full cursor-pointer rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)] disabled:opacity-50"
+              className="oc-btn-contrast min-h-11 w-full cursor-pointer rounded-[4px] px-4 text-sm font-semibold disabled:opacity-50"
             >
               {submitting ? 'Mengirim…' : 'Kirim Ulasan'}
             </button>

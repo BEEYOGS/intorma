@@ -30,34 +30,34 @@ export default function AlatPage() {
     <NextShell>
       <section className="shell max-w-5xl space-y-10 py-10 md:py-14">
         <div className="space-y-2">
-          <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.14em] text-[var(--accent)]">
+          <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.14em] text-[var(--v2-text-accent)]">
             <Wrench className="size-3.5" aria-hidden="true" />
             Pusat alat bantu pelanggan
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Hub Alat Cetak in.torma</h1>
-          <p className="max-w-2xl text-sm text-[var(--text-secondary)]">
+          <h1 className="text-3xl font-semibold tracking-tight text-[var(--v2-text-base)] sm:text-4xl">Hub Alat Cetak in.torma</h1>
+          <p className="max-w-2xl text-sm text-[var(--v2-text-muted)]">
             Semua kalkulator, panduan ukuran, cek DPI, dan simulasi harga tersedia gratis dalam satu halaman.
           </p>
         </div>
 
         {/* Konverter Satuan Live */}
-        <section className="card space-y-4 p-6">
-          <h2 className="text-base font-semibold">Konverter Satuan Cetak Cepat</h2>
+        <section className="oc-card space-y-4 p-6">
+          <h2 className="text-base font-semibold text-[var(--v2-text-base)]">Konverter Satuan Cetak Cepat</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-xs text-[var(--text-muted)]">
+            <label className="text-xs text-[var(--v2-text-faint)]">
               Nilai dalam cm
-              <input type="number" min={0} step="0.1" value={cmVal} onChange={(e) => setCmVal(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
+              <input type="number" min={0} step="0.1" value={cmVal} onChange={(e) => setCmVal(e.target.value)} className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)]" />
             </label>
-            <label className="text-xs text-[var(--text-muted)]">
+            <label className="text-xs text-[var(--v2-text-faint)]">
               Resolusi (DPI)
-              <input type="number" min={1} value={dpiVal} onChange={(e) => setDpiVal(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
+              <input type="number" min={1} value={dpiVal} onChange={(e) => setDpiVal(e.target.value)} className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)]" />
             </label>
           </div>
-          <div className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-center font-mono sm:grid-cols-4">
-            <div><p className="text-[10px] text-[var(--text-muted)]">Milimeter</p><p className="mt-1 text-lg font-semibold tabular-nums">{conv.mm} mm</p></div>
-            <div><p className="text-[10px] text-[var(--text-muted)]">Meter</p><p className="mt-1 text-lg font-semibold tabular-nums">{conv.m} m</p></div>
-            <div><p className="text-[10px] text-[var(--text-muted)]">Inci</p><p className="mt-1 text-lg font-semibold tabular-nums">{conv.inch}&quot;</p></div>
-            <div><p className="text-[10px] text-[var(--text-muted)]">Pixel (@{dpiVal || 300} DPI)</p><p className="mt-1 text-lg font-semibold text-[var(--accent)] tabular-nums">{conv.px.toLocaleString('id-ID')} px</p></div>
+          <div className="grid grid-cols-2 gap-3 rounded-[6px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-4 text-center font-mono sm:grid-cols-4">
+            <div><p className="text-[10px] text-[var(--v2-text-faint)]">Milimeter</p><p className="mt-1 text-lg font-semibold tabular-nums text-[var(--v2-text-base)]">{conv.mm} mm</p></div>
+            <div><p className="text-[10px] text-[var(--v2-text-faint)]">Meter</p><p className="mt-1 text-lg font-semibold tabular-nums text-[var(--v2-text-base)]">{conv.m} m</p></div>
+            <div><p className="text-[10px] text-[var(--v2-text-faint)]">Inci</p><p className="mt-1 text-lg font-semibold tabular-nums text-[var(--v2-text-base)]">{conv.inch}&quot;</p></div>
+            <div><p className="text-[10px] text-[var(--v2-text-faint)]">Pixel (@{dpiVal || 300} DPI)</p><p className="mt-1 text-lg font-semibold tabular-nums text-[var(--v2-text-accent)]">{conv.px.toLocaleString('id-ID')} px</p></div>
           </div>
         </section>
 
@@ -67,10 +67,10 @@ export default function AlatPage() {
             <Link
               key={tool.href}
               href={tool.href}
-              className="card flex flex-col justify-between gap-2 p-5 transition-colors hover:border-[var(--accent)]"
+              className="oc-card flex flex-col justify-between gap-2 p-5 transition-colors hover:border-[var(--v2-border-strong)]"
             >
-              <h3 className="text-sm font-semibold">{tool.title}</h3>
-              <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{tool.desc}</p>
+              <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">{tool.title}</h3>
+              <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">{tool.desc}</p>
             </Link>
           ))}
         </div>

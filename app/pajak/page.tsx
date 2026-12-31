@@ -6,7 +6,7 @@ import { FileText } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { calculateTaxInvoice } from '../../src/lib/tax-invoice';
 import { buildVCard } from '../../src/lib/qr-vcard';
-import { rupiah } from '../../src/lib/format';
+import { digitsOnly, formatIdInput, rupiah } from '../../src/lib/format';
 
 export default function PajakPage() {
   const [amount, setAmount] = useState('5000000');
@@ -22,7 +22,7 @@ export default function PajakPage() {
   const tax = useMemo(
     () =>
       calculateTaxInvoice({
-        amount: Number(amount) || 0,
+        amount: Number.parseInt(digitsOnly(amount), 10) || 0,
         ppnRatePercent: Number(ppnRate) || 11,
         ppnIncluded: included,
         applyPph23: pph23,
@@ -39,31 +39,31 @@ export default function PajakPage() {
     <NextShell>
       <section className="shell max-w-4xl space-y-10 py-10 md:py-14">
         <div className="space-y-2">
-          <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.14em] text-[var(--accent)]">
+          <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.14em] text-[var(--v2-text-accent)]">
             <FileText className="size-3.5" aria-hidden="true" />
             Alat bantu klien instansi &amp; korporat
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight">Simulasi PPN/PPh 23 &amp; vCard Kartu Nama</h1>
-          <p className="text-sm text-[var(--text-secondary)]">
+          <h1 className="text-3xl font-semibold tracking-tight text-[var(--v2-text-base)]">Simulasi PPN/PPh 23 &amp; vCard Kartu Nama</h1>
+          <p className="text-sm text-[var(--v2-text-muted)]">
             Hitung rincian faktur pajak pengadaan cetak instansi serta buat teks vCard 3.0 siap pakai untuk QR kartu nama digital.
           </p>
         </div>
 
-        <div className="card grid gap-6 p-6 md:grid-cols-2">
+        <div className="oc-card grid gap-6 p-6 md:grid-cols-2">
           <div className="space-y-4">
-            <h2 className="text-base font-semibold">Kalkulator PPN &amp; PPh 23</h2>
+            <h2 className="text-base font-semibold text-[var(--v2-text-base)]">Kalkulator PPN &amp; PPh 23</h2>
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs text-[var(--text-muted)]">
+              <label className="text-xs text-[var(--v2-text-faint)]">
                 Nominal Transaksi (Rp)
                 <input
-                  type="number"
-                  min={0}
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+                  type="text"
+                  inputMode="numeric"
+                  value={formatIdInput(amount)}
+                  onChange={(e) => setAmount(digitsOnly(e.target.value))}
+                  className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)]"
                 />
               </label>
-              <label className="text-xs text-[var(--text-muted)]">
+              <label className="text-xs text-[var(--v2-text-faint)]">
                 Tarif PPN (%)
                 <input
                   type="number"
@@ -71,7 +71,7 @@ export default function PajakPage() {
                   max={25}
                   value={ppnRate}
                   onChange={(e) => setPpnRate(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+                  className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)]"
                 />
               </label>
             </div>
@@ -79,8 +79,8 @@ export default function PajakPage() {
               <button
                 type="button"
                 onClick={() => setIncluded((v) => !v)}
-                className={`min-h-11 cursor-pointer rounded-md border px-3 text-xs font-medium ${
-                  included ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]' : 'border-[var(--border)] text-[var(--text-secondary)]'
+                className={`min-h-11 cursor-pointer rounded-[4px] border px-3 text-xs font-medium ${
+                  included ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]' : 'border-[var(--v2-border-muted)] text-[var(--v2-text-muted)]'
                 }`}
               >
                 {included ? 'Harga Sudah Termasuk PPN' : 'Harga Belum Termasuk PPN'}
@@ -88,8 +88,8 @@ export default function PajakPage() {
               <button
                 type="button"
                 onClick={() => setPph23((v) => !v)}
-                className={`min-h-11 cursor-pointer rounded-md border px-3 text-xs font-medium ${
-                  pph23 ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]' : 'border-[var(--border)] text-[var(--text-secondary)]'
+                className={`min-h-11 cursor-pointer rounded-[4px] border px-3 text-xs font-medium ${
+                  pph23 ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]' : 'border-[var(--v2-border-muted)] text-[var(--v2-text-muted)]'
                 }`}
               >
                 {pph23 ? '✓ ' : ''}Potong PPh 23 (2%)
@@ -97,55 +97,55 @@ export default function PajakPage() {
             </div>
           </div>
 
-          <div className="flex flex-col justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 text-sm">
+          <div className="flex flex-col justify-center gap-2 rounded-[6px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-5 text-sm">
             <div className="flex justify-between">
-              <span className="text-[var(--text-secondary)]">DPP (Dasar Pengenaan)</span>
-              <span className="font-mono tabular-nums">{rupiah(tax.dpp)}</span>
+              <span className="text-[var(--v2-text-muted)]">DPP (Dasar Pengenaan)</span>
+              <span className="font-mono tabular-nums text-[var(--v2-text-base)]">{rupiah(tax.dpp)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--text-secondary)]">PPN ({ppnRate || 0}%)</span>
-              <span className="font-mono tabular-nums">{rupiah(tax.ppnAmount)}</span>
+              <span className="text-[var(--v2-text-muted)]">PPN ({ppnRate || 0}%)</span>
+              <span className="font-mono tabular-nums text-[var(--v2-text-base)]">{rupiah(tax.ppnAmount)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--text-secondary)]">Total Bruto Faktur</span>
-              <span className="font-mono tabular-nums">{rupiah(tax.grossTotal)}</span>
+              <span className="text-[var(--v2-text-muted)]">Total Bruto Faktur</span>
+              <span className="font-mono tabular-nums text-[var(--v2-text-base)]">{rupiah(tax.grossTotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[var(--text-secondary)]">Potongan PPh 23</span>
-              <span className="font-mono text-[var(--warning-fg)] tabular-nums">-{rupiah(tax.pph23Amount)}</span>
+              <span className="text-[var(--v2-text-muted)]">Potongan PPh 23</span>
+              <span className="font-mono tabular-nums text-[var(--v2-warning-fg)]">-{rupiah(tax.pph23Amount)}</span>
             </div>
-            <div className="mt-2 flex items-baseline justify-between border-t border-[var(--border)] pt-3">
-              <span className="font-semibold">Total Bayar Bersih</span>
-              <span className="font-mono text-2xl font-semibold text-[var(--accent)] tabular-nums">
+            <div className="mt-2 flex items-baseline justify-between border-t border-[var(--v2-border-muted)] pt-3">
+              <span className="font-semibold text-[var(--v2-text-base)]">Total Bayar Bersih</span>
+              <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--v2-text-base)]">
                 {rupiah(tax.netPayable)}
               </span>
             </div>
           </div>
         </div>
 
-        <div className="card grid gap-6 p-6 md:grid-cols-2">
+        <div className="oc-card grid gap-6 p-6 md:grid-cols-2">
           <div className="space-y-3">
-            <h2 className="text-base font-semibold">Generator Payload vCard 3.0</h2>
+            <h2 className="text-base font-semibold text-[var(--v2-text-base)]">Generator Payload vCard 3.0</h2>
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs text-[var(--text-muted)]">
+              <label className="text-xs text-[var(--v2-text-faint)]">
                 Nama Lengkap
-                <input value={vcName} onChange={(e) => setVcName(e.target.value)} placeholder="Nama lengkap" className="mt-1 min-h-11 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]" />
+                <input value={vcName} onChange={(e) => setVcName(e.target.value)} placeholder="Nama lengkap" className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]" />
               </label>
-              <label className="text-xs text-[var(--text-muted)]">
+              <label className="text-xs text-[var(--v2-text-faint)]">
                 Instansi / Usaha
-                <input value={vcOrg} onChange={(e) => setVcOrg(e.target.value)} placeholder="Nama instansi atau usaha" className="mt-1 min-h-11 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]" />
+                <input value={vcOrg} onChange={(e) => setVcOrg(e.target.value)} placeholder="Nama instansi atau usaha" className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]" />
               </label>
-              <label className="text-xs text-[var(--text-muted)]">
+              <label className="text-xs text-[var(--v2-text-faint)]">
                 Nomor Telepon
-                <input value={vcPhone} onChange={(e) => setVcPhone(e.target.value)} placeholder="+62812xxxxxxxx" className="mt-1 min-h-11 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm text-[var(--v2-text-base)]" />
+                <input value={vcPhone} onChange={(e) => setVcPhone(e.target.value)} placeholder="+62812xxxxxxxx" className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)]" />
               </label>
-              <label className="text-xs text-[var(--text-muted)]">
+              <label className="text-xs text-[var(--v2-text-faint)]">
                 Email
-                <input value={vcEmail} onChange={(e) => setVcEmail(e.target.value)} placeholder="nama@domain.com" className="mt-1 min-h-11 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]" />
+                <input value={vcEmail} onChange={(e) => setVcEmail(e.target.value)} placeholder="nama@domain.com" className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]" />
               </label>
             </div>
           </div>
-          <pre className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
+          <pre className="oc-chat-scrollbar overflow-x-auto rounded-[6px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-4 font-mono text-xs leading-relaxed text-[var(--v2-text-muted)]">
             {vcardText}
           </pre>
         </div>
@@ -153,13 +153,13 @@ export default function PajakPage() {
         <div className="flex flex-wrap gap-3">
           <Link
             href="/penawaran"
-            className="inline-flex min-h-11 items-center rounded-md bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--on-accent)]"
+            className="oc-btn-contrast inline-flex min-h-11 items-center rounded-[4px] px-5 text-sm font-semibold"
           >
             Buat Surat Penawaran PDF
           </Link>
           <Link
             href="/order"
-            className="inline-flex min-h-11 items-center rounded-md border border-[var(--border)] px-5 text-sm font-medium hover:bg-[var(--surface-hover)]"
+            className="oc-btn-neutral inline-flex min-h-11 items-center rounded-[4px] px-5 text-sm font-medium"
           >
             Lanjut ke Formulir Order
           </Link>

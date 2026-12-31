@@ -99,40 +99,41 @@ export default function CustomerPesanPage() {
     <NextShell>
       <section className="shell max-w-3xl space-y-6 py-10 md:py-14">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--v2-text-faint)]">
             Pesan pelanggan
           </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Chat langsung dengan studio</h1>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--v2-text-base)]">Chat langsung dengan studio</h1>
         </div>
 
         {!conversation ? (
-          <form onSubmit={openChat} className="card space-y-4 p-6">
-            <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-              <MessageSquare className="size-4 text-[var(--accent)]" aria-hidden="true" />
+          <form onSubmit={openChat} className="oc-card space-y-4 p-6">
+            <div className="flex items-center gap-2 text-sm text-[var(--v2-text-muted)]">
+              <MessageSquare className="size-4 text-[var(--v2-text-accent)]" aria-hidden="true" />
               <span>Masukkan nomor WhatsApp yang pernah digunakan untuk memesan.</span>
             </div>
             <input
               required
+              aria-label="Nomor WhatsApp"
               value={wa}
               onChange={(e) => setWa(e.target.value)}
               placeholder="0812xxxxxxxx"
-              className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+              className="min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm tabular-nums text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)]"
             />
-            {error && <p className="text-xs text-[var(--danger-fg)]">{error}</p>}
+            {error && <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">{error}</p>}
             <button
               type="submit"
               disabled={loading}
-              className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--on-accent)] disabled:opacity-50"
+              className="oc-btn-contrast min-h-11 cursor-pointer rounded-[4px] px-5 text-sm font-semibold disabled:opacity-50"
             >
               {loading ? 'Membuka…' : 'Mulai Percakapan'}
             </button>
           </form>
         ) : (
-          <div className="card flex min-h-[480px] flex-col overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+          <div className="oc-card flex min-h-[480px] flex-col overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[var(--v2-border-muted)] px-4 py-3">
               <div>
-                <p className="text-sm font-semibold">Studio in.torma</p>
-                <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                <p className="text-sm font-semibold text-[var(--v2-text-base)]">Studio in.torma</p>
+                <p className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
                   {conversation.customer_name || wa}
                 </p>
               </div>
@@ -142,15 +143,15 @@ export default function CustomerPesanPage() {
                   setConversation(null);
                   setMessages([]);
                 }}
-                className="cursor-pointer rounded-md border border-[var(--border)] px-2.5 py-1 text-xs"
+                className="oc-btn-neutral min-h-10 cursor-pointer rounded-[4px] px-3 text-xs"
               >
                 Ganti nomor
               </button>
             </div>
 
-            <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto p-4 max-h-[380px]">
+            <div ref={scrollRef} className="oc-chat-scrollbar flex-1 max-h-[380px] space-y-2.5 overflow-y-auto p-4">
               {messages.length === 0 ? (
-                <p className="text-center text-xs text-[var(--text-muted)]">
+                <p className="text-center text-xs text-[var(--v2-text-faint)]">
                   Kirim pesan pertama Anda ke tim studio.
                 </p>
               ) : (
@@ -159,18 +160,14 @@ export default function CustomerPesanPage() {
                   return (
                     <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                       <div
-                        className={`max-w-[78%] rounded-lg px-3.5 py-2 text-sm ${
+                        className={`max-w-[78%] rounded-[6px] border-[0.5px] px-3.5 py-2 text-sm ${
                           mine
-                            ? 'bg-[var(--accent)] text-[var(--on-accent)]'
-                            : 'border border-[var(--border)] bg-[var(--bg)]'
+                            ? 'border-[var(--v2-info-border)] bg-[#121929] text-[var(--v2-text-base)]'
+                            : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]'
                         }`}
                       >
                         <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                        <p
-                          className={`mt-1 font-mono text-[10px] ${
-                            mine ? 'opacity-80' : 'text-[var(--text-muted)]'
-                          }`}
-                        >
+                        <p className="mt-1 text-right font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
                           {messageTime(m.created_at)}
                         </p>
                       </div>
@@ -178,15 +175,16 @@ export default function CustomerPesanPage() {
                   );
                 })
               )}
-              {error && <p className="text-center text-xs text-[var(--danger-fg)]">{error}</p>}
+              {error && <p role="alert" className="text-center text-xs text-[var(--v2-danger-fg)]">{error}</p>}
             </div>
 
             <form
               onSubmit={(e) => void handleSend(e)}
-              className="flex items-end gap-2 border-t border-[var(--border)] p-3"
+              className="flex items-end gap-2 border-t border-[var(--v2-border-muted)] p-3"
             >
               <textarea
                 rows={1}
+                aria-label="Tulis pesan"
                 value={composer}
                 onChange={(e) => setComposer(e.target.value)}
                 onKeyDown={(e) => {
@@ -196,15 +194,15 @@ export default function CustomerPesanPage() {
                   }
                 }}
                 placeholder="Tulis pesan…"
-                className="min-h-11 max-h-28 flex-1 resize-none rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
+                className="min-h-11 max-h-28 flex-1 resize-none rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3.5 py-2.5 text-sm text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)]"
               />
               <button
                 type="submit"
                 disabled={sending || !composer.trim()}
                 aria-label="Kirim pesan"
-                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] disabled:opacity-50"
+                className="oc-btn-contrast inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[4px] disabled:opacity-50"
               >
-                <ArrowUp className="size-4" />
+                <ArrowUp className="size-4" aria-hidden="true" />
               </button>
             </form>
           </div>

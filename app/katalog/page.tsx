@@ -26,8 +26,8 @@ export default async function KatalogPage(props: {
     <NextShell>
       <section className="shell space-y-6 py-10 md:py-14">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">Katalog Layanan</h1>
-          <p className="text-sm text-[var(--text-secondary)]">
+          <h1 className="text-3xl font-semibold tracking-tight text-[var(--v2-text-base)]">Katalog Layanan</h1>
+          <p className="text-sm tabular-nums text-[var(--v2-text-muted)]">
             {filtered.length} layanan ditampilkan dari {allServices.length} layanan aktif.
           </p>
         </div>
@@ -36,14 +36,16 @@ export default async function KatalogPage(props: {
           <input
             type="search"
             name="q"
+            aria-label="Cari layanan"
             defaultValue={params.q ?? ''}
             placeholder="Cari layanan..."
-            className="min-h-11 min-w-[200px] flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+            className="min-h-11 min-w-[200px] flex-1 rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)]"
           />
           <select
             name="kategori"
+            aria-label="Kategori layanan"
             defaultValue={kategori || 'semua'}
-            className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+            className="min-h-11 rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]"
           >
             <option value="semua">Semua kategori</option>
             <option value="print">Cetak</option>
@@ -52,7 +54,7 @@ export default async function KatalogPage(props: {
           </select>
           <button
             type="submit"
-            className="min-h-11 rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)] cursor-pointer"
+            className="oc-btn-contrast min-h-11 cursor-pointer rounded-[4px] px-4 text-sm font-semibold"
           >
             Filter
           </button>
@@ -60,21 +62,21 @@ export default async function KatalogPage(props: {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((service) => (
-            <div key={service.id} className="card flex flex-col justify-between gap-4 p-5">
+            <div key={service.id} className="oc-card flex flex-col justify-between gap-4 p-5">
               <div className="space-y-1.5">
-                <span className="inline-block rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-0.5 font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                <span className="inline-block rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">
                   {service.category} · {service.pricing_model}
                 </span>
-                <h2 className="text-base font-semibold">{service.name}</h2>
-                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{service.blurb}</p>
+                <h2 className="text-base font-semibold text-[var(--v2-text-base)]">{service.name}</h2>
+                <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">{service.blurb}</p>
               </div>
-              <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
-                <span className="font-mono text-xs font-semibold text-[var(--accent)]">
+              <div className="flex items-center justify-between border-t border-[var(--v2-border-muted)] pt-3">
+                <span className="font-mono text-xs font-semibold tabular-nums text-[var(--v2-text-base)]">
                   {service.price_from > 0 ? `Mulai ${rupiah(service.price_from)}` : 'Sesuai brief'}
                 </span>
                 <Link
                   href={`/order?layanan=${encodeURIComponent(service.id)}`}
-                  className="inline-flex min-h-9 items-center rounded-md border border-[var(--border-strong)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+                  className="oc-btn-neutral inline-flex min-h-11 items-center rounded-[4px] px-3 text-xs font-medium"
                 >
                   Pesan →
                 </Link>
