@@ -14,10 +14,14 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
   - `b46f1c2`: Paritas daftar chat & panel WA Web — preview media berikon (`Foto`, `Video`, `Dokumen`, `Pesan suara`, `Stiker`), ringkasan album media beruntun (`24 foto, 1 video`), prefiks staf (`Anda: ` / `<staf>: `), format jam baris (`09:27` / `Kemarin` / `DD/MM/YYYY`), scrollbar tipis `.oc-chat-scrollbar`, filter chip + dropdown `▾`, tab Galeri Media & tombol Aksi Cepat di rail kiri, panel Info kontak + Catatan pelanggan + Tema obrolan + strip thumbnail 4-up + toggle Bisukan/Favorit/Label + zona Bersihkan/Hapus, tombol hover Teruskan, kartu intro kontak/keamanan jujur, dan grid album `2×2` ber-overlay `+N`.
   - `d3e5289`: Fix `GatewayFlags.waProvider` (`'gowa'`), hapus kunci `eslint` deprecated di `next.config.mjs`, paritas `providers` di `app/api/admin/integrations/route.ts`, tombol **Masuk Admin** saat `401`, Blood Lang `shipping.blood` (`intorma_chargeable_weight_g`, WASM `5.833` B), serta adapter/endpoint **Biteship** jujur (`503 unconfigured` tanpa `BITESHIP_API_KEY`).
   - `5e2861c`: Silensi penuh warning Turbopack pada `blood-wasm.ts`, adapter **Resend** (escape HTML), **Google Cloud Vision OCR + parser draft roster jersey wajib review**, **Cloudflare R2 SigV4 presigned URL** (zero dependency), tool interaktif di `/admin/integrations`, dan full `npm test` **1.540/1.540 lulus** (`next:build` 0 warning).
-- **Batch 3 (lokal pada entri ini):**
+- **Batch 3 (`7f535a1`), Batch 4 (`c58584d`), Batch 5 (`53d738f`) — sudah di-push ke `main`:**
   - Adapter ringan **Sentry Envelope API** (`server/lib/sentry.ts`, validasi DSN & auto-redaksi secret/token) + `POST /api/integrations/sentry/test`.
   - Builder template resmi **Meta WhatsApp Cloud API** (`server/gateways/meta-wa-templates.ts`) + `POST /api/integrations/wa/template-preview`.
-  - Perbaikan impor bernama `import { rateLimit }` di `server/lib/rate-limit-store.ts` untuk menghilangkan warning `WRN_ERL_DEPRECATED_DEFAULT_EXPORT` di seluruh log tes dan server.
+  - Perbaikan impor bernama `import { rateLimit }` di `server/lib/rate-limit-store.ts`.
+  - Diagnostik live **Blood Lang WASM** (`getBloodWasmDiagnostics()`, `GET /api/admin/blood-status`), panel runtime & pratinjau template Meta WA di `AdminIntegrationsPage.tsx`, serta tombol tautan cepat di `AdminSystemPage.tsx`.
+  - Paritas penuh **Next.js App Router**: `app/admin/integrations/page.tsx`, `app/api/admin/integrations/test/[provider]/route.ts`, `app/api/admin/blood-status/route.ts`, dan link di `NextAdminShell.tsx` (`78/78` halaman statis, `0` warning).
+  - Verifikasi langsung: `blood test --engine native --release` **45/45 lulus**; `GET https://in-torma.vercel.app/api/health` melaporkan `ok:true`, `db:"postgres"`, `latencyMs:50`, `midtrans:true` (`production`), `wa:true` (`gowa`), `drive:true`, `build.commit:"c58584d4"`, `node:"v26.15.1"`.
+  - Full `npm test` pada `7f535a1`: **1.541/1.541 lulus, 0 gagal**.
 - **Batasan jujur:** seluruh adapter eksternal tanpa API key (Biteship, Meta Cloud WA, Cloudflare R2, Resend, Vision OCR, Sentry) mengembalikan status `503 unconfigured` secara jujur tanpa tarif/kirim palsu. Fitur panggilan suara/video WA, kunci E2EE pribadi, pesan sementara, dan blokir/laporkan WA tetap `platform_limited`.
 
 ---

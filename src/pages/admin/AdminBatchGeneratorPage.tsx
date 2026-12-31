@@ -18,6 +18,7 @@ import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
 import { useToast } from '../../components/ui/Toast';
+import { getAdminToken } from '../../lib/api';
 import { copyFailureMessage, copyText } from '../../lib/clipboard';
 import { bacaCsv, bacaXlsx } from '../../lib/sticker/impor-nama';
 import {
@@ -53,7 +54,63 @@ export function AdminBatchGeneratorPage() {
     { id: 'jrs-1', name: 'ANDI', number: '10', size: 'L', notes: '' },
     { id: 'jrs-2', name: 'BUDI', number: '7', size: 'XL', notes: '' },
   ]);
+  const [waPasteOpen, setWaPasteOpen] = useState(false);
+  const [waPasteText, setWaPasteText] = useState('');
+  const [waParsing, setWaParsing] = useState(false);
   const jerseyFileRef = useRef<HTMLInputElement>(null);
+
+  const handleParseWaRoster = async () => {
+    const token = getAdminToken();
+    if (!token) {
+      showToast('Masuk sebagai admin dulu untuk mengekstrak roster dari teks WA.', 'info');
+      return;
+    }
+    if (!waPasteText.trim()) {
+      showToast('Tempel daftar nama jersey dari WhatsApp terlebih dahulu.', 'error');
+      return;
+    }
+    setWaParsing(true);
+    try {
+      const res = await fetch('/api/integrations/ocr/parse-text', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ text: waPasteText }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        needsReviewCount?: number;
+        entries?: Array<{ name: string; number: string; size: string; needsReview: boolean; reason?: string }>;
+      };
+      if (!res.ok || !json.entries || json.entries.length === 0) {
+        showToast(json.error || 'Tidak ada baris jersey yang terbaca.', 'error');
+        return;
+      }
+      const nextRows: JerseyBatchRow[] = json.entries.map((entry, idx) => ({
+        id: `wa-${Date.now()}-${idx}`,
+        name: entry.name.toUpperCase(),
+        number: entry.number,
+        size: (['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'].includes(entry.size)
+          ? entry.size
+          : 'L') as JerseyBatchRow['size'],
+        notes: entry.needsReview ? `PERLU REVIEW: ${entry.reason || 'cek ulang'}` : '',
+      }));
+      setRows(nextRows);
+      setWaPasteOpen(false);
+      setWaPasteText('');
+      showToast(
+        `${nextRows.length} baris masuk draft (${json.needsReviewCount ?? 0} wajib cek manual sebelum cetak).`,
+        (json.needsReviewCount ?? 0) > 0 ? 'info' : 'success',
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengekstrak teks roster.', 'error');
+    } finally {
+      setWaParsing(false);
+    }
+  };
 
   // Tab 2: ID Card / Stiker Nama CSV/Excel roster mapping
   const [rawTable, setRawTable] = useState<string[][]>([]);
@@ -205,6 +262,9 @@ export function AdminBatchGeneratorPage() {
                 <Upload aria-hidden="true" className="size-3.5" />
                 Impor CSV/Excel
               </Button>
+              <Button size="sm" variant="secondary" onClick={() => setWaPasteOpen((v) => !v)}>
+                Tempel Teks WA
+              </Button>
               <Button size="sm" variant="secondary" onClick={addRow}>
                 <Plus aria-hidden="true" className="size-3.5" />
                 Tambah baris
@@ -221,6 +281,37 @@ export function AdminBatchGeneratorPage() {
                 Unduh CSV
               </Button>
             </div>
+
+            {waPasteOpen && (
+              <div className="oc-card space-y-2 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-[var(--v2-text-base)]">
+                    Ekstrak Teks WA → Draft Roster (Wajib Review Operator)
+                  </p>
+                  <span className="oc-tag text-[var(--v2-warning-fg)]">pra-cetak</span>
+                </div>
+                <textarea
+                  rows={4}
+                  value={waPasteText}
+                  onChange={(e) => setWaPasteText(e.target.value)}
+                  placeholder={'Contoh:\n1. BUDI SANTOSO #10 L\n2. Andi 7 XL\nRaka - 99 - XXL'}
+                  className="w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-2.5 font-mono text-xs text-[var(--v2-text-base)] focus:border-[var(--v2-border-focus)] focus-visible:outline-none"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-[var(--v2-text-faint)]">
+                    Baris ambigu otomatis diberi catatan review. Hasil OCR/parser tidak boleh langsung dicetak tanpa cek manual.
+                  </p>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => setWaPasteOpen(false)}>
+                      Batal
+                    </Button>
+                    <Button size="sm" onClick={() => void handleParseWaRoster()} disabled={waParsing}>
+                      {waParsing ? 'Mengekstrak…' : 'Muat ke Draft Roster'}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--v2-text-muted)]">
               <span className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2 py-0.5 font-mono text-[11px] tabular-nums">
