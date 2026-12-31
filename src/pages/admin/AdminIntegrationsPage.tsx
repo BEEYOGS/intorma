@@ -115,6 +115,62 @@ export function AdminIntegrationsPage() {
     needsReviewCount: number;
     entries: Array<{ index: number; name: string; number: string; size: string; needsReview: boolean; reason?: string }>;
   } | null>(null);
+  const [bloodDiag, setBloodDiag] = useState<{
+    loaded: boolean;
+    engine: string;
+    bytes: number;
+    exports: string[];
+  } | null>(null);
+  const [tplName, setTplName] = useState<'order_confirmation' | 'payment_received' | 'order_ready_pickup' | 'shipping_waybill'>('shipping_waybill');
+  const [tplPhone, setTplPhone] = useState('081234567890');
+  const [tplCustomer, setTplCustomer] = useState('Raka Pratama');
+  const [tplOrder, setTplOrder] = useState('INT-011226001');
+  const [tplExtra, setTplExtra] = useState('JNE · JNE123456789');
+  const [tplOut, setTplOut] = useState<{ previewText: string; payload: Record<string, unknown> } | null>(null);
+  const [tplBusy, setTplBusy] = useState(false);
+
+  const previewMetaTemplate = async () => {
+    const token = getAdminToken();
+    if (!token) {
+      showToast('Masuk sebagai admin dulu untuk pratinjau template WA.', 'info');
+      return;
+    }
+    setTplBusy(true);
+    try {
+      const [courierPart, waybillPart] = tplExtra.split('·').map((s) => s.trim());
+      const params: Record<string, string> = {
+        customerName: tplCustomer,
+        orderCode: tplOrder,
+        totalFormatted: tplExtra || 'Rp150.000',
+        amountFormatted: tplExtra || 'Rp150.000',
+        courier: courierPart || 'JNE',
+        waybill: waybillPart || tplExtra || 'RESI001',
+      };
+      const res = await fetch('/api/integrations/wa/template-preview', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ template: tplName, to: tplPhone, params }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        previewText?: string;
+        payload?: Record<string, unknown>;
+      };
+      if (!res.ok || !json.ok || !json.previewText || !json.payload) {
+        showToast(json.error || 'Gagal menyusun pratinjau template.', 'error');
+        return;
+      }
+      setTplOut({ previewText: json.previewText, payload: json.payload });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menyusun pratinjau template.', 'error');
+    } finally {
+      setTplBusy(false);
+    }
+  };
 
   const checkShippingTool = async () => {
     setShippingBusy(true);
@@ -175,6 +231,17 @@ export function AdminIntegrationsPage() {
     try {
       const result = await api.adminIntegrations();
       setData(result);
+      const token = getAdminToken();
+      if (token) {
+        void fetch('/api/admin/blood-status', {
+          headers: { authorization: `Bearer ${token}` },
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d) setBloodDiag(d as NonNullable<typeof bloodDiag>);
+          })
+          .catch(() => undefined);
+      }
     } catch (caught) {
       setError(
         caught instanceof Error
@@ -585,6 +652,97 @@ export function AdminIntegrationsPage() {
                   ))}
                 </ul>
               </div>
+            )}
+          </section>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <section className="oc-card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[13px] font-semibold text-[var(--v2-text-base)]">
+                Pratinjau Template Resmi Meta WA
+              </h3>
+              <span className="oc-tag">cloud-ready</span>
+            </div>
+            <p className="mt-1 text-[11.5px] text-[var(--v2-text-muted)]">
+              Validasi parameter &amp; susun payload JSON sesuai aturan WhatsApp Cloud API resmi.
+            </p>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <select
+                value={tplName}
+                onChange={(e) => setTplName(e.target.value as typeof tplName)}
+                className="oc-input"
+                aria-label="Pilih template WhatsApp"
+              >
+                <option value="order_confirmation">Konfirmasi Pesanan</option>
+                <option value="payment_received">Pembayaran Diterima</option>
+                <option value="order_ready_pickup">Pesanan Siap Diambil</option>
+                <option value="shipping_waybill">Update Nomor Resi</option>
+              </select>
+              <input value={tplPhone} onChange={(e) => setTplPhone(e.target.value)} placeholder="0812..." className="oc-input font-mono" />
+              <input value={tplCustomer} onChange={(e) => setTplCustomer(e.target.value)} placeholder="Nama pelanggan" className="oc-input" />
+              <input value={tplOrder} onChange={(e) => setTplOrder(e.target.value)} placeholder="Kode pesanan" className="oc-input font-mono" />
+            </div>
+            <input
+              value={tplExtra}
+              onChange={(e) => setTplExtra(e.target.value)}
+              placeholder="Nominal atau Kurir · Resi"
+              className="oc-input mt-2 font-mono"
+            />
+            <button
+              type="button"
+              onClick={() => void previewMetaTemplate()}
+              disabled={tplBusy}
+              className="oc-btn oc-btn-neutral mt-2 min-h-9 w-full text-[12px]"
+            >
+              {tplBusy ? 'Memvalidasi…' : 'Validasi & Pratinjau Template'}
+            </button>
+            {tplOut && (
+              <div className="mt-3 space-y-2 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 text-[11.5px]">
+                <p className="text-[var(--v2-text-base)]">{tplOut.previewText}</p>
+                <pre className="oc-chat-scrollbar max-h-28 overflow-auto font-mono text-[10px] text-[var(--v2-text-faint)]">
+                  {JSON.stringify(tplOut.payload, null, 2)}
+                </pre>
+              </div>
+            )}
+          </section>
+
+          <section className="oc-card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[13px] font-semibold text-[var(--v2-text-base)]">
+                Runtime Blood Lang WebAssembly
+              </h3>
+              <span
+                className={`oc-tag ${
+                  bloodDiag?.loaded ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-warning-fg)]'
+                }`}
+              >
+                {bloodDiag?.engine ?? 'memeriksa…'}
+              </span>
+            </div>
+            <p className="mt-1 text-[11.5px] text-[var(--v2-text-muted)]">
+              Mesin aturan deterministik sisi server (<span className="font-mono">public/wasm/intorma_core.wasm</span>) sehingga CSP browser tetap ketat tanpa <span className="font-mono">wasm-unsafe-eval</span>.
+            </p>
+            {bloodDiag ? (
+              <div className="mt-3 space-y-2">
+                <p className="font-mono text-[11px] tabular-nums text-[var(--v2-text-base)]">
+                  Ukuran modul: {bloodDiag.bytes.toLocaleString('id-ID')} B · {bloodDiag.exports.length} simbol ekspor
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {bloodDiag.exports.map((sym) => (
+                    <span
+                      key={sym}
+                      className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--v2-text-muted)]"
+                    >
+                      {sym}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="mt-3 text-[11.5px] text-[var(--v2-text-faint)]">
+                Masuk sebagai admin untuk memeriksa ekspor modul Blood WASM aktif.
+              </p>
             )}
           </section>
         </div>

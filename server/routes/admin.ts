@@ -11,6 +11,7 @@ import { formatStudioWhatsAppStatusUpdate } from '../../src/lib/gateway-config';
 import { lookupWhatsAppStatus, sendWhatsAppMessage } from '../gateways/whatsapp';
 import { notifyCustomer } from '../gateways/notifications';
 import { buildIntegrationProviders, testIntegrationProvider } from '../lib/integrations-registry';
+import { getBloodWasmDiagnostics } from '../lib/blood-wasm';
 import { isPushConfigured } from '../gateways/push';
 import { extractDriveFileId, getDriveFileMeta } from '../gateways/drive';
 import { normalizeCode, normalizeWA } from '../../src/lib/format';
@@ -285,6 +286,13 @@ export function mountAdminRoutes(app: express.Express): void {
       return res.status(404).json({ error: 'Provider integrasi tidak dikenali.' });
     }
     return res.json(result);
+  });
+
+  app.get('/api/admin/blood-status', async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['settings:manage', 'dashboard:all']);
+    if (!auth) return;
+    const diag = await getBloodWasmDiagnostics();
+    return res.json(diag);
   });
 
   // Admin dashboard state (dipagari permission dan di-scope per role).

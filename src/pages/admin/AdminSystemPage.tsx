@@ -14,6 +14,7 @@ import {
 import buildInfo from 'virtual:build-info';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
+import { AppLink } from '../../lib/router';
 import { useToast } from '../../components/ui/Toast';
 import { api, type HealthResponse } from '../../lib/api';
 import { copyText, copyFailureMessage } from '../../lib/clipboard';
@@ -197,10 +198,18 @@ export function AdminSystemPage() {
       active="system"
       title="Sistem & Kapasitas"
       actions={
-        <Button variant="secondary" size="sm" onClick={() => void load()} disabled={loading}>
-          <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">Muat ulang</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <AppLink
+            href="/admin/integrations"
+            className="oc-btn oc-btn-neutral hidden h-9 sm:inline-flex"
+          >
+            Integrasi &amp; API
+          </AppLink>
+          <Button variant="secondary" size="sm" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Muat ulang</span>
+          </Button>
+        </div>
       }
     >
       <div className="mx-auto w-full max-w-5xl space-y-4">

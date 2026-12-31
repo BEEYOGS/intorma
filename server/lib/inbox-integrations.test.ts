@@ -134,4 +134,19 @@ test('API /api/chat/capabilities dan /api/admin/integrations menegakkan auth ser
     headers,
   });
   assert.equal(testUnknown.status, 404);
+
+  const bloodRes = await fetch(`${baseUrl}/api/admin/blood-status`, { headers });
+  assert.equal(bloodRes.status, 200);
+  const bloodJson = (await bloodRes.json()) as {
+    loaded: boolean;
+    engine: string;
+    bytes: number;
+    exports: string[];
+  };
+  assert.equal(bloodJson.loaded, true);
+  assert.equal(bloodJson.engine, 'blood-wasm');
+  assert.ok(bloodJson.bytes > 0);
+  assert.ok(bloodJson.exports.includes('intorma_wa_receipt_transition_allowed'));
+  assert.ok(bloodJson.exports.includes('intorma_inbox_can_send_remote'));
+  assert.ok(bloodJson.exports.includes('intorma_chargeable_weight_g'));
 });

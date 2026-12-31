@@ -3561,6 +3561,24 @@ async function bloodChargeableWeightGrams(actualGrams, lengthCm = 0, widthCm = 0
 		engine: "ts-fallback"
 	};
 }
+async function getBloodWasmDiagnostics() {
+	const wasm = await loadBloodWasm();
+	const filePath = findWasmPath();
+	const bytes = filePath && fs.existsSync(
+		/*turbopackIgnore: true*/
+		filePath
+	) ? fs.statSync(
+		/*turbopackIgnore: true*/
+		filePath
+	).size : 0;
+	const exportsList = wasm ? Object.keys(wasm).filter((k) => k.startsWith("intorma_")).sort() : [];
+	return {
+		loaded: Boolean(wasm),
+		engine: wasm ? "blood-wasm" : "ts-fallback",
+		bytes,
+		exports: exportsList
+	};
+}
 var cachedExports, loadPromise;
 var init_blood_wasm = __esmMin((() => {
 	loadPromise = null;
@@ -17296,8 +17314,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "5e2861cc",
-		builtAt: "2026-12-31T03:20:13.614Z",
+		commit: "7f535a1d",
+		builtAt: "2026-12-31T03:21:33.169Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -24122,6 +24140,7 @@ init_env();
 init_store();
 init_config_store();
 init_gateway_config();
+init_blood_wasm();
 init_status();
 init_customer_followup();
 init_production();
@@ -24328,6 +24347,11 @@ function mountAdminRoutes(app) {
 		const result = await testIntegrationProvider(String(req.params.provider ?? "").trim());
 		if (!result) return res.status(404).json({ error: "Provider integrasi tidak dikenali." });
 		return res.json(result);
+	});
+	app.get("/api/admin/blood-status", async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, ["settings:manage", "dashboard:all"])) return;
+		const diag = await getBloodWasmDiagnostics();
+		return res.json(diag);
 	});
 	app.get("/api/admin/dashboard", async (req, res) => {
 		const auth = await checkAdminPermission(req, res, "dashboard:own");

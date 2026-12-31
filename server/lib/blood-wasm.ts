@@ -224,3 +224,28 @@ export async function bloodChargeableWeightGrams(
   const volGrams = l > 0 && w > 0 && h > 0 ? Math.ceil((l * w * h) / 6) : 0;
   return { grams: Math.max(actual, volGrams), engine: 'ts-fallback' };
 }
+
+export async function getBloodWasmDiagnostics(): Promise<{
+  loaded: boolean;
+  engine: 'blood-wasm' | 'ts-fallback';
+  bytes: number;
+  exports: string[];
+}> {
+  const wasm = await loadBloodWasm();
+  const filePath = findWasmPath();
+  const bytes =
+    filePath && fs.existsSync(/*turbopackIgnore: true*/ filePath)
+      ? fs.statSync(/*turbopackIgnore: true*/ filePath).size
+      : 0;
+  const exportsList = wasm
+    ? Object.keys(wasm)
+        .filter((k) => k.startsWith('intorma_'))
+        .sort()
+    : [];
+  return {
+    loaded: Boolean(wasm),
+    engine: wasm ? 'blood-wasm' : 'ts-fallback',
+    bytes,
+    exports: exportsList,
+  };
+}
