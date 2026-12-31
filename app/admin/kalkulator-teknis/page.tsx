@@ -43,35 +43,37 @@ export default function AdminKalkulatorTeknisPage() {
   return (
     <NextAdminShell title="Kalkulator Teknis">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Kalkulator Teknis Pra-Cetak</h1>
-        <p className="text-xs text-[var(--text-muted)]">
+        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          Kalkulator Teknis Pra-Cetak
+        </h1>
+        <p className="text-xs text-[var(--v2-text-muted)]">
           Hitung dimensi piksel optimal @DPI, kanvas total termasuk bleed/bangsi, luas m², dan estimasi berat bahan.
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="card grid gap-4 p-5 sm:grid-cols-2">
-          <label className="text-xs text-[var(--text-muted)]">
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="oc-card grid gap-4 p-5 sm:grid-cols-2">
+          <label className="text-xs text-[var(--v2-text-muted)]">
             Lebar Jadi (cm)
             <input
               type="number"
               min={1}
               value={widthCm}
               onChange={(e) => setWidthCm(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+              className="oc-input mt-1 h-10 w-full rounded-[4px] px-3 text-sm tabular-nums"
             />
           </label>
-          <label className="text-xs text-[var(--text-muted)]">
+          <label className="text-xs text-[var(--v2-text-muted)]">
             Tinggi Jadi (cm)
             <input
               type="number"
               min={1}
               value={heightCm}
               onChange={(e) => setHeightCm(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+              className="oc-input mt-1 h-10 w-full rounded-[4px] px-3 text-sm tabular-nums"
             />
           </label>
-          <label className="text-xs text-[var(--text-muted)]">
+          <label className="text-xs text-[var(--v2-text-muted)]">
             Bleed / Bangsi per Sisi (cm)
             <input
               type="number"
@@ -79,12 +81,16 @@ export default function AdminKalkulatorTeknisPage() {
               step="0.1"
               value={bleedCm}
               onChange={(e) => setBleedCm(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+              className="oc-input mt-1 h-10 w-full rounded-[4px] px-3 text-sm tabular-nums"
             />
           </label>
           <div>
-            <span className="mb-1 block text-xs text-[var(--text-muted)]">Jarak Pandang</span>
-            <Select aria-label="Jarak pandang" value={distanceM} onChange={(e) => setDistanceM(e.target.value)}>
+            <span className="mb-1 block text-xs text-[var(--v2-text-muted)]">Jarak Pandang</span>
+            <Select
+              aria-label="Jarak pandang"
+              value={distanceM}
+              onChange={(e) => setDistanceM(e.target.value)}
+            >
               <option value="0.4">Dekat (&lt; 0.5 m — Brosur/Stiker)</option>
               <option value="1">Sedang (1 m — Poster/X-Banner)</option>
               <option value="3">Banner (2–3 m — Spanduk)</option>
@@ -92,59 +98,61 @@ export default function AdminKalkulatorTeknisPage() {
               <option value="10">Sangat Jauh (&gt; 6 m — Billboard)</option>
             </Select>
           </div>
-          <label className="text-xs text-[var(--text-muted)]">
+          <label className="text-xs text-[var(--v2-text-muted)]">
             Ketebalan Bahan (GSM)
             <input
               type="number"
               min={1}
               value={gsm}
               onChange={(e) => setGsm(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+              className="oc-input mt-1 h-10 w-full rounded-[4px] px-3 text-sm tabular-nums"
             />
           </label>
-          <label className="text-xs text-[var(--text-muted)]">
+          <label className="text-xs text-[var(--v2-text-muted)]">
             Jumlah Lembar / Pcs
             <input
               type="number"
               min={1}
               value={sheets}
               onChange={(e) => setSheets(e.target.value)}
-              className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+              className="oc-input mt-1 h-10 w-full rounded-[4px] px-3 text-sm tabular-nums"
             />
           </label>
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-2">
-          <div className="card p-4">
-            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+        <section className="grid gap-3 sm:grid-cols-2">
+          <div className="oc-card p-4">
+            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
               Rekomendasi DPI
             </p>
-            <p className="mt-1 font-mono text-2xl font-semibold text-[var(--accent)]">
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-text-accent)]">
               {calc.dpi} DPI
             </p>
           </div>
-          <div className="card p-4">
-            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+          <div className="oc-card p-4">
+            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
               Luas Bidang Jadi
             </p>
-            <p className="mt-1 font-mono text-2xl font-semibold">{calc.areaM2} m²</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-text-base)]">
+              {calc.areaM2} m²
+            </p>
           </div>
-          <div className="card p-4 sm:col-span-2">
-            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+          <div className="oc-card p-4 sm:col-span-2">
+            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
               Kanvas Total (termasuk Bleed / Bangsi)
             </p>
-            <p className="mt-1 font-mono text-xl font-semibold">
+            <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--v2-text-base)]">
               {calc.canvas.canvasWidthCm} × {calc.canvas.canvasHeightCm} cm
             </p>
-            <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+            <p className="mt-1 font-mono text-xs tabular-nums text-[var(--v2-text-muted)]">
               Resolusi ekspor: {calc.pxW.toLocaleString('id-ID')} × {calc.pxH.toLocaleString('id-ID')} px
             </p>
           </div>
-          <div className="card p-4 sm:col-span-2">
-            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+          <div className="oc-card p-4 sm:col-span-2">
+            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
               Estimasi Berat Bahan
             </p>
-            <p className="mt-1 font-mono text-xl font-semibold">
+            <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--v2-text-base)]">
               {calc.weightG >= 1000
                 ? `${(calc.weightG / 1000).toFixed(2)} kg (${calc.weightG.toLocaleString('id-ID')} g)`
                 : `${calc.weightG.toLocaleString('id-ID')} gram`}
