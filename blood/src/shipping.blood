@@ -13,3 +13,16 @@ pub fn chargeable_weight_grams(actual_grams: i64, length_cm: i64, width_cm: i64,
     }
     if vol_g > actual { vol_g } else { actual }
 }
+
+// Deterministic production SLA estimator from live queue count & daily studio capacity.
+// Express reduces queue wait divisor; always returns at least 1 workday.
+pub fn estimate_production_days(queue_count: i64, daily_capacity: i64, is_express: i64) -> i64 {
+    let cap = if daily_capacity > 0 { daily_capacity } else { 1 }
+    let q = if queue_count > 0 { queue_count } else { 0 }
+    if is_express != 0 {
+        let fast = (q / (cap * 2)) + 1
+        return if fast > 3 { 3 } else { fast }
+    }
+    let days = ((q + cap - 1) / cap) + 1
+    if days > 30 { 30 } else { days }
+}

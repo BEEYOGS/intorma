@@ -279,6 +279,24 @@ export async function buildIntegrationProviders(): Promise<IntegrationProviderIt
         'Adapter Envelope API ringan siap (auto-redaksi secret/token) — isi SENTRY_DSN untuk live.',
       requiredEnv: ['SENTRY_DSN'],
     }),
+    makeUnconfigured({
+      id: 'google_maps_routes',
+      name: 'Google Maps Routes API',
+      category: 'shipping',
+      priority: 'P2',
+      summary:
+        'Estimasi jarak tim lapangan siap (fallback Haversine lokal tersedia) — isi GOOGLE_MAPS_API_KEY.',
+      requiredEnv: ['GOOGLE_MAPS_API_KEY'],
+    }),
+    makeUnconfigured({
+      id: 'accurate_online',
+      name: 'Accurate Online Accounting',
+      category: 'core',
+      priority: 'P2',
+      summary:
+        'Mapper faktur penjualan siap (in.torma tetap single source of truth) — isi env Accurate.',
+      requiredEnv: ['ACCURATE_API_TOKEN', 'ACCURATE_HOST'],
+    }),
   ];
 }
 

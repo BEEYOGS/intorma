@@ -22,6 +22,10 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
   - Paritas penuh **Next.js App Router**: `app/admin/integrations/page.tsx`, `app/api/admin/integrations/test/[provider]/route.ts`, `app/api/admin/blood-status/route.ts`, dan link di `NextAdminShell.tsx` (`78/78` halaman statis, `0` warning).
   - Verifikasi langsung: `blood test --engine native --release` **45/45 lulus**; `GET https://in-torma.vercel.app/api/health` melaporkan `ok:true`, `db:"postgres"`, `latencyMs:50`, `midtrans:true` (`production`), `wa:true` (`gowa`), `drive:true`, `build.commit:"c58584d4"`, `node:"v26.15.1"`.
   - Full `npm test` pada `7f535a1`: **1.541/1.541 lulus, 0 gagal**.
+- **Batch 7 & 8 (lokal pada entri ini):**
+  - Blood Lang `intorma_est_prod_days` (`blood/src/shipping.blood`, WASM **6.017** B, **14** ekspor, `45/45` VM + native `--release`) + `bloodEstimateProductionDays()` + `GET /api/integrations/sla-estimate`.
+  - Komponen pelanggan `src/components/ui/ShippingEstimatorCard.tsx` terpasang di `/kalkulator` (`CalculatorPage.tsx`) untuk hitung berat volumetrik live & tarif kurir Biteship otomatis saat env aktif.
+  - Adapter ERP §3 `rekomendasi-api-in-torma.md`: **Google Maps Routes API + Haversine lokal** (`server/gateways/maps-routes.ts`, `POST /api/integrations/maps/route`), **Accurate Online invoice mapper** (`server/gateways/accurate.ts`, `POST /api/integrations/accurate/preview-invoice`, `sourceOfTruth: 'intorma'`), terdaftar jujur di `/admin/integrations`, beserta tes `server/routes/erp-ext.test.ts`.
 - **Batasan jujur:** seluruh adapter eksternal tanpa API key (Biteship, Meta Cloud WA, Cloudflare R2, Resend, Vision OCR, Sentry) mengembalikan status `503 unconfigured` secara jujur tanpa tarif/kirim palsu. Fitur panggilan suara/video WA, kunci E2EE pribadi, pesan sementara, dan blokir/laporkan WA tetap `platform_limited`.
 
 ---

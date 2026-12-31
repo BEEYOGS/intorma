@@ -35,6 +35,11 @@ interface BloodWasmExports {
     widthCm: bigint,
     heightCm: bigint,
   ) => bigint;
+  intorma_est_prod_days?: (
+    queueCount: bigint,
+    dailyCapacity: bigint,
+    isExpress: bigint,
+  ) => bigint;
 }
 
 let cachedExports: BloodWasmExports | null | undefined;
@@ -223,6 +228,30 @@ export async function bloodChargeableWeightGrams(
   }
   const volGrams = l > 0 && w > 0 && h > 0 ? Math.ceil((l * w * h) / 6) : 0;
   return { grams: Math.max(actual, volGrams), engine: 'ts-fallback' };
+}
+
+/**
+ * Estimasi hari kerja produksi dari jumlah antrean & kapasitas harian via Blood WASM.
+ */
+export async function bloodEstimateProductionDays(
+  queueCount: number,
+  dailyCapacity: number,
+  isExpress = false,
+): Promise<{ days: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const q = Number.isFinite(queueCount) && queueCount > 0 ? Math.round(queueCount) : 0;
+  const cap = Number.isFinite(dailyCapacity) && dailyCapacity > 0 ? Math.round(dailyCapacity) : 1;
+  const exp = isExpress ? 1 : 0;
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_est_prod_days === 'function') {
+    const days = Number(wasm.intorma_est_prod_days(BigInt(q), BigInt(cap), BigInt(exp)));
+    if (Number.isFinite(days) && days >= 1) {
+      return { days, engine: 'blood-wasm' };
+    }
+  }
+  const fallback = isExpress
+    ? Math.min(3, Math.floor(q / (cap * 2)) + 1)
+    : Math.min(30, Math.floor((q + cap - 1) / cap) + 1);
+  return { days: Math.max(1, fallback), engine: 'ts-fallback' };
 }
 
 export async function getBloodWasmDiagnostics(): Promise<{

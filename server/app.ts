@@ -19,6 +19,7 @@ import { mountCustomerRoutes } from './routes/customers';
 import { mountReviewRoutes } from './routes/reviews';
 import { mountShippingRoutes } from './routes/shipping';
 import { mountIntegrationsExtRoutes } from './routes/integrations-ext';
+import { mountErpExtRoutes } from './routes/erp-ext';
 import { mountAdminRoutes } from './routes/admin';
 import { pushRoutes } from './routes/push';
 import { mountInboxRoutes } from './routes/inbox';
@@ -90,6 +91,7 @@ export function createApiApp(): express.Express {
   mountReviewRoutes(app);
   mountShippingRoutes(app);
   mountIntegrationsExtRoutes(app);
+  mountErpExtRoutes(app);
   mountAdminRoutes(app);
   mountInboxRoutes(app);
   pushRoutes(app);

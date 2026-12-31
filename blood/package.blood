@@ -16,6 +16,7 @@ Package {
             "intorma_wa_receipt_transition_allowed",
             "intorma_inbox_can_send_remote",
             "intorma_chargeable_weight_g",
+            "intorma_est_prod_days",
         ],
     },
 }

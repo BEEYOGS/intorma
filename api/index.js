@@ -3561,6 +3561,27 @@ async function bloodChargeableWeightGrams(actualGrams, lengthCm = 0, widthCm = 0
 		engine: "ts-fallback"
 	};
 }
+/**
+* Estimasi hari kerja produksi dari jumlah antrean & kapasitas harian via Blood WASM.
+*/
+async function bloodEstimateProductionDays(queueCount, dailyCapacity, isExpress = false) {
+	const q = Number.isFinite(queueCount) && queueCount > 0 ? Math.round(queueCount) : 0;
+	const cap = Number.isFinite(dailyCapacity) && dailyCapacity > 0 ? Math.round(dailyCapacity) : 1;
+	const exp = isExpress ? 1 : 0;
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_est_prod_days === "function") {
+		const days = Number(wasm.intorma_est_prod_days(BigInt(q), BigInt(cap), BigInt(exp)));
+		if (Number.isFinite(days) && days >= 1) return {
+			days,
+			engine: "blood-wasm"
+		};
+	}
+	const fallback = isExpress ? Math.min(3, Math.floor(q / (cap * 2)) + 1) : Math.min(30, Math.floor((q + cap - 1) / cap) + 1);
+	return {
+		days: Math.max(1, fallback),
+		engine: "ts-fallback"
+	};
+}
 async function getBloodWasmDiagnostics() {
 	const wasm = await loadBloodWasm();
 	const filePath = findWasmPath();
@@ -17314,8 +17335,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "53d738fd",
-		builtAt: "2026-12-31T03:24:14.231Z",
+		commit: "4113e1e8",
+		builtAt: "2026-12-31T03:28:16.706Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -22761,6 +22782,225 @@ function mountIntegrationsExtRoutes(app) {
 		return res.json(built);
 	});
 }
+// server/gateways/accurate.ts
+function isAccurateConfigured() {
+	return Boolean((process.env.ACCURATE_API_TOKEN ?? "").trim() && (process.env.ACCURATE_HOST ?? "").trim());
+}
+function formatAccurateDate(iso) {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return null;
+	const pad = (n) => String(n).padStart(2, "0");
+	return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+function buildAccurateInvoicePayload(input) {
+	const orderCode = String(input.orderCode ?? "").trim().slice(0, 40);
+	const customerName = String(input.customerName ?? "").trim().slice(0, 120);
+	const itemName = String(input.itemName ?? "").trim().slice(0, 160);
+	const transDate = formatAccurateDate(input.transDateIso);
+	const qty = Number(input.quantity);
+	const unitPrice = Number(input.unitPrice);
+	const discount = Math.max(0, Math.round(Number(input.discountAmount ?? 0) || 0));
+	if (!orderCode || !customerName || !itemName) return {
+		ok: false,
+		error: "Kode pesanan, nama pelanggan, dan item wajib diisi."
+	};
+	if (!transDate) return {
+		ok: false,
+		error: "Tanggal transaksi tidak valid."
+	};
+	if (!Number.isFinite(qty) || qty <= 0) return {
+		ok: false,
+		error: "Jumlah item harus lebih dari 0."
+	};
+	if (!Number.isFinite(unitPrice) || unitPrice < 0) return {
+		ok: false,
+		error: "Harga satuan tidak valid."
+	};
+	const phoneDigits = String(input.customerPhone ?? "").replace(/\D+/g, "");
+	return {
+		ok: true,
+		payload: {
+			number: orderCode,
+			customerNo: phoneDigits ? `CUST-${phoneDigits.slice(-8)}` : `CUST-${orderCode.slice(-6)}`,
+			customerName,
+			transDate,
+			description: String(input.notes ?? `Pesanan ${orderCode} dari in.torma`).trim().slice(0, 200),
+			detailItem: [{
+				itemNo: "CETAK-CUSTOM",
+				detailName: itemName,
+				quantity: qty,
+				unitPrice: Math.round(unitPrice),
+				itemCashDiscount: discount
+			}],
+			sourceOfTruth: "intorma"
+		}
+	};
+}
+// server/gateways/maps-routes.ts
+/**
+* Adapter Google Maps Routes API (`rekomendasi-api-in-torma.md` §3).
+*
+* Prinsip jujur:
+* - Menghitung jarak garis lurus Haversine lokal untuk referensi awal (selalu bertanda `estimateOnly: true`).
+* - Memanggil Google Routes API `computeRoutes` sungguhan hanya saat `GOOGLE_MAPS_API_KEY` tersedia.
+* - Tidak pernah menganggap estimasi rute sebagai jaminan waktu tiba.
+*/
+var ROUTES_API_ENDPOINT = "https://routes.googleapis.com/directions/v2:computeRoutes";
+function isValidLatLng(p) {
+	return Number.isFinite(p.lat) && Number.isFinite(p.lng) && p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180;
+}
+/** Jarak garis lurus bumi (km) menggunakan rumus Haversine. */
+function haversineDistanceKm(a, b) {
+	const R = 6371;
+	const toRad = (deg) => deg * Math.PI / 180;
+	const dLat = toRad(b.lat - a.lat);
+	const dLng = toRad(b.lng - a.lng);
+	const sinLat = Math.sin(dLat / 2);
+	const sinLng = Math.sin(dLng / 2);
+	const h = sinLat * sinLat + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLng * sinLng;
+	return Math.round(2 * R * Math.asin(Math.min(1, Math.sqrt(h))) * 100) / 100;
+}
+async function computeFieldRoute(origin, destination) {
+	if (!isValidLatLng(origin) || !isValidLatLng(destination)) return {
+		ok: false,
+		estimateOnly: true,
+		distanceKm: 0,
+		durationMinutes: null,
+		straightLineKm: 0,
+		provider: "haversine-local",
+		note: "Koordinat asal atau tujuan tidak valid.",
+		error: "Koordinat asal atau tujuan tidak valid."
+	};
+	const straightLineKm = haversineDistanceKm(origin, destination);
+	const apiKey = (process.env.GOOGLE_MAPS_API_KEY ?? "").trim();
+	if (!apiKey) return {
+		ok: false,
+		unconfigured: true,
+		estimateOnly: true,
+		distanceKm: straightLineKm,
+		durationMinutes: null,
+		straightLineKm,
+		provider: "haversine-local",
+		note: "Jarak garis lurus (estimasi lokal). Isi GOOGLE_MAPS_API_KEY untuk jarak jalan & ETA Google Routes.",
+		error: "GOOGLE_MAPS_API_KEY belum dikonfigurasi di server."
+	};
+	try {
+		const response = await fetch(ROUTES_API_ENDPOINT, {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				"X-Goog-Api-Key": apiKey,
+				"X-Goog-FieldMask": "routes.distanceMeters,routes.duration"
+			},
+			body: JSON.stringify({
+				origin: { location: { latLng: {
+					latitude: origin.lat,
+					longitude: origin.lng
+				} } },
+				destination: { location: { latLng: {
+					latitude: destination.lat,
+					longitude: destination.lng
+				} } },
+				travelMode: "DRIVE"
+			}),
+			signal: AbortSignal.timeout(6e3)
+		});
+		const payload = await response.json().catch(() => null);
+		const route = payload?.routes?.[0];
+		if (!response.ok || !route) return {
+			ok: false,
+			estimateOnly: true,
+			distanceKm: straightLineKm,
+			durationMinutes: null,
+			straightLineKm,
+			provider: "google_maps_routes",
+			note: "Google Routes gagal; gunakan jarak garis lurus hanya sebagai perkiraan.",
+			error: payload?.error?.message || `Google Routes HTTP ${response.status}.`
+		};
+		const distanceKm = Math.round((Number(route.distanceMeters ?? 0) || 0) / 1e3 * 100) / 100;
+		const durationSec = Number(String(route.duration ?? "").replace(/s$/i, "")) || 0;
+		return {
+			ok: true,
+			estimateOnly: true,
+			distanceKm,
+			durationMinutes: durationSec > 0 ? Math.max(1, Math.round(durationSec / 60)) : null,
+			straightLineKm,
+			provider: "google_maps_routes",
+			note: "Estimasi rute berkendara (bukan jaminan waktu tiba)."
+		};
+	} catch (error) {
+		return {
+			ok: false,
+			estimateOnly: true,
+			distanceKm: straightLineKm,
+			durationMinutes: null,
+			straightLineKm,
+			provider: "google_maps_routes",
+			note: "Gagal menghubungi Google Routes.",
+			error: error instanceof Error ? error.message : "Gagal menghubungi Google Routes."
+		};
+	}
+}
+// server/routes/erp-ext.ts
+init_blood_wasm();
+function mountErpExtRoutes(app) {
+	app.get("/api/integrations/sla-estimate", async (req, res) => {
+		const queue = Number(req.query.queue ?? 0);
+		const capacity = Number(req.query.capacity ?? 6);
+		const expressFlag = String(req.query.express ?? "") === "1";
+		const result = await bloodEstimateProductionDays(queue, capacity, expressFlag);
+		return res.json({
+			queue: Math.max(0, Math.round(Number.isFinite(queue) ? queue : 0)),
+			dailyCapacity: Math.max(1, Math.round(Number.isFinite(capacity) ? capacity : 6)),
+			express: expressFlag,
+			estimatedDays: result.days,
+			engine: result.engine
+		});
+	});
+	app.post("/api/integrations/maps/route", writeLimiter(), async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, [
+			"field:view",
+			"order:review",
+			"dashboard:all"
+		])) return;
+		const body = req.body ?? {};
+		const result = await computeFieldRoute({
+			lat: Number(body.origin?.lat),
+			lng: Number(body.origin?.lng)
+		}, {
+			lat: Number(body.destination?.lat),
+			lng: Number(body.destination?.lng)
+		});
+		if (result.unconfigured) return res.status(503).json(result);
+		return res.status(result.ok ? 200 : 400).json(result);
+	});
+	app.post("/api/integrations/accurate/preview-invoice", writeLimiter(), async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, [
+			"settings:manage",
+			"order:review",
+			"dashboard:all"
+		])) return;
+		const body = req.body ?? {};
+		const built = buildAccurateInvoicePayload({
+			orderCode: String(body.orderCode ?? ""),
+			customerName: String(body.customerName ?? ""),
+			customerPhone: typeof body.customerPhone === "string" ? body.customerPhone : void 0,
+			transDateIso: String(body.transDateIso ?? (/* @__PURE__ */ new Date()).toISOString()),
+			itemName: String(body.itemName ?? ""),
+			quantity: Number(body.quantity ?? 1),
+			unitPrice: Number(body.unitPrice ?? 0),
+			discountAmount: Number(body.discountAmount ?? 0),
+			notes: typeof body.notes === "string" ? body.notes : void 0
+		});
+		if (!built.ok) return res.status(400).json(built);
+		return res.json({
+			ok: true,
+			configured: isAccurateConfigured(),
+			payload: built.payload,
+			note: isAccurateConfigured() ? "Kredensial Accurate tersedia; siap dihubungkan ke antrean sinkronisasi." : "Preview payload valid (ACCURATE_API_TOKEN & ACCURATE_HOST belum diisi)."
+		});
+	});
+}
 // server/lib/integrations-registry.ts
 init_env();
 init_store();
@@ -22953,6 +23193,22 @@ async function buildIntegrationProviders() {
 			priority: "P2",
 			summary: "Adapter Envelope API ringan siap (auto-redaksi secret/token) — isi SENTRY_DSN untuk live.",
 			requiredEnv: ["SENTRY_DSN"]
+		}),
+		makeUnconfigured({
+			id: "google_maps_routes",
+			name: "Google Maps Routes API",
+			category: "shipping",
+			priority: "P2",
+			summary: "Estimasi jarak tim lapangan siap (fallback Haversine lokal tersedia) — isi GOOGLE_MAPS_API_KEY.",
+			requiredEnv: ["GOOGLE_MAPS_API_KEY"]
+		}),
+		makeUnconfigured({
+			id: "accurate_online",
+			name: "Accurate Online Accounting",
+			category: "core",
+			priority: "P2",
+			summary: "Mapper faktur penjualan siap (in.torma tetap single source of truth) — isi env Accurate.",
+			requiredEnv: ["ACCURATE_API_TOKEN", "ACCURATE_HOST"]
 		})
 	];
 }
@@ -27890,6 +28146,7 @@ function createApiApp() {
 	mountReviewRoutes(app);
 	mountShippingRoutes(app);
 	mountIntegrationsExtRoutes(app);
+	mountErpExtRoutes(app);
 	mountAdminRoutes(app);
 	mountInboxRoutes(app);
 	pushRoutes(app);

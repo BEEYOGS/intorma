@@ -26,6 +26,7 @@ import { PrintMockup } from '../../components/ui/PrintMockup';
 import { PrintGuideModal } from '../../components/ui/PrintGuideModal';
 import { BulkTierTable } from '../../components/ui/BulkTierTable';
 import { InstallmentPreview } from '../../components/ui/InstallmentPreview';
+import { ShippingEstimatorCard } from '../../components/ui/ShippingEstimatorCard';
 
 const SIZE_PRESETS: ReadonlyArray<readonly [number, number]> = [
   [100, 100],
@@ -509,6 +510,8 @@ export function CalculatorPage() {
                   <CompletionTimeline days={service.days} requiresFile={service.requires_file} />
 
                   <InstallmentPreview total={quote?.error ? null : quote?.price} />
+
+                  <ShippingEstimatorCard />
 
                   <Button
                     size="lg"

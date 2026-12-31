@@ -745,4 +745,9 @@ test "parity: GoWA kontak, nama placeholder, media label, dan proteksi nama" {
     assert chargeable_weight_grams(250, 0, 0, 0) == 250
     assert chargeable_weight_grams(0, 10, 10, 1) == 17
     assert chargeable_weight_grams(0, 0, 0, 0) == 0
+    assert estimate_production_days(0, 6, 0) == 1
+    assert estimate_production_days(6, 6, 0) == 2
+    assert estimate_production_days(12, 6, 0) == 3
+    assert estimate_production_days(20, 6, 1) == 2
+    assert estimate_production_days(100, 6, 1) == 3
 }

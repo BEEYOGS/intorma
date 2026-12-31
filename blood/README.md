@@ -7,7 +7,7 @@ Port murni dengan **paritas 100%** terhadap aturan bisnis inti **BEEYOGS/intorma
 - **Formal Contracts** (`src/contracts.blood`) — `requires` / `ensures` pada `checked_area_total()` dan `checked_clamp_pct()`.
 - **Zero-Allocation Hot-Path Proofs** (`src/contracts.blood`) — `@budget(max_heap_allocs: 0)` membuktikan imposisi, RFM, THR, dan SPK risk tidak mengalokasikan heap.
 - **Property-Based & Coverage-Guided Fuzz Testing** (`src/property_tests.blood`) — 12 properti `std.Tape` (otomatis shrinking) yang diuji 250 kandidat/properti (`3.000` kasus total: imposisi, promo, RFM, THR, inventaris, SPK risk, idempotensi `normalize_wa`, `normalize_wa_jid`, churn, cashflow runway, allowlist URL Snap `is_safe_midtrans_redirect_url`, dan keputusan centang `wa_receipt_code`).
-- **C-ABI & WebAssembly Exports** (`src/c_abi.blood`, `package.blood`) — 13 simbol `@export` (`intorma_spanduk_area_total`, `intorma_impose_sheets`, `intorma_rfm_total`, `intorma_thr_allowance`, `intorma_churn_score`, `intorma_runway_tenths`, `intorma_midtrans_402_fallback`, `intorma_matches_invoice_amt`, `intorma_wa_name_update_code`, `intorma_wa_receipt_code`, `intorma_wa_receipt_transition_allowed`, `intorma_inbox_can_send_remote`, `intorma_chargeable_weight_g`) untuk build native `.dll` + `.h` dan `.wasm` (`5.833` B, teruji langsung di Node.js tanpa glue/import).
+- **C-ABI & WebAssembly Exports** (`src/c_abi.blood`, `package.blood`) — 14 simbol `@export` (`intorma_spanduk_area_total`, `intorma_impose_sheets`, `intorma_rfm_total`, `intorma_thr_allowance`, `intorma_churn_score`, `intorma_runway_tenths`, `intorma_midtrans_402_fallback`, `intorma_matches_invoice_amt`, `intorma_wa_name_update_code`, `intorma_wa_receipt_code`, `intorma_wa_receipt_transition_allowed`, `intorma_inbox_can_send_remote`, `intorma_chargeable_weight_g`, `intorma_est_prod_days`) untuk build native `.dll` + `.h` dan `.wasm` (`6.017` B, teruji langsung di Node.js tanpa glue/import).
 - **Statistical Benchmark Harness** (`src/benchmarks.blood`) — 7 benchmark dinamis (`black_box()` anti constant-folding) dengan `std.perf.Bencher`, termasuk `bench_wa_receipt`.
 
 ## Modul (`src/` — 30 file sumber)
@@ -39,5 +39,5 @@ blood test --engine vm --fuzz 250 -k property:                                  
 blood bench --samples 15 --warmup-ms 100 --min-ms 250                              # 7 benchmark (-O3)
 blood build --release -o intorma_core.exe                                          # 297.984 B
 blood build --release --emit cdylib --emit-header intorma_core.h -o intorma_core.dll # 70.656 B
-blood build --release --target wasm32-unknown-unknown --emit cdylib -o intorma_core.wasm # 5.833 B
+blood build --release --target wasm32-unknown-unknown --emit cdylib -o intorma_core.wasm # 6.017 B
 ```
