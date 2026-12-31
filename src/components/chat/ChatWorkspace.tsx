@@ -168,6 +168,7 @@ interface ChatWorkspaceProps {
   mode: Mode;
   customerWa?: string;
   initialConversationId?: string;
+  frameless?: boolean;
   className?: string;
 }
 
@@ -1076,6 +1077,7 @@ export function ChatWorkspace({
   mode,
   customerWa,
   initialConversationId,
+  frameless = false,
   className = '',
 }: ChatWorkspaceProps) {
   const { showToast } = useToast();
@@ -4280,7 +4282,9 @@ export function ChatWorkspace({
           ? 'hidden'
           : viewMode === 'maximized'
             ? 'fixed inset-0 z-[55] h-dvh w-screen overflow-hidden rounded-none border-0 bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-floating)]'
-            : `relative overflow-hidden rounded-[var(--radius-lg)] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ${className}`
+            : frameless
+              ? `relative overflow-hidden bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] ${className}`
+              : `relative overflow-hidden rounded-[var(--radius-lg)] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ${className}`
       }
     >
       <div

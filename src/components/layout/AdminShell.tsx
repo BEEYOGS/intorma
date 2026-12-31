@@ -184,11 +184,13 @@ export function AdminShell({
   active,
   title,
   actions,
+  fullBleed = false,
   children,
 }: {
   active: AdminNavKey;
   title: string;
   actions?: React.ReactNode;
+  fullBleed?: boolean;
   children: React.ReactNode;
 }) {
   const { navigate } = useApp();
@@ -507,7 +509,7 @@ export function AdminShell({
       )}
 
       {/* Main Content Workspace — panel #111111 berbingkai tipis 6px */}
-      <div className="flex min-w-0 flex-1 flex-col bg-[#111111] md:overflow-clip md:rounded-[6px] md:border-[0.5px] md:border-[var(--v2-border-muted)]">
+      <div className="flex min-w-0 flex-1 flex-col bg-[#111111] md:overflow-clip md:rounded-[6px] md:border-[0.5px] md:border-[var(--v2-border-muted)] data-[full-bleed=true]:h-dvh data-[full-bleed=true]:overflow-hidden md:data-[full-bleed=true]:h-[calc(100dvh-1rem)]" data-full-bleed={fullBleed ? 'true' : undefined}>
         <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[var(--v2-border-muted)] bg-[#111111]/85 px-3 py-2 backdrop-blur-xl sm:h-12 sm:min-h-12 sm:gap-3 sm:px-6 max-xl:h-auto! max-xl:py-2! xl:flex-nowrap xl:py-0">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
@@ -579,7 +581,13 @@ export function AdminShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-5 pb-24 lg:pb-8 sm:px-6 lg:px-8 max-w-[1320px] w-full mx-auto">
+        <main
+          className={
+            fullBleed
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-0 pb-[calc(60px+env(safe-area-inset-bottom,0px))] lg:pb-0'
+              : 'flex-1 px-4 py-5 pb-24 lg:pb-8 sm:px-6 lg:px-8 max-w-[1320px] w-full mx-auto'
+          }
+        >
           {children}
         </main>
       </div>
