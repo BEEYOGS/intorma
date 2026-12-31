@@ -66,10 +66,15 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
   - `src/components/layout/AdminShell.tsx`: menambahkan prop opsional `fullBleed?: boolean` (`data-full-bleed="true"` → panel locked `h-dvh`/`md:h-[calc(100dvh-1rem)] overflow-hidden`, `<main>` `p-0 pb-[calc(60px+env(safe-area-inset-bottom,0px))] lg:pb-0`) sambil menjaga seluruh kelas statis `obsidian-geist-v2.test.ts` tetap utuh dan seluruh halaman admin lain tidak terpengaruh.
   - `src/components/chat/ChatWorkspace.tsx`: menambahkan prop opsional `frameless?: boolean` untuk menghilangkan border ganda & shadow luar saat dirender di dalam panel berbingkai `#111111` `AdminShell`.
   - `src/pages/admin/AdminChatPage.tsx`: mengaktifkan `fullBleed` + `frameless` dan menghapus caption mobile ganda.
-- **Batch 23 — Polish Header, Badge & Hairline `/admin` Pesanan Masuk (lokal pada entri ini):**
+- **Batch 23 (`ac03507`) — sudah di-push ke `main`:**
   - `src/pages/admin/AdminOrdersPage.tsx` & `src/components/layout/AdminShell.tsx`: mencegah header `48px` membungkus di laptop `1280px` (`actions` `flex shrink-0` non-wrap, label `Papan Produksi` & `Core Engine` tampil penuh mulai `2xl:`), menghapus `mt-0.5`/`mt-1` bawaan pada `ChecklistMini`/`QcOrderBadge`/`WorkflowOrderBadge` agar sejajar `4px` seragam, mencegah potensi awalan ganda `++62` pada tampilan WA (`+{String(o.wa).replace(/^\+/, '')}`), serta menstandarkan hairline KPI `0.5px`.
   - `src/components/admin/ReportExportBar.tsx`: menstandarkan divider mobile ke `border-t-[0.5px]`.
-  - Verifikasi: `npm run lint` exit 0, **32/32** tes (`obsidian-geist-v2`, `nav-redesign`, `papan-produksi-ui`, `qc-rework-ui`, `order-payment-filter`, `order-drawer-simple`) lulus, `npm run build` exit 0 (`api/index.js` `1.084,57` kB).
+- **Batch 24 — Audit Repo-Wide: Fix `++62` Nota, Nomor/Nama Pribadi Hardcoded & Status Error Palsu (lokal pada entri ini):**
+  - `src/pages/customer/NotaPage.tsx`: mencegah potensi awalan ganda `++62` pada invoice pelanggan (`+{String(order.wa).replace(/^\+/, '')}`) + `tabular-nums`.
+  - `app/admin/autopilot/page.tsx`: menghapus pengiriman WA ke nomor pribadi hardcoded `'6289617607952'`, menambahkan input nomor tujuan eksplisit + guard token admin, memberi label jelas `(Simulasi)` pada digest, serta memperbaiki bug status error yang sebelumnya tampil hijau (`text-[var(--success-fg)]`) menjadi `{ ok, text }` dengan `role="alert"`.
+  - `app/admin/sistem/page.tsx`: menghapus nomor hardcoded `(089617607952)` dari judul kartu GoWA (membaca `gowaPanel?.status?.device` aktual) + menambahkan tombol tautan **`Integrasi & API`** (`/admin/integrations`).
+  - `app/admin/engine/page.tsx` & `app/pajak/page.tsx`: mengganti nomor/nama pribadi hardcoded (`'089617607952'`, `'Yogi'`, `'+6289617607952'`) dengan placeholder netral / nilai kosong + gaya input v2.
+  - Verifikasi penuh Batch 24: `npm run lint` exit 0, **full `npm test` 1.547/1.547 lulus, 0 gagal** (`70,2` dtk), `npm run build` exit 0 (`api/index.js` `1.084,57` kB), `npm run next:build` exit 0 (`78/78` halaman statis, `0` warning).
 - **Batasan jujur:** seluruh adapter eksternal tanpa API key (Biteship, Meta Cloud WA, Cloudflare R2, Resend, Vision OCR, Sentry) mengembalikan status `503 unconfigured` secara jujur tanpa tarif/kirim palsu. Fitur panggilan suara/video WA, kunci E2EE pribadi, pesan sementara, dan blokir/laporkan WA tetap `platform_limited`.
 
 ---

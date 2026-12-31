@@ -152,7 +152,7 @@ export function NotaPage({ code }: { code: string }) {
           <div className="bg-[#fafafa] p-4">
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#71717a]">Pemesan</p>
             <p className="mt-1 font-display font-semibold text-[#09090b]">{order.name}</p>
-            <p className="font-mono text-xs text-[#3f3f46] mt-0.5">+{order.wa}</p>
+            <p className="font-mono text-xs text-[#3f3f46] mt-0.5 tabular-nums">+{String(order.wa).replace(/^\+/, '')}</p>
           </div>
 
           <div className="bg-[#fafafa] p-4">

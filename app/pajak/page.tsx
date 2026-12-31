@@ -14,10 +14,10 @@ export default function PajakPage() {
   const [included, setIncluded] = useState(false);
   const [pph23, setPph23] = useState(true);
 
-  const [vcName, setVcName] = useState('Yogi');
-  const [vcOrg, setVcOrg] = useState('in.torma Singkawang');
-  const [vcPhone, setVcPhone] = useState('+6289617607952');
-  const [vcEmail, setVcEmail] = useState('halo@in-torma.vercel.app');
+  const [vcName, setVcName] = useState('');
+  const [vcOrg, setVcOrg] = useState('');
+  const [vcPhone, setVcPhone] = useState('');
+  const [vcEmail, setVcEmail] = useState('');
 
   const tax = useMemo(
     () =>
@@ -129,19 +129,19 @@ export default function PajakPage() {
             <div className="grid grid-cols-2 gap-3">
               <label className="text-xs text-[var(--text-muted)]">
                 Nama Lengkap
-                <input value={vcName} onChange={(e) => setVcName(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
+                <input value={vcName} onChange={(e) => setVcName(e.target.value)} placeholder="Nama lengkap" className="mt-1 min-h-11 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]" />
               </label>
               <label className="text-xs text-[var(--text-muted)]">
                 Instansi / Usaha
-                <input value={vcOrg} onChange={(e) => setVcOrg(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
+                <input value={vcOrg} onChange={(e) => setVcOrg(e.target.value)} placeholder="Nama instansi atau usaha" className="mt-1 min-h-11 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]" />
               </label>
               <label className="text-xs text-[var(--text-muted)]">
                 Nomor Telepon
-                <input value={vcPhone} onChange={(e) => setVcPhone(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
+                <input value={vcPhone} onChange={(e) => setVcPhone(e.target.value)} placeholder="+62812xxxxxxxx" className="mt-1 min-h-11 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 font-mono text-sm text-[var(--v2-text-base)]" />
               </label>
               <label className="text-xs text-[var(--text-muted)]">
                 Email
-                <input value={vcEmail} onChange={(e) => setVcEmail(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
+                <input value={vcEmail} onChange={(e) => setVcEmail(e.target.value)} placeholder="nama@domain.com" className="mt-1 min-h-11 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]" />
               </label>
             </div>
           </div>

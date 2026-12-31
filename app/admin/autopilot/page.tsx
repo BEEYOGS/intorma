@@ -24,8 +24,9 @@ export default function AdminAutopilotPage() {
   const [rfmFreq, setRfmFreq] = useState('9');
   const [rfmSpend, setRfmSpend] = useState('5200000');
 
+  const [digestPhone, setDigestPhone] = useState('');
   const [sending, setSending] = useState(false);
-  const [sentNote, setSentNote] = useState('');
+  const [sentNote, setSentNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   const sla = useMemo(
     () => computeDynamicSlaPromise({ activeQueueOrders: Number(queueCount) || 0, dailyCapacity: Number(dailyCap) || 6, priority }),
@@ -64,20 +65,34 @@ export default function AdminAutopilotPage() {
   );
 
   const sendDigest = async () => {
+    const phone = digestPhone.trim();
+    if (!phone) {
+      setSentNote({ ok: false, text: 'Masukkan nomor WA tujuan terlebih dahulu.' });
+      return;
+    }
+    const token = getNextAdminToken();
+    if (!token) {
+      setSentNote({ ok: false, text: 'Sesi admin belum aktif. Silakan masuk di /admin/login.' });
+      return;
+    }
     setSending(true);
-    setSentNote('');
+    setSentNote(null);
     try {
       const res = await fetch('/api/admin/wa/gowa/send', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          authorization: `Bearer ${getNextAdminToken()}`,
+          authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ phone: '6289617607952', message: digestText }),
+        body: JSON.stringify({ phone, message: digestText }),
       });
-      setSentNote(res.ok ? 'Digest berhasil dikirim ke WA Owner (089617607952)!' : `Gagal kirim (HTTP ${res.status}).`);
+      setSentNote(
+        res.ok
+          ? { ok: true, text: `Digest berhasil dikirim ke ${phone}!` }
+          : { ok: false, text: `Gagal kirim (HTTP ${res.status}).` },
+      );
     } catch {
-      setSentNote('Gagal menghubungi gateway WhatsApp.');
+      setSentNote({ ok: false, text: 'Gagal menghubungi gateway WhatsApp.' });
     } finally {
       setSending(false);
     }
@@ -189,23 +204,46 @@ export default function AdminAutopilotPage() {
         </section>
 
         {/* 6. Owner Digest WA Sender */}
-        <section className="card space-y-3 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-semibold">6. Kirim Digest Harian ke WA Owner</h2>
-            <button
-              type="button"
-              disabled={sending}
-              onClick={() => void sendDigest()}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60"
-            >
-              <Send className="size-3.5" aria-hidden="true" />
-              {sending ? 'Mengirim…' : 'Kirim via GoWA'}
-            </button>
+        <section className="oc-card space-y-3 p-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              <h2 className="text-base font-semibold text-[var(--v2-text-base)]">
+                6. Kirim Digest Harian ke WA Owner (Simulasi)
+              </h2>
+              <p className="text-[11px] text-[var(--v2-text-faint)]">
+                Pratinjau memakai angka simulasi dari input di atas. Masukkan nomor tujuan secara eksplisit sebelum mengirim.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={digestPhone}
+                onChange={(e) => setDigestPhone(e.target.value)}
+                placeholder="0812xxxxxxxx"
+                aria-label="Nomor WhatsApp tujuan digest"
+                className="oc-input h-11 w-44 font-mono text-xs"
+              />
+              <button
+                type="button"
+                disabled={sending || !digestPhone.trim()}
+                onClick={() => void sendDigest()}
+                className="oc-btn oc-btn-primary min-h-11 cursor-pointer px-4 text-xs disabled:opacity-50"
+              >
+                <Send className="size-3.5" aria-hidden="true" />
+                {sending ? 'Mengirim…' : 'Kirim via GoWA'}
+              </button>
+            </div>
           </div>
-          <pre className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
+          <pre className="oc-chat-scrollbar overflow-x-auto rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-4 font-mono text-xs leading-relaxed text-[var(--v2-text-muted)]">
             {digestText}
           </pre>
-          {sentNote && <p className="text-xs font-medium text-[var(--success-fg)]">{sentNote}</p>}
+          {sentNote && (
+            <p
+              role={sentNote.ok ? 'status' : 'alert'}
+              className={`text-xs font-medium ${sentNote.ok ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-danger-fg)]'}`}
+            >
+              {sentNote.text}
+            </p>
+          )}
         </section>
       </div>
     </NextAdminShell>

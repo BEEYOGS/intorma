@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Download, RefreshCw, Search } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { tanggalJam } from '../../../src/lib/format';
@@ -203,20 +204,27 @@ export default function AdminSistemPage() {
           )}
         </section>
 
-        <section className="card space-y-3 p-5">
-          <div className="flex items-center justify-between gap-2">
+        <section className="oc-card space-y-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold">WhatsApp GoWA (089617607952)</h2>
-              <p className="text-xs text-[var(--text-muted)]">Cek status device &amp; ambil QR login pairing GoWA.</p>
+              <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">
+                WhatsApp GoWA{gowaPanel?.status?.device ? ` (${gowaPanel.status.device})` : ''}
+              </h2>
+              <p className="text-xs text-[var(--v2-text-muted)]">Cek status device &amp; ambil QR login pairing GoWA.</p>
             </div>
-            <button
-              type="button"
-              onClick={() => void loadGowaQr()}
-              disabled={loadingQr}
-              className="min-h-10 cursor-pointer rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60"
-            >
-              {loadingQr ? 'Memuat…' : 'Ambil QR Login'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/admin/integrations" className="oc-btn oc-btn-neutral min-h-10 text-xs">
+                Integrasi &amp; API
+              </Link>
+              <button
+                type="button"
+                onClick={() => void loadGowaQr()}
+                disabled={loadingQr}
+                className="oc-btn oc-btn-primary min-h-10 cursor-pointer text-xs disabled:opacity-60"
+              >
+                {loadingQr ? 'Memuat…' : 'Ambil QR Login'}
+              </button>
+            </div>
           </div>
           {gowaPanel && (
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs space-y-2">

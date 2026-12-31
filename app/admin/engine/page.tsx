@@ -27,7 +27,7 @@ export default function AdminHighEnginePage() {
   const [leadDays, setLeadDays] = useState('4');
 
   // Fraud guard
-  const [gWa, setGWa] = useState('089617607952');
+  const [gWa, setGWa] = useState('081200000000');
   const [gPrice, setGPrice] = useState('250000');
   const [gDisc, setGDisc] = useState('10');
 
