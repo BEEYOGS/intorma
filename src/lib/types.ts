@@ -474,6 +474,11 @@ export interface ChatConversation {
   unread_count: number;
   last_message: string;
   last_sender: ChatSender | null;
+  /** Nama pengirim pesan terakhir bila tersedia (mis. nama staf/pelanggan). */
+  last_sender_name?: string | null;
+  /** Ringkasan media beruntun pada ujung percakapan (mis. "24 foto, 1 video"). */
+  recent_media_photos?: number;
+  recent_media_videos?: number;
   /** URL foto profil same-origin bertanda tangan (diisi server saat GoWA aktif). */
   avatar_url?: string;
   /** Nama kontak WhatsApp hasil sinkronisasi buku alamat/push name. */

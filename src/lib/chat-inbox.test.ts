@@ -2,11 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CHAT_FILTERS,
+  CHAT_THEMES,
   buildChatExport,
   chatExportFilename,
+  chatLabelColorMeta,
   chatPrefsScope,
   conversationFilterCounts,
+  conversationMediaPreview,
   conversationPreview,
+  conversationSenderPrefix,
+  conversationTimeLabel,
   dayKey,
   dayLabel,
   dedupeEchoMessages,
@@ -19,8 +24,10 @@ import {
   flattenPreview,
   formatChatExportTime,
   formatFileSize,
+  formatMediaCountSummary,
   formatReplyQuote,
   groupMessagesByDay,
+  groupTimelineAlbums,
   highlightSegments,
   initials,
   isConversationMuted,
@@ -29,6 +36,8 @@ import {
   isSoundStickerAttachment,
   isStickerAttachment,
   loadChatDrafts,
+  loadChatNotes,
+  loadChatThemes,
   loadPinnedConversationIds,
   matchesConversationSearch,
   mergeMessages,
@@ -39,14 +48,19 @@ import {
   parseWaText,
   phoneSearchVariants,
   pinsStorageKey,
+  resolveChatTheme,
   resolveMessageReceipt,
   formatPresenceStatus,
   sanitizeQuoteAuthor,
   saveChatDrafts,
+  saveChatNotes,
+  saveChatThemes,
   savePinnedConversationIds,
   stripWaFormatting,
+  summarizeTrailingMedia,
   syncStatusLabel,
   togglePinnedId,
+  waCountryHint,
   withChatDraft,
   type ChatDraftMap,
   type StorageLike,
@@ -730,4 +744,119 @@ test('extractLinkPreview menghasilkan kartu tautan aman dan menolak host privat/
   assert.equal(extractLinkPreview('http://127.0.0.1/secret'), null);
   assert.equal(extractLinkPreview('http://192.168.1.1/router'), null);
   assert.equal(extractLinkPreview('Tidak ada tautan di sini.'), null);
+});
+
+test('preview media album, waktu baris, prefiks staf, dan warna label ala WA Web', () => {
+  const now = new Date(2026, 11, 31, 10, 0, 0);
+  assert.equal(conversationTimeLabel(new Date(2026, 11, 31, 9, 27, 0).toISOString(), now), '09:27');
+  assert.equal(conversationTimeLabel(new Date(2026, 11, 30, 18, 0, 0).toISOString(), now), 'Kemarin');
+  assert.equal(conversationTimeLabel(new Date(2026, 11, 21, 12, 0, 0).toISOString(), now), '21/12/2026');
+
+  assert.deepEqual(
+    conversationMediaPreview({ last_message: '[Gambar WhatsApp]' }),
+    { kind: 'photo', text: 'Foto' },
+  );
+  assert.deepEqual(
+    conversationMediaPreview({
+      last_message: '[Video WhatsApp]',
+      recent_media_photos: 24,
+      recent_media_videos: 1,
+    }),
+    { kind: 'album', text: '24 foto, 1 video' },
+  );
+  assert.deepEqual(
+    conversationMediaPreview({ last_message: 'Lampiran: bukti.jpg' }),
+    { kind: 'photo', text: 'Foto' },
+  );
+  assert.equal(formatMediaCountSummary(24, 1), '24 foto, 1 video');
+
+  assert.equal(
+    conversationSenderPrefix(
+      { last_sender: 'studio', last_sender_name: 'Studio in.torma', last_message: 'ok' },
+      'admin',
+    ),
+    'Anda: ',
+  );
+  assert.equal(
+    conversationSenderPrefix(
+      { last_sender: 'studio', last_sender_name: 'teknik graphia adm', last_message: 'ok' },
+      'admin',
+    ),
+    'teknik graphia adm: ',
+  );
+  assert.equal(
+    conversationSenderPrefix(
+      { last_sender: 'customer', last_sender_name: 'Raka', last_message: 'halo' },
+      'admin',
+    ),
+    '',
+  );
+
+  const trailing = summarizeTrailingMedia([
+    msg('m0', localIso(31, 9, 0), { attachment: null }),
+    msg('m1', localIso(31, 9, 1), {
+      attachment: { code: 'a', name: '1.jpg', mime: 'image/jpeg', size: 10 },
+    }),
+    msg('m2', localIso(31, 9, 2), {
+      attachment: { code: 'b', name: '2.png', mime: 'image/png', size: 10 },
+    }),
+    msg('m3', localIso(31, 9, 3), {
+      attachment: { code: 'c', name: '3.mp4', mime: 'video/mp4', size: 10 },
+    }),
+  ]);
+  assert.deepEqual(trailing, { photos: 2, videos: 1 });
+
+  assert.ok(chatLabelColorMeta('Desain').dot.includes('#a855f7'));
+  assert.ok(chatLabelColorMeta('bayu').dot.length > 0);
+});
+
+test('tema obrolan dan catatan pelanggan tersimpan aman per scope', () => {
+  const storage = memoryStorage();
+  assert.ok(CHAT_THEMES.length >= 5);
+  assert.equal(resolveChatTheme('plum').label, 'Ungu WA');
+  assert.equal(resolveChatTheme('tidak-ada').id, 'obsidian');
+
+  saveChatThemes(storage, 'admin', { c1: 'plum', c2: 'emerald' });
+  assert.deepEqual(loadChatThemes(storage, 'admin'), { c1: 'plum', c2: 'emerald' });
+  assert.deepEqual(loadChatThemes(storage, 'customer'), {});
+
+  saveChatNotes(storage, 'admin', { c1: 'Minta bahan flexi 440gr, kirim sebelum Jumat.' });
+  assert.equal(
+    loadChatNotes(storage, 'admin').c1,
+    'Minta bahan flexi 440gr, kirim sebelum Jumat.',
+  );
+  assert.deepEqual(loadChatNotes(storage, 'customer'), {});
+});
+
+test('groupTimelineAlbums menggabungkan >=4 foto/video beruntun dan menghormati pemisah belum dibaca', () => {
+  const mk = (id: string, minute: number, mime = 'image/jpeg', body = '', sender: 'customer' | 'studio' = 'customer') =>
+    msg(id, localIso(31, 9, minute), {
+      sender,
+      body,
+      attachment: mime
+        ? { code: `c-${id}`, name: `${id}.jpg`, mime, size: 1000, url: `/api/upload/${id}` }
+        : null,
+    });
+  const grouped = groupMessagesByDay([
+    mk('m1', 10),
+    mk('m2', 10),
+    mk('m3', 10),
+    mk('m4', 11),
+    mk('m5', 11),
+    mk('m6', 12, '', 'Ini ya kak'),
+  ]);
+  const entries = groupTimelineAlbums(grouped[0].items);
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].kind, 'album');
+  if (entries[0].kind === 'album') {
+    assert.equal(entries[0].items.length, 5);
+  }
+  assert.equal(entries[1].kind, 'single');
+
+  const splitEntries = groupTimelineAlbums(grouped[0].items, { breakBeforeId: 'm4' });
+  assert.ok(splitEntries.every((e) => e.kind === 'single'));
+
+  assert.equal(waCountryHint('6282173706658'), 'Nomor Indonesia');
+  assert.equal(waCountryHint('6591234567'), 'Nomor Singapura');
+  assert.equal(waCountryHint('447700900123'), 'Nomor internasional');
 });

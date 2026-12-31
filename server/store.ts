@@ -5654,6 +5654,22 @@ export const storeRepo = {
             : peerMember?.last_read_at ?? lastCustMsgAt;
         const since = member?.last_read_at ?? conversation.created_at;
         const meta = viewer.role === 'admin' ? chatMetaMap.get(conversation.id) : undefined;
+        let recentPhotos = 0;
+        let recentVideos = 0;
+        for (let i = messages.length - 1; i >= 0; i -= 1) {
+          const att = messages[i].attachment;
+          if (!att) break;
+          const mime = String(att.mime ?? '').toLowerCase();
+          const fname = String(att.name ?? '').toLowerCase();
+          if (mime === 'image/webp' && /stiker|sticker/i.test(fname)) break;
+          if (mime.startsWith('image/') || /\.(jpe?g|png|gif|bmp|heic|avif)$/i.test(fname)) {
+            recentPhotos += 1;
+          } else if (mime.startsWith('video/') || /\.(mp4|mov|webm|mkv|3gp)$/i.test(fname)) {
+            recentVideos += 1;
+          } else {
+            break;
+          }
+        }
         return {
           ...conversation,
           unread_count: messages.filter(
@@ -5664,6 +5680,10 @@ export const storeRepo = {
           ).length,
           last_message: chatLastMessageLabel(last?.body ?? '', last?.attachment ?? null),
           last_sender: last?.sender ?? null,
+          last_sender_name: last?.sender_name ?? null,
+          ...(recentPhotos + recentVideos >= 2
+            ? { recent_media_photos: recentPhotos, recent_media_videos: recentVideos }
+            : {}),
           ...(effectivePeerRead ? { peer_last_read_at: effectivePeerRead } : {}),
           ...(meta
             ? {
@@ -5695,10 +5715,11 @@ export const storeRepo = {
          coalesce(lm.body, '') as last_message,
          coalesce(lm.attachment_code, '') as last_attachment_code,
          coalesce(lm.attachment_name, '') as last_attachment_name,
+         coalesce(lm.sender_name, '') as last_sender_name,
          lm.sender as last_sender
        from chat_conversations c
        left join lateral (
-         select body, sender, attachment_code, attachment_name from chat_messages
+         select body, sender, sender_name, attachment_code, attachment_name from chat_messages
          where conversation_id::text = c.id::text order by created_at desc, id desc limit 1
        ) lm on true
        where ($4 = '' or c.customer_wa = $4)
@@ -5708,9 +5729,10 @@ export const storeRepo = {
     )) as Array<Record<string, unknown>>;
     let chatMetaMap = new Map<string, WaChatMetaStoreRecord>();
     const peerReadMap = new Map<string, string>();
+    const trailingMediaMap = new Map<string, { photos: number; videos: number }>();
     if (viewer.role === 'admin' && rows.length > 0) {
       const convIds = rows.map((r) => String(r.id ?? '')).filter(Boolean);
-      const [metaRes, peerRes] = await Promise.all([
+      const [metaRes, peerRes, mediaRes] = await Promise.all([
         sql
           .query('select * from wa_chat_meta where conversation_id = any($1::text[])', [convIds])
           .catch(() => [] as Array<Record<string, unknown>>),
@@ -5728,7 +5750,48 @@ export const storeRepo = {
             [convIds],
           )
           .catch(() => [] as Array<{ cid: unknown; ts: unknown }>),
+        sql
+          .query(
+            `select cid, attachment_mime, attachment_name from (
+               select
+                 conversation_id::text as cid,
+                 coalesce(attachment_mime, '') as attachment_mime,
+                 coalesce(attachment_name, '') as attachment_name,
+                 row_number() over (partition by conversation_id order by created_at desc, id desc) as rn
+               from chat_messages
+               where conversation_id::text = any($1::text[])
+             ) ranked
+             where rn <= 30
+             order by cid, rn asc`,
+            [convIds],
+          )
+          .catch(() => [] as Array<{ cid: unknown; attachment_mime: unknown; attachment_name: unknown }>),
       ]);
+      const stoppedCids = new Set<string>();
+      for (const mr of mediaRes as Array<{ cid: unknown; attachment_mime: unknown; attachment_name: unknown }>) {
+        const cid = String(mr.cid ?? '');
+        if (!cid || stoppedCids.has(cid)) continue;
+        const mime = String(mr.attachment_mime ?? '').toLowerCase();
+        const fname = String(mr.attachment_name ?? '').toLowerCase();
+        if (!mime && !fname) {
+          stoppedCids.add(cid);
+          continue;
+        }
+        if (mime === 'image/webp' && /stiker|sticker/i.test(fname)) {
+          stoppedCids.add(cid);
+          continue;
+        }
+        const entry = trailingMediaMap.get(cid) ?? { photos: 0, videos: 0 };
+        if (mime.startsWith('image/') || /\.(jpe?g|png|gif|bmp|heic|avif)$/i.test(fname)) {
+          entry.photos += 1;
+          trailingMediaMap.set(cid, entry);
+        } else if (mime.startsWith('video/') || /\.(mp4|mov|webm|mkv|3gp)$/i.test(fname)) {
+          entry.videos += 1;
+          trailingMediaMap.set(cid, entry);
+        } else {
+          stoppedCids.add(cid);
+        }
+      }
       chatMetaMap = new Map(
         (metaRes as Array<Record<string, unknown>>).map((m) => {
           const parsed = mapWaChatMetaRow(m);
@@ -5747,6 +5810,7 @@ export const storeRepo = {
       const convId = String(row.id ?? '');
       const meta = viewer.role === 'admin' ? chatMetaMap.get(convId) : undefined;
       const peerLastReadAt = viewer.role === 'admin' ? peerReadMap.get(convId) ?? null : null;
+      const mediaCounts = trailingMediaMap.get(convId);
       return {
         ...mapChatConversationRow(row),
         unread_count: Number(row.unread_count ?? 0),
@@ -5762,6 +5826,13 @@ export const storeRepo = {
             : null,
         ),
         last_sender: row.last_sender === 'studio' ? 'studio' : row.last_sender ? 'customer' : null,
+        last_sender_name: String(row.last_sender_name ?? '').trim() || null,
+        ...(mediaCounts && mediaCounts.photos + mediaCounts.videos >= 2
+          ? {
+              recent_media_photos: mediaCounts.photos,
+              recent_media_videos: mediaCounts.videos,
+            }
+          : {}),
         ...(peerLastReadAt ? { peer_last_read_at: peerLastReadAt } : {}),
         ...(meta
           ? {

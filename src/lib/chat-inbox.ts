@@ -1305,5 +1305,388 @@ export function extractLinkPreview(text: string): LinkPreviewMeta | null {
   };
 }
 
+export type PreviewMediaKind =
+  | 'photo'
+  | 'video'
+  | 'doc'
+  | 'audio'
+  | 'sticker'
+  | 'album'
+  | 'text';
+
+export interface ConversationMediaPreview {
+  kind: PreviewMediaKind;
+  text: string;
+}
+
+/**
+ * Format label waktu baris daftar percakapan ala WhatsApp Web:
+ * - Hari ini: `09:27`
+ * - Kemarin: `Kemarin`
+ * - Lebih lama: `21/12/2026`
+ */
+export function conversationTimeLabel(
+  iso: string | null | undefined,
+  now: Date = new Date(),
+): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const today = dayKey(now.toISOString());
+  const yesterdayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+  const target = dayKey(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  if (target === today) {
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+  if (target === dayKey(yesterdayDate.toISOString())) {
+    return 'Kemarin';
+  }
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+/** Format ringkasan album media beruntun (`24 foto, 1 video`). */
+export function formatMediaCountSummary(photos: number, videos: number): string {
+  const parts: string[] = [];
+  if (photos > 0) parts.push(`${photos} foto`);
+  if (videos > 0) parts.push(`${videos} video`);
+  return parts.join(', ');
+}
+
+/** Hitung jumlah foto/video beruntun di ujung daftar pesan aktif. */
+export function summarizeTrailingMedia(
+  messages: readonly Pick<ChatMessage, 'attachment' | 'deleted_at'>[],
+): { photos: number; videos: number } {
+  let photos = 0;
+  let videos = 0;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i];
+    if (m.deleted_at) continue;
+    const att = m.attachment;
+    if (!att) break;
+    if (isStickerAttachment(att)) break;
+    const mime = String(att.mime ?? '').toLowerCase();
+    const name = String(att.name ?? '').toLowerCase();
+    if (mime.startsWith('image/') || /\.(jpe?g|png|gif|bmp|heic|avif)$/i.test(name)) {
+      photos += 1;
+    } else if (mime.startsWith('video/') || /\.(mp4|mov|webm|mkv|3gp)$/i.test(name)) {
+      videos += 1;
+    } else {
+      break;
+    }
+  }
+  return { photos, videos };
+}
+
+/**
+ * Ubah `last_message` mentah (termasuk placeholder `[Gambar WhatsApp]` atau
+ * `Lampiran: file.jpg`) menjadi ikon jenis media + label rapi gaya WhatsApp Web.
+ */
+export function conversationMediaPreview(
+  conversation: Pick<
+    ChatConversation,
+    'last_message' | 'recent_media_photos' | 'recent_media_videos'
+  >,
+): ConversationMediaPreview {
+  const photos = Math.max(0, Math.trunc(conversation.recent_media_photos ?? 0));
+  const videos = Math.max(0, Math.trunc(conversation.recent_media_videos ?? 0));
+  if (photos + videos >= 2) {
+    return {
+      kind: 'album',
+      text: formatMediaCountSummary(photos, videos),
+    };
+  }
+  const raw = String(conversation.last_message ?? '').trim();
+  if (!raw) return { kind: 'text', text: 'Belum ada pesan' };
+  const lower = raw.toLowerCase();
+
+  if (lower === '[gambar whatsapp]' || lower.startsWith('[gambar whatsapp:')) {
+    return { kind: 'photo', text: 'Foto' };
+  }
+  if (lower === '[video whatsapp]' || lower.startsWith('[video whatsapp:')) {
+    return { kind: 'video', text: 'Video' };
+  }
+  if (lower === '[pesan suara whatsapp]' || lower.startsWith('[pesan suara whatsapp:')) {
+    return { kind: 'audio', text: 'Pesan suara' };
+  }
+  if (lower === '[stiker suara whatsapp]') {
+    return { kind: 'sticker', text: 'Stiker suara' };
+  }
+  if (lower === '[stiker whatsapp]') {
+    return { kind: 'sticker', text: 'Stiker' };
+  }
+  if (lower === '[dokumen whatsapp]' || lower.startsWith('[dokumen whatsapp:')) {
+    return { kind: 'doc', text: 'Dokumen' };
+  }
+  if (lower.startsWith('lampiran:')) {
+    const fileName = raw.slice('lampiran:'.length).trim();
+    const fl = fileName.toLowerCase();
+    if (/\.(jpe?g|png|gif|bmp|heic|avif)$/i.test(fl)) return { kind: 'photo', text: 'Foto' };
+    if (/\.(mp4|mov|webm|mkv|3gp)$/i.test(fl)) return { kind: 'video', text: 'Video' };
+    if (/\.(mp3|ogg|opus|wav|m4a|aac)$/i.test(fl)) return { kind: 'audio', text: 'Pesan suara' };
+    if (/\.webp$/i.test(fl)) return { kind: 'sticker', text: 'Stiker' };
+    return { kind: 'doc', text: fileName || 'Dokumen' };
+  }
+
+  return { kind: 'text', text: conversationPreview(conversation) };
+}
+
+/**
+ * Prefiks nama pengirim pada baris daftar percakapan:
+ * - Pesan sendiri -> `Anda: `
+ * - Staf lain -> `<nama staf>: ` (mis. `teknik graphia adm: ok`)
+ */
+export function conversationSenderPrefix(
+  conversation: Pick<ChatConversation, 'last_sender' | 'last_sender_name' | 'last_message'>,
+  mode: ChatMode,
+  currentActor?: string,
+): string {
+  if (!conversation.last_message) return '';
+  if (mode === 'customer') {
+    return conversation.last_sender === 'customer' ? 'Anda: ' : '';
+  }
+  if (conversation.last_sender !== 'studio') return '';
+  const rawName = String(conversation.last_sender_name ?? '').trim();
+  const cleanName = rawName.replace(/^Studio\s*[·•-]\s*/i, '').trim();
+  const actor = String(currentActor ?? '').trim().toLowerCase();
+  if (!cleanName || /^studio(\s+in\.torma)?$/i.test(cleanName)) return 'Anda: ';
+  if (actor && cleanName.toLowerCase() === actor) return 'Anda: ';
+  return `${cleanName}: `;
+}
+
+const LABEL_COLOR_PALETTE: ReadonlyArray<{ dot: string; badge: string }> = [
+  { dot: 'bg-[#a855f7]', badge: 'border-[#a855f7]/35 bg-[#3b1d5a]/45 text-[#d8b4fe]' },
+  { dot: 'bg-[#3b82f6]', badge: 'border-[#3b82f6]/35 bg-[#021945]/60 text-[#93c5fd]' },
+  { dot: 'bg-[#22c55e]', badge: 'border-[#1d783c]/60 bg-[#14361d]/60 text-[#6bd586]' },
+  { dot: 'bg-[#eab308]', badge: 'border-[#ac8833]/60 bg-[#4b4025]/55 text-[#f2cf76]' },
+  { dot: 'bg-[#ef4444]', badge: 'border-[#97252b]/60 bg-[#461516]/60 text-[#f17471]' },
+  { dot: 'bg-[#14b8a6]', badge: 'border-[#0f766e]/60 bg-[#042f2e]/60 text-[#5eead4]' },
+];
+
+export function chatLabelColorMeta(label: string): { dot: string; badge: string } {
+  const key = String(label ?? '').trim().toLowerCase();
+  if (key === 'order baru') return LABEL_COLOR_PALETTE[1];
+  if (key === 'desain') return LABEL_COLOR_PALETTE[0];
+  if (key === 'menunggu bayar') return LABEL_COLOR_PALETTE[3];
+  if (key === 'lunas' || key === 'selesai') return LABEL_COLOR_PALETTE[2];
+  if (key === 'vip') return LABEL_COLOR_PALETTE[4];
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return LABEL_COLOR_PALETTE[hash % LABEL_COLOR_PALETTE.length];
+}
+
+export type ChatThemeId = 'obsidian' | 'plum' | 'indigo' | 'emerald' | 'slate';
+
+export interface ChatThemeMeta {
+  id: ChatThemeId;
+  label: string;
+  swatch: string;
+  bubbleClass: string;
+  previewClass: string;
+}
+
+export const CHAT_THEMES: ReadonlyArray<ChatThemeMeta> = [
+  {
+    id: 'obsidian',
+    label: 'Obsidian',
+    swatch: '#1c2b4a',
+    bubbleClass: 'border-[var(--v2-info-border)]/55 bg-[#121929]',
+    previewClass: 'border-[var(--v2-info-border)]/45 bg-[#0b101d] hover:border-[var(--v2-border-focus)]/60',
+  },
+  {
+    id: 'plum',
+    label: 'Ungu WA',
+    swatch: '#4a307a',
+    bubbleClass: 'border-[#7c3aed]/50 bg-[#2a1d47]',
+    previewClass: 'border-[#7c3aed]/45 bg-[#1b1230] hover:border-[#a78bfa]/70',
+  },
+  {
+    id: 'indigo',
+    label: 'Indigo',
+    swatch: '#2d3f94',
+    bubbleClass: 'border-[#3b5cf6]/50 bg-[#172047]',
+    previewClass: 'border-[#3b5cf6]/45 bg-[#0f1632] hover:border-[#7698fd]/70',
+  },
+  {
+    id: 'emerald',
+    label: 'Zamrud',
+    swatch: '#18543e',
+    bubbleClass: 'border-[#1d783c]/60 bg-[#102a21]',
+    previewClass: 'border-[#1d783c]/50 bg-[#0a1c16] hover:border-[#6bd586]/65',
+  },
+  {
+    id: 'slate',
+    label: 'Grafit',
+    swatch: '#303642',
+    bubbleClass: 'border-[var(--v2-border-strong)] bg-[#20242c]',
+    previewClass: 'border-[var(--v2-border-base)] bg-[#14171c] hover:border-[var(--v2-border-strong)]',
+  },
+];
+
+export function resolveChatTheme(id: string | undefined | null): ChatThemeMeta {
+  return CHAT_THEMES.find((t) => t.id === id) ?? CHAT_THEMES[0];
+}
+
+export function chatThemesStorageKey(scope: string): string {
+  return `intorma:chat-themes:${scope}`;
+}
+
+export function chatNotesStorageKey(scope: string): string {
+  return `intorma:chat-notes:${scope}`;
+}
+
+export function loadChatThemes(
+  storage: StorageLike | null,
+  scope: string,
+): Record<string, ChatThemeId> {
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(chatThemesStorageKey(scope));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const valid = new Set(CHAT_THEMES.map((t) => t.id));
+    const out: Record<string, ChatThemeId> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof v === 'string' && valid.has(v as ChatThemeId)) out[k] = v as ChatThemeId;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveChatThemes(
+  storage: StorageLike | null,
+  scope: string,
+  themes: Record<string, ChatThemeId>,
+): void {
+  if (!storage) return;
+  try {
+    storage.setItem(chatThemesStorageKey(scope), JSON.stringify(themes));
+  } catch {
+    // Abaikan kuota storage penuh.
+  }
+}
+
+export function loadChatNotes(
+  storage: StorageLike | null,
+  scope: string,
+): Record<string, string> {
+  if (!storage) return {};
+  try {
+    const raw = storage.getItem(chatNotesStorageKey(scope));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof v === 'string' && v.trim()) out[k] = v.slice(0, 600);
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveChatNotes(
+  storage: StorageLike | null,
+  scope: string,
+  notes: Record<string, string>,
+): void {
+  if (!storage) return;
+  try {
+    storage.setItem(chatNotesStorageKey(scope), JSON.stringify(notes));
+  } catch {
+    // Abaikan kuota storage penuh.
+  }
+}
+
+export type DayDisplayEntry<T extends ChatMessage = ChatMessage> =
+  | { kind: 'single'; item: TimelineMessage<T> }
+  | { kind: 'album'; key: string; sender: ChatSender; items: TimelineMessage<T>[] };
+
+export function isAlbumEligibleMessage(
+  message: Pick<ChatMessage, 'attachment' | 'deleted_at' | 'body' | 'id'>,
+): boolean {
+  if (message.deleted_at || message.id.startsWith('local-')) return false;
+  if (String(message.body ?? '').trim()) return false;
+  const att = message.attachment;
+  if (!att || !att.url || isStickerAttachment(att)) return false;
+  const mime = String(att.mime ?? '').toLowerCase();
+  return mime.startsWith('image/') || mime.startsWith('video/');
+}
+
+/**
+ * Kelompokkan >= 4 pesan foto/video tanpa teks dari pengirim yang sama
+ * (selisih <= 2 menit) menjadi satu grid album 2×2 gaya WhatsApp Web.
+ * Tidak menggabungkan melintasi batas `breakBeforeId` (mis. pemisah belum dibaca).
+ */
+export function groupTimelineAlbums<T extends ChatMessage>(
+  items: readonly TimelineMessage<T>[],
+  options: { maxGapMs?: number; minCount?: number; breakBeforeId?: string | null } = {},
+): DayDisplayEntry<T>[] {
+  const maxGapMs = options.maxGapMs ?? 2 * 60_000;
+  const minCount = options.minCount ?? 4;
+  const breakBeforeId = options.breakBeforeId ?? null;
+  const out: DayDisplayEntry<T>[] = [];
+  let i = 0;
+
+  while (i < items.length) {
+    const start = items[i];
+    if (!isAlbumEligibleMessage(start.message)) {
+      out.push({ kind: 'single', item: start });
+      i += 1;
+      continue;
+    }
+
+    const run: TimelineMessage<T>[] = [start];
+    let prevMs = new Date(start.message.created_at).getTime();
+    let j = i + 1;
+
+    while (j < items.length) {
+      const next = items[j];
+      if (breakBeforeId && next.message.id === breakBeforeId) break;
+      if (next.message.sender !== start.message.sender) break;
+      if (!isAlbumEligibleMessage(next.message)) break;
+      const nextMs = new Date(next.message.created_at).getTime();
+      if (!Number.isNaN(prevMs) && !Number.isNaN(nextMs) && Math.abs(nextMs - prevMs) > maxGapMs) {
+        break;
+      }
+      run.push(next);
+      prevMs = nextMs;
+      j += 1;
+    }
+
+    if (run.length >= minCount) {
+      out.push({
+        kind: 'album',
+        key: `album-${start.message.id}`,
+        sender: start.message.sender,
+        items: run,
+      });
+      i = j;
+    } else {
+      for (const entry of run) out.push({ kind: 'single', item: entry });
+      i = j;
+    }
+  }
+  return out;
+}
+
+/** Label asal negara singkat berdasarkan kode nomor WA untuk kartu intro kontak. */
+export function waCountryHint(wa: string | null | undefined): string {
+  const digits = String(wa ?? '').replace(/\D+/g, '');
+  if (!digits || digits.length < 7) return '';
+  if (digits.startsWith('62') || digits.startsWith('08')) return 'Nomor Indonesia';
+  if (digits.startsWith('65')) return 'Nomor Singapura';
+  if (digits.startsWith('60')) return 'Nomor Malaysia';
+  if (digits.startsWith('1')) return 'Nomor AS / Kanada';
+  return 'Nomor internasional';
+}
+
+
 
 
