@@ -5161,7 +5161,11 @@ export function ChatWorkspace({
                       Belum ada Snap masuk dari kontak
                     </p>
                     <p className="mt-1 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
-                      Server GoWA standar belum menyediakan endpoint tarik daftar story lama (`GET /status/list`). Snap Anda yang terbit dari sini, daftar penonton (`message.ack`), serta Snap kontak yang diteruskan webhook GoWA akan tampil otomatis di sini selama 24 jam.
+                      Server GoWA standar belum menyediakan endpoint tarik daftar story lama (
+                      <span className="font-mono text-[10px]">GET /status/list</span>
+                      ). Snap Anda yang terbit dari sini, daftar penonton (
+                      <span className="font-mono text-[10px]">message.ack</span>
+                      ), serta Snap kontak yang diteruskan webhook GoWA akan tampil otomatis di sini selama 24 jam.
                     </p>
                   </div>
                 )}
@@ -7032,9 +7036,25 @@ export function ChatWorkspace({
                       </div>
                     </div>
                   ) : activeConversation.status === 'closed' ? (
-                    <div className="flex items-center justify-center gap-2 rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-3 py-2.5 text-center text-xs text-[var(--v2-text-muted)]">
-                      <Info aria-hidden="true" className="size-3.5 shrink-0" />
-                      Percakapan ditutup. Hubungi studio melalui WhatsApp untuk topik baru.
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-3 py-2.5 text-center text-xs text-[var(--v2-text-muted)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Info aria-hidden="true" className="size-3.5 shrink-0" />
+                        <span>
+                          {mode === 'admin'
+                            ? 'Percakapan ini telah ditutup.'
+                            : 'Percakapan ditutup. Hubungi studio melalui WhatsApp untuk topik baru.'}
+                        </span>
+                      </span>
+                      {mode === 'admin' && (
+                        <button
+                          type="button"
+                          disabled={togglingStatus}
+                          onClick={() => void toggleConversationStatus()}
+                          className="inline-flex min-h-8 items-center rounded-[4px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] px-2.5 text-[11px] font-medium text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-03)] disabled:opacity-50"
+                        >
+                          {togglingStatus ? 'Membuka…' : 'Buka kembali'}
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <form
@@ -7099,7 +7119,7 @@ export function ChatWorkspace({
                                 ? `Mengunggah ${attachingName || 'berkas'}…`
                                 : attachment?.name}
                             </p>
-                            <p className="font-mono text-[9px] text-[var(--v2-text-faint)]">
+                            <p className="font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
                               {attachingHere
                                 ? 'Mohon tunggu hingga selesai'
                                 : `${fileKindLabel(attachment?.mime ?? '')} · ${formatFileSize(
@@ -7124,7 +7144,7 @@ export function ChatWorkspace({
                       {!composer.trim() && !attachment && !replyTarget && (
                         <div
                           aria-label="Balasan cepat"
-                          className="mb-2 flex gap-1.5 overflow-x-auto pb-1"
+                          className="oc-chat-scrollbar mb-2 flex gap-1.5 overflow-x-auto pb-1"
                         >
                           {QUICK_REPLIES[mode].map((template) => (
                             <button
@@ -7598,7 +7618,7 @@ export function ChatWorkspace({
                             aria-selected={detailsTab === key}
                             title={key === 'starred' ? 'Pesan berbintang' : label}
                             onClick={() => setDetailsTab(key)}
-                            className={`h-7 rounded-[7px] transition-colors ${
+                            className={`h-7 rounded-[4px] font-medium tabular-nums transition-colors ${
                               detailsTab === key
                                 ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
                                 : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
@@ -7692,7 +7712,12 @@ export function ChatWorkspace({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    const el = document.querySelector(`[data-message-id="${item.id}"]`);
+                                    const el = scrollRef.current?.querySelector<HTMLElement>(
+                                      `[data-message-id="${item.id}"]`,
+                                    );
+                                    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+                                      setDetailsOpen(false);
+                                    }
                                     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                                   }}
                                   className="w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-2.5 text-left hover:bg-[var(--v2-bg-layer-02)]"
@@ -7849,11 +7874,13 @@ export function ChatWorkspace({
                             </button>
                             <button
                               type="button"
+                              aria-label="Salin nomor"
+                              title="Salin nomor WhatsApp"
                               onClick={() => void copyNumber(activeConversation.customer_wa)}
                               className="flex flex-col items-center gap-1 rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] py-2 text-[10px] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
                             >
                               <Copy aria-hidden="true" className="size-4 text-[var(--v2-text-base)]" />
-                              <span>Salin nomor</span>
+                              <span>Salin</span>
                             </button>
                             {waLink ? (
                               <a
