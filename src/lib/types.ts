@@ -762,7 +762,7 @@ export interface GatewayFlags {
   midtransEnabled: boolean;
   midtransEnvironment: 'production' | 'sandbox';
   driveEnabled: boolean;
-  waProvider: 'fonnte' | 'cloud' | 'openwa';
+  waProvider: 'gowa' | 'fonnte' | 'cloud' | 'openwa';
   waConfigured: boolean;
   siteUrl: string;
   vapidPublicKey?: string;

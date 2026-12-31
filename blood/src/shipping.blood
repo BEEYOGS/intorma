@@ -1,0 +1,15 @@
+namespace intorma_core
+
+// Volumetric & chargeable weight parity for Indonesian couriers (Biteship):
+// volumetric_g = ceil((length_cm * width_cm * height_cm) / 6000 * 1000) = ceil(volume / 6).
+// Returns 0 when actual weight and dimensions are all invalid/non-positive.
+pub fn chargeable_weight_grams(actual_grams: i64, length_cm: i64, width_cm: i64, height_cm: i64) -> i64 {
+    let actual = if actual_grams > 0 { actual_grams } else { 0 }
+    let vol_g = if length_cm > 0 && width_cm > 0 && height_cm > 0 {
+        let vol = length_cm * width_cm * height_cm
+        (vol + 5) / 6
+    } else {
+        0
+    }
+    if vol_g > actual { vol_g } else { actual }
+}

@@ -7,9 +7,6 @@ const nextConfig = {
     // Next.js 15's built-in TS checker expects TS 5 API; repo uses TS 7/5.9 via `npm run lint`.
     ignoreBuildErrors: true,
   },
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   async headers() {
     return [
       {

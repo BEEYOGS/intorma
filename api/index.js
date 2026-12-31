@@ -3434,7 +3434,10 @@ async function loadBloodWasm() {
 				cachedExports = null;
 				return null;
 			}
-			const bytes = fs.readFileSync(filePath);
+			const bytes = fs.readFileSync(
+				/*turbopackIgnore: true*/
+				filePath
+			);
 			const { instance } = await WebAssembly.instantiate(bytes, {});
 			const exportsObj = instance.exports;
 			if (typeof exportsObj.intorma_wa_name_update_code !== "function") {
@@ -3529,6 +3532,29 @@ async function bloodInboxCanSendRemote(isInternalNote, isConnected, hasCapabilit
 	};
 	return {
 		allowed: !isInternalNote && isConnected && hasCapability,
+		engine: "ts-fallback"
+	};
+}
+/**
+* Hitung berat tagih (chargeable weight) kurir Indonesia via Blood WASM:
+* max(actual_grams, ceil((length_cm * width_cm * height_cm) / 6)).
+*/
+async function bloodChargeableWeightGrams(actualGrams, lengthCm = 0, widthCm = 0, heightCm = 0) {
+	const actual = Number.isFinite(actualGrams) && actualGrams > 0 ? Math.round(actualGrams) : 0;
+	const l = Number.isFinite(lengthCm) && lengthCm > 0 ? Math.round(lengthCm) : 0;
+	const w = Number.isFinite(widthCm) && widthCm > 0 ? Math.round(widthCm) : 0;
+	const h = Number.isFinite(heightCm) && heightCm > 0 ? Math.round(heightCm) : 0;
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_chargeable_weight_g === "function") {
+		const grams = Number(wasm.intorma_chargeable_weight_g(BigInt(actual), BigInt(l), BigInt(w), BigInt(h)));
+		if (Number.isFinite(grams) && grams >= 0) return {
+			grams,
+			engine: "blood-wasm"
+		};
+	}
+	const volGrams = l > 0 && w > 0 && h > 0 ? Math.ceil(l * w * h / 6) : 0;
+	return {
+		grams: Math.max(actual, volGrams),
 		engine: "ts-fallback"
 	};
 }
@@ -14592,11 +14618,10 @@ var init_store = __esmMin((() => {
          coalesce(lm.body, '') as last_message,
          coalesce(lm.attachment_code, '') as last_attachment_code,
          coalesce(lm.attachment_name, '') as last_attachment_name,
-         coalesce(lm.sender_name, '') as last_sender_name,
          lm.sender as last_sender
        from chat_conversations c
        left join lateral (
-         select body, sender, sender_name, attachment_code, attachment_name from chat_messages
+         select body, sender, attachment_code, attachment_name from chat_messages
          where conversation_id::text = c.id::text order by created_at desc, id desc limit 1
        ) lm on true
        where ($4 = '' or c.customer_wa = $4)
@@ -14611,6 +14636,7 @@ var init_store = __esmMin((() => {
 			let chatMetaMap = /* @__PURE__ */ new Map();
 			const peerReadMap = /* @__PURE__ */ new Map();
 			const trailingMediaMap = /* @__PURE__ */ new Map();
+			const lastSenderNameMap = /* @__PURE__ */ new Map();
 			if (viewer.role === "admin" && rows.length > 0) {
 				const convIds = rows.map((r) => String(r.id ?? "")).filter(Boolean);
 				const [metaRes, peerRes, mediaRes] = await Promise.all([
@@ -14624,9 +14650,10 @@ var init_store = __esmMin((() => {
              from chat_messages
              where sender = 'customer' and conversation_id::text = any($1::text[])
              group by conversation_id`, [convIds]).catch(() => []),
-					sql.query(`select cid, attachment_mime, attachment_name from (
+					sql.query(`select cid, rn, sender_name, attachment_mime, attachment_name from (
                select
                  conversation_id::text as cid,
+                 coalesce(sender_name, '') as sender_name,
                  coalesce(attachment_mime, '') as attachment_mime,
                  coalesce(attachment_name, '') as attachment_name,
                  row_number() over (partition by conversation_id order by created_at desc, id desc) as rn
@@ -14639,7 +14666,12 @@ var init_store = __esmMin((() => {
 				const stoppedCids = /* @__PURE__ */ new Set();
 				for (const mr of mediaRes) {
 					const cid = String(mr.cid ?? "");
-					if (!cid || stoppedCids.has(cid)) continue;
+					if (!cid) continue;
+					if (Number(mr.rn ?? 0) === 1 && mr.sender_name) {
+						const sn = String(mr.sender_name).trim();
+						if (sn) lastSenderNameMap.set(cid, sn);
+					}
+					if (stoppedCids.has(cid)) continue;
 					const mime = String(mr.attachment_mime ?? "").toLowerCase();
 					const fname = String(mr.attachment_name ?? "").toLowerCase();
 					if (!mime && !fname) {
@@ -14689,7 +14721,7 @@ var init_store = __esmMin((() => {
 						size: 0
 					} : null),
 					last_sender: row.last_sender === "studio" ? "studio" : row.last_sender ? "customer" : null,
-					last_sender_name: String(row.last_sender_name ?? "").trim() || null,
+					last_sender_name: lastSenderNameMap.get(convId) ?? null,
 					...mediaCounts && mediaCounts.photos + mediaCounts.videos >= 2 ? {
 						recent_media_photos: mediaCounts.photos,
 						recent_media_videos: mediaCounts.videos
@@ -17261,8 +17293,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "fab80d03",
-		builtAt: "2026-12-31T03:09:56.535Z",
+		commit: "b46f1c26",
+		builtAt: "2026-12-31T03:14:38.683Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -21960,6 +21992,183 @@ function mountReviewRoutes(app) {
 		res.status(201).json({ review });
 	});
 }
+// server/gateways/biteship.ts
+init_blood_wasm();
+var BITESHIP_BASE = "https://api.biteship.com/v1";
+function getBiteshipApiKey() {
+	return (process.env.BITESHIP_API_KEY ?? "").trim();
+}
+function isBiteshipConfigured() {
+	return Boolean(getBiteshipApiKey());
+}
+function getBiteshipOriginPostalCode() {
+	return (process.env.BITESHIP_ORIGIN_POSTAL_CODE ?? "").replace(/\D+/g, "").slice(0, 5);
+}
+async function lookupBiteshipRates(input) {
+	const weight = await bloodChargeableWeightGrams(input.actualWeightGrams, input.lengthCm ?? 0, input.widthCm ?? 0, input.heightCm ?? 0);
+	const apiKey = getBiteshipApiKey();
+	if (!apiKey) return {
+		ok: false,
+		unconfigured: true,
+		chargeableWeightGrams: weight.grams,
+		weightEngine: weight.engine,
+		pricing: [],
+		error: "BITESHIP_API_KEY belum dikonfigurasi di server."
+	};
+	const originPostal = (input.originPostalCode || getBiteshipOriginPostalCode()).replace(/\D+/g, "");
+	const destPostal = input.destinationPostalCode.replace(/\D+/g, "");
+	if (originPostal.length !== 5 || destPostal.length !== 5) return {
+		ok: false,
+		chargeableWeightGrams: weight.grams,
+		weightEngine: weight.engine,
+		pricing: [],
+		error: "Kode pos asal dan tujuan harus 5 digit angka."
+	};
+	const couriers = (input.couriers || "jne,jnt,sicepat,anteraja,pos").toLowerCase().replace(/[^a-z0-9,_-]/g, "");
+	try {
+		const response = await fetch(`${BITESHIP_BASE}/rates/couriers`, {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${apiKey}`,
+				"content-type": "application/json"
+			},
+			body: JSON.stringify({
+				origin_postal_code: Number(originPostal),
+				destination_postal_code: Number(destPostal),
+				couriers,
+				items: [{
+					name: (input.itemName || "Paket Cetak in.torma").slice(0, 80),
+					value: Math.max(1e3, Math.round(input.itemValue ?? 5e4)),
+					weight: Math.max(1, weight.grams),
+					quantity: 1
+				}]
+			}),
+			signal: AbortSignal.timeout(7e3)
+		});
+		const payload = await response.json().catch(() => null);
+		if (!response.ok || !payload?.success) return {
+			ok: false,
+			chargeableWeightGrams: weight.grams,
+			weightEngine: weight.engine,
+			pricing: [],
+			error: payload?.error || `Biteship mengembalikan HTTP ${response.status}.`
+		};
+		const pricing = (payload.pricing ?? []).map((item) => ({
+			company: String(item.company ?? ""),
+			courierName: String(item.courier_name ?? ""),
+			courierCode: String(item.courier_code ?? ""),
+			serviceName: String(item.courier_service_name ?? ""),
+			serviceCode: String(item.courier_service_code ?? ""),
+			description: String(item.description ?? ""),
+			duration: String(item.duration ?? ""),
+			price: Number(item.price ?? 0) || 0,
+			type: String(item.type ?? "")
+		})).sort((a, b) => a.price - b.price);
+		return {
+			ok: true,
+			chargeableWeightGrams: weight.grams,
+			weightEngine: weight.engine,
+			pricing
+		};
+	} catch (error) {
+		return {
+			ok: false,
+			chargeableWeightGrams: weight.grams,
+			weightEngine: weight.engine,
+			pricing: [],
+			error: error instanceof Error ? error.message : "Gagal menghubungi Biteship."
+		};
+	}
+}
+async function trackBiteshipWaybill(courierCode, waybillId) {
+	const apiKey = getBiteshipApiKey();
+	if (!apiKey) return {
+		ok: false,
+		unconfigured: true,
+		history: [],
+		error: "BITESHIP_API_KEY belum dikonfigurasi di server."
+	};
+	const courier = courierCode.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+	const waybill = waybillId.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+	if (!courier || !waybill) return {
+		ok: false,
+		history: [],
+		error: "Kode kurir dan nomor resi wajib diisi."
+	};
+	try {
+		const response = await fetch(`${BITESHIP_BASE}/trackings/${encodeURIComponent(waybill)}/couriers/${encodeURIComponent(courier)}`, {
+			headers: { Authorization: `Bearer ${apiKey}` },
+			signal: AbortSignal.timeout(7e3)
+		});
+		const payload = await response.json().catch(() => null);
+		if (!response.ok || !payload?.success) return {
+			ok: false,
+			history: [],
+			error: payload?.error || `Tracking Biteship gagal (HTTP ${response.status}).`
+		};
+		return {
+			ok: true,
+			waybillId: waybill,
+			courierCode: courier,
+			status: String(payload.status ?? ""),
+			history: (payload.history ?? []).map((h) => ({
+				note: String(h.note ?? ""),
+				status: String(h.status ?? ""),
+				updatedAt: String(h.updated_at ?? "")
+			}))
+		};
+	} catch (error) {
+		return {
+			ok: false,
+			history: [],
+			error: error instanceof Error ? error.message : "Gagal menghubungi Biteship."
+		};
+	}
+}
+// server/routes/shipping.ts
+init_blood_wasm();
+function mountShippingRoutes(app) {
+	app.get("/api/shipping/status", async (_req, res) => {
+		const sample = await bloodChargeableWeightGrams(100, 0, 0, 0);
+		res.json({
+			configured: isBiteshipConfigured(),
+			provider: "biteship",
+			originPostalConfigured: getBiteshipOriginPostalCode().length === 5,
+			weightEngine: sample.engine
+		});
+	});
+	app.post("/api/shipping/rates", writeLimiter(), async (req, res) => {
+		const body = req.body ?? {};
+		const destinationPostalCode = String(body.destinationPostalCode ?? "").replace(/\D+/g, "");
+		const originPostalCode = String(body.originPostalCode ?? "").replace(/\D+/g, "") || void 0;
+		const actualWeightGrams = Number(body.weightGrams ?? body.actualWeightGrams ?? 0);
+		const lengthCm = Number(body.lengthCm ?? 0);
+		const widthCm = Number(body.widthCm ?? 0);
+		const heightCm = Number(body.heightCm ?? 0);
+		if (destinationPostalCode.length !== 5) return res.status(400).json({ error: "Kode pos tujuan harus 5 digit angka." });
+		if (!Number.isFinite(actualWeightGrams) || actualWeightGrams < 0 || actualWeightGrams > 1e5) return res.status(400).json({ error: "Berat paket tidak valid (0–100.000 gram)." });
+		if (actualWeightGrams === 0 && !(lengthCm > 0 && widthCm > 0 && heightCm > 0)) return res.status(400).json({ error: "Isi berat gram atau dimensi paket (P × L × T cm)." });
+		const result = await lookupBiteshipRates({
+			originPostalCode,
+			destinationPostalCode,
+			actualWeightGrams,
+			lengthCm,
+			widthCm,
+			heightCm,
+			couriers: typeof body.couriers === "string" ? body.couriers : void 0,
+			itemName: typeof body.itemName === "string" ? body.itemName : void 0,
+			itemValue: Number.isFinite(Number(body.itemValue)) ? Number(body.itemValue) : void 0
+		});
+		if (result.unconfigured) return res.status(503).json(result);
+		return res.status(result.ok ? 200 : 502).json(result);
+	});
+	app.get("/api/shipping/track/:courier/:waybill", async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, ["order:review", "dashboard:all"])) return;
+		const result = await trackBiteshipWaybill(String(req.params.courier ?? ""), String(req.params.waybill ?? ""));
+		if (result.unconfigured) return res.status(503).json(result);
+		return res.status(result.ok ? 200 : 502).json(result);
+	});
+}
 // server/lib/integrations-registry.ts
 init_env();
 init_store();
@@ -22101,7 +22310,7 @@ async function buildIntegrationProviders() {
 			name: "Biteship Ongkir & Tracking",
 			category: "shipping",
 			priority: "P0",
-			summary: "Cek ongkir JNE/J&T/SiCepat/AnterAja, buat resi, dan pelacakan paket otomatis.",
+			summary: "Adapter cek ongkir & tracking sudah siap (berat volumetrik Blood WASM aktif) — isi BITESHIP_API_KEY untuk live.",
 			requiredEnv: ["BITESHIP_API_KEY"]
 		}),
 		makeUnconfigured({
@@ -27081,6 +27290,7 @@ function createApiApp() {
 	mountWaRoutes(app);
 	mountCustomerRoutes(app);
 	mountReviewRoutes(app);
+	mountShippingRoutes(app);
 	mountAdminRoutes(app);
 	mountInboxRoutes(app);
 	pushRoutes(app);

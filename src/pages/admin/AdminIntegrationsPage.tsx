@@ -15,7 +15,7 @@ import {
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/Toast';
-import { api } from '../../lib/api';
+import { api, isAdminAuthError } from '../../lib/api';
 import { AppLink } from '../../lib/router';
 import type {
   AdminIntegrationsStatus,
@@ -209,13 +209,23 @@ export function AdminIntegrationsPage() {
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-[8px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)]/60 p-3.5 text-xs"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)]/60 p-3.5 text-xs"
           >
-            <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-danger-fg)]" />
-            <div className="min-w-0">
-              <p className="font-medium text-[var(--v2-danger-fg)]">Gagal memuat status integrasi</p>
-              <p className="mt-0.5 text-[var(--v2-text-muted)]">{error}</p>
+            <div className="flex min-w-0 items-start gap-2.5">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-danger-fg)]" />
+              <div className="min-w-0">
+                <p className="font-medium text-[var(--v2-danger-fg)]">Gagal memuat status integrasi</p>
+                <p className="mt-0.5 text-[var(--v2-text-muted)]">{error}</p>
+              </div>
             </div>
+            {isAdminAuthError(error) && (
+              <AppLink
+                href="/admin/login"
+                className="oc-btn oc-btn-primary min-h-9 shrink-0 px-3 text-[12px]"
+              >
+                Masuk Admin
+              </AppLink>
+            )}
           </div>
         )}
 

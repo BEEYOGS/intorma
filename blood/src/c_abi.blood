@@ -82,3 +82,8 @@ pub fn c_wa_receipt_transition_allowed(current_code: i64, next_code: i64) -> i64
 pub fn c_inbox_can_send_remote(is_internal_note: i64, is_connected: i64, has_capability: i64) -> i64 {
     if inbox_can_send_remote(is_internal_note != 0, is_connected != 0, has_capability != 0) { 1 } else { 0 }
 }
+
+@export("intorma_chargeable_weight_g")
+pub fn c_chargeable_weight_g(actual_grams: i64, length_cm: i64, width_cm: i64, height_cm: i64) -> i64 {
+    chargeable_weight_grams(actual_grams, length_cm, width_cm, height_cm)
+}

@@ -29,6 +29,12 @@ interface BloodWasmExports {
     isConnected: bigint,
     hasCapability: bigint,
   ) => bigint;
+  intorma_chargeable_weight_g?: (
+    actualGrams: bigint,
+    lengthCm: bigint,
+    widthCm: bigint,
+    heightCm: bigint,
+  ) => bigint;
 }
 
 let cachedExports: BloodWasmExports | null | undefined;
@@ -55,7 +61,7 @@ export async function loadBloodWasm(): Promise<BloodWasmExports | null> {
         cachedExports = null;
         return null;
       }
-      const bytes = fs.readFileSync(filePath);
+      const bytes = fs.readFileSync(/*turbopackIgnore: true*/ filePath);
       const { instance } = await WebAssembly.instantiate(bytes, {});
       const exportsObj = instance.exports as unknown as Partial<BloodWasmExports>;
       if (typeof exportsObj.intorma_wa_name_update_code !== 'function') {
@@ -190,4 +196,31 @@ export async function bloodInboxCanSendRemote(
     allowed: !isInternalNote && isConnected && hasCapability,
     engine: 'ts-fallback',
   };
+}
+
+/**
+ * Hitung berat tagih (chargeable weight) kurir Indonesia via Blood WASM:
+ * max(actual_grams, ceil((length_cm * width_cm * height_cm) / 6)).
+ */
+export async function bloodChargeableWeightGrams(
+  actualGrams: number,
+  lengthCm = 0,
+  widthCm = 0,
+  heightCm = 0,
+): Promise<{ grams: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const actual = Number.isFinite(actualGrams) && actualGrams > 0 ? Math.round(actualGrams) : 0;
+  const l = Number.isFinite(lengthCm) && lengthCm > 0 ? Math.round(lengthCm) : 0;
+  const w = Number.isFinite(widthCm) && widthCm > 0 ? Math.round(widthCm) : 0;
+  const h = Number.isFinite(heightCm) && heightCm > 0 ? Math.round(heightCm) : 0;
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_chargeable_weight_g === 'function') {
+    const grams = Number(
+      wasm.intorma_chargeable_weight_g(BigInt(actual), BigInt(l), BigInt(w), BigInt(h)),
+    );
+    if (Number.isFinite(grams) && grams >= 0) {
+      return { grams, engine: 'blood-wasm' };
+    }
+  }
+  const volGrams = l > 0 && w > 0 && h > 0 ? Math.ceil((l * w * h) / 6) : 0;
+  return { grams: Math.max(actual, volGrams), engine: 'ts-fallback' };
 }

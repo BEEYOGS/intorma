@@ -230,7 +230,8 @@ export async function buildIntegrationProviders(): Promise<IntegrationProviderIt
       name: 'Biteship Ongkir & Tracking',
       category: 'shipping',
       priority: 'P0',
-      summary: 'Cek ongkir JNE/J&T/SiCepat/AnterAja, buat resi, dan pelacakan paket otomatis.',
+      summary:
+        'Adapter cek ongkir & tracking sudah siap (berat volumetrik Blood WASM aktif) — isi BITESHIP_API_KEY untuk live.',
       requiredEnv: ['BITESHIP_API_KEY'],
     }),
     makeUnconfigured({

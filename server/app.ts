@@ -17,6 +17,7 @@ import { mountDriveRoutes } from './routes/drive';
 import { mountWaRoutes } from './routes/wa';
 import { mountCustomerRoutes } from './routes/customers';
 import { mountReviewRoutes } from './routes/reviews';
+import { mountShippingRoutes } from './routes/shipping';
 import { mountAdminRoutes } from './routes/admin';
 import { pushRoutes } from './routes/push';
 import { mountInboxRoutes } from './routes/inbox';
@@ -86,6 +87,7 @@ export function createApiApp(): express.Express {
   mountWaRoutes(app);
   mountCustomerRoutes(app);
   mountReviewRoutes(app);
+  mountShippingRoutes(app);
   mountAdminRoutes(app);
   mountInboxRoutes(app);
   pushRoutes(app);

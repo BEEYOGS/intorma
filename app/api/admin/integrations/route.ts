@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getEnv } from '../../../../server/env';
+import { buildIntegrationProviders } from '../../../../server/lib/integrations-registry';
 import { storeRepo } from '../../../../server/store';
 import { authorizeNextAdmin } from '../../../_lib/next-auth';
 
@@ -18,6 +19,7 @@ export async function GET(req: Request) {
     dbOk = false;
   }
   const latencyMs = Date.now() - started;
+  const providers = await buildIntegrationProviders();
 
   return NextResponse.json(
     {
@@ -44,6 +46,7 @@ export async function GET(req: Request) {
         vapidConfigured: env.vapidConfigured,
         adminPasswordEnabled: Boolean(env.adminPassword),
       },
+      providers,
     },
     { headers: { 'cache-control': 'no-store' } },
   );
