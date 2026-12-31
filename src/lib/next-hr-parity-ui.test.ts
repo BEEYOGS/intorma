@@ -117,9 +117,9 @@ test('halaman Next HR menyediakan form & aksi cuti, koreksi absensi, jadwal khus
   // Revisi gaji
   assert.match(nextPage, /Revisi Gaji Karyawan/);
   assert.match(nextPage, /kind: 'salary_revision',\s+employeeId: srEmpId,\s+effectiveDate: srEffectiveDate,/);
-  assert.match(nextPage, /basicSalary: Number\.parseInt\(srBasic, 10\) \|\| 0/);
-  assert.match(nextPage, /fixedAllowances: Number\.parseInt\(srFixed, 10\) \|\| 0/);
-  assert.match(nextPage, /nonFixedAllowances: Number\.parseInt\(srNonFixed, 10\) \|\| 0/);
+  assert.match(nextPage, /basicSalary: Number\.parseInt\(digitsOnly\(srBasic\), 10\) \|\| 0/);
+  assert.match(nextPage, /fixedAllowances: Number\.parseInt\(digitsOnly\(srFixed\), 10\) \|\| 0/);
+  assert.match(nextPage, /nonFixedAllowances: Number\.parseInt\(digitsOnly\(srNonFixed\), 10\) \|\| 0/);
   assert.match(nextPage, /kind: 'salary_revision_clear', id: r\.id/);
   assert.match(nextPage, /fillSalaryFromEmployee\(e\.target\.value\)/, 'memilih karyawan mengisi gaji dari revisi efektif/master');
   assert.match(nextPage, /salaryRevisions\.map\(\(r\) => \(/);
@@ -167,12 +167,12 @@ test('tombol & kontrol form parity Next HR memenuhi target sentuh dan grid tidak
   assert.ok(setujuiCount >= 2 && tolakCount >= 2, 'harus ada tombol Setujui/Tolak untuk cuti dan koreksi absensi');
   assert.match(
     nextPage,
-    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--success\)\]\/40[^>]*>\s*Setujui/,
+    /inline-flex min-h-11 cursor-pointer items-center rounded-\[4px\] border border-\[var\(--v2-success-border\)\][^>]*>\s*Setujui/,
     'tombol Setujui minimal 44px',
   );
   assert.match(
     nextPage,
-    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--danger\)\]\/40[^>]*>\s*Tolak/,
+    /inline-flex min-h-11 cursor-pointer items-center rounded-\[4px\] border border-\[var\(--v2-danger-border\)\][^>]*>\s*Tolak/,
     'tombol Tolak minimal 44px',
   );
   assert.doesNotMatch(
