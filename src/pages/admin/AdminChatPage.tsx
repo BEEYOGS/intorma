@@ -9,12 +9,12 @@ export function AdminChatPage() {
 
   return (
     <AdminShell active="messages" title="Inbox Studio">
-      <div className="mb-2 flex items-center justify-between gap-2 lg:hidden">
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+      <div className="mb-1.5 flex items-center justify-between gap-2 lg:hidden">
+        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
           WhatsApp · Sinkron langsung
         </p>
       </div>
-      <div className="h-[max(460px,calc(100dvh-10.5rem-env(safe-area-inset-bottom,0px)))] lg:h-[calc(100dvh-6.25rem)]">
+      <div className="h-[max(460px,calc(100dvh-9.75rem-env(safe-area-inset-bottom,0px)))] lg:h-[calc(100dvh-5.75rem)]">
         <ChatWorkspace
           mode="admin"
           initialConversationId={conversationId}
