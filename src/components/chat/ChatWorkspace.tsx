@@ -4309,7 +4309,7 @@ export function ChatWorkspace({
                 }}
                 aria-label="Obrolan"
                 title="Obrolan"
-                className={`relative grid size-10 place-items-center rounded-full transition-colors ${
+                className={`relative grid size-9 place-items-center rounded-full transition-colors ${
                   sidebarTab === 'chats' && !pinnedOnly && filter !== 'closed'
                     ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
                     : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
@@ -4331,7 +4331,7 @@ export function ChatWorkspace({
                 }}
                 aria-label="Status / Snap WhatsApp"
                 title="Status / Snap WhatsApp"
-                className={`relative grid size-10 place-items-center rounded-full transition-colors ${
+                className={`relative grid size-9 place-items-center rounded-full transition-colors ${
                   sidebarTab === 'status'
                     ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
                     : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
@@ -4350,7 +4350,7 @@ export function ChatWorkspace({
                 onClick={() => setSidebarTab('contacts')}
                 aria-label="Kontak WhatsApp"
                 title="Kontak WhatsApp"
-                className={`grid size-10 place-items-center rounded-full transition-colors ${
+                className={`grid size-9 place-items-center rounded-full transition-colors ${
                   sidebarTab === 'contacts'
                     ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
                     : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
@@ -4367,7 +4367,7 @@ export function ChatWorkspace({
                 }}
                 aria-label="Obrolan diarsipkan"
                 title="Obrolan diarsipkan"
-                className={`relative grid size-10 place-items-center rounded-full transition-colors ${
+                className={`relative grid size-9 place-items-center rounded-full transition-colors ${
                   sidebarTab === 'chats' && filter === 'archived'
                     ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
                     : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
@@ -4388,7 +4388,7 @@ export function ChatWorkspace({
                 }}
                 aria-label="Obrolan disematkan"
                 title="Obrolan disematkan"
-                className={`grid size-10 place-items-center rounded-full transition-colors ${
+                className={`grid size-9 place-items-center rounded-full transition-colors ${
                   pinnedOnly
                     ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-warning-fg)]'
                     : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
@@ -4401,7 +4401,7 @@ export function ChatWorkspace({
                 onClick={() => setSidebarTab((t) => (t === 'media' ? 'chats' : 'media'))}
                 aria-label="Galeri media obrolan"
                 title="Galeri media obrolan aktif"
-                className={`relative grid size-10 place-items-center rounded-full transition-colors ${
+                className={`relative grid size-9 place-items-center rounded-full transition-colors ${
                   sidebarTab === 'media'
                     ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
                     : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
@@ -4409,7 +4409,7 @@ export function ChatWorkspace({
               >
                 <ImageIcon aria-hidden="true" className="size-5" />
                 {mediaItems.length > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--v2-bg-layer-03)] px-1 font-mono text-[8.5px] tabular-nums text-[var(--v2-text-base)]">
+                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--v2-bg-layer-03)] px-1 font-mono text-[9.5px] tabular-nums text-[var(--v2-text-base)]">
                     {mediaItems.length > 99 ? '99+' : mediaItems.length}
                   </span>
                 )}
@@ -4422,17 +4422,21 @@ export function ChatWorkspace({
                 aria-label="Aksi cepat studio"
                 aria-expanded={quickAssistantOpen}
                 title="Aksi cepat & template studio"
-                className="relative grid size-9 place-items-center rounded-full bg-[linear-gradient(135deg,#ec4899,#a855f7)] p-[2px] transition-transform hover:scale-105"
+                className={`relative grid size-9 place-items-center rounded-full border-[0.5px] transition-colors ${
+                  quickAssistantOpen
+                    ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-03)]'
+                    : 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] hover:bg-[var(--v2-bg-layer-02)]'
+                }`}
               >
-                <span className="grid size-full place-items-center rounded-full bg-[var(--v2-bg-deep)]">
-                  <span aria-hidden="true" className="size-2.5 rounded-full bg-[#e5e7eb]" />
+                <span className="grid size-5 place-items-center rounded-full border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]">
+                  <span aria-hidden="true" className="size-2 rounded-full bg-[var(--v2-bg-accent)]" />
                 </span>
               </button>
               {quickAssistantOpen && (
                 <div
                   role="menu"
                   aria-label="Aksi cepat studio"
-                  className="absolute bottom-12 left-12 z-40 w-56 rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] p-2 shadow-[var(--v2-elevation-floating)]"
+                  className="absolute bottom-12 left-12 z-40 w-56 rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)]/95 p-2 shadow-[var(--v2-elevation-floating)] backdrop-blur-md"
                 >
                   <p className="px-2 pb-1.5 pt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
                     Aksi Cepat Studio
@@ -4517,7 +4521,7 @@ export function ChatWorkspace({
                 disabled={syncingWa}
                 aria-label="Sinkron WA"
                 title="Sinkron kontak & chat WA"
-                className="grid size-10 place-items-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
+                className="grid size-9 place-items-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
               >
                 <RefreshCw aria-hidden="true" className={`size-4 ${syncingWa ? 'animate-spin' : ''}`} />
               </button>
@@ -4526,7 +4530,7 @@ export function ChatWorkspace({
                 onClick={() => setShortcutsOpen(true)}
                 aria-label="Pintasan keyboard"
                 title="Pintasan keyboard (?)"
-                className="grid size-10 place-items-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                className="grid size-9 place-items-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
               >
                 <CircleHelp aria-hidden="true" className="size-4" />
               </button>
@@ -6488,7 +6492,7 @@ export function ChatWorkspace({
                                             onClick={() => toggleSelectMessage(message.id)}
                                             aria-label={isSelected ? 'Batal pilih pesan' : 'Pilih pesan'}
                                             aria-pressed={isSelected}
-                                            className={`inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] border transition-colors ${
+                                            className={`inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${
                                               isSelected
                                                 ? 'border-[var(--v2-text-accent)] bg-[var(--v2-text-accent)] text-[#080808]'
                                                 : 'border-[var(--v2-border-strong)] bg-transparent'
@@ -6623,7 +6627,7 @@ export function ChatWorkspace({
                                                         ? `inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 font-mono text-[9.5px] leading-none tabular-nums backdrop-blur-xs ${
                                                             failed ? 'text-[var(--v2-danger-fg)]' : 'text-white/85'
                                                           }`
-                                                        : `float-right ml-3 mt-1.5 inline-flex items-center gap-1 pl-1 font-mono text-[9.5px] leading-none tabular-nums ${
+                                                        : `relative top-[2px] float-right ml-3 mt-1.5 inline-flex items-center gap-1 pl-1 font-mono text-[9.5px] leading-none tabular-nums ${
                                                             failed
                                                               ? 'text-[var(--v2-danger-fg)]'
                                                               : 'text-[var(--v2-text-faint)]'
@@ -8080,8 +8084,21 @@ export function ChatWorkspace({
                                 />
                                 <span>Favorit</span>
                               </span>
-                              <span className="font-mono text-[10px] text-[var(--v2-text-faint)]">
-                                {activeConversation.favorite ? 'Ya' : 'Tidak'}
+                              <span
+                                aria-hidden="true"
+                                className={`inline-flex h-5 w-9 items-center rounded-full border-[0.5px] p-0.5 transition-colors ${
+                                  activeConversation.favorite
+                                    ? 'justify-end border-[var(--v2-success-border)] bg-[var(--v2-success-bg)]'
+                                    : 'justify-start border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)]'
+                                }`}
+                              >
+                                <span
+                                  className={`size-3.5 rounded-full ${
+                                    activeConversation.favorite
+                                      ? 'bg-[var(--v2-success-fg)]'
+                                      : 'bg-[var(--v2-text-muted)]'
+                                  }`}
+                                />
                               </span>
                             </button>
 
@@ -8116,7 +8133,7 @@ export function ChatWorkspace({
                                             activeLbl ? 'Label dihapus.' : `Label diatur ke ${lbl}.`,
                                           )
                                         }
-                                        className={`inline-flex items-center gap-1 rounded-[5px] border-[0.5px] px-2 py-0.5 text-[10px] ${
+                                        className={`inline-flex items-center gap-1 rounded-[4px] border-[0.5px] px-2 py-0.5 text-[10px] ${
                                           activeLbl
                                             ? meta.badge
                                             : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
@@ -8162,7 +8179,7 @@ export function ChatWorkspace({
                                     type="button"
                                     aria-pressed={selected}
                                     onClick={() => setConversationTheme(activeConversation.id, t.id)}
-                                    className={`inline-flex items-center gap-1.5 rounded-[5px] border-[0.5px] px-2 py-1 text-[10px] ${
+                                    className={`inline-flex items-center gap-1.5 rounded-[4px] border-[0.5px] px-2 py-1 text-[10px] ${
                                       selected
                                         ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
                                         : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
