@@ -10,6 +10,7 @@ import {
   renderWaTemplate,
   type WaTemplateKey,
 } from '../../../src/lib/wa-templates';
+import { digitsOnly, formatIdInput } from '../../../src/lib/format';
 
 export default function AdminTemplateWaPage() {
   const [templateKey, setTemplateKey] = useState<WaTemplateKey>('order_received');
@@ -43,16 +44,18 @@ export default function AdminTemplateWaPage() {
   return (
     <NextAdminShell title="Template WA">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Studio Template WhatsApp</h1>
-        <p className="text-xs text-[var(--text-muted)]">
-          Susun pesan resmi <strong>in.torma</strong> dengan format konsisten, salin cepat, atau buka langsung di WhatsApp.
+        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          Studio Template WhatsApp
+        </h1>
+        <p className="text-xs text-[var(--v2-text-muted)]">
+          Susun pesan resmi <strong className="text-[var(--v2-text-base)]">in.torma</strong> dengan format konsisten, salin cepat, atau buka langsung di WhatsApp.
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="card space-y-3 p-5">
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section className="oc-card space-y-3 p-5">
           <div>
-            <span className="mb-1 block text-xs text-[var(--text-muted)]">Jenis Template</span>
+            <span className="mb-1 block text-xs text-[var(--v2-text-muted)]">Jenis Template</span>
             <Select
               aria-label="Jenis template"
               value={templateKey}
@@ -66,38 +69,65 @@ export default function AdminTemplateWaPage() {
             </Select>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Nama pelanggan" className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm" />
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Kode order" className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs" />
-            <input value={serviceName} onChange={(e) => setServiceName(e.target.value)} placeholder="Nama layanan" className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm" />
-            <input type="number" value={totalPrice} onChange={(e) => setTotalPrice(e.target.value)} placeholder="Total harga (Rp)" className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm" />
+            <input
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              placeholder="Nama pelanggan"
+              className="oc-input h-10 rounded-[4px] px-3 text-sm"
+            />
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="Kode order"
+              className="oc-input h-10 rounded-[4px] px-3 font-mono text-xs tabular-nums"
+            />
+            <input
+              value={serviceName}
+              onChange={(e) => setServiceName(e.target.value)}
+              placeholder="Nama layanan"
+              className="oc-input h-10 rounded-[4px] px-3 text-sm"
+            />
+            <input
+              type="text"
+              inputMode="numeric"
+              value={formatIdInput(totalPrice)}
+              onChange={(e) => setTotalPrice(digitsOnly(e.target.value))}
+              placeholder="Total harga (Rp)"
+              className="oc-input h-10 rounded-[4px] px-3 font-mono text-sm tabular-nums"
+            />
           </div>
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Nomor tujuan WA (opsional, mis. 0812...)" className="min-h-10 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm" />
+          <input
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Nomor tujuan WA (opsional, mis. 0812…)"
+            className="oc-input h-10 w-full rounded-[4px] px-3 font-mono text-xs"
+          />
         </section>
 
-        <section className="card flex flex-col gap-4 p-5">
-          <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+        <section className="oc-card flex flex-col gap-4 p-5">
+          <div className="flex items-center justify-between text-xs text-[var(--v2-text-faint)]">
             <span className="font-mono uppercase tracking-wide">Pratinjau Pesan</span>
-            <span className="font-mono">{preview.length} karakter</span>
+            <span className="font-mono tabular-nums">{preview.length} karakter</span>
           </div>
-          <pre className="flex-1 whitespace-pre-wrap rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 font-sans text-sm leading-relaxed">
+          <pre className="oc-chat-scrollbar flex-1 whitespace-pre-wrap rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-4 font-sans text-sm leading-relaxed text-[var(--v2-text-base)]">
             {preview}
           </pre>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]"
+              className="oc-btn oc-btn-contrast min-h-9 rounded-[4px] px-4 text-xs font-semibold"
             >
-              <Copy className="size-4" /> {copied ? 'Tersalin!' : 'Salin Pesan'}
+              <Copy className="size-3.5" /> {copied ? 'Tersalin!' : 'Salin Pesan'}
             </button>
             {waUrl && (
               <a
                 href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-4 text-xs font-medium hover:bg-[var(--surface-hover)]"
+                className="oc-btn oc-btn-neutral inline-flex min-h-9 items-center gap-1.5 rounded-[4px] px-4 text-xs font-medium"
               >
-                <ExternalLink className="size-4" /> Buka di WhatsApp
+                <ExternalLink className="size-3.5" /> Buka di WhatsApp
               </a>
             )}
           </div>

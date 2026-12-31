@@ -48,21 +48,25 @@ export default function AdminShiftPage() {
   };
 
   const renderGroup = (title: string, items: typeof openItems) => (
-    <section className="card space-y-3 p-5">
-      <h2 className="text-base font-semibold">{title}</h2>
-      <ul className="space-y-2">
+    <section className="oc-card space-y-3 p-5">
+      <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">{title}</h2>
+      <ul className="space-y-1.5">
         {items.map((item) => {
           const isDone = Boolean(checked[item.id]);
           return (
             <li key={item.id}>
-              <label className="flex cursor-pointer items-start gap-3 rounded-md border border-[var(--border)] bg-[var(--bg)] p-3 text-sm transition-colors hover:border-[var(--border-strong)]">
+              <label className="flex cursor-pointer items-start gap-3 rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 text-xs transition-colors hover:border-[var(--v2-border-strong)]">
                 <input
                   type="checkbox"
                   checked={isDone}
                   onChange={() => toggle(item.id)}
-                  className="mt-0.5 size-4 accent-[var(--accent)]"
+                  className="mt-0.5 size-4 accent-[var(--v2-bg-accent)]"
                 />
-                <span className={isDone ? 'line-through text-[var(--text-muted)]' : ''}>
+                <span
+                  className={
+                    isDone ? 'line-through text-[var(--v2-text-faint)]' : 'text-[var(--v2-text-base)]'
+                  }
+                >
                   {item.label}
                 </span>
               </label>
@@ -77,36 +81,40 @@ export default function AdminShiftPage() {
     <NextAdminShell title="Checklist Shift">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Checklist Operasional Shift</h1>
-          <p className="text-xs text-[var(--text-muted)]">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+            Checklist Operasional Shift
+          </h1>
+          <p className="text-xs tabular-nums text-[var(--v2-text-muted)]">
             Progres harian tersimpan otomatis di perangkat ini ({doneCount}/{total} selesai).
           </p>
         </div>
         <button
           type="button"
           onClick={resetAll}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+          className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium"
         >
           <RotateCcw className="size-3.5" /> Reset Hari Ini
         </button>
       </div>
 
-      <div className="card space-y-2 p-4">
+      <div className="oc-card space-y-2 p-4">
         <div className="flex items-center justify-between text-xs">
-          <span className="inline-flex items-center gap-1.5 font-medium">
-            <CheckSquare className="size-4 text-[var(--accent)]" /> Progres Shift Hari Ini
+          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--v2-text-base)]">
+            <CheckSquare className="size-4 text-[var(--v2-text-accent)]" /> Progres Shift Hari Ini
           </span>
-          <span className="font-mono font-semibold">{pct}%</span>
+          <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
+            {pct}%
+          </span>
         </div>
-        <div className="h-2.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+        <div className="h-1.5 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-02)]">
           <div
-            className="h-full rounded-full bg-[var(--accent)] transition-all"
+            className="h-full rounded-[2px] bg-[var(--v2-bg-accent)] transition-all"
             style={{ width: `${pct}%` }}
           />
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         {renderGroup('Pembukaan Shift (Pagi)', openItems)}
         {renderGroup('Penutupan Shift (Sore/Malam)', closeItems)}
       </div>

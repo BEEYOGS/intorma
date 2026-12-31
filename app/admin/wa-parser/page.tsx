@@ -9,7 +9,7 @@ import { formatSlaCountdown } from '../../../src/lib/sla-countdown';
 
 const SAMPLE = [
   'Nama: Budi Santoso',
-  'WA: 0896-1760-7952',
+  'WA: 0812-0000-0000',
   'Layanan: Spanduk Flexi 340g',
   'Ukuran: 300x100 cm',
   'Qty: 2 pcs',
@@ -18,11 +18,16 @@ const SAMPLE = [
 
 export default function AdminWaParserPage() {
   const [raw, setRaw] = useState(SAMPLE);
-  const [deadline, setDeadline] = useState(() => new Date(Date.now() + 24 * 3_600_000).toISOString().slice(0, 16));
+  const [deadline, setDeadline] = useState(() =>
+    new Date(Date.now() + 24 * 3_600_000).toISOString().slice(0, 16),
+  );
   const [copied, setCopied] = useState(false);
 
   const parsed = useMemo(() => parseWaOrderText(raw), [raw]);
-  const sla = useMemo(() => formatSlaCountdown(deadline ? new Date(deadline).toISOString() : null), [deadline]);
+  const sla = useMemo(
+    () => formatSlaCountdown(deadline ? new Date(deadline).toISOString() : null),
+    [deadline],
+  );
 
   const jsonText = useMemo(() => JSON.stringify(parsed, null, 2), [parsed]);
 
@@ -38,26 +43,28 @@ export default function AdminWaParserPage() {
 
   return (
     <NextAdminShell title="Parser Order WA">
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Parser Pesanan dari Chat WhatsApp</h1>
-          <p className="text-xs text-[var(--text-muted)]">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+            Parser Pesanan dari Chat WhatsApp
+          </h1>
+          <p className="text-xs text-[var(--v2-text-muted)]">
             Tempel teks order dari WhatsApp pelanggan untuk diekstrak otomatis menjadi data terstruktur &amp; hitung mundur tenggat SLA.
           </p>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="card space-y-4 p-6">
-            <label className="block text-xs text-[var(--text-muted)]">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className="oc-card space-y-4 p-5">
+            <label className="block text-xs text-[var(--v2-text-muted)]">
               Teks Chat Order WhatsApp
               <textarea
                 rows={8}
                 value={raw}
                 onChange={(e) => setRaw(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-xs text-[var(--text-primary)]"
+                className="oc-input oc-chat-scrollbar mt-1 w-full rounded-[4px] p-3 font-mono text-xs"
               />
             </label>
-            <label className="block text-xs text-[var(--text-muted)]">
+            <label className="block text-xs text-[var(--v2-text-muted)]">
               Target Tenggat Selesai
               <DateTimePicker
                 aria-label="Target Tenggat Selesai"
@@ -66,38 +73,52 @@ export default function AdminWaParserPage() {
                 className="mt-1"
               />
             </label>
-            <p className={`font-mono text-xs font-semibold ${sla.overdue ? 'text-[var(--danger-fg)]' : sla.urgent ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>
+            <p
+              className={`font-mono text-xs font-semibold tabular-nums ${
+                sla.overdue
+                  ? 'text-[var(--v2-danger-fg)]'
+                  : sla.urgent
+                    ? 'text-[var(--v2-warning-fg)]'
+                    : 'text-[var(--v2-success-fg)]'
+              }`}
+            >
               Status SLA: {sla.label}
             </p>
           </section>
 
-          <section className="card space-y-4 p-6">
+          <section className="oc-card space-y-4 p-5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">Hasil Ekstraksi Terstruktur</h2>
+              <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">
+                Hasil Ekstraksi Terstruktur
+              </h2>
               <button
                 type="button"
                 onClick={() => void copyJson()}
-                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium hover:border-[var(--accent)]"
+                className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium"
               >
                 <Copy className="size-3.5" aria-hidden="true" />
                 {copied ? 'Tersalin!' : 'Salin JSON'}
               </button>
             </div>
-            <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-sm">
-              <dt className="text-[var(--text-muted)]">Nama</dt>
-              <dd className="font-medium">{parsed.name || '-'}</dd>
-              <dt className="text-[var(--text-muted)]">WhatsApp</dt>
-              <dd className="font-mono">{parsed.wa || '-'}</dd>
-              <dt className="text-[var(--text-muted)]">Layanan</dt>
-              <dd>{parsed.service || '-'}</dd>
-              <dt className="text-[var(--text-muted)]">Ukuran</dt>
-              <dd className="font-mono">{parsed.size || '-'}</dd>
-              <dt className="text-[var(--text-muted)]">Qty</dt>
-              <dd className="font-mono">{parsed.qty}</dd>
-              <dt className="text-[var(--text-muted)]">Catatan</dt>
-              <dd className="text-[var(--text-secondary)]">{parsed.note || '-'}</dd>
+            <dl className="grid grid-cols-[110px_1fr] gap-y-2 text-xs">
+              <dt className="text-[var(--v2-text-faint)]">Nama</dt>
+              <dd className="font-medium text-[var(--v2-text-base)]">{parsed.name || '—'}</dd>
+              <dt className="text-[var(--v2-text-faint)]">WhatsApp</dt>
+              <dd className="font-mono tabular-nums text-[var(--v2-text-base)]">
+                {parsed.wa || '—'}
+              </dd>
+              <dt className="text-[var(--v2-text-faint)]">Layanan</dt>
+              <dd className="text-[var(--v2-text-base)]">{parsed.service || '—'}</dd>
+              <dt className="text-[var(--v2-text-faint)]">Ukuran</dt>
+              <dd className="font-mono tabular-nums text-[var(--v2-text-base)]">
+                {parsed.size || '—'}
+              </dd>
+              <dt className="text-[var(--v2-text-faint)]">Qty</dt>
+              <dd className="font-mono tabular-nums text-[var(--v2-text-base)]">{parsed.qty}</dd>
+              <dt className="text-[var(--v2-text-faint)]">Catatan</dt>
+              <dd className="text-[var(--v2-text-muted)]">{parsed.note || '—'}</dd>
             </dl>
-            <pre className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-xs text-[var(--text-secondary)]">
+            <pre className="oc-chat-scrollbar overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 font-mono text-xs text-[var(--v2-text-muted)]">
               {jsonText}
             </pre>
           </section>
