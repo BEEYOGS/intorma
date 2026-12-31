@@ -355,14 +355,14 @@ export function AdminSettingsPage() {
         <ErrorState description={error} onRetry={reload} />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-12 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)]/30 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="lg:col-span-12 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] p-4">
             <div>
               <p className="text-sm font-semibold text-[var(--text-primary)]">Owner Control Center (Blueprint v4)</p>
               <p className="text-xs text-[var(--text-secondary)]">Kelola DP minimum, kuota revisi, kapasitas harian, SLA, kebijakan payroll, dan master UMK berversi dengan audit &amp; rollback.</p>
             </div>
             <a
               href="/admin/pengaturan/control-center"
-              className="inline-flex min-h-11 items-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]"
+              className="oc-btn-contrast inline-flex min-h-11 items-center rounded-[4px] px-4 text-xs font-semibold"
             >
               Buka Control Center
             </a>
@@ -482,7 +482,7 @@ export function AdminSettingsPage() {
             >
               <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <div className="flex items-center gap-2">
-                  <ServerCog aria-hidden="true" className="size-4 text-[var(--accent)]" />
+                  <ServerCog aria-hidden="true" className="size-4 text-[var(--v2-text-accent)]" />
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                     Status API, Database &amp; Gateway
                   </h2>
@@ -491,7 +491,7 @@ export function AdminSettingsPage() {
                   type="button"
                   onClick={() => void loadIntegrations(true)}
                   disabled={checkingGateways}
-                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer disabled:opacity-50 transition-colors"
+                  className="oc-btn-neutral inline-flex cursor-pointer items-center gap-1 rounded-[4px] px-2 py-1 font-mono text-[11px] disabled:opacity-50"
                 >
                   <RefreshCw className={`size-3 ${checkingGateways ? 'animate-spin' : ''}`} />
                   <span>Uji Koneksi</span>

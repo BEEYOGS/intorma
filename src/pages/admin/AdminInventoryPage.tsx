@@ -378,8 +378,8 @@ export function AdminInventoryPage() {
                             <Button variant="secondary" size="sm" onClick={() => openMovement(item, 'out')} aria-label={`Catat stok keluar ${item.name}`}><ArrowUpRight className="size-3.5" /><span className="hidden md:inline">Keluar</span></Button>
                             <Button variant="secondary" size="sm" onClick={() => openStocktake(item)} aria-label={`Stock opname ${item.name}`} title="Stock opname"><ClipboardCheck className="size-3.5" /><span className="hidden xl:inline">Opname</span></Button>
                           </>}
-                          <button type="button" onClick={() => openEditItem(item)} aria-label={`Edit ${item.name}`} title="Edit bahan" className="inline-flex size-9 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"><Pencil className="size-4" /></button>
-                          <button type="button" onClick={() => setArchiveTarget(item)} aria-label={item.active ? `Arsipkan ${item.name}` : `Aktifkan ${item.name}`} title={item.active ? 'Arsipkan bahan' : 'Aktifkan kembali'} className="inline-flex size-9 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]">{item.active ? <Archive className="size-4" /> : <Undo2 className="size-4" />}</button>
+                          <button type="button" onClick={() => openEditItem(item)} aria-label={`Edit ${item.name}`} title="Edit bahan" className="inline-flex size-9 cursor-pointer items-center justify-center rounded-[4px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)]"><Pencil className="size-4" /></button>
+                          <button type="button" onClick={() => setArchiveTarget(item)} aria-label={item.active ? `Arsipkan ${item.name}` : `Aktifkan ${item.name}`} title={item.active ? 'Arsipkan bahan' : 'Aktifkan kembali'} className="inline-flex size-9 cursor-pointer items-center justify-center rounded-[4px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)]">{item.active ? <Archive className="size-4" /> : <Undo2 className="size-4" />}</button>
                         </div>
                       </div>
                     </article>
@@ -406,7 +406,7 @@ export function AdminInventoryPage() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{movement.item_name} <span className={movement.type === 'in' ? 'text-[var(--success-fg)]' : 'text-[var(--info-fg)]'}>{movement.type === 'in' ? '+' : '−'}{formatStock(movement.quantity)}</span></p>
                       <p className="truncate text-xs text-[var(--text-secondary)]">{movement.note}</p>
-                      {movement.order_code && <p className="mt-1 text-[10px] font-medium text-[var(--accent)] ">Pesanan terkait: {movement.order_code}</p>}
+                      {movement.order_code && <p className="mt-1 font-mono text-[10px] font-medium tabular-nums text-[var(--v2-text-accent)]">Pesanan terkait: {movement.order_code}</p>}
                     </div>
                   </div>
                   <div className="pl-10 text-left text-xs text-[var(--text-muted)] sm:pl-0 sm:text-right">
@@ -487,7 +487,7 @@ function SummaryCard({
     <div className={`rounded-lg border p-4 ${warning ? 'border-[var(--warning)]/30 bg-[var(--warning)]/5' : 'border-[var(--border)] bg-[var(--bg)]'}`}>
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium text-[var(--text-secondary)]">{label}</p>
-        <span className={`flex size-8 items-center justify-center rounded-md ${warning ? 'bg-[var(--warning)]/10 text-[var(--warning)]' : 'bg-[var(--surface-hover)] text-[var(--text-secondary)]'}`}>{icon}</span>
+        <span className={`flex size-8 items-center justify-center rounded-[4px] border-[0.5px] ${warning ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]' : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]'}`}>{icon}</span>
       </div>
       <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
       <p className="mt-1 text-xs text-[var(--text-muted)]">{detail}</p>

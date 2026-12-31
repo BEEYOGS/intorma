@@ -101,7 +101,7 @@ export function AdminIncidentsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <Activity className="size-5 text-[var(--accent)]" aria-hidden="true" />
+              <Activity className="size-5 text-[var(--v2-text-accent)]" aria-hidden="true" />
               Kesehatan Sistem &amp; Insiden
             </h2>
             <p className="mt-1 text-xs text-[var(--text-muted)]">Data pribadi dan kredensial otomatis disamarkan sebelum disimpan.</p>
@@ -113,22 +113,22 @@ export function AdminIncidentsPage() {
         {notice && <p role="status" className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)]">{notice}</p>}
         {error && <p role="alert" className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-xs text-[var(--danger-fg)]">{error}</p>}
         <form onSubmit={reportIssue} className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-3">
-          <input value={moduleName} onChange={(e) => setModuleName(e.target.value)} placeholder="Modul" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+          <input value={moduleName} onChange={(e) => setModuleName(e.target.value)} placeholder="Modul" className="min-h-11 rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]" />
           <Select aria-label="Severity" value={severity} onChange={(e) => setSeverity(e.target.value)}>
             <option value="P0">P0 — Critical</option>
             <option value="P1">P1 — High</option>
             <option value="P2">P2 — Medium</option>
             <option value="P3">P3 — Low</option>
           </Select>
-          <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">Kirim Laporan</button>
-          <textarea required minLength={5} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Gejala masalah (tanpa password/token)." className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 text-xs sm:col-span-3" />
+          <button type="submit" className="oc-btn-contrast min-h-11 cursor-pointer rounded-[4px] px-4 text-xs font-semibold">Kirim Laporan</button>
+          <textarea required minLength={5} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Gejala masalah (tanpa password/token)." className="rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 text-xs text-[var(--v2-text-base)] sm:col-span-3" />
         </form>
         <div className="space-y-2">
           {incidents.length === 0 ? (
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 text-center text-xs text-[var(--text-muted)]">Belum ada insiden terbuka.</div>
           ) : incidents.map((inc) => (
             <div key={inc.id} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
-              <p><strong className="font-mono text-[var(--accent)]">[{inc.severity}]</strong> {inc.title} <span className="font-mono text-[10px] text-[var(--text-muted)]">· {STATUS_LABEL[inc.status] ?? inc.status} · {tanggalJam(inc.updated_at)}</span></p>
+              <p><strong className="font-mono text-[var(--v2-text-accent)]">[{inc.severity}]</strong> {inc.title} <span className="font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">· {STATUS_LABEL[inc.status] ?? inc.status} · {tanggalJam(inc.updated_at)}</span></p>
               <p className="text-[var(--text-secondary)]">{inc.summary}</p>
               {inc.status !== 'closed' && (
                 <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2">
@@ -136,7 +136,7 @@ export function AdminIncidentsPage() {
                     value={statusNotes[inc.id] ?? ''}
                     onChange={(e) => setStatusNotes((prev) => ({ ...prev, [inc.id]: e.target.value }))}
                     placeholder="Catatan penanganan / akar masalah"
-                    className="min-h-9 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs"
+                    className="min-h-10 flex-1 rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2.5 text-xs text-[var(--v2-text-base)]"
                   />
                   {(['acknowledged', 'investigating', 'mitigated', 'resolved', 'closed'] as const).map((st) => (
                     <button

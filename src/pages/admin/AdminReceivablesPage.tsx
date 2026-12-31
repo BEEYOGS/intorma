@@ -101,7 +101,7 @@ export function AdminReceivablesPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <Wallet className="size-5 text-[var(--accent)]" aria-hidden="true" />
+              <Wallet className="size-5 text-[var(--v2-text-accent)]" aria-hidden="true" />
               Piutang &amp; Penagihan (AR)
             </h2>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
@@ -115,7 +115,7 @@ export function AdminReceivablesPage() {
         {notice && <p role="status" className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)]">{notice}</p>}
         {error && <p role="alert" className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-xs text-[var(--danger-fg)]">{error}</p>}
         <form onSubmit={logActivity} className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:grid-cols-5">
-          <input required value={orderCode} onChange={(e) => setOrderCode(e.target.value)} placeholder="Kode order (INT-...)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
+          <input required value={orderCode} onChange={(e) => setOrderCode(e.target.value)} placeholder="Kode order (INT-...)" className="min-h-11 rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 font-mono text-xs text-[var(--v2-text-base)]" />
           <Select aria-label="Kanal" value={channel} onChange={(e) => setChannel(e.target.value as typeof channel)}>
             <option value="wa">WhatsApp</option>
             <option value="call">Telepon</option>
@@ -130,13 +130,13 @@ export function AdminReceivablesPage() {
             <option value="overdue">Lewat tempo</option>
             <option value="settled">Lunas</option>
           </Select>
-          <input required value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="Hasil komunikasi" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-          <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">Catat Aktivitas</button>
+          <input required value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="Hasil komunikasi" className="min-h-11 rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]" />
+          <button type="submit" className="oc-btn-contrast min-h-11 cursor-pointer rounded-[4px] px-4 text-xs font-semibold">Catat Aktivitas</button>
           {status === 'promise_to_pay' && (
             <DatePicker value={promiseDate} onChange={setPromiseDate} aria-label="Tanggal janji bayar" className="sm:col-span-2 lg:col-span-5" />
           )}
           {status === 'disputed' && (
-            <input required value={disputeReason} onChange={(e) => setDisputeReason(e.target.value)} placeholder="Alasan sengketa / pause reminder otomatis" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2 lg:col-span-5" />
+            <input required value={disputeReason} onChange={(e) => setDisputeReason(e.target.value)} placeholder="Alasan sengketa / pause reminder otomatis" className="min-h-11 rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)] sm:col-span-2 lg:col-span-5" />
           )}
         </form>
         <div className="grid gap-3 sm:grid-cols-4">

@@ -156,7 +156,7 @@ export function AdminPaymentsPage() {
       <div className="space-y-6">
         {/* Studio Receiving Account Plaque */}
         {settings && (
-          <div className="rounded-lg border border-[#d4af37]/35 bg-[var(--bg-subtle)] text-[var(--text-primary)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col justify-between gap-4 rounded-[6px] border-[0.5px] border-[#d4af37]/35 bg-[var(--v2-bg-layer-01)] p-4 text-[var(--v2-text-base)] sm:flex-row sm:items-center sm:p-5">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="shrink-0 rounded-md bg-white px-2.5 py-1.5">
                 <BankLogo bank={settings.bankName} className="h-4 w-auto" />
@@ -196,7 +196,7 @@ export function AdminPaymentsPage() {
               </button>
               <AppLink
                 href="/admin/pengaturan"
-                className="rounded-md border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--accent)] transition-colors"
+                className="oc-btn-neutral rounded-[4px] px-3 py-1.5 text-xs"
               >
                 Ubah
               </AppLink>
@@ -289,7 +289,7 @@ export function AdminPaymentsPage() {
                     <div className="flex flex-wrap items-center gap-3">
                       <AppLink
                         href={`/nota/${order.code}`}
-                        className="font-mono text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]"
+                        className="font-mono text-sm font-semibold tabular-nums text-[var(--v2-text-base)] hover:text-[var(--v2-text-accent)]"
                       >
                         {order.code}
                       </AppLink>
@@ -390,7 +390,7 @@ export function AdminPaymentsPage() {
 
                     <AppLink
                       href={`/nota/${order.code}`}
-                      className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors"
+                      className="oc-btn-neutral inline-flex h-8 items-center gap-1 rounded-[4px] px-2.5 text-xs"
                     >
                       <Receipt className="size-3" />
                       Nota
@@ -403,7 +403,7 @@ export function AdminPaymentsPage() {
                       )}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors"
+                      className="oc-btn-neutral inline-flex h-8 items-center gap-1 rounded-[4px] px-2.5 text-xs"
                     >
                       WA
                       <ExternalLink className="size-3" />

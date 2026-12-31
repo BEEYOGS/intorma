@@ -131,7 +131,7 @@ export function AdminVendorsPage() {
       ) : (
         <div className="space-y-5">
           <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5">
-            <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+            <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--v2-text-accent)]">
               <Store aria-hidden="true" className="size-3.5" />
               Direktori pemasok
             </p>
@@ -142,7 +142,7 @@ export function AdminVendorsPage() {
                   Cek siapa yang paling tepat time, bahan apa yang biasa dipasok, lalu kirim daftar restock lewat WhatsApp.
                 </p>
               </div>
-              <a href="/admin/pengadaan" className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)]">
+              <a href="/admin/pengadaan" className="oc-btn-neutral inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs font-medium">
                 <PackageSearch className="size-3.5" /> Kelola PO & vendor
               </a>
             </div>
@@ -222,11 +222,11 @@ export function AdminVendorsPage() {
                         <p className="truncate text-xs text-[var(--text-muted)]">{supplier.contact_name || 'Tanpa kontak'} · lead {supplier.lead_days} hari</p>
                       </div>
                       <div className="flex shrink-0 gap-1">
-                        <a href={waHref(supplier.wa, stockMessage(supplier, related.map((item) => ({ name: item.item.name, quantity: item.suggested_quantity, unit: item.item.unit }))))} target="_blank" rel="noreferrer" className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--success-fg)] hover:bg-[var(--surface-hover)]" title="Chat WhatsApp">
+                        <a href={waHref(supplier.wa, stockMessage(supplier, related.map((item) => ({ name: item.item.name, quantity: item.suggested_quantity, unit: item.item.unit }))))} target="_blank" rel="noreferrer" className="inline-flex size-8 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-success-border)] text-[var(--v2-success-fg)] hover:bg-[var(--v2-success-bg)]" title="Chat WhatsApp">
                           <MessageCircle className="size-4" />
                         </a>
                         {supplier.shop_url && (
-                          <a href={supplier.shop_url} target="_blank" rel="noreferrer" className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] hover:bg-[var(--surface-hover)]" title="Buka toko online">
+                          <a href={supplier.shop_url} target="_blank" rel="noreferrer" className="oc-btn-neutral inline-flex size-8 items-center justify-center rounded-[4px]" title="Buka toko online">
                             <ExternalLink className="size-4" />
                           </a>
                         )}
@@ -235,7 +235,7 @@ export function AdminVendorsPage() {
 
                     <div className="mt-2.5 flex flex-wrap gap-1">
                       {tokens.length > 0 ? tokens.slice(0, 6).map((token) => (
-                        <span key={token} className="rounded border border-[var(--border)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">{token}</span>
+                        <span key={token} className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--v2-text-muted)]">{token}</span>
                       )) : <span className="text-[11px] text-[var(--text-muted)]">Bahan belum dicatat.</span>}
                     </div>
 
@@ -255,7 +255,7 @@ export function AdminVendorsPage() {
                     </dl>
 
                     {openOrders.length > 0 && (
-                      <div className="mt-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1.5">
+                      <div className="mt-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2.5 py-1.5">
                         <p className="flex items-center gap-1 font-mono text-[9px] uppercase text-[var(--text-muted)]"><Truck className="size-3" /> PO berjalan</p>
                         {openOrders.slice(0, 2).map((order) => (
                           <p key={order.id} className="mt-0.5 truncate text-[11px]">{order.code} · {order.lines.length} bahan · {order.expected_at ? 'ETA ' + order.expected_at : 'tanpa ETA'}</p>

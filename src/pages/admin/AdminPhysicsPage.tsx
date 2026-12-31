@@ -68,7 +68,7 @@ function StackDiagram({
   const visualHeight = Math.max(3, Math.min(104, heightMm * 2));
   const layers = Math.max(1, Math.min(26, Math.round(sheets)));
   return (
-    <div className="overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-2">
+    <div className="overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-2">
       <svg viewBox="0 0 300 160" role="img" aria-label={`Ilustrasi tumpukan ${sheets} lembar setinggi ${heightMm} milimeter`} className="h-36 w-full">
         <line x1="24" y1={baseY + 1} x2="276" y2={baseY + 1} stroke="currentColor" strokeOpacity="0.25" />
         <rect
@@ -130,11 +130,11 @@ function RollDiagram({
   }, [center, coreRadius, outerRadius, turns]);
 
   return (
-    <div className="overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+    <div className="overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3">
       <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Potongan melintang gulungan bahan" className="mx-auto h-40 w-auto">
         <circle cx={center} cy={center} r={outerRadius} fill="currentColor" fillOpacity="0.04" stroke="currentColor" strokeOpacity="0.35" />
         <path d={spiral} fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="0.9" />
-        <circle cx={center} cy={center} r={coreRadius} fill="var(--bg-subtle)" stroke="currentColor" strokeOpacity="0.45" />
+        <circle cx={center} cy={center} r={coreRadius} fill="var(--v2-bg-layer-02)" stroke="currentColor" strokeOpacity="0.45" />
       </svg>
       <p className="mt-1 text-center text-[11px] text-[var(--text-muted)]">Ilustrasi skematis, bukan skala.</p>
     </div>
@@ -280,7 +280,7 @@ export function AdminPhysicsPage() {
   return (
     <AdminShell active="physics" title="Lab Fisika Cetak">
       <div className="mx-auto w-full max-w-5xl space-y-4">
-        <div className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+        <div className="flex items-start gap-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-3.5">
           <FlaskConical aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--text-secondary)]" />
           <p className="text-xs text-[var(--text-secondary)]">
             Model fisik untuk mengecek bahan dan tinta sebelum produksi: kaliber kertas,
