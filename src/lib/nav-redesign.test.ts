@@ -62,8 +62,8 @@ test('sidebar admin: grup bisa dilipat, anak menjorok dengan garis konektor, gru
   /* Garis konektor vertikal + penanda titik pada anak yang aktif. */
   assert.match(shell, /absolute bottom-1 left-0 top-1 w-px bg-\[var\(--border\)\]/);
   assert.match(shell, /absolute -left-4 top-1\/2 size-2 -translate-x-1\/2 -translate-y-1\/2 rounded-full bg-\[var\(--accent\)\]/);
-  /* Pill utama aktif bergaya YouTube: latar terang di tema gelap, teks kontras. */
-  assert.match(shell, /bg-\[var\(--text-primary\)\] font-semibold text-\[var\(--bg\)\]/);
+  /* Item utama aktif memakai surface obsidian v2 berlapis + hairline tegas (tanpa balok putih menyilaukan). */
+  assert.match(shell, /border-\[var\(--v2-border-strong\)\] bg-\[var\(--v2-bg-layer-02\)\] font-semibold text-\[var\(--v2-text-base\)\]/);
   /* Avatar peran punya titik status biru (live dot). */
   assert.match(shell, /bg-\[var\(--info\)\]/);
   /* Chevron berputar mengikuti status buka/lipat. */

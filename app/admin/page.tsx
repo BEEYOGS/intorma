@@ -25,6 +25,22 @@ function getCustomerBadge(orderCount: number): 'NEW' | 'REPEAT' | 'VIP' {
   return 'NEW';
 }
 
+function statusBadgeClass(status: string): string {
+  if (status === 'selesai') {
+    return 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]';
+  }
+  if (status === 'dikerjakan') {
+    return 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]';
+  }
+  if (status === 'revisi') {
+    return 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]';
+  }
+  if (status === 'batal') {
+    return 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]';
+  }
+  return 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]';
+}
+
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [query, setQuery] = useState('');
@@ -36,11 +52,14 @@ export default function AdminOrdersPage() {
   const [designerFilter, setDesignerFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [unauthorized, setUnauthorized] = useState(false);
   const [notice, setNotice] = useState('');
   const [proofTarget, setProofTarget] = useState<string | null>(null);
   const [proofLink, setProofLink] = useState('');
   const [proofNote, setProofNote] = useState('');
   const [proofQuota, setProofQuota] = useState('3');
+  const [proofBusy, setProofBusy] = useState(false);
+  const [busyCode, setBusyCode] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkStatus, setBulkStatus] = useState('dikerjakan');
   const [bulkRunning, setBulkRunning] = useState(false);
@@ -50,6 +69,42 @@ export default function AdminOrdersPage() {
       prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
     );
   };
+
+  const load = useCallback(async () => {
+    const token = getNextAdminToken();
+    if (!token) {
+      setUnauthorized(true);
+      setError('Sesi admin belum aktif. Masuk terlebih dahulu.');
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    setUnauthorized(false);
+    try {
+      const res = await fetch('/api/admin/dashboard', {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin berakhir. Masuk ulang untuk memuat pesanan.');
+      }
+      const json = (await res.json().catch(() => ({}))) as { orders?: Order[]; error?: string };
+      if (!res.ok) throw new Error(json.error || `Gagal memuat pesanan (HTTP ${res.status}).`);
+      if (!Array.isArray(json.orders)) {
+        throw new Error('Respons daftar pesanan tidak valid.');
+      }
+      setOrders(json.orders);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal terhubung ke server.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const runBulk = async (action: 'mark_paid' | 'set_status') => {
     if (selected.length === 0 || bulkRunning) return;
@@ -69,6 +124,10 @@ export default function AdminOrdersPage() {
             : { codes: selected, action, status: bulkStatus },
         ),
       });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin berakhir. Masuk ulang untuk aksi massal.');
+      }
       const json = (await res.json().catch(() => ({}))) as {
         updated?: number;
         failed?: string[];
@@ -88,36 +147,6 @@ export default function AdminOrdersPage() {
       setBulkRunning(false);
     }
   };
-
-  const load = useCallback(async () => {
-    const token = getNextAdminToken();
-    if (!token) {
-      setError('Sesi admin belum aktif.');
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError('');
-    try {
-      const res = await fetch('/api/admin/dashboard', {
-        headers: { authorization: `Bearer ${token}` },
-      });
-      const json = (await res.json().catch(() => ({}))) as { orders?: Order[]; error?: string };
-      if (!res.ok) {
-        setError(json.error || `Gagal memuat pesanan (HTTP ${res.status}).`);
-        return;
-      }
-      setOrders(json.orders ?? []);
-    } catch {
-      setError('Gagal terhubung ke server.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const orderCountsByWa = useMemo(() => {
     const counts = new Map<string, number>();
@@ -147,88 +176,154 @@ export default function AdminOrdersPage() {
         if (payFilter === 'PAID' && bal.state !== 'PAID') return false;
         if (payFilter === 'DP_PAID' && bal.state !== 'DP_PAID') return false;
         if (payFilter === 'VERIFYING' && o.payment_status !== 'pending_review') return false;
-        if (payFilter === 'UNPAID' && (bal.state !== 'UNPAID' || o.payment_status === 'pending_review')) return false;
+        if (
+          payFilter === 'UNPAID' &&
+          (bal.state !== 'UNPAID' || o.payment_status === 'pending_review')
+        ) {
+          return false;
+        }
       }
       if (badgeFilter !== 'semua') {
         const badge = getCustomerBadge(orderCountsByWa.get(o.wa) ?? 1);
         if (badge !== badgeFilter) return false;
       }
       if (q) {
-        const hay = `${o.code} ${o.name} ${o.service_label} ${o.workflow.designer} ${o.designer_code ?? ''}`.toLowerCase();
+        const hay =
+          `${o.code} ${o.name} ${o.service_label} ${o.workflow.designer} ${o.designer_code ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [orders, query, statusFilter, payFilter, catFilter, badgeFilter, dateDdMmYy, designerFilter, orderCountsByWa]);
+  }, [
+    orders,
+    query,
+    statusFilter,
+    payFilter,
+    catFilter,
+    badgeFilter,
+    dateDdMmYy,
+    designerFilter,
+    orderCountsByWa,
+  ]);
 
   const downloadSpk = async (code: string) => {
-    const res = await fetch(`/api/admin/orders/${encodeURIComponent(code)}/spk.pdf`, {
-      headers: { authorization: `Bearer ${getNextAdminToken()}` },
-    });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `SPK-${code}.pdf`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setBusyCode(code);
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(code)}/spk.pdf`, {
+        headers: { authorization: `Bearer ${getNextAdminToken()}` },
+      });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin berakhir. Masuk ulang untuk mengunduh SPK.');
+      }
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(json.error || `Gagal mengunduh SPK ${code} (HTTP ${res.status}).`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SPK-${code}.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengunduh SPK PDF.');
+    } finally {
+      setBusyCode(null);
+    }
   };
 
   const togglePaid = async (order: Order) => {
+    setBusyCode(order.code);
     setError('');
     setNotice('');
-    const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.code)}`, {
-      method: 'PATCH',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${getNextAdminToken()}`,
-      },
-      body: JSON.stringify({ paid: !order.paid, payment_status: !order.paid ? 'approved' : 'none' }),
-    });
-    const json = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) {
-      setError(json.error || 'Gagal memperbarui status bayar.');
-      return;
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.code)}`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${getNextAdminToken()}`,
+        },
+        body: JSON.stringify({
+          paid: !order.paid,
+          payment_status: !order.paid ? 'approved' : 'none',
+        }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin berakhir. Masuk ulang untuk mengubah status bayar.');
+      }
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error || 'Gagal memperbarui status bayar.');
+      setNotice(`Status bayar ${order.code} diperbarui.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memperbarui status bayar.');
+    } finally {
+      setBusyCode(null);
     }
-    setNotice(`Status bayar ${order.code} diperbarui.`);
-    await load();
   };
 
   const publishProof = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!proofTarget) return;
+    if (!proofTarget || proofBusy) return;
+    setProofBusy(true);
     setError('');
     setNotice('');
-    const res = await fetch(`/api/admin/orders/${encodeURIComponent(proofTarget)}/proofs`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${getNextAdminToken()}`,
-      },
-      body: JSON.stringify({ fileLink: proofLink, note: proofNote, revisionQuota: Number(proofQuota) }),
-    });
-    const json = (await res.json().catch(() => ({}))) as { error?: string; approvalUrl?: string };
-    if (!res.ok) {
-      setError(json.error || 'Gagal menerbitkan link ACC.');
-      return;
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(proofTarget)}/proofs`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${getNextAdminToken()}`,
+        },
+        body: JSON.stringify({
+          fileLink: proofLink,
+          note: proofNote,
+          revisionQuota: Number(proofQuota),
+        }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin berakhir. Masuk ulang untuk menerbitkan link ACC.');
+      }
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        approvalUrl?: string;
+      };
+      if (!res.ok) throw new Error(json.error || 'Gagal menerbitkan link ACC.');
+      const fullUrl = json.approvalUrl ? `${window.location.origin}${json.approvalUrl}` : '';
+      setNotice(fullUrl ? `Link ACC diterbitkan: ${fullUrl}` : 'Proof berhasil diterbitkan.');
+      setProofTarget(null);
+      setProofLink('');
+      setProofNote('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menerbitkan link ACC.');
+    } finally {
+      setProofBusy(false);
     }
-    const fullUrl = json.approvalUrl ? `${window.location.origin}${json.approvalUrl}` : '';
-    setNotice(fullUrl ? `Link ACC diterbitkan: ${fullUrl}` : 'Proof berhasil diterbitkan.');
-    setProofTarget(null);
-    setProofLink('');
-    setProofNote('');
   };
 
   return (
     <NextAdminShell title="Pesanan">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Pesanan &amp; SPK</h1>
-        <div className="flex gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+            Pesanan &amp; SPK
+          </h1>
+          <p className="text-xs tabular-nums text-[var(--v2-text-muted)]">
+            {filtered.length} dari {orders.length} pesanan ditampilkan.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => {
-              const blob = new Blob(['\uFEFF' + ordersToCsv(filtered)], { type: 'text/csv;charset=utf-8' });
+              const blob = new Blob(['\uFEFF' + ordersToCsv(filtered)], {
+                type: 'text/csv;charset=utf-8',
+              });
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
@@ -236,16 +331,16 @@ export default function AdminOrdersPage() {
               a.click();
               URL.revokeObjectURL(url);
             }}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium cursor-pointer hover:bg-[var(--surface-hover)]"
+            className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium"
           >
             <Download className="size-3.5" /> Export CSV
           </button>
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium cursor-pointer"
+            className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium"
           >
-            <RefreshCw className="size-3.5" /> Muat ulang
+            <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} /> Muat ulang
           </button>
         </div>
       </div>
@@ -255,7 +350,7 @@ export default function AdminOrdersPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Cari kode, nama, layanan, desainer…"
-          className="min-h-11 min-w-[200px] flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+          className="oc-input h-10 min-w-[200px] flex-1 rounded-[4px] px-3 text-sm"
         />
         <Select
           aria-label="Filter status produksi"
@@ -308,20 +403,31 @@ export default function AdminOrdersPage() {
           value={dateDdMmYy}
           onChange={(e) => setDateDdMmYy(e.target.value)}
           placeholder="Tanggal (ddmmyy)"
-          className="min-h-11 w-36 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs"
+          className="oc-input h-10 w-36 rounded-[4px] px-3 font-mono text-xs tabular-nums"
         />
         <input
           value={designerFilter}
           onChange={(e) => setDesignerFilter(e.target.value)}
           placeholder="Kode desainer"
-          className="min-h-11 w-32 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
+          className="oc-input h-10 w-32 rounded-[4px] px-3 text-xs"
         />
       </div>
 
-      {notice && <p className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)] break-all">{notice}</p>}
+      {notice && (
+        <div
+          role="status"
+          className="break-all rounded-[6px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-3 py-2 text-xs text-[var(--v2-success-fg)]"
+        >
+          {notice}
+        </div>
+      )}
+
       {proofTarget && (
-        <form onSubmit={publishProof} className="card space-y-3 p-4">
-          <p className="text-sm font-semibold">Terbitkan Link ACC Desain — {proofTarget}</p>
+        <form onSubmit={publishProof} className="oc-card space-y-3 p-4">
+          <p className="text-sm font-semibold text-[var(--v2-text-base)]">
+            Terbitkan Link ACC Desain —{' '}
+            <span className="font-mono tabular-nums">{proofTarget}</span>
+          </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <input
               required
@@ -329,7 +435,7 @@ export default function AdminOrdersPage() {
               value={proofLink}
               onChange={(e) => setProofLink(e.target.value)}
               placeholder="URL mockup (https://drive.google.com/...)"
-              className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs sm:col-span-2"
+              className="oc-input h-10 rounded-[4px] px-3 text-xs sm:col-span-2"
             />
             <input
               type="number"
@@ -338,20 +444,28 @@ export default function AdminOrdersPage() {
               value={proofQuota}
               onChange={(e) => setProofQuota(e.target.value)}
               placeholder="Kuota revisi"
-              className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+              className="oc-input h-10 rounded-[4px] px-3 text-xs tabular-nums"
             />
           </div>
           <input
             value={proofNote}
             onChange={(e) => setProofNote(e.target.value)}
             placeholder="Catatan studio untuk pelanggan (opsional)"
-            className="min-h-10 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+            className="oc-input h-10 w-full rounded-[4px] px-3 text-xs"
           />
-          <div className="flex gap-2">
-            <button type="submit" className="min-h-9 rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] cursor-pointer">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              disabled={proofBusy}
+              className="oc-btn oc-btn-contrast min-h-9 rounded-[4px] px-3 text-xs font-semibold disabled:opacity-50"
+            >
               Terbitkan Link ACC
             </button>
-            <button type="button" onClick={() => setProofTarget(null)} className="min-h-9 rounded-md border border-[var(--border)] px-3 text-xs cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setProofTarget(null)}
+              className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs"
+            >
               Batal
             </button>
           </div>
@@ -359,8 +473,8 @@ export default function AdminOrdersPage() {
       )}
 
       {selected.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-4 py-2.5 text-xs">
-          <span className="font-semibold text-[var(--accent-on-soft)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] px-4 py-2.5 text-xs">
+          <span className="font-semibold tabular-nums text-[var(--v2-info-fg)]">
             {selected.length} pesanan dipilih
           </span>
           <div className="flex flex-wrap items-center gap-2">
@@ -368,7 +482,7 @@ export default function AdminOrdersPage() {
               type="button"
               disabled={bulkRunning}
               onClick={() => void runBulk('mark_paid')}
-              className="min-h-8 cursor-pointer rounded-md bg-[var(--accent)] px-3 font-semibold text-[var(--on-accent)] disabled:opacity-50"
+              className="oc-btn oc-btn-contrast min-h-8 rounded-[4px] px-3 text-xs font-semibold disabled:opacity-50"
             >
               Tandai Lunas
             </button>
@@ -389,14 +503,14 @@ export default function AdminOrdersPage() {
               type="button"
               disabled={bulkRunning}
               onClick={() => void runBulk('set_status')}
-              className="min-h-8 cursor-pointer rounded-md border border-[var(--border-strong)] bg-[var(--bg)] px-3 font-medium disabled:opacity-50"
+              className="oc-btn oc-btn-neutral min-h-8 rounded-[4px] px-3 text-xs font-medium disabled:opacity-50"
             >
               Terapkan Status
             </button>
             <button
               type="button"
               onClick={() => setSelected([])}
-              className="min-h-8 cursor-pointer px-2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              className="min-h-8 cursor-pointer px-2 text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]"
             >
               Batal
             </button>
@@ -407,21 +521,28 @@ export default function AdminOrdersPage() {
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)]/60 p-3.5 text-xs"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--v2-danger-fg)]"
         >
-          <span className="text-[var(--v2-danger-fg)]">{error}</span>
-          <Link href="/admin/login" className="oc-btn oc-btn-primary min-h-9">
-            Masuk Admin
-          </Link>
+          <span>{error}</span>
+          {unauthorized && (
+            <Link
+              href="/admin/login"
+              className="rounded-[4px] bg-[var(--v2-bg-button-contrast)] px-2.5 py-1 text-[11px] font-semibold text-[var(--v2-text-inverse)]"
+            >
+              Masuk Admin
+            </Link>
+          )}
         </div>
       )}
 
       {loading ? (
-        <p className="text-sm text-[var(--v2-text-muted)]">Memuat pesanan…</p>
+        <p className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-6 text-sm text-[var(--v2-text-muted)]">
+          Memuat pesanan…
+        </p>
       ) : (
-        <div className="oc-chat-scrollbar overflow-x-auto rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
-          <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-            <thead className="border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
+        <div className="oc-chat-scrollbar overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
+          <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+            <thead className="border-b-[0.5px] border-[var(--v2-border-muted)] font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
               <tr>
                 <th className="w-9 px-3 py-2.5">
                   <input
@@ -438,8 +559,8 @@ export default function AdminOrdersPage() {
                 <th className="px-3 py-2.5">Layanan</th>
                 <th className="px-3 py-2.5">Status</th>
                 <th className="px-3 py-2.5">Bayar</th>
-                <th className="px-3 py-2.5">Total</th>
-                <th className="px-3 py-2.5">Aksi</th>
+                <th className="px-3 py-2.5 text-right">Total</th>
+                <th className="px-3 py-2.5 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--v2-border-muted)]">
@@ -449,60 +570,79 @@ export default function AdminOrdersPage() {
                     Tidak ada pesanan pada filter ini.
                   </td>
                 </tr>
-              ) : filtered.map((o) => (
-                <tr key={o.code}>
-                  <td className="px-3 py-2.5">
-                    <input
-                      type="checkbox"
-                      aria-label={`Pilih ${o.code}`}
-                      checked={selected.includes(o.code)}
-                      onChange={() => toggleSelect(o.code)}
-                    />
-                  </td>
-                  <td className="px-3 py-2.5 font-mono font-medium">
-                    <Link href={`/admin/pesanan/${o.code}`} className="text-[var(--accent)] hover:underline">
-                      {o.code}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <p className="font-medium">{o.name}</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">{tanggalJam(o.created_at)}</p>
-                  </td>
-                  <td className="px-3 py-2.5">{o.service_label}</td>
-                  <td className="px-3 py-2.5 uppercase font-mono text-[11px]">{o.status}</td>
-                  <td className="px-3 py-2.5">
-                    <button
-                      type="button"
-                      onClick={() => void togglePaid(o)}
-                      className={`cursor-pointer hover:underline ${o.paid ? 'text-[var(--success-fg)]' : 'text-[var(--warning-fg)]'}`}
-                    >
-                      {o.paid ? 'Lunas' : 'Belum'}
-                    </button>
-                  </td>
-                  <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--v2-text-base)]">{o.price != null ? rupiah(o.price) : '-'}</td>
-                  <td className="px-3 py-2.5">
-                    <div className="flex flex-wrap gap-1.5">
+              ) : (
+                filtered.map((o) => (
+                  <tr key={o.code} className="hover:bg-[var(--v2-row-hover)]">
+                    <td className="px-3 py-2.5">
+                      <input
+                        type="checkbox"
+                        aria-label={`Pilih ${o.code}`}
+                        checked={selected.includes(o.code)}
+                        onChange={() => toggleSelect(o.code)}
+                      />
+                    </td>
+                    <td className="px-3 py-2.5 font-mono font-medium tabular-nums">
+                      <Link
+                        href={`/admin/pesanan/${encodeURIComponent(o.code)}`}
+                        className="text-[var(--v2-text-accent)] hover:underline"
+                      >
+                        {o.code}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <p className="font-medium text-[var(--v2-text-base)]">{o.name}</p>
+                      <p className="text-[11px] tabular-nums text-[var(--v2-text-faint)]">
+                        {tanggalJam(o.created_at)}
+                      </p>
+                    </td>
+                    <td className="px-3 py-2.5 text-[var(--v2-text-muted)]">{o.service_label}</td>
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`inline-flex rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] uppercase ${statusBadgeClass(o.status)}`}
+                      >
+                        {o.status}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5">
                       <button
                         type="button"
-                        onClick={() => void downloadSpk(o.code)}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
+                        disabled={busyCode === o.code}
+                        onClick={() => void togglePaid(o)}
+                        className={`cursor-pointer font-mono text-[11px] hover:underline disabled:opacity-50 ${
+                          o.paid ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-warning-fg)]'
+                        }`}
                       >
-                        <Download className="size-3" /> PDF
+                        {o.paid ? 'Lunas' : 'Belum'}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setProofTarget(o.code);
-                          setNotice('');
-                        }}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
-                      >
-                        <Send className="size-3" /> ACC
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[var(--v2-text-base)]">
+                      {o.price != null ? rupiah(o.price) : '—'}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busyCode === o.code}
+                          onClick={() => void downloadSpk(o.code)}
+                          className="oc-btn oc-btn-neutral inline-flex min-h-8 items-center gap-1 rounded-[4px] px-2.5 text-[11px] font-medium disabled:opacity-50"
+                        >
+                          <Download className="size-3" /> PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProofTarget(o.code);
+                            setNotice('');
+                          }}
+                          className="oc-btn oc-btn-neutral inline-flex min-h-8 items-center gap-1 rounded-[4px] px-2.5 text-[11px] font-medium"
+                        >
+                          <Send className="size-3" /> ACC
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
