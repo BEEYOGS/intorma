@@ -90,15 +90,21 @@ export default function AdminOrdersPage() {
   };
 
   const load = useCallback(async () => {
+    const token = getNextAdminToken();
+    if (!token) {
+      setError('Sesi admin belum aktif.');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
       const res = await fetch('/api/admin/dashboard', {
-        headers: { authorization: `Bearer ${getNextAdminToken()}` },
+        headers: { authorization: `Bearer ${token}` },
       });
       const json = (await res.json().catch(() => ({}))) as { orders?: Order[]; error?: string };
       if (!res.ok) {
-        setError(json.error || 'Gagal memuat pesanan.');
+        setError(json.error || `Gagal memuat pesanan (HTTP ${res.status}).`);
         return;
       }
       setOrders(json.orders ?? []);
@@ -222,7 +228,7 @@ export default function AdminOrdersPage() {
           <button
             type="button"
             onClick={() => {
-              const blob = new Blob([ordersToCsv(filtered)], { type: 'text/csv;charset=utf-8' });
+              const blob = new Blob(['\uFEFF' + ordersToCsv(filtered)], { type: 'text/csv;charset=utf-8' });
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
@@ -313,8 +319,6 @@ export default function AdminOrdersPage() {
       </div>
 
       {notice && <p className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)] break-all">{notice}</p>}
-      {error && <p className="text-sm text-[var(--danger-fg)]">{error}</p>}
-
       {proofTarget && (
         <form onSubmit={publishProof} className="card space-y-3 p-4">
           <p className="text-sm font-semibold">Terbitkan Link ACC Desain — {proofTarget}</p>
@@ -400,12 +404,24 @@ export default function AdminOrdersPage() {
         </div>
       )}
 
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)]/60 p-3.5 text-xs"
+        >
+          <span className="text-[var(--v2-danger-fg)]">{error}</span>
+          <Link href="/admin/login" className="oc-btn oc-btn-primary min-h-9">
+            Masuk Admin
+          </Link>
+        </div>
+      )}
+
       {loading ? (
-        <p className="text-sm text-[var(--text-muted)]">Memuat pesanan…</p>
+        <p className="text-sm text-[var(--v2-text-muted)]">Memuat pesanan…</p>
       ) : (
-        <div className="card overflow-x-auto">
+        <div className="oc-chat-scrollbar overflow-x-auto rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
           <table className="w-full min-w-[760px] border-collapse text-left text-xs">
-            <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-[10px] uppercase text-[var(--text-muted)]">
+            <thead className="border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
               <tr>
                 <th className="w-9 px-3 py-2.5">
                   <input
@@ -426,8 +442,14 @@ export default function AdminOrdersPage() {
                 <th className="px-3 py-2.5">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border)]">
-              {filtered.map((o) => (
+            <tbody className="divide-y divide-[var(--v2-border-muted)]">
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-xs text-[var(--v2-text-faint)]">
+                    Tidak ada pesanan pada filter ini.
+                  </td>
+                </tr>
+              ) : filtered.map((o) => (
                 <tr key={o.code}>
                   <td className="px-3 py-2.5">
                     <input
@@ -457,7 +479,7 @@ export default function AdminOrdersPage() {
                       {o.paid ? 'Lunas' : 'Belum'}
                     </button>
                   </td>
-                  <td className="px-3 py-2.5 font-mono">{o.price != null ? rupiah(o.price) : '-'}</td>
+                  <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--v2-text-base)]">{o.price != null ? rupiah(o.price) : '-'}</td>
                   <td className="px-3 py-2.5">
                     <div className="flex flex-wrap gap-1.5">
                       <button

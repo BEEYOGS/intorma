@@ -58,34 +58,64 @@ export default function AdminSistemPage() {
   const [loadingQr, setLoadingQr] = useState(false);
 
   const checkDrive = useCallback(async () => {
+    const token = getNextAdminToken();
+    if (!token) {
+      setError('Sesi admin belum aktif. Silakan masuk di /admin/login.');
+      return;
+    }
     setProbingDrive(true);
+    setError('');
     try {
       const res = await fetch('/api/admin/drive/check', {
-        headers: { authorization: `Bearer ${getNextAdminToken()}` },
+        headers: { authorization: `Bearer ${token}` },
       });
-      if (res.ok) setDriveProbe((await res.json()) as DriveProbeState);
+      if (res.ok) {
+        setDriveProbe((await res.json()) as DriveProbeState);
+      } else {
+        setError(`Gagal memeriksa Google Drive (HTTP ${res.status}).`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghubungi server.');
     } finally {
       setProbingDrive(false);
     }
   }, []);
 
   const loadGowaQr = useCallback(async () => {
+    const token = getNextAdminToken();
+    if (!token) {
+      setError('Sesi admin belum aktif. Silakan masuk di /admin/login.');
+      return;
+    }
     setLoadingQr(true);
+    setError('');
     try {
       const res = await fetch('/api/admin/wa/gowa/qr', {
-        headers: { authorization: `Bearer ${getNextAdminToken()}` },
+        headers: { authorization: `Bearer ${token}` },
       });
-      if (res.ok) setGowaPanel((await res.json()) as GowaPanelState);
+      if (res.ok) {
+        setGowaPanel((await res.json()) as GowaPanelState);
+      } else {
+        setError(`Gagal memuat status/QR GoWA (HTTP ${res.status}).`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghubungi server.');
     } finally {
       setLoadingQr(false);
     }
   }, []);
 
   const load = useCallback(async () => {
+    const token = getNextAdminToken();
+    if (!token) {
+      setError('Sesi admin belum aktif. Silakan masuk di /admin/login.');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
-      const headers = { authorization: `Bearer ${getNextAdminToken()}` };
+      const headers = { authorization: `Bearer ${token}` };
       const [intRes, audRes] = await Promise.all([
         fetch('/api/admin/integrations', { headers }),
         fetch('/api/admin/audits?limit=120', { headers }),
