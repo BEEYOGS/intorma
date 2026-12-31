@@ -33,6 +33,7 @@ import { GeistCalendar } from '../../components/ui/GeistCalendar';
 import { ContextCard } from '../../components/ui/ContextCard';
 import { PrintGuideModal } from '../../components/ui/PrintGuideModal';
 import { ArtworkChecklistModal } from '../../components/ui/ArtworkChecklistModal';
+import { ShippingEstimatorCard } from '../../components/ui/ShippingEstimatorCard';
 import { useToast } from '../../components/ui/Toast';
 import {
   clearOrderDraft,
@@ -1027,6 +1028,8 @@ export function OrderPage() {
                       )}
                     </div>
                   )}
+
+                  <ShippingEstimatorCard />
 
                   {/* Totals */}
                   <div className="space-y-2 border-t-[0.5px] border-[var(--v2-border-muted)] pt-3.5">

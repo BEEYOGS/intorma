@@ -18,7 +18,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
-import { api } from '../../lib/api';
+import { adminFetch, api } from '../../lib/api';
 import { AppLink } from '../../lib/router';
 import { tanggal, tanggalJam, waHref } from '../../lib/format';
 import { fieldStatusLabel } from '../../lib/workflow';
@@ -76,6 +76,53 @@ export function AdminFieldPage() {
   const [statusFilter, setStatusFilter] = useState<'aktif' | FieldStatus | 'semua'>('aktif');
   const [range, setRange] = useState<RangeFilter>('semua');
   const [busy, setBusy] = useState<string | null>(null);
+  const [routeOpen, setRouteOpen] = useState(false);
+  const [originLat, setOriginLat] = useState('');
+  const [originLng, setOriginLng] = useState('');
+  const [destLat, setDestLat] = useState('');
+  const [destLng, setDestLng] = useState('');
+  const [routeBusy, setRouteBusy] = useState(false);
+  const [routeOut, setRouteOut] = useState<{
+    ok: boolean;
+    unconfigured?: boolean;
+    estimateOnly: boolean;
+    distanceKm: number;
+    durationMinutes: number | null;
+    straightLineKm: number;
+    provider: string;
+    note: string;
+    error?: string;
+  } | null>(null);
+
+  const calcRoute = async () => {
+    setRouteBusy(true);
+    setRouteOut(null);
+    try {
+      const res = await adminFetch('/api/integrations/maps/route', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          origin: { lat: Number(originLat), lng: Number(originLng) },
+          destination: { lat: Number(destLat), lng: Number(destLng) },
+        }),
+      });
+      const json = (await res.json()) as NonNullable<typeof routeOut>;
+      setRouteOut(json);
+    } catch (err) {
+      setRouteOut({
+        ok: false,
+        estimateOnly: true,
+        distanceKm: 0,
+        durationMinutes: null,
+        straightLineKm: 0,
+        provider: 'error',
+        note: err instanceof Error ? err.message : 'Gagal menghitung rute.',
+        error: err instanceof Error ? err.message : 'Gagal menghitung rute.',
+      });
+    } finally {
+      setRouteBusy(false);
+    }
+  };
 
   const orders = data?.orders ?? [];
   const tasks = useMemo(() => fieldOrders(orders), [orders]);
@@ -195,6 +242,103 @@ export function AdminFieldPage() {
             </div>
           ))}
         </div>
+
+        <section className="rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)]">
+          <button
+            type="button"
+            aria-expanded={routeOpen}
+            onClick={() => setRouteOpen((v) => !v)}
+            className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-[13px] font-medium text-[var(--v2-text-base)] cursor-pointer hover:bg-[var(--v2-row-hover)]"
+          >
+            <span className="flex items-center gap-2">
+              <Navigation aria-hidden="true" className="size-3.5 text-[var(--v2-text-accent)]" />
+              <span>Estimasi Jarak &amp; Rute Lapangan</span>
+              <span className="oc-tag">Maps Routes / Haversine</span>
+            </span>
+            <span className="font-mono text-[11px] text-[var(--v2-text-faint)]">
+              {routeOpen ? 'Tutup' : 'Buka'}
+            </span>
+          </button>
+          {routeOpen && (
+            <div className="space-y-3 border-t-[0.5px] border-[var(--v2-border-muted)] p-4">
+              <p className="text-[11.5px] text-[var(--v2-text-muted)]">
+                Hitung jarak kru dari titik studio ke lokasi instalasi. Saat <span className="font-mono">GOOGLE_MAPS_API_KEY</span> belum diisi, server mengembalikan jarak garis lurus (Haversine) bertanda estimasi.
+              </p>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="text-[10.5px] text-[var(--v2-text-faint)]">
+                  Asal Lat
+                  <input
+                    inputMode="decimal"
+                    value={originLat}
+                    onChange={(e) => setOriginLat(e.target.value)}
+                    placeholder="0.9061"
+                    className="oc-input mt-1 font-mono"
+                  />
+                </label>
+                <label className="text-[10.5px] text-[var(--v2-text-faint)]">
+                  Asal Lng
+                  <input
+                    inputMode="decimal"
+                    value={originLng}
+                    onChange={(e) => setOriginLng(e.target.value)}
+                    placeholder="108.9869"
+                    className="oc-input mt-1 font-mono"
+                  />
+                </label>
+                <label className="text-[10.5px] text-[var(--v2-text-faint)]">
+                  Tujuan Lat
+                  <input
+                    inputMode="decimal"
+                    value={destLat}
+                    onChange={(e) => setDestLat(e.target.value)}
+                    placeholder="0.9182"
+                    className="oc-input mt-1 font-mono"
+                  />
+                </label>
+                <label className="text-[10.5px] text-[var(--v2-text-faint)]">
+                  Tujuan Lng
+                  <input
+                    inputMode="decimal"
+                    value={destLng}
+                    onChange={(e) => setDestLng(e.target.value)}
+                    placeholder="108.9950"
+                    className="oc-input mt-1 font-mono"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  loading={routeBusy}
+                  disabled={!originLat.trim() || !originLng.trim() || !destLat.trim() || !destLng.trim()}
+                  onClick={() => void calcRoute()}
+                >
+                  <MapPin aria-hidden="true" className="size-3.5" />
+                  Hitung jarak
+                </Button>
+                <span className="text-[11px] text-[var(--v2-text-faint)]">
+                  Estimasi saja — bukan jaminan waktu tiba.
+                </span>
+              </div>
+              {routeOut && (
+                <div className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 font-mono text-[11px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="tabular-nums text-[var(--v2-text-base)]">
+                      {routeOut.distanceKm > 0 ? `${routeOut.distanceKm.toLocaleString('id-ID')} km` : '—'}
+                      {routeOut.durationMinutes != null ? ` · ± ${routeOut.durationMinutes} mnt` : ''}
+                    </span>
+                    <span className="oc-tag">{routeOut.provider}</span>
+                  </div>
+                  <p className="mt-1 font-sans text-[11.5px] text-[var(--v2-text-muted)]">
+                    {routeOut.note || routeOut.error}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
 
         <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)]">
           <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] p-3">

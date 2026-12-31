@@ -5,9 +5,24 @@ import Link from 'next/link';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import type { IntegrationProviderItem, IntegrationTestResult } from '../../../src/lib/types';
 
+interface WebhookLogPayload {
+  events: Array<{
+    provider: string;
+    event_key: string;
+    order_code: string;
+    transaction_status: string;
+    status_code: string;
+    received_at: string;
+  }>;
+  total: number;
+  retryBackoffScheduleSec: number[];
+  backoffEngine: string;
+}
+
 export default function NextAdminIntegrationsPage() {
   const [providers, setProviders] = useState<IntegrationProviderItem[]>([]);
   const [blood, setBlood] = useState<{ loaded: boolean; engine: string; bytes: number; exports: string[] } | null>(null);
+  const [webhooks, setWebhooks] = useState<WebhookLogPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [testingId, setTestingId] = useState<string | null>(null);
@@ -24,9 +39,10 @@ export default function NextAdminIntegrationsPage() {
     setError('');
     try {
       const headers = { authorization: `Bearer ${token}` };
-      const [intRes, bloodRes] = await Promise.all([
+      const [intRes, bloodRes, hookRes] = await Promise.all([
         fetch('/api/admin/integrations', { headers }),
         fetch('/api/admin/blood-status', { headers }),
+        fetch('/api/admin/webhooks/events?limit=12', { headers }),
       ]);
       const intJson = (await intRes.json()) as { providers?: IntegrationProviderItem[]; error?: string };
       if (!intRes.ok) {
@@ -36,6 +52,9 @@ export default function NextAdminIntegrationsPage() {
       setProviders(intJson.providers ?? []);
       if (bloodRes.ok) {
         setBlood((await bloodRes.json()) as NonNullable<typeof blood>);
+      }
+      if (hookRes.ok) {
+        setWebhooks((await hookRes.json()) as WebhookLogPayload);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat status integrasi.');
@@ -108,6 +127,78 @@ export default function NextAdminIntegrationsPage() {
             <p className="mt-1 font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">
               {blood.bytes.toLocaleString('id-ID')} B · {blood.exports.length} ekspor aktif
             </p>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {blood.exports.map((sym) => (
+                <span
+                  key={sym}
+                  className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--v2-text-muted)]"
+                >
+                  {sym}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {webhooks && (
+          <section className="oc-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-[13px] font-semibold text-[var(--v2-text-base)]">
+                  Log Webhook &amp; Jadwal Exponential Backoff
+                </h3>
+                <p className="mt-0.5 text-[11.5px] text-[var(--v2-text-muted)]">
+                  Audit penerimaan webhook aktual dari tabel <span className="font-mono">webhook_events</span> (idempotency guard).
+                </p>
+              </div>
+              <span className="oc-tag">backoff: {webhooks.backoffEngine}</span>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {webhooks.retryBackoffScheduleSec.map((sec, idx) => (
+                <span
+                  key={idx}
+                  className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2 py-0.5 font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]"
+                >
+                  #{idx + 1}: {sec}s
+                </span>
+              ))}
+            </div>
+            {webhooks.events.length === 0 ? (
+              <p className="mt-3 text-[11.5px] text-[var(--v2-text-faint)]">
+                Belum ada event webhook tercatat di penyimpanan ini.
+              </p>
+            ) : (
+              <div className="oc-chat-scrollbar mt-3 overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)]">
+                <table className="w-full min-w-[520px] text-left font-mono text-[11px]">
+                  <thead className="bg-[var(--v2-bg-base)] text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
+                    <tr>
+                      <th className="px-3 py-2">Provider</th>
+                      <th className="px-3 py-2">Order</th>
+                      <th className="px-3 py-2">Status</th>
+                      <th className="px-3 py-2">Event Key</th>
+                      <th className="px-3 py-2">Diterima</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--v2-border-muted)]">
+                    {webhooks.events.map((ev) => (
+                      <tr key={`${ev.provider}-${ev.event_key}`}>
+                        <td className="px-3 py-2 text-[var(--v2-text-base)]">{ev.provider}</td>
+                        <td className="px-3 py-2 text-[var(--v2-text-accent)]">{ev.order_code}</td>
+                        <td className="px-3 py-2 text-[var(--v2-text-muted)]">
+                          {ev.transaction_status || ev.status_code || '-'}
+                        </td>
+                        <td className="max-w-[180px] truncate px-3 py-2 text-[var(--v2-text-faint)]">
+                          {ev.event_key}
+                        </td>
+                        <td className="px-3 py-2 tabular-nums text-[var(--v2-text-faint)]">
+                          {new Date(ev.received_at).toLocaleString('id-ID')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         )}
 

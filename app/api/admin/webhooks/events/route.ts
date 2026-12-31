@@ -9,8 +9,11 @@ export async function GET(req: Request) {
   const auth = await authorizeNextAdmin(req, ['settings:manage', 'dashboard:all']);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
+  const rawLimit = Number(new URL(req.url).searchParams.get('limit') ?? 40);
+  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.round(rawLimit))) : 40;
+
   const [events, ...backoffSteps] = await Promise.all([
-    storeRepo.listWebhookEvents(40).catch(() => []),
+    storeRepo.listWebhookEvents(limit).catch(() => []),
     bloodWebhookBackoffSec(1),
     bloodWebhookBackoffSec(2),
     bloodWebhookBackoffSec(3),
