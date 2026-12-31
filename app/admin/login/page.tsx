@@ -84,7 +84,7 @@ export default function AdminLoginPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/admin/auth/status', { cache: 'no-store' })
+    fetch('/api/admin/auth-status', { cache: 'no-store' })
       .then(async (r) => {
         if (!r.ok) return;
         const data = (await r.json()) as { secretRequired?: boolean };
