@@ -135,7 +135,7 @@ export function ContextCard({
           cancelTimers();
           setOpen((prev) => !prev);
         }}
-        className={`inline-flex items-center gap-1.5 text-left transition-colors cursor-pointer underline decoration-dashed underline-offset-4 decoration-[var(--text-muted)] hover:text-[var(--accent)] hover:decoration-[var(--accent)] ${triggerClassName}`}
+        className={`inline-flex cursor-pointer items-center gap-1.5 text-left underline decoration-[var(--v2-text-faint)] decoration-dashed underline-offset-4 transition-colors hover:text-[var(--v2-text-accent)] hover:decoration-[var(--v2-text-accent)] ${triggerClassName}`}
       >
         <span>{triggerLabel}</span>
         {showInfoIcon && <Info aria-hidden="true" className="size-3.5 shrink-0 opacity-75" />}
@@ -147,26 +147,26 @@ export function ContextCard({
           ref={panelRef}
           role="dialog"
           aria-label={title}
-          className={`absolute z-50 w-[min(300px,calc(100vw-32px))] rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-left shadow-[var(--v2-elevation-floating)] ${alignCls} ${sideCls}`}
+          className={`absolute z-50 w-[min(300px,calc(100vw-32px))] rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4 text-left shadow-[var(--v2-elevation-floating)] ${alignCls} ${sideCls}`}
         >
           {eyebrow && (
-            <p className="font-mono text-[10px] tracking-wide text-[var(--accent)] ">
+            <p className="font-mono text-[10px] tracking-wide text-[var(--v2-text-accent)]">
               {eyebrow}
             </p>
           )}
-          <h4 className="mt-1 font-display text-sm font-semibold text-[var(--text-primary)]">
+          <h4 className="mt-1 font-display text-sm font-semibold text-[var(--v2-text-base)]">
             {title}
           </h4>
-          <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <p className="mt-1.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
             {description}
           </p>
 
           {meta && meta.length > 0 && (
-            <dl className="mt-3 space-y-1.5 border-t border-[var(--border)] pt-2.5 text-xs">
+            <dl className="mt-3 space-y-1.5 border-t border-[var(--v2-border-muted)] pt-2.5 text-xs">
               {meta.map((row) => (
                 <div key={row.label} className="flex items-center justify-between gap-3">
-                  <dt className="text-[var(--text-muted)]">{row.label}</dt>
-                  <dd className="font-mono text-[11px] font-medium text-[var(--text-primary)]">
+                  <dt className="text-[var(--v2-text-faint)]">{row.label}</dt>
+                  <dd className="font-mono text-[11px] font-medium tabular-nums text-[var(--v2-text-base)]">
                     {row.value}
                   </dd>
                 </div>
@@ -175,12 +175,12 @@ export function ContextCard({
           )}
 
           {action && (
-            <div className="mt-3 border-t border-[var(--border)] pt-2.5">
+            <div className="mt-3 border-t border-[var(--v2-border-muted)] pt-2.5">
               {action.href ? (
                 <AppLink
                   href={action.href}
                   onClick={() => setOpen(false)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--v2-text-accent)] hover:underline"
                 >
                   <span>{action.label}</span>
                   <ArrowUpRight aria-hidden="true" className="size-3.5" />
@@ -192,7 +192,7 @@ export function ContextCard({
                     action.onClick?.();
                     setOpen(false);
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[var(--v2-text-accent)] hover:underline"
                 >
                   <span>{action.label}</span>
                   <ArrowUpRight aria-hidden="true" className="size-3.5" />

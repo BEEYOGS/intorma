@@ -383,7 +383,7 @@ export function FileUploadZone({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploadState === 'uploading'}
-                  className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  className="oc-btn-neutral cursor-pointer rounded-[4px] px-2.5 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Ganti
                 </button>
@@ -392,9 +392,9 @@ export function FileUploadZone({
                   onClick={clearFile}
                   aria-label="Hapus file"
                   disabled={uploadState === 'uploading'}
-                  className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--danger)] hover:border-[var(--danger)]/40 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-faint)] hover:border-[var(--v2-danger-border)] hover:text-[var(--v2-danger-fg)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <X className="size-3.5" />
+                  <X className="size-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -410,12 +410,12 @@ export function FileUploadZone({
 
             {uploadNotice && (
               <div className="flex flex-wrap items-center justify-between gap-3" role="alert">
-                <p className="min-w-0 flex-1 text-xs text-[var(--warning-fg)]">{uploadNotice}</p>
+                <p className="min-w-0 flex-1 text-xs text-[var(--v2-warning-fg)]">{uploadNotice}</p>
                 {uploadState === 'error' && selectedFileRef.current && driveEnabled && (
                   <button
                     type="button"
                     onClick={() => void applyFile(selectedFileRef.current!, true)}
-                    className="inline-flex min-h-9 shrink-0 items-center rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    className="oc-btn-neutral inline-flex min-h-9 shrink-0 cursor-pointer items-center rounded-[4px] px-3 text-xs font-medium"
                   >
                     Coba unggah lagi
                   </button>
@@ -426,14 +426,14 @@ export function FileUploadZone({
             {prepressReport && prepressReport.checks.length > 0 && (
               <div
                 data-testid="prepress-report"
-                className="space-y-1.5 border-t border-[var(--border)] pt-2.5"
+                className="space-y-1.5 border-t border-[var(--v2-border-muted)] pt-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--v2-text-faint)]">
                     Cek Pre-Press Otomatis
                   </p>
                   {prepressReport.effectivePpi !== null && (
-                    <span className="font-mono text-[10px] text-[var(--text-secondary)]">
+                    <span className="font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
                       {prepressReport.effectivePpi} PPI (min. {prepressReport.targetMinPpi})
                     </span>
                   )}
@@ -442,12 +442,12 @@ export function FileUploadZone({
                   {prepressReport.checks.map((item) => {
                     const colorClass =
                       item.tone === 'ok'
-                        ? 'text-[var(--success-fg)]'
+                        ? 'text-[var(--v2-success-fg)]'
                         : item.tone === 'warn'
-                          ? 'text-[var(--warning-fg)]'
+                          ? 'text-[var(--v2-warning-fg)]'
                           : item.tone === 'bad'
-                            ? 'text-[var(--danger-fg)]'
-                            : 'text-[var(--text-secondary)]';
+                            ? 'text-[var(--v2-danger-fg)]'
+                            : 'text-[var(--v2-text-muted)]';
                     const Icon =
                       item.tone === 'ok'
                         ? CheckCircle2

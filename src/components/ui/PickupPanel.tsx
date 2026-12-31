@@ -60,52 +60,52 @@ export function PickupPanel({ order, onOrderChange }: PickupPanelProps) {
   return (
     <section
       aria-labelledby="pickup-title"
-      className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4 space-y-3.5"
+      className="space-y-3.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent)]/10 text-[var(--accent)]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]">
             <PackageCheck aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
-            <h3 id="pickup-title" className="text-sm font-semibold">
+            <h3 id="pickup-title" className="text-sm font-semibold text-[var(--v2-text-base)]">
               Serah terima (pengambilan)
             </h3>
-            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-faint)]">
               Catat penyerahan parsial; sisa item tetap terlacak.
             </p>
           </div>
         </div>
         <span
-          className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+          className={`inline-flex items-center rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-semibold ${
             status === 'lengkap'
-              ? 'bg-[var(--success)]/10 text-[var(--success-fg)] border-[var(--success)]/30'
+              ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
               : status === 'sebagian'
-                ? 'bg-[var(--warning)]/10 text-[var(--warning-fg)] border-[var(--warning)]/30'
-                : 'bg-[var(--surface-hover)] text-[var(--text-muted)] border-[var(--border)]'
+                ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-faint)]'
           }`}
         >
           {status === 'lengkap' ? 'Lengkap' : status === 'sebagian' ? 'Sebagian' : 'Belum'}
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-[11px]">
+      <div className="grid grid-cols-3 gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 py-2.5 text-[11px]">
         <span className="flex flex-col">
-          <span className="text-[var(--text-muted)]">Total item</span>
-          <span className="font-mono font-semibold">{total}</span>
+          <span className="text-[var(--v2-text-faint)]">Total item</span>
+          <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">{total}</span>
         </span>
         <span className="flex flex-col">
-          <span className="text-[var(--text-muted)]">Diserahkan</span>
-          <span className="font-mono font-semibold">{saved.handed}</span>
+          <span className="text-[var(--v2-text-faint)]">Diserahkan</span>
+          <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">{saved.handed}</span>
         </span>
         <span className="flex flex-col">
-          <span className="text-[var(--text-muted)]">Sisa</span>
-          <span className="font-mono font-semibold">{remaining}</span>
+          <span className="text-[var(--v2-text-faint)]">Sisa</span>
+          <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">{remaining}</span>
         </span>
       </div>
 
       {error && (
-        <p role="alert" className="text-xs text-[var(--danger-fg)]">
+        <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">
           {error}
         </p>
       )}

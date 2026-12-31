@@ -53,7 +53,7 @@ export function Footer() {
              * tidak menyampaikan informasi apa pun kepada pelanggan dan hanya
              * menambah kebisingan di kaki halaman.
              */}
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-[var(--v2-text-muted)]">
               Studio desain grafis dan produksi cetak di Indonesia. Spesifikasi jelas, kalkulasi
               harga terbuka sebelum memesan, dan pelacakan progres dalam satu alur.
             </p>
@@ -73,12 +73,12 @@ export function Footer() {
 
           <div className="lg:col-span-2">
             <h3 className="eyebrow">Layanan</h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-[var(--text-secondary)]">
+            <ul className="mt-4 space-y-2.5 text-sm text-[var(--v2-text-muted)]">
               {SERVICE_LINKS.map((link) => (
                 <li key={link.href}>
                   <AppLink
                     href={link.href}
-                    className="footer-link transition-colors hover:text-[var(--accent)]"
+                    className="footer-link transition-colors hover:text-[var(--v2-text-accent)]"
                   >
                     {link.label}
                   </AppLink>
@@ -89,12 +89,12 @@ export function Footer() {
 
           <div className="lg:col-span-2">
             <h3 className="eyebrow">Akses &amp; info</h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-[var(--text-secondary)]">
+            <ul className="mt-4 space-y-2.5 text-sm text-[var(--v2-text-muted)]">
               {INFO_LINKS.map((link) => (
                 <li key={link.href}>
                   <AppLink
                     href={link.href}
-                    className="footer-link transition-colors hover:text-[var(--accent)]"
+                    className="footer-link transition-colors hover:text-[var(--v2-text-accent)]"
                   >
                     {link.label}
                   </AppLink>
@@ -105,14 +105,14 @@ export function Footer() {
 
           <div className="col-span-2 lg:col-span-3">
             <h3 className="eyebrow">Studio &amp; pembayaran</h3>
-            <div className="mt-4 space-y-3 text-sm text-[var(--text-secondary)]">
+            <div className="mt-4 space-y-3 text-sm text-[var(--v2-text-muted)]">
               <p className="leading-relaxed">
                 {settings.bankName}{' '}
-                <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                <span className="font-mono tabular-nums text-[var(--v2-text-base)]">
                   {settings.bankAccount}
                 </span>
                 <br />
-                <span className="text-xs text-[var(--text-muted)]">a.n. {settings.bankHolder}</span>
+                <span className="text-xs text-[var(--v2-text-faint)]">a.n. {settings.bankHolder}</span>
               </p>
               <a
                 href={waHref(
@@ -121,7 +121,7 @@ export function Footer() {
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="footer-link inline-flex items-center gap-1.5 text-[var(--text-primary)] transition-colors hover:text-[var(--accent)]"
+                className="footer-link inline-flex items-center gap-1.5 text-[var(--v2-text-base)] transition-colors hover:text-[var(--v2-text-accent)]"
               >
                 <span>WhatsApp {settings.waDisplay}</span>
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
@@ -129,7 +129,7 @@ export function Footer() {
               <p>
                 <a
                   href="mailto:lucky77ag@gmail.com"
-                  className="footer-link transition-colors hover:text-[var(--accent)]"
+                  className="footer-link transition-colors hover:text-[var(--v2-text-accent)]"
                 >
                   lucky77ag@gmail.com
                 </a>
@@ -138,16 +138,16 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col gap-3 border-t border-[var(--border)] pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+        <div className="mt-14 flex flex-col gap-3 border-t border-[var(--v2-border-muted)] pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
             © {new Date().getFullYear()} in.torma Studio
           </p>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-[var(--v2-text-faint)]">
             <span className="font-mono uppercase tracking-[0.12em]">Desain &amp; cetak · Indonesia</span>
             <AppLink
               href="/admin"
               className={cx(
-                'footer-link inline-flex items-center gap-1 transition-colors hover:text-[var(--text-primary)]',
+                'footer-link inline-flex items-center gap-1 transition-colors hover:text-[var(--v2-text-base)]',
               )}
             >
               Admin

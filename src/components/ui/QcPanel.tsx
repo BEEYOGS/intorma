@@ -153,30 +153,30 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
   return (
     <section
       aria-labelledby="qc-title"
-      className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4 space-y-3.5"
+      className="space-y-3.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--success)]/10 text-[var(--success)]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]">
             <ShieldCheck aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
-            <h3 id="qc-title" className="text-sm font-semibold">
+            <h3 id="qc-title" className="text-sm font-semibold text-[var(--v2-text-base)]">
               Quality control
             </h3>
-            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-faint)]">
               Gerbang akhir sebelum pesanan ditutup. Catat hasil cek dan waste aktual.
             </p>
           </div>
         </div>
         <span
-          className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${QC_STATUS_META[savedQc.status].bgClass} ${QC_STATUS_META[savedQc.status].textClass} ${QC_STATUS_META[savedQc.status].borderClass}`}
+          className={`inline-flex items-center rounded-[4px] border px-2 py-0.5 font-mono text-[10px] font-semibold ${QC_STATUS_META[savedQc.status].bgClass} ${QC_STATUS_META[savedQc.status].textClass} ${QC_STATUS_META[savedQc.status].borderClass}`}
         >
           {QC_STATUS_META[savedQc.status].label}
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-[11px]">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 py-2.5 text-[11px]">
         <span className="flex min-w-0 items-center gap-1.5">
           <ReadinessIcon tone={proofTone} />
           <span className="truncate text-[var(--text-muted)]">Proof</span>
@@ -228,10 +228,10 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
                 setStatus(option.value);
                 setError('');
               }}
-              className={`comfort-target inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`comfort-target inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] border px-2 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                 active
                   ? `${QC_STATUS_META[option.value].bgClass} ${QC_STATUS_META[option.value].textClass} ${QC_STATUS_META[option.value].borderClass}`
-                  : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
+                  : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-sidebar-hover)]'
               }`}
             >
               <Icon aria-hidden="true" className="size-3.5" />
@@ -325,17 +325,17 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
                 return (
                   <li
                     key={tugas.id}
-                    className="rounded-sm border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2 text-[11px] leading-relaxed"
+                    className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2.5 py-2 text-[11px] leading-relaxed"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
+                      <span className="font-mono text-[10px] font-semibold tabular-nums text-[var(--v2-text-muted)]">
                         Rework #{nomor}
                       </span>
                       <span
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                        className={`inline-flex items-center rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-semibold ${
                           aktif
-                            ? 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]'
-                            : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]'
+                            ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]'
+                            : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-faint)]'
                         }`}
                       >
                         {REWORK_STATUS_LABEL[tugas.status]}
