@@ -18,16 +18,22 @@ export default function AdminPelangganPage() {
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [unauthorized, setUnauthorized] = useState(false);
   const [query, setQuery] = useState('');
   const [badgeFilter, setBadgeFilter] = useState('semua');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    setUnauthorized(false);
     try {
       const res = await fetch('/api/admin/customers', {
         headers: { authorization: `Bearer ${getNextAdminToken()}` },
       });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin belum aktif. Masuk terlebih dahulu.');
+      }
       const json = (await res.json().catch(() => ({}))) as {
         customers?: CustomerSummary[];
         error?: string;
@@ -58,15 +64,17 @@ export default function AdminPelangganPage() {
     <NextAdminShell title="Pelanggan">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">CRM Pelanggan</h1>
-          <p className="text-xs text-[var(--text-muted)]">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+            CRM Pelanggan
+          </h1>
+          <p className="text-xs text-[var(--v2-text-muted)] tabular-nums">
             {customers.length} pelanggan unik · segmentasi otomatis NEW / REPEAT / VIP.
           </p>
         </div>
         <button
           type="button"
           onClick={() => void load()}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+          className="oc-btn oc-btn-neutral min-h-9 rounded-[4px] px-3 text-xs font-medium"
         >
           <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
           Muat ulang
@@ -75,12 +83,12 @@ export default function AdminPelangganPage() {
 
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--v2-text-faint)]" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari nama atau nomor WhatsApp…"
-            className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-sm"
+            className="oc-input h-10 rounded-[4px] pl-9 pr-3 text-sm"
           />
         </div>
         <Select
@@ -96,31 +104,46 @@ export default function AdminPelangganPage() {
         </Select>
       </div>
 
-      {error && <p className="text-xs text-[var(--danger-fg)]">{error}</p>}
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2.5 text-xs text-[var(--v2-danger-fg)]"
+        >
+          <span>{error}</span>
+          {unauthorized && (
+            <Link
+              href="/admin/login"
+              className="rounded-[4px] bg-[var(--v2-bg-button-contrast)] px-2.5 py-1 text-[11px] font-semibold text-[var(--v2-text-inverse)]"
+            >
+              Masuk Admin
+            </Link>
+          )}
+        </div>
+      )}
 
-      <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+      <div className="overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
         <table className="w-full min-w-[720px] text-left text-xs">
-          <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+          <thead className="border-b-[0.5px] border-[var(--v2-border-muted)] font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
             <tr>
-              <th className="px-3 py-2.5">Pelanggan</th>
-              <th className="px-3 py-2.5">Segmen</th>
-              <th className="px-3 py-2.5">Pesanan</th>
-              <th className="px-3 py-2.5">Total Belanja</th>
-              <th className="px-3 py-2.5">Tunggakan</th>
-              <th className="px-3 py-2.5">Terakhir</th>
-              <th className="px-3 py-2.5 text-right">Aksi</th>
+              <th className="px-3.5 py-2.5">Pelanggan</th>
+              <th className="px-3.5 py-2.5">Segmen</th>
+              <th className="px-3.5 py-2.5">Pesanan</th>
+              <th className="px-3.5 py-2.5">Total Belanja</th>
+              <th className="px-3.5 py-2.5">Tunggakan</th>
+              <th className="px-3.5 py-2.5">Terakhir</th>
+              <th className="px-3.5 py-2.5 text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border)]">
+          <tbody className="divide-y divide-[var(--v2-border-muted)]">
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-[var(--text-muted)]">
+                <td colSpan={7} className="px-3.5 py-6 text-center text-[var(--v2-text-muted)]">
                   Memuat data pelanggan…
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-[var(--text-muted)]">
+                <td colSpan={7} className="px-3.5 py-6 text-center text-[var(--v2-text-faint)]">
                   Tidak ada pelanggan yang cocok.
                 </td>
               </tr>
@@ -128,38 +151,38 @@ export default function AdminPelangganPage() {
               filtered.map((c) => {
                 const badge = badgeOf(c);
                 return (
-                  <tr key={c.wa}>
-                    <td className="px-3 py-2.5">
-                      <p className="font-medium text-[var(--text-primary)]">{c.name}</p>
-                      <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                  <tr key={c.wa} className="hover:bg-[var(--v2-row-hover)]">
+                    <td className="px-3.5 py-2.5">
+                      <p className="font-medium text-[var(--v2-text-base)]">{c.name}</p>
+                      <p className="font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
                         {formatWaDisplay(c.wa)}
                       </p>
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td className="px-3.5 py-2.5">
                       <span
-                        className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                        className={`inline-flex rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] ${
                           badge === 'VIP'
-                            ? 'border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
+                            ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]'
                             : badge === 'REPEAT'
-                              ? 'border-[var(--success)]/40 bg-[var(--success)]/15 text-[var(--success-fg)]'
-                              : 'border-[var(--border)] text-[var(--text-muted)]'
+                              ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                              : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)]'
                         }`}
                       >
                         {badge}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 tabular-nums">{c.orders}</td>
-                    <td className="px-3 py-2.5 tabular-nums">{rupiah(c.spent)}</td>
-                    <td className="px-3 py-2.5 tabular-nums text-[var(--danger-fg)]">
+                    <td className="px-3.5 py-2.5 tabular-nums">{c.orders}</td>
+                    <td className="px-3.5 py-2.5 tabular-nums">{rupiah(c.spent)}</td>
+                    <td className="px-3.5 py-2.5 tabular-nums text-[var(--v2-danger-fg)]">
                       {c.due > 0 ? rupiah(c.due) : '—'}
                     </td>
-                    <td className="px-3 py-2.5 text-[var(--text-muted)]">
+                    <td className="px-3.5 py-2.5 tabular-nums text-[var(--v2-text-muted)]">
                       {tanggalJam(c.last_at)}
                     </td>
-                    <td className="px-3 py-2.5 text-right">
+                    <td className="px-3.5 py-2.5 text-right">
                       <Link
                         href="/admin/pesan"
-                        className="inline-flex min-h-8 items-center rounded-md border border-[var(--border)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-hover)]"
+                        className="oc-btn oc-btn-neutral inline-flex min-h-8 items-center rounded-[4px] px-2.5 text-[11px] font-medium"
                       >
                         Chat
                       </Link>

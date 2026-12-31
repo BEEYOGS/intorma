@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Plus, RefreshCw, Trash2 } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
@@ -19,6 +20,7 @@ export default function AdminLayananPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [unauthorized, setUnauthorized] = useState(false);
   const [message, setMessage] = useState('');
   const [catFilter, setCatFilter] = useState('semua');
 
@@ -35,8 +37,13 @@ export default function AdminLayananPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    setUnauthorized(false);
     try {
       const res = await fetch('/api/admin/services', { headers: authHeaders() });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin belum aktif. Masuk terlebih dahulu.');
+      }
       const json = (await res.json().catch(() => ({}))) as { services?: Service[]; error?: string };
       if (!res.ok) throw new Error(json.error || `Gagal (${res.status})`);
       setServices(json.services ?? []);
@@ -77,6 +84,10 @@ export default function AdminLayananPage() {
           active: true,
         }),
       });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin berakhir. Masuk ulang terlebih dahulu.');
+      }
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error || `Gagal (${res.status})`);
       setMessage('Layanan berhasil ditambahkan.');
@@ -92,30 +103,52 @@ export default function AdminLayananPage() {
   };
 
   const toggleActive = async (service: Service) => {
-    const res = await fetch(`/api/admin/services/${service.id}`, {
-      method: 'PATCH',
-      headers: authHeaders(),
-      body: JSON.stringify({ active: !service.active }),
-    });
-    if (res.ok) await load();
-    else setError('Gagal memperbarui status layanan.');
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/services/${service.id}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ active: !service.active }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        setError('Sesi admin berakhir. Masuk ulang terlebih dahulu.');
+        return;
+      }
+      if (res.ok) await load();
+      else setError(`Gagal memperbarui status layanan (${res.status}).`);
+    } catch {
+      setError('Gagal terhubung ke server saat memperbarui layanan.');
+    }
   };
 
   const handleDelete = async (serviceId: string) => {
-    const res = await fetch(`/api/admin/services/${serviceId}`, {
-      method: 'DELETE',
-      headers: authHeaders(),
-    });
-    if (res.ok) await load();
-    else setError('Gagal menghapus layanan.');
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/services/${serviceId}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+      });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        setError('Sesi admin berakhir. Masuk ulang terlebih dahulu.');
+        return;
+      }
+      if (res.ok) await load();
+      else setError(`Gagal menghapus layanan (${res.status}).`);
+    } catch {
+      setError('Gagal terhubung ke server saat menghapus layanan.');
+    }
   };
 
   return (
     <NextAdminShell title="Layanan">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Manajemen Layanan</h1>
-          <p className="text-xs text-[var(--text-muted)]">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+            Manajemen Layanan
+          </h1>
+          <p className="text-xs text-[var(--v2-text-muted)] tabular-nums">
             {services.length} layanan terdaftar · atur harga dasar, model hitung, dan status tampil.
           </p>
         </div>
@@ -135,7 +168,7 @@ export default function AdminLayananPage() {
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium cursor-pointer hover:bg-[var(--surface-hover)]"
+            className="oc-btn oc-btn-neutral min-h-8 rounded-[4px] px-3 text-xs font-medium"
           >
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
             Muat ulang
@@ -143,13 +176,13 @@ export default function AdminLayananPage() {
         </div>
       </div>
 
-      <form onSubmit={handleCreate} className="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <form onSubmit={handleCreate} className="oc-card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <input
           required
           value={id}
           onChange={(e) => setId(e.target.value)}
           placeholder="slug-id (mis. banner-roll)"
-          className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs"
+          className="oc-input h-10 rounded-[4px] px-3 font-mono text-xs"
         />
         <input
           required
@@ -160,7 +193,7 @@ export default function AdminLayananPage() {
             if (!id || id === slugifyId(name)) setId(slugifyId(nextName));
           }}
           placeholder="Nama layanan"
-          className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+          className="oc-input h-10 rounded-[4px] px-3 text-sm"
         />
         <Select aria-label="Kategori" value={category} onChange={(e) => setCategory(e.target.value as ServiceCategory)}>
           <option value="print">Cetak</option>
@@ -183,13 +216,13 @@ export default function AdminLayananPage() {
           value={priceFrom}
           onChange={(e) => setPriceFrom(e.target.value)}
           placeholder="Harga mulai (Rp)"
-          className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+          className="oc-input h-10 rounded-[4px] px-3 text-sm tabular-nums"
         />
         <input
           value={unit}
           onChange={(e) => setUnit(e.target.value)}
           placeholder="Satuan (pcs / m²)"
-          className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+          className="oc-input h-10 rounded-[4px] px-3 text-sm"
         />
         <input
           type="number"
@@ -197,12 +230,12 @@ export default function AdminLayananPage() {
           value={days}
           onChange={(e) => setDays(e.target.value)}
           placeholder="Estimasi hari"
-          className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
+          className="oc-input h-10 rounded-[4px] px-3 text-sm tabular-nums"
         />
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50"
+          className="oc-btn oc-btn-primary h-10 rounded-[4px] px-4 text-xs font-semibold disabled:opacity-50"
         >
           <Plus className="size-3.5" />
           {saving ? 'Menyimpan…' : 'Tambah Layanan'}
@@ -211,60 +244,96 @@ export default function AdminLayananPage() {
           value={blurb}
           onChange={(e) => setBlurb(e.target.value)}
           placeholder="Deskripsi singkat layanan (opsional)"
-          className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm sm:col-span-2 lg:col-span-4"
+          className="oc-input h-10 rounded-[4px] px-3 text-sm sm:col-span-2 lg:col-span-4"
         />
       </form>
 
-      {message && <p className="text-xs text-[var(--success-fg)]">{message}</p>}
-      {error && <p className="text-xs text-[var(--danger-fg)]">{error}</p>}
+      {message && (
+        <p
+          role="status"
+          className="rounded-[6px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-3 py-2 text-xs text-[var(--v2-success-fg)]"
+        >
+          {message}
+        </p>
+      )}
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2.5 text-xs text-[var(--v2-danger-fg)]"
+        >
+          <span>{error}</span>
+          {unauthorized && (
+            <Link
+              href="/admin/login"
+              className="rounded-[4px] bg-[var(--v2-bg-button-contrast)] px-2.5 py-1 text-[11px] font-semibold text-[var(--v2-text-inverse)]"
+            >
+              Masuk Admin
+            </Link>
+          )}
+        </div>
+      )}
 
-      <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+      <div className="overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
         <table className="w-full min-w-[680px] text-left text-xs">
-          <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+          <thead className="border-b-[0.5px] border-[var(--v2-border-muted)] font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
             <tr>
-              <th className="px-3 py-2.5">Layanan</th>
-              <th className="px-3 py-2.5">Kategori</th>
-              <th className="px-3 py-2.5">Model</th>
-              <th className="px-3 py-2.5">Harga mulai</th>
-              <th className="px-3 py-2.5">Status</th>
-              <th className="px-3 py-2.5 text-right">Aksi</th>
+              <th className="px-3.5 py-2.5">Layanan</th>
+              <th className="px-3.5 py-2.5">Kategori</th>
+              <th className="px-3.5 py-2.5">Model</th>
+              <th className="px-3.5 py-2.5">Harga mulai</th>
+              <th className="px-3.5 py-2.5">Status</th>
+              <th className="px-3.5 py-2.5 text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border)]">
-            {filtered.map((s) => (
-              <tr key={s.id}>
-                <td className="px-3 py-2.5">
-                  <p className="font-medium text-[var(--text-primary)]">{s.name}</p>
-                  <p className="font-mono text-[10px] text-[var(--text-muted)]">{s.id}</p>
-                </td>
-                <td className="px-3 py-2.5 capitalize">{s.category}</td>
-                <td className="px-3 py-2.5 font-mono">{s.pricing_model}</td>
-                <td className="px-3 py-2.5 tabular-nums">{rupiah(s.price_from)}</td>
-                <td className="px-3 py-2.5">
-                  <button
-                    type="button"
-                    onClick={() => void toggleActive(s)}
-                    className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-mono text-[10px] ${
-                      s.active
-                        ? 'border-[var(--success)]/40 bg-[var(--success)]/15 text-[var(--success-fg)]'
-                        : 'border-[var(--border)] text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {s.active ? 'AKTIF' : 'NONAKTIF'}
-                  </button>
-                </td>
-                <td className="px-3 py-2.5 text-right">
-                  <button
-                    type="button"
-                    aria-label={`Hapus ${s.name}`}
-                    onClick={() => void handleDelete(s.id)}
-                    className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-[var(--border)] text-[var(--danger-fg)] hover:bg-[var(--surface-hover)]"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
+          <tbody className="divide-y divide-[var(--v2-border-muted)]">
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="px-3.5 py-6 text-center text-[var(--v2-text-muted)]">
+                  Memuat daftar layanan…
                 </td>
               </tr>
-            ))}
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-3.5 py-6 text-center text-[var(--v2-text-faint)]">
+                  Tidak ada layanan pada kategori ini.
+                </td>
+              </tr>
+            ) : (
+              filtered.map((s) => (
+                <tr key={s.id} className="hover:bg-[var(--v2-row-hover)]">
+                  <td className="px-3.5 py-2.5">
+                    <p className="font-medium text-[var(--v2-text-base)]">{s.name}</p>
+                    <p className="font-mono text-[10px] text-[var(--v2-text-faint)]">{s.id}</p>
+                  </td>
+                  <td className="px-3.5 py-2.5 capitalize">{s.category}</td>
+                  <td className="px-3.5 py-2.5 font-mono">{s.pricing_model}</td>
+                  <td className="px-3.5 py-2.5 tabular-nums">{rupiah(s.price_from)}</td>
+                  <td className="px-3.5 py-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void toggleActive(s)}
+                      className={`cursor-pointer rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] ${
+                        s.active
+                          ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                          : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)]'
+                      }`}
+                    >
+                      {s.active ? 'AKTIF' : 'NONAKTIF'}
+                    </button>
+                  </td>
+                  <td className="px-3.5 py-2.5 text-right">
+                    <button
+                      type="button"
+                      aria-label={`Hapus ${s.name}`}
+                      onClick={() => void handleDelete(s.id)}
+                      className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] text-[var(--v2-danger-fg)] hover:bg-[var(--v2-danger-bg)]/50"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

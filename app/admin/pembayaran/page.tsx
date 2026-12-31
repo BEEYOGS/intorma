@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { CheckCircle2, RefreshCw } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
@@ -19,13 +20,19 @@ export default function AdminPembayaranPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [unauthorized, setUnauthorized] = useState(false);
   const [filter, setFilter] = useState('semua');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
+    setUnauthorized(false);
     try {
       const res = await fetch('/api/admin/dashboard', { headers: authHeaders() });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        throw new Error('Sesi admin belum aktif. Masuk terlebih dahulu.');
+      }
       const json = (await res.json().catch(() => ({}))) as { orders?: Order[]; error?: string };
       if (!res.ok) throw new Error(json.error || `Gagal (${res.status})`);
       setOrders(json.orders ?? []);
@@ -67,21 +74,33 @@ export default function AdminPembayaranPage() {
   );
 
   const markPaid = async (code: string) => {
-    const res = await fetch(`/api/admin/orders/${code}`, {
-      method: 'PATCH',
-      headers: authHeaders(),
-      body: JSON.stringify({ paid: true, payment_status: 'approved' }),
-    });
-    if (res.ok) await load();
-    else setError('Gagal mengonfirmasi pembayaran.');
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/orders/${code}`, {
+        method: 'PATCH',
+        headers: authHeaders(),
+        body: JSON.stringify({ paid: true, payment_status: 'approved' }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        setUnauthorized(true);
+        setError('Sesi admin berakhir. Masuk ulang terlebih dahulu.');
+        return;
+      }
+      if (res.ok) await load();
+      else setError(`Gagal mengonfirmasi pembayaran (${res.status}).`);
+    } catch {
+      setError('Gagal terhubung ke server saat mengonfirmasi pembayaran.');
+    }
   };
 
   return (
     <NextAdminShell title="Pembayaran">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Pembayaran &amp; Piutang DP</h1>
-          <p className="text-xs text-[var(--text-muted)]">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+            Pembayaran &amp; Piutang DP
+          </h1>
+          <p className="text-xs text-[var(--v2-text-muted)]">
             Pantau pelunasan, sisa tagihan DP, dan konfirmasi pembayaran masuk.
           </p>
         </div>
@@ -102,7 +121,7 @@ export default function AdminPembayaranPage() {
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+            className="oc-btn oc-btn-neutral min-h-8 rounded-[4px] px-3 text-xs font-medium"
           >
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
             Muat ulang
@@ -110,86 +129,117 @@ export default function AdminPembayaranPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="card p-4">
-          <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="oc-card p-4">
+          <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
             Total Lunas
           </p>
-          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--success-fg)]">
+          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--v2-success-fg)]">
             {rupiah(totals.paidSum)}
           </p>
         </div>
-        <div className="card p-4">
-          <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+        <div className="oc-card p-4">
+          <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
             Sisa Piutang / DP
           </p>
-          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--danger-fg)]">
+          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--v2-danger-fg)]">
             {rupiah(totals.dueSum)}
           </p>
         </div>
-        <div className="card p-4">
-          <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+        <div className="oc-card p-4">
+          <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
             Order Bernilai
           </p>
-          <p className="mt-1 text-xl font-semibold tabular-nums">{totals.count}</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-[var(--v2-text-base)]">
+            {totals.count}
+          </p>
         </div>
       </div>
 
-      {error && <p className="text-xs text-[var(--danger-fg)]">{error}</p>}
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2.5 text-xs text-[var(--v2-danger-fg)]"
+        >
+          <span>{error}</span>
+          {unauthorized && (
+            <Link
+              href="/admin/login"
+              className="rounded-[4px] bg-[var(--v2-bg-button-contrast)] px-2.5 py-1 text-[11px] font-semibold text-[var(--v2-text-inverse)]"
+            >
+              Masuk Admin
+            </Link>
+          )}
+        </div>
+      )}
 
-      <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+      <div className="overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
         <table className="w-full min-w-[720px] text-left text-xs">
-          <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+          <thead className="border-b-[0.5px] border-[var(--v2-border-muted)] font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
             <tr>
-              <th className="px-3 py-2.5">Kode</th>
-              <th className="px-3 py-2.5">Pelanggan</th>
-              <th className="px-3 py-2.5">Total</th>
-              <th className="px-3 py-2.5">Sisa</th>
-              <th className="px-3 py-2.5">Status</th>
-              <th className="px-3 py-2.5 text-right">Aksi</th>
+              <th className="px-3.5 py-2.5">Kode</th>
+              <th className="px-3.5 py-2.5">Pelanggan</th>
+              <th className="px-3.5 py-2.5">Total</th>
+              <th className="px-3.5 py-2.5">Sisa</th>
+              <th className="px-3.5 py-2.5">Status</th>
+              <th className="px-3.5 py-2.5 text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border)]">
-            {filtered.length === 0 ? (
+          <tbody className="divide-y divide-[var(--v2-border-muted)]">
+            {loading ? (
               <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-[var(--text-muted)]">
+                <td colSpan={6} className="px-3.5 py-6 text-center text-[var(--v2-text-muted)]">
+                  Memuat tagihan…
+                </td>
+              </tr>
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-3.5 py-6 text-center text-[var(--v2-text-faint)]">
                   Tidak ada tagihan pada filter ini.
                 </td>
               </tr>
             ) : (
               filtered.map(({ order, balance }) => (
-                <tr key={order.code}>
-                  <td className="px-3 py-2.5 font-mono">
-                    <p>{order.code}</p>
-                    <p className="text-[10px] text-[var(--text-muted)]">
+                <tr key={order.code} className="hover:bg-[var(--v2-row-hover)]">
+                  <td className="px-3.5 py-2.5 font-mono">
+                    <p className="text-[var(--v2-text-base)]">{order.code}</p>
+                    <p className="text-[10px] tabular-nums text-[var(--v2-text-faint)]">
                       {tanggalJam(order.created_at)}
                     </p>
                   </td>
-                  <td className="px-3 py-2.5">
-                    <p className="font-medium">{order.name}</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">{order.service_label}</p>
+                  <td className="px-3.5 py-2.5">
+                    <p className="font-medium text-[var(--v2-text-base)]">{order.name}</p>
+                    <p className="text-[11px] text-[var(--v2-text-muted)]">{order.service_label}</p>
                   </td>
-                  <td className="px-3 py-2.5 tabular-nums">{rupiah(order.price ?? 0)}</td>
-                  <td className="px-3 py-2.5 tabular-nums text-[var(--danger-fg)]">
+                  <td className="px-3.5 py-2.5 tabular-nums">{rupiah(order.price ?? 0)}</td>
+                  <td className="px-3.5 py-2.5 tabular-nums text-[var(--v2-danger-fg)]">
                     {balance.remainingAmount > 0 ? rupiah(balance.remainingAmount) : '—'}
                   </td>
-                  <td className="px-3 py-2.5">
-                    <span className="rounded-full border border-[var(--border)] px-2 py-0.5 font-mono text-[10px]">
+                  <td className="px-3.5 py-2.5">
+                    <span
+                      className={`inline-flex rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] ${
+                        balance.state === 'PAID'
+                          ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                          : balance.state === 'UNPAID'
+                            ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]'
+                            : 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                      }`}
+                    >
                       {balance.state}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-right">
+                  <td className="px-3.5 py-2.5 text-right">
                     {balance.state !== 'PAID' ? (
                       <button
                         type="button"
                         onClick={() => void markPaid(order.code)}
-                        className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md bg-[var(--accent)] px-2.5 text-[11px] font-semibold text-[var(--on-accent)]"
+                        className="oc-btn oc-btn-primary inline-flex min-h-8 items-center gap-1 rounded-[4px] px-2.5 text-[11px] font-semibold"
                       >
                         <CheckCircle2 className="size-3.5" />
                         Lunas
                       </button>
                     ) : (
-                      <span className="font-mono text-[10px] text-[var(--success-fg)]">SELESAI</span>
+                      <span className="font-mono text-[10px] text-[var(--v2-success-fg)]">SELESAI</span>
                     )}
                   </td>
                 </tr>
