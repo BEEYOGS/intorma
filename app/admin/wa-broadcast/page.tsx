@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Send } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { sanitizeBroadcastList } from '../../../src/lib/wa-broadcast';
@@ -13,20 +14,26 @@ interface BroadcastLog {
 }
 
 export default function AdminWaBroadcastPage() {
-  const [rawNumbers, setRawNumbers] = useState('089617607952');
+  const [rawNumbers, setRawNumbers] = useState('');
   const [message, setMessage] = useState(WA_QUICK_REPLIES[0].text);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [authError, setAuthError] = useState('');
   const [logs, setLogs] = useState<BroadcastLog[]>([]);
 
   const sanitized = useMemo(() => sanitizeBroadcastList(rawNumbers, 30), [rawNumbers]);
 
   const startBroadcast = async () => {
     if (sanitized.validNumbers.length === 0 || !message.trim()) return;
+    const token = getNextAdminToken();
+    if (!token) {
+      setAuthError('Sesi admin belum aktif.');
+      return;
+    }
+    setAuthError('');
     setRunning(true);
     setProgress(0);
     setLogs([]);
-    const token = getNextAdminToken();
     const collected: BroadcastLog[] = [];
 
     for (let i = 0; i < sanitized.validNumbers.length; i += 1) {
@@ -64,42 +71,56 @@ export default function AdminWaBroadcastPage() {
     <NextAdminShell title="Broadcast WhatsApp">
       <div className="space-y-6">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Broadcast WhatsApp GoWA (Aman)</h1>
-          <p className="text-xs text-[var(--text-muted)]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--v2-text-base)]">
+            Broadcast WhatsApp GoWA (Aman)
+          </h1>
+          <p className="text-xs text-[var(--v2-text-muted)]">
             Normalisasi &amp; deduplikasi otomatis, batas maksimal 30 nomor per batch, dengan jeda aman 1,2 detik antar pesan.
           </p>
         </div>
 
-        <section className="card grid gap-6 p-6 lg:grid-cols-2">
+        {authError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)]/60 p-3.5 text-xs"
+          >
+            <span className="text-[var(--v2-danger-fg)]">{authError}</span>
+            <Link href="/admin/login" className="oc-btn oc-btn-primary min-h-9">
+              Masuk Admin
+            </Link>
+          </div>
+        )}
+
+        <section className="oc-card grid gap-6 p-5 lg:grid-cols-2">
           <div className="space-y-3">
-            <label className="block text-xs text-[var(--text-muted)]">
+            <label className="block text-xs text-[var(--v2-text-muted)]">
               Daftar Nomor Tujuan (pisahkan dengan baris baru, koma, atau titik koma)
               <textarea
                 rows={6}
                 value={rawNumbers}
                 onChange={(e) => setRawNumbers(e.target.value)}
-                placeholder={'089617607952\n081234567890'}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-xs text-[var(--text-primary)]"
+                placeholder={'0812xxxxxxxx\n0813xxxxxxxx'}
+                className="mt-1 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3 font-mono text-xs text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)] focus:border-[var(--v2-border-focus)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
               />
             </label>
-            <div className="flex flex-wrap gap-3 font-mono text-[11px]">
-              <span className="text-[var(--success-fg)]">Valid: {sanitized.validNumbers.length}</span>
-              <span className="text-[var(--warning-fg)]">Duplikat: {sanitized.duplicateCount}</span>
-              <span className="text-[var(--danger-fg)]">Invalid: {sanitized.invalidCount}</span>
+            <div className="flex flex-wrap gap-3 font-mono text-[11px] tabular-nums">
+              <span className="text-[var(--v2-success-fg)]">Valid: {sanitized.validNumbers.length}</span>
+              <span className="text-[var(--v2-warning-fg)]">Duplikat: {sanitized.duplicateCount}</span>
+              <span className="text-[var(--v2-danger-fg)]">Invalid: {sanitized.invalidCount}</span>
               {sanitized.truncatedCount > 0 && (
-                <span className="text-[var(--text-muted)]">Terpotong: {sanitized.truncatedCount}</span>
+                <span className="text-[var(--v2-text-muted)]">Terpotong: {sanitized.truncatedCount}</span>
               )}
             </div>
           </div>
 
           <div className="space-y-3">
-            <label className="block text-xs text-[var(--text-muted)]">
+            <label className="block text-xs text-[var(--v2-text-muted)]">
               Isi Pesan Broadcast
               <textarea
                 rows={6}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] p-3 text-sm text-[var(--text-primary)]"
+                className="mt-1 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3 text-sm text-[var(--v2-text-base)] focus:border-[var(--v2-border-focus)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
               />
             </label>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -109,7 +130,7 @@ export default function AdminWaBroadcastPage() {
                     key={r.id}
                     type="button"
                     onClick={() => setMessage(r.text)}
-                    className="min-h-9 cursor-pointer rounded-md border border-[var(--border)] px-2.5 text-[11px] hover:border-[var(--accent)]"
+                    className="oc-btn oc-btn-neutral min-h-9 cursor-pointer text-[11px]"
                   >
                     {r.label}
                   </button>
@@ -119,7 +140,7 @@ export default function AdminWaBroadcastPage() {
                 type="button"
                 disabled={running || sanitized.validNumbers.length === 0 || !message.trim()}
                 onClick={() => void startBroadcast()}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60"
+                className="oc-btn oc-btn-primary min-h-11 cursor-pointer px-4 text-xs disabled:opacity-50"
               >
                 <Send className="size-3.5" aria-hidden="true" />
                 {running ? `Mengirim ${progress}/${sanitized.validNumbers.length}…` : `Kirim ke ${sanitized.validNumbers.length} Nomor`}
@@ -129,23 +150,23 @@ export default function AdminWaBroadcastPage() {
         </section>
 
         {logs.length > 0 && (
-          <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+          <div className="oc-chat-scrollbar overflow-x-auto rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
             <table className="w-full min-w-[420px] text-left text-xs">
-              <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+              <thead className="border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">
                 <tr>
                   <th className="px-4 py-2.5">Nomor</th>
                   <th className="px-4 py-2.5">Status</th>
                   <th className="px-4 py-2.5">Keterangan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border)]">
+              <tbody className="divide-y divide-[var(--v2-border-muted)]">
                 {logs.map((row) => (
                   <tr key={row.phone}>
-                    <td className="px-4 py-2 font-mono">{row.phone}</td>
-                    <td className={`px-4 py-2 font-mono font-semibold ${row.ok ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]'}`}>
+                    <td className="px-4 py-2 font-mono tabular-nums text-[var(--v2-text-base)]">{row.phone}</td>
+                    <td className={`px-4 py-2 font-mono font-semibold ${row.ok ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-danger-fg)]'}`}>
                       {row.ok ? 'OK' : 'GAGAL'}
                     </td>
-                    <td className="px-4 py-2 text-[var(--text-secondary)]">{row.detail}</td>
+                    <td className="px-4 py-2 text-[var(--v2-text-muted)]">{row.detail}</td>
                   </tr>
                 ))}
               </tbody>
