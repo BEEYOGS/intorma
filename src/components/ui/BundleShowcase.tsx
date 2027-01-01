@@ -9,30 +9,30 @@ import { rupiah } from '../../lib/format';
 
 export function BundleShowcase() {
   return (
-    <section className="border-t border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] py-14 text-[var(--v2-text-base)] md:py-20">
+    <section
+      id="paket"
+      className="border-t border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] py-10 text-[var(--v2-text-base)] md:py-12"
+    >
       <div className="shell">
-        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[var(--v2-border-muted)] pb-6 lg:flex-row lg:items-end">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div className="max-w-xl">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
-              Paket bundling &amp; langganan
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-3xl">
-              Lebih hemat dalam satu paket.
+            <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.6rem]">
+              Paket bundling hemat.
             </h2>
-            <p className="mt-1.5 text-[13px] leading-5 text-[var(--v2-text-muted)]">
-              Gabungan desain dan cetak dengan harga tetap, tanpa biaya setup tambahan.
+            <p className="mt-1 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+              Gabungan desain dan cetak dengan harga tetap — preview ACC, CMYK ready, revisi minor.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-[var(--v2-text-faint)]">
-            <span>Preview ACC</span>
-            <span aria-hidden="true">·</span>
-            <span>CMYK ready</span>
-            <span aria-hidden="true">·</span>
-            <span>Revisi minor</span>
-          </div>
+          <AppLink
+            href="/katalog"
+            className="oc-btn oc-btn-ghost comfort-target h-9 shrink-0 self-start px-2.5 text-xs sm:self-auto"
+          >
+            <span>Bandingkan layanan</span>
+            <ArrowUpRight aria-hidden="true" className="size-3.5" />
+          </AppLink>
         </div>
 
-        <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 md:gap-5">
           {STUDIO_BUNDLES.map((pkg, idx) => {
             const quote = calculateBundleQuote(pkg);
             const primaryService = pkg.items[0]?.serviceId ?? 'logo';
@@ -43,59 +43,56 @@ export function BundleShowcase() {
             return (
               <div key={pkg.id} className={`bundle-stack bundle-theme-${themeKey}`}>
                 <div aria-hidden="true" className="bundle-stack-tab" />
-                <article className="bundle-stack-card p-5 sm:p-6">
+                <article className="bundle-stack-card p-5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-medium tabular-nums text-white/80">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tabular-nums text-white">
+                      <span aria-hidden="true" className="bundle-dot" />
                       {indexLabel}
-                      {featured ? ' · Populer' : ''}
+                      {featured ? <span className="bundle-badge ml-1">Populer</span> : null}
                     </span>
-                    <span className="inline-flex h-5 items-center rounded-[4px] border border-white/25 bg-black/20 px-2 font-mono text-[10px] font-semibold uppercase tracking-wider tabular-nums text-white">
-                      Hemat {quote.savingsPercent}%
-                    </span>
+                    <span className="bundle-badge">Hemat {quote.savingsPercent}%</span>
                   </div>
 
-                  <div className="mt-4">
-                    <h3 className="text-[17px] font-semibold tracking-[-0.015em] text-white">
+                  <div className="mt-3.5">
+                    <h3 className="text-base font-semibold tracking-[-0.015em] text-white">
                       {pkg.name}
                     </h3>
-                    <p className="mt-1 min-h-[2.5rem] text-[13px] leading-5 text-white/85">
-                      {pkg.tagline}
-                    </p>
+                    <p className="on-color-ink-soft mt-1 text-xs leading-5">{pkg.tagline}</p>
                   </div>
 
-                  <div className="mt-4 border-y border-white/20 py-4">
-                    <p className="font-mono text-[11px] tabular-nums text-white/70 line-through">
+                  <div className="bundle-divider mt-4 pt-3.5">
+                    <p className="on-color-ink-muted font-mono text-[11px] tabular-nums line-through">
                       Normal {rupiah(quote.normalTotal)}
                     </p>
                     <div className="mt-1 flex items-baseline gap-1.5">
-                      <span className="font-mono text-[1.75rem] font-semibold leading-none tracking-[-0.03em] tabular-nums text-white">
+                      <span className="font-mono text-[1.625rem] font-semibold leading-none tracking-[-0.03em] tabular-nums text-white">
                         {rupiah(quote.bundleTotal)}
                       </span>
-                      <span className="font-mono text-[11px] text-white/75">/paket</span>
+                      <span className="on-color-ink-muted font-mono text-[11px]">/paket</span>
                     </div>
-                    <p className="mt-1.5 text-[11px] text-white/85">
-                      Selisih hemat{' '}
+                    <p className="on-color-ink-soft mt-1.5 text-[11px]">
+                      Hemat{' '}
                       <span className="font-mono font-semibold tabular-nums text-white">
                         {rupiah(quote.discountAmount)}
                       </span>
                     </p>
                   </div>
 
-                  <ul className="mt-3 flex-1 space-y-0.5">
+                  <ul className="mt-2 flex-1 divide-y divide-white/15">
                     {pkg.items.map((item) => (
                       <li key={item.label}>
                         <AppLink
                           href={`/order?layanan=${encodeURIComponent(item.serviceId)}&paket=${encodeURIComponent(pkg.id)}`}
-                          className="group -mx-2 flex min-h-10 items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-black/15"
+                          className="group -mx-2 flex min-h-11 items-center justify-between gap-3 rounded-[6px] px-2 py-1.5 text-[13px] font-medium leading-4 text-white transition-colors hover:bg-black/20"
                         >
                           <span className="inline-flex min-w-0 items-center gap-1.5">
                             <ChevronRight
                               aria-hidden="true"
-                              className="size-3.5 shrink-0 text-white/80 transition-transform group-hover:translate-x-0.5"
+                              className="on-color-ink-soft size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
                             />
-                            <span className="truncate">{item.label}</span>
+                            <span className="min-w-0">{item.label}</span>
                           </span>
-                          <span className="shrink-0 font-mono text-[10px] tabular-nums text-white/70 line-through">
+                          <span className="on-color-ink-muted shrink-0 font-mono text-[10px] tabular-nums line-through">
                             {rupiah(item.normalPrice)}
                           </span>
                         </AppLink>
@@ -105,11 +102,7 @@ export function BundleShowcase() {
 
                   <AppLink
                     href={`/order?layanan=${encodeURIComponent(primaryService)}&paket=${encodeURIComponent(pkg.id)}`}
-                    className={`oc-btn mt-5 h-11 w-full justify-between px-4 text-xs font-semibold ${
-                      featured
-                        ? 'bg-[#f4f4f5] text-[#111111] hover:bg-[#fafafa]'
-                        : 'border border-white/25 bg-black/20 text-white hover:bg-black/30'
-                    }`}
+                    className="oc-btn oc-btn-primary mt-3 h-11 w-full justify-between px-3.5 text-xs font-semibold"
                   >
                     <span>Pesan paket</span>
                     <ArrowUpRight aria-hidden="true" className="size-3.5" />
@@ -119,6 +112,10 @@ export function BundleShowcase() {
             );
           })}
         </div>
+
+        <p className="mt-4 text-center font-mono text-[11px] text-[var(--v2-text-faint)]">
+          Harga paket sudah termasuk desain &amp; cetak · tanpa biaya setup tambahan
+        </p>
       </div>
     </section>
   );

@@ -7,6 +7,71 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Redesign "Studio Console": Beranda, Bundling Jewel-Tone, Header/Footer v2 & Paritas Next (2027-01-01, lokal, belum di-commit)
+
+Lanjutan langsung dari polish di bawah; pengguna menilai tampilan sebelumnya masih "sangat jelek" dan meminta riset UI/UX yang benar-benar profesional.
+
+- **Arah desain (riset):** membandingkan konsol gelap padat (referensi OpenCode Console) dengan halaman harga Linear & Stripe; hasilnya bahasa visual "Studio Console" — permukaan obsidian, border hairline, basis tipe 13px, meta monospace, aksen Royal Blue tunggal, tanpa glow berwarna, judul seksi 1.35–1.6rem, padding seksi dirapatkan, tombol putih solid untuk CTA di atas kartu berwarna.
+- **Kartu bundling bertumpuk (`BundleShowcase.tsx`, `src/index.css`, `app/globals.css`, `app/paket/page.tsx`):**
+  - Tema saturated ber-glow (`#0f766e` / `#3b5cf6` / `#6d28d9` / `#be123c`) diganti jewel-tone gelap dengan luminansi disetarakan: Emerald Teal `#0e5951` (tab `#0a3d38`), Royal Blue `#3b5cf6` (tab `#283c82`), Royal Violet `#5326c9` (tab `#3a1c8f`), Crimson Rose `#a60f30` (tab `#6f0a20`); bayangan netral `0 18px 36px -20px rgba(0,0,0,0.9)` + inner hairline, bukan glow warna.
+  - Utilitas baru `.bundle-badge`, `.bundle-dot`, `.bundle-divider`; markup diselaraskan di beranda dan `/paket`; CTA kartu memakai `.oc-btn oc-btn-primary` putih solid (tanpa `bg-white` agar lolos guard allowlist).
+  - Harga & tabular memakai monospace; `bundle-contrast.test.ts` memperbarui `THEME_HEX` ke palet baru dan tetap memverifikasi kontras AA keempat tema.
+- **Beranda (`HomePage.tsx`):**
+  - Hero dipadatkan (h1 maks 2.5rem, sebelumnya 3.125rem), search command bar + primary/quick shortcut; di mobile empat tombol pintasan menjadi grid 2×2 rapi.
+  - Strip KPI hairline tetap `<dl>/<dt>/<dd>/<NumberTicker>`; kartu layanan jadi grid hairline 3 kolom; blok "Dirancang jelas" 2×2; seksi BCA + QRIS; ulasan; FAQ akordeon; semua string/kelas yang dikunci guard dipertahankan.
+  - `StackedActionCard` Royal Blue dipertahankan sebagai aksen hero kanan.
+- **Header, Footer & MobileBottomNav (`Header.tsx`, `Footer.tsx`):**
+  - Sisa token v1 di header dibersihkan (`.btn .btn-primary .btn-sm`, `rounded-full`, `--gradient-warm/--gradient-brand`, `--text-primary/--surface-hover/--accent-soft`); ikon-ikon memakai tombol persegi `rounded-[6px]`, badge solid `bg-[var(--v2-bg-accent)]`, popover keranjang & drawer mobile memakai token v2.
+  - Footer memakai heading monospace v2, grid 12 kolom, logo dengan `before:-inset-y-3`, `.footer-link`/`.chip` tetap untuk guard target sentuh.
+  - Semua invariant guard navigasi (drawer `z-[90]`, konektor grup, pill Beranda, tautan WhatsApp `link-underline-tight`), overlay, dan target sentuh dipertahankan.
+- **Paritas Next (`app/page.tsx`, `app/paket/page.tsx`, `app/globals.css`):** struktur, palet bundling, dan CTA disamakan dengan aplikasi Vite; input cari `min-w-0` + tombol `shrink-0` `Cari` tetap.
+- **QA visual (Chrome headless CDP):**
+  - Desktop `1296×900`: `/` (hero, layanan, paket, standar, bayar, ulasan, FAQ), `/katalog`, `/order`, `/lacak`, `/ulasan`, `/faq`, `/masuk` — `scrollWidth = 1296`, `badCount = 0`, tanpa error konsol.
+  - Mobile `390×844`: semua rute di atas + drawer navigasi — `scrollWidth = 390`, `badCount = 0`, tanpa error konsol (satu-satunya elemen melewati viewport adalah lingkaran dekoratif `pointer-events-none` di `/masuk` yang terpotong dan tidak menimbulkan gulir).
+- **Verifikasi akhir (lokal):**
+  - Guard subset (12 berkas, 74 tes): 74/74 lulus.
+  - `blood check` ok, `blood lint` 0 temuan, `blood test --engine vm -k ui_features` 5/5 lulus.
+  - `npm run lint` exit 0.
+  - `npm test` **1.566/1.566 lulus, 0 gagal**.
+  - `npm run build` exit 0 (klien + `api/index.js`); artefak metadata `api/index.js` dikembalikan via `git checkout -- api/index.js`.
+- **Belum terbukti / batasan jujur:**
+  - Pembayaran QRIS Midtrans sandbox/produksi end-to-end tetap belum diuji tanpa kredensial (`midtrans:false` lokal).
+  - Semua pengukuran visual di Chrome headless (Blink); Safari/iOS, Firefox, dan perangkat fisik belum diuji.
+  - Halaman Next (`app/page.tsx`, `app/paket/page.tsx`) hanya diverifikasi lewat `tsc`; belum dijalankan/screenshot di server Next.
+  - Perubahan belum di-commit/di-push (menunggu permintaan pengguna).
+
+---
+
+## Polish Lanjutan: Kontras Kartu Bundling, Label BCA & Fokus Modal QRIS (2027-01-01, lokal, belum di-commit)
+
+> Catatan: nilai warna tema bundling di entri ini (`#0f766e`, `#6d28d9`, `#be123c`) sudah digantikan palet jewel-tone di entri "Studio Console" di atas; utilitas `.on-color-ink-*`, label BCA, dan helper fokus dialog tetap berlaku.
+
+- **Kontras teks di atas kartu bundling & `StackedActionCard` (WCAG AA):**
+  - Ditemukan `text-white/70`–`/85` hanya mencapai `3.36–4.42:1` di atas Emerald Teal `#0f766e` dan Royal Blue `#3b5cf6` (gagal AA 4.5:1 untuk teks normal).
+  - Menambahkan utilitas `.on-color-ink-soft` (`rgba(255,255,255,0.95)`) dan `.on-color-ink-muted` (`rgba(255,255,255,0.9)`) di `src/index.css` dan `app/globals.css`; terendah `4.52:1` (Royal Blue, muted).
+  - Mengganti seluruh opasitas sub-AA di `BundleShowcase.tsx`, `app/paket/page.tsx`, `StackedActionCard.tsx`, dan `app/page.tsx`. Diverifikasi live via browser: `getComputedStyle` kartu Emerald = `rgb(15, 118, 110)` dengan deskripsi `rgba(255, 255, 255, 0.95)`.
+- **Label mikro kartu BCA:**
+  - `BcaBankCard.tsx`: `bca-kicker` `text-white/50` → `text-white/65` (`5.93:1` → `6.70:1`) dan `bca-owner-label` `text-white/45` → `text-white/60` (`4.44:1` gagal → `5.93:1`) pada titik paling terang kartu obsidian.
+- **Aksesibilitas modal QRIS & Snap (`MidtransCheckoutPanel.tsx`):**
+  - Menambahkan helper murni `src/lib/dialog-focus.ts` (`DIALOG_FOCUSABLE_SELECTOR`, `resolveDialogTabTarget`) untuk jebakan fokus Tab/Shift+Tab.
+  - Modal QRIS dan Snap kini: fokus awal ke tombol tutup (`data-dialog-initial-focus`), jebakan Tab/Shift+Tab, kunci gulir body, tombol Escape, pemulihan fokus ke pemicu semula saat ditutup, serta `tabIndex={-1}` pada kontainer dialog.
+- **Tes regresi baru:**
+  - `src/lib/bundle-contrast.test.ts` (menghitung rasio kontras WCAG dari CSS nyata untuk keempat tema, memindai kelas sub-AA di TSX, dan mengunci opasitas label BCA).
+  - `src/lib/dialog-focus.test.ts` (kasus tepi jebakan fokus + penjaga sumber `MidtransCheckoutPanel`).
+- **QA browser mobile `390×844` (Chrome headless CDP):**
+  - `/`, `/katalog`, `/kalkulator`, `/order`, `/lacak`, `/lacak/INT-010127001`, `/ulasan`, `/faq`, `/masuk`, `/admin/login`: `scrollWidth = 390px` di semua halaman, tanpa error konsol. Satu-satunya elemen melewati viewport adalah lingkaran dekoratif `pointer-events-none` yang terpotong (tidak menimbulkan gulir horizontal).
+- **Verifikasi akhir (lokal):**
+  - Blood: `blood check` ok, `blood lint` 0 temuan, `blood test --engine vm -k ui_features` 5/5 lulus (tidak ada perubahan Blood).
+  - `npm run lint` exit 0.
+  - `npm test` **1.566/1.566 lulus, 0 gagal** (naik dari 1.555; +11 tes baru).
+  - `npm run build` exit 0 (`api/index.js` `1.100,59 kB`; artefak metadata build dikembalikan agar diff tetap bersih).
+- **Belum terbukti / batasan jujur:**
+  - Modal QRIS/Snap belum diuji live di browser karena Midtrans nonaktif secara lokal (`midtrans:false`); perilaku fokus diverifikasi lewat unit test helper dan penjaga sumber.
+  - Pembayaran QRIS Midtrans sandbox/produksi nyata end-to-end tetap belum diuji tanpa kredensial.
+  - Perubahan belum di-commit/di-push (menunggu permintaan pengguna).
+
+---
+
 ## Redesign Bundling Bertumpuk, Kartu BCA Obsidian, Custom QRIS & Blood Lang v0.0.26 (2027-01-01)
 
 - **Blood Lang (`blood/src/ui_features.blood` + `c_abi.blood` + `package.blood`):**

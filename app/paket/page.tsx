@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, ChevronRight, Sparkles } from '../../src/components/ui/d2-icons-client';
+import { ArrowRight, ChevronRight } from '../../src/components/ui/d2-icons-client';
 import { NextShell } from '../_components/NextShell';
 import { bundleSavings, PROMO_BUNDLES } from '../../src/lib/promo-bundle';
 import { resolveBundleThemeKey } from '../../src/lib/bundling-engine';
@@ -14,21 +14,17 @@ export const metadata = {
 export default function PaketPage() {
   return (
     <NextShell>
-      <section className="shell max-w-5xl space-y-12 py-10 md:py-14">
-        <div className="space-y-2">
-          <p className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.14em] text-[var(--v2-text-accent)]">
-            <Sparkles className="size-3.5" aria-hidden="true" />
-            Paket hemat studio Singkawang
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight text-[var(--v2-text-base)] sm:text-4xl">
+      <section className="shell max-w-5xl space-y-8 py-8 md:py-10">
+        <div className="max-w-2xl">
+          <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-3xl">
             Paket Bundling UMKM &amp; Event
           </h1>
-          <p className="max-w-2xl text-sm text-[var(--v2-text-muted)]">
-            Lebih hemat hingga 22% dengan paket siap jalan untuk buka toko baru, branding kafe, seminar, atau event komunitas.
+          <p className="mt-2 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+            Lebih hemat hingga 22% dengan paket siap jalan untuk buka toko baru, branding kafe, seminar, atau event komunitas di Singkawang.
           </p>
         </div>
 
-        <div className="grid items-stretch gap-5 md:grid-cols-3">
+        <div className="grid items-stretch gap-4 md:grid-cols-3 md:gap-5">
           {PROMO_BUNDLES.map((bundle, idx) => {
             const savings = bundleSavings(bundle);
             const featured = idx === 1;
@@ -37,36 +33,35 @@ export default function PaketPage() {
             return (
               <div key={bundle.id} className={`bundle-stack bundle-theme-${themeKey}`}>
                 <div aria-hidden="true" className="bundle-stack-tab" />
-                <article className="bundle-stack-card justify-between gap-5 p-6">
-                  <div className="space-y-4">
+                <article className="bundle-stack-card justify-between p-5">
+                  <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-medium tabular-nums text-white/80">
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tabular-nums text-white">
+                        <span aria-hidden="true" className="bundle-dot" />
                         0{idx + 1}
-                        {featured ? ' · Populer' : ''}
+                        {featured ? <span className="bundle-badge ml-1">Populer</span> : null}
                       </span>
-                      <span className="rounded-[4px] border border-white/25 bg-black/20 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
-                        {bundle.badge}
-                      </span>
+                      <span className="bundle-badge">{bundle.badge}</span>
                     </div>
-                    <div>
-                      <h2 className="text-lg font-semibold tracking-[-0.015em] text-white">{bundle.name}</h2>
-                      <p className="mt-1 text-[13px] leading-5 text-white/85">{bundle.description}</p>
+                    <div className="mt-3.5">
+                      <h2 className="text-base font-semibold tracking-[-0.015em] text-white">{bundle.name}</h2>
+                      <p className="on-color-ink-soft mt-1 text-xs leading-5">{bundle.description}</p>
                     </div>
-                    <div className="border-y border-white/20 py-4">
-                      <p className="font-mono text-xs tabular-nums text-white/70 line-through">
+                    <div className="bundle-divider mt-4 pt-3.5">
+                      <p className="on-color-ink-muted font-mono text-[11px] tabular-nums line-through">
                         Normal {rupiah(bundle.normalPrice)}
                       </p>
-                      <p className="mt-1 font-mono text-[1.75rem] font-semibold leading-none tabular-nums text-white">
+                      <p className="mt-1 font-mono text-[1.625rem] font-semibold leading-none tracking-[-0.03em] tabular-nums text-white">
                         {rupiah(bundle.bundlePrice)}
                       </p>
-                      <p className="mt-1.5 text-xs tabular-nums text-white/85">
+                      <p className="on-color-ink-soft mt-1.5 text-[11px] tabular-nums">
                         Hemat <strong className="font-mono text-white">{rupiah(savings.amount)}</strong> ({savings.percent}%) · {bundle.etaDays}
                       </p>
                     </div>
-                    <ul className="space-y-1 text-[13px] text-white/95">
+                    <ul className="on-color-ink-soft mt-2 divide-y divide-white/15 text-[13px]">
                       {bundle.items.map((item) => (
-                        <li key={item} className="flex items-start gap-2 rounded-[6px] px-1 py-1 hover:bg-black/15">
-                          <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-white/80" aria-hidden="true" />
+                        <li key={item} className="flex items-start gap-2 py-1.5 leading-4">
+                          <ChevronRight className="on-color-ink-soft mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                           <span>{item}</span>
                         </li>
                       ))}
@@ -74,11 +69,7 @@ export default function PaketPage() {
                   </div>
                   <Link
                     href="/order"
-                    className={`inline-flex min-h-11 w-full items-center justify-between rounded-[6px] px-4 text-xs font-semibold transition-colors ${
-                      featured
-                        ? 'bg-[#f4f4f5] text-[#111111] hover:bg-[#fafafa]'
-                        : 'border border-white/25 bg-black/20 text-white hover:bg-black/30'
-                    }`}
+                    className="oc-btn oc-btn-primary mt-3 h-11 w-full justify-between px-3.5 text-xs font-semibold"
                   >
                     <span>Pesan Paket Ini</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -91,8 +82,10 @@ export default function PaketPage() {
 
         <section className="space-y-4">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight text-[var(--v2-text-base)]">Perbandingan Bahan Cetak Populer</h2>
-            <p className="text-sm text-[var(--v2-text-muted)]">
+            <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.6rem]">
+              Perbandingan Bahan Cetak Populer
+            </h2>
+            <p className="mt-1 text-[13px] text-[var(--v2-text-muted)]">
               Pilih material yang paling pas antara kebutuhan indoor, outdoor, daya tahan, dan budget Anda.
             </p>
           </div>

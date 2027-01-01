@@ -22,6 +22,7 @@ import { copyFailureMessage, copyText } from '../../lib/clipboard';
 import { rupiah, tanggalJam } from '../../lib/format';
 import { GATEWAY_PAYMENT_METHODS, type GatewayPaymentMethod } from '../../lib/gateway-config';
 import { resolveQrisCheckoutMode, resolveQrisUrgencyLevel } from '../../lib/qris';
+import { DIALOG_FOCUSABLE_SELECTOR, resolveDialogTabTarget } from '../../lib/dialog-focus';
 import type { MidtransChargeResult, Order } from '../../lib/types';
 
 interface MidtransCheckoutPanelProps {
@@ -100,6 +101,8 @@ export function MidtransCheckoutPanel({
   const [copiedField, setCopiedField] = useState<'va' | 'amount' | 'ref' | null>(null);
   const lastAutoOpenedTxRef = useRef<string | null>(null);
   const initialTotalMsRef = useRef<number>(DEFAULT_QR_TTL_MS);
+  const qrisDialogRef = useRef<HTMLDivElement>(null);
+  const snapDialogRef = useRef<HTMLDivElement>(null);
 
   const safeRedirectUrl =
     midtransCharge?.redirectUrl && SAFE_MIDTRANS_URL_RE.test(midtransCharge.redirectUrl)
@@ -146,17 +149,60 @@ export function MidtransCheckoutPanel({
     }
   }, [autoOpenSnap, safeRedirectUrl, checkoutMode, onSnapAutoOpened]);
 
+  const modalOpen = qrisModalOpen || snapModalOpen;
+
+  // Fokus keyboard di dalam modal: fokus awal, jebakan Tab/Shift+Tab,
+  // kunci gulir body, tombol Escape, lalu kembalikan fokus ke pemicu semula.
   useEffect(() => {
-    if (!snapModalOpen && !qrisModalOpen) return;
+    if (!modalOpen) return;
+    const dialog = qrisModalOpen ? qrisDialogRef.current : snapDialogRef.current;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusable = (): HTMLElement[] =>
+      dialog
+        ? Array.from(dialog.querySelectorAll<HTMLElement>(DIALOG_FOCUSABLE_SELECTOR)).filter(
+            (el) => el.getClientRects().length > 0,
+          )
+        : [];
+
+    const initialTarget =
+      dialog?.querySelector<HTMLElement>('[data-dialog-initial-focus]') ?? focusable()[0] ?? dialog;
+    initialTarget?.focus({ preventScroll: true });
+
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSnapModalOpen(false);
         setQrisModalOpen(false);
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = focusable();
+      if (items.length === 0) {
+        e.preventDefault();
+        dialog?.focus({ preventScroll: true });
+        return;
+      }
+      const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const activeIndex = active ? items.indexOf(active) : -1;
+      const nextIndex = resolveDialogTabTarget(items.length, activeIndex, e.shiftKey);
+      if (nextIndex !== null) {
+        e.preventDefault();
+        items[nextIndex]?.focus({ preventScroll: true });
       }
     };
+
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [snapModalOpen, qrisModalOpen]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus && document.contains(previousFocus)) {
+        previousFocus.focus({ preventScroll: true });
+      }
+    };
+  }, [modalOpen, qrisModalOpen, snapModalOpen]);
 
   // Cegah overlay "Memuat..." macet selamanya bila cross-origin iframe menahan event onLoad.
   useEffect(() => {
@@ -644,7 +690,11 @@ export function MidtransCheckoutPanel({
             if (e.target === e.currentTarget) setQrisModalOpen(false);
           }}
         >
-          <div className="w-full max-w-[400px] overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-base)]">
+          <div
+            ref={qrisDialogRef}
+            tabIndex={-1}
+            className="w-full max-w-[400px] overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-base)]"
+          >
             {/* Header ringkas */}
             <div className="flex items-center justify-between gap-2 border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] px-4 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
@@ -662,9 +712,10 @@ export function MidtransCheckoutPanel({
               </div>
               <button
                 type="button"
+                data-dialog-initial-focus
                 onClick={() => setQrisModalOpen(false)}
                 aria-label="Tutup jendela QRIS"
-                className="inline-flex size-10 cursor-pointer items-center justify-center rounded-[6px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
+                className="inline-flex size-10 cursor-pointer items-center justify-center rounded-[6px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
               >
                 <X className="size-4" />
               </button>
@@ -790,7 +841,11 @@ export function MidtransCheckoutPanel({
             if (e.target === e.currentTarget) setSnapModalOpen(false);
           }}
         >
-          <div className="flex h-[92dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] sm:h-[min(700px,90dvh)]">
+          <div
+            ref={snapDialogRef}
+            tabIndex={-1}
+            className="flex h-[92dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] sm:h-[min(700px,90dvh)]"
+          >
             <div className="flex items-center justify-between gap-2 border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-4 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <img src="/icon.svg" alt="in.torma" className="size-5 shrink-0" />
@@ -820,9 +875,10 @@ export function MidtransCheckoutPanel({
                 </a>
                 <button
                   type="button"
+                  data-dialog-initial-focus
                   onClick={() => setSnapModalOpen(false)}
                   aria-label="Tutup jendela pembayaran"
-                  className="inline-flex size-9 cursor-pointer items-center justify-center rounded-[6px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
+                  className="inline-flex size-9 cursor-pointer items-center justify-center rounded-[6px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
                 >
                   <X className="size-4" />
                 </button>

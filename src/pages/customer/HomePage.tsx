@@ -5,11 +5,16 @@ import {
   Calculator,
   Camera,
   Check,
+  Clock,
   CreditCard,
   ImagePlus,
+  LayoutGrid,
   Package,
+  PackageSearch,
   Palette,
   Printer,
+  QrCode,
+  Receipt,
   Search,
   Shapes,
   Shirt,
@@ -45,6 +50,14 @@ const CATEGORY_STYLE: Record<
   print: { label: 'Cetak', color: 'var(--text-secondary)', icon: Printer },
   other: { label: 'Lainnya', color: 'var(--text-secondary)', icon: Sparkles },
 };
+
+/** Empat pintasan cepat di hero — rutenya sama dengan kartu "Fokus hari ini". */
+const QUICK_SHORTCUTS = [
+  { href: '/order', label: 'Buat pesanan', icon: ArrowRight },
+  { href: '/kalkulator', label: 'Hitung cetak', icon: Calculator },
+  { href: '/lacak', label: 'Lacak', icon: PackageSearch },
+  { href: '/katalog', label: 'Katalog', icon: LayoutGrid },
+] as const;
 
 const REASONS = [
   {
@@ -170,31 +183,31 @@ export function HomePage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        {/* ---------------- Hero: Iconic OpenCode Console Split ---------------- */}
+        {/* ---------------- Hero: Studio Console split ---------------- */}
         <section className="border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
-          <div className="shell pt-10 pb-8 sm:pt-14 sm:pb-10 lg:pt-16 lg:pb-12">
-            <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-              {/* Left: Calm typography, single search command, focused actions */}
+          <div className="shell pt-7 pb-7 sm:pt-10 sm:pb-9 lg:pt-12 lg:pb-10">
+            <div className="grid items-center gap-7 lg:grid-cols-12 lg:gap-10">
+              {/* Left: compact typography, search command bar, quick shortcuts */}
               <div className="min-w-0 lg:col-span-7">
                 <p className="inline-flex items-center gap-2 font-mono text-[11px] text-[var(--v2-text-faint)]">
                   <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--v2-success-fg)]" />
                   <span>in.torma · Singkawang · Desain &amp; Cetak</span>
                 </p>
 
-                <h1 className="mt-4 max-w-[18ch] text-[2rem] font-semibold leading-[1.08] tracking-[-0.035em] text-[var(--v2-text-base)] text-balance sm:text-[2.75rem] lg:text-[3.125rem]">
+                <h1 className="mt-3.5 max-w-[20ch] text-[1.75rem] font-semibold leading-[1.1] tracking-[-0.035em] text-[var(--v2-text-base)] text-balance sm:text-[2.25rem] lg:text-[2.5rem]">
                   Desain &amp; cetak presisi,{' '}
                   <span className="text-[var(--v2-text-muted)]">harga jelas sejak awal.</span>
                 </h1>
 
-                <p className="mt-4 max-w-lg text-[14px] leading-6 text-[var(--v2-text-muted)]">
-                  Hitung spesifikasi otomatis, pesan online tanpa tebak biaya, dan pantau progres
-                  produksi dari satu kode pesanan.
+                <p className="mt-3 max-w-lg text-[13.5px] leading-[1.55] text-[var(--v2-text-muted)]">
+                  Hitung spesifikasi otomatis, pesan tanpa tebak biaya, dan pantau progres produksi
+                  dari satu kode pesanan.
                 </p>
 
                 <form
                   role="search"
                   onSubmit={submitSearch}
-                  className="mt-6 flex w-full max-w-lg items-center gap-1.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-1 shadow-[var(--v2-elevation-input)] transition-colors focus-within:border-[var(--v2-border-focus)]"
+                  className="mt-5 flex w-full max-w-lg items-center gap-1.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-1 shadow-[var(--v2-elevation-input)] transition-colors focus-within:border-[var(--v2-border-focus)]"
                 >
                   <Search aria-hidden="true" className="ml-2.5 size-4 shrink-0 text-[var(--v2-text-faint)]" />
                   <input
@@ -213,32 +226,31 @@ export function HomePage() {
                   </button>
                 </form>
 
-                <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                   <AppLink
                     href="/order"
-                    className="oc-btn oc-btn-primary h-11 px-4 text-xs font-semibold"
+                    className="oc-btn oc-btn-primary h-11 w-full px-3.5 text-xs font-semibold sm:w-auto sm:px-4"
                   >
                     <span>Mulai pesan</span>
                     <ArrowRight aria-hidden="true" className="size-3.5" />
                   </AppLink>
-                  <AppLink
-                    href="/kalkulator"
-                    className="oc-btn oc-btn-neutral h-11 px-4 text-xs font-medium"
-                  >
-                    <Calculator aria-hidden="true" className="size-3.5" />
-                    <span>Hitung cetak</span>
-                  </AppLink>
-                  <AppLink
-                    href="/katalog"
-                    className="inline-flex min-h-11 items-center gap-1 px-2 text-xs font-medium text-[var(--v2-text-muted)] transition-colors hover:text-[var(--v2-text-base)]"
-                  >
-                    <span>Lihat katalog</span>
-                    <ArrowUpRight aria-hidden="true" className="size-3.5" />
-                  </AppLink>
+                  {QUICK_SHORTCUTS.filter((shortcut) => shortcut.href !== '/order').map((shortcut) => {
+                    const Icon = shortcut.icon;
+                    return (
+                      <AppLink
+                        key={shortcut.href}
+                        href={shortcut.href}
+                        className="oc-btn oc-btn-ghost h-11 w-full px-3 text-xs font-medium sm:w-auto"
+                      >
+                        <Icon aria-hidden="true" className="size-3.5 text-[var(--v2-text-faint)]" />
+                        <span>{shortcut.label}</span>
+                      </AppLink>
+                    );
+                  })}
                 </div>
 
                 {recentOrders.length > 0 && (
-                  <div className="mt-5 flex w-full max-w-lg flex-wrap items-center gap-1.5">
+                  <div className="mt-4 flex w-full max-w-lg flex-wrap items-center gap-1.5">
                     <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
                       Pesanan terakhir
                     </span>
@@ -255,7 +267,7 @@ export function HomePage() {
                 )}
               </div>
 
-              {/* Right: Signature Royal Blue Stacked Action Card right in Viewport 1 */}
+              {/* Right: signature Royal Blue stacked action card */}
               <div className="lg:col-span-5">
                 <StackedActionCard
                   className="mx-auto max-w-md lg:ml-auto lg:mr-0"
@@ -268,9 +280,6 @@ export function HomePage() {
                     { href: '/katalog', label: 'Lihat katalog layanan', meta: 'Katalog' },
                   ]}
                 />
-                <p className="mx-auto mt-3 max-w-md px-1 font-mono text-[11px] text-[var(--v2-text-faint)] lg:ml-auto lg:mr-0">
-                  {services.length} layanan aktif · mulai {minDays} hari kerja · garansi revisi
-                </p>
               </div>
             </div>
           </div>
@@ -308,16 +317,16 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* ---------------- Layanan Populer (0-delay crisp console grid) ---------------- */}
-        <section className="shell py-14 md:py-16">
-          <div className="flex flex-col gap-4 border-b border-[var(--v2-border-muted)] pb-5 sm:flex-row sm:items-end sm:justify-between">
+        {/* ---------------- Layanan populer: crisp hairline grid ---------------- */}
+        <section className="shell py-10 md:py-12">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
+              <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.6rem]">
                 Layanan populer
-              </p>
-              <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)] sm:text-2xl">
-                Paling sering dipesan.
               </h2>
+              <p className="mt-1 text-[13px] text-[var(--v2-text-muted)]">
+                Pilih kategori atau telusuri semua {services.length} layanan aktif.
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -341,7 +350,7 @@ export function HomePage() {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setExplorerTab(tab.key)}
-                      className={`inline-flex min-h-8 cursor-pointer items-center rounded-[4px] px-3 text-xs transition-colors ${
+                      className={`comfort-target inline-flex min-h-8 cursor-pointer items-center rounded-[4px] px-3 text-xs transition-colors ${
                         active
                           ? 'bg-[var(--v2-bg-layer-02)] font-medium text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
                           : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
@@ -353,50 +362,57 @@ export function HomePage() {
                 })}
               </div>
 
-              <AppLink href="/katalog" className="oc-btn oc-btn-neutral h-9 px-3 text-xs">
+              <AppLink
+                href="/katalog"
+                className="oc-btn oc-btn-neutral comfort-target h-9 px-3 text-xs"
+              >
                 <span>Semua ({services.length})</span>
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
               </AppLink>
             </div>
           </div>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {displayedServices.map((service, index) => {
+          <div className="mt-5 grid gap-px overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)] sm:grid-cols-2 lg:grid-cols-3">
+            {displayedServices.map((service) => {
               const style = CATEGORY_STYLE[service.category];
               const Icon = serviceIcon(service);
               return (
                 <AppLink
                   key={service.id}
                   href={'/order?layanan=' + service.id}
-                  className="group flex h-full flex-col rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-5 transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[#1e1e1e]"
+                  className="group flex h-full flex-col bg-[var(--v2-bg-base)] p-4 transition-colors hover:bg-[var(--v2-bg-layer-01)] sm:p-5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]">
-                        <Icon aria-hidden="true" className="size-4" />
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-base)] transition-colors group-hover:border-[var(--v2-border-strong)]">
+                        <Icon aria-hidden="true" className="size-3.5" />
                       </span>
                       <span className="oc-tag uppercase">{style.label}</span>
                     </div>
-                    <span className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
-                      {String(index + 1).padStart(2, '0')} · ±{service.days}h
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
+                      <Clock aria-hidden="true" className="size-3" />
+                      ±{service.days}h
                     </span>
                   </div>
 
-                  <h3 className="mt-4 text-[15px] font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
+                  <h3 className="mt-3.5 text-[14px] font-semibold tracking-[-0.015em] text-[var(--v2-text-base)]">
                     {service.name}
                   </h3>
-                  <p className="mt-1.5 line-clamp-2 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+                  <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.5] text-[var(--v2-text-muted)]">
                     {service.blurb}
                   </p>
 
                   <div className="mt-auto pt-4">
-                    <div className="flex items-center justify-between border-t border-[var(--v2-border-muted)] pt-3.5">
-                      <span className="font-mono text-sm font-semibold tabular-nums text-[var(--v2-text-base)]">
+                    <div className="flex items-center justify-between border-t border-[var(--v2-border-muted)] pt-3">
+                      <span className="font-mono text-[13px] font-semibold tabular-nums text-[var(--v2-text-base)]">
                         {priceLabel(service).replace(/^Mulai\s+/i, '')}
                       </span>
                       <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--v2-text-muted)] transition-colors group-hover:text-[var(--v2-text-base)]">
                         <span>Pesan</span>
-                        <ArrowRight aria-hidden="true" className="size-3.5" />
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="size-3.5 transition-transform group-hover:translate-x-0.5"
+                        />
                       </span>
                     </div>
                   </div>
@@ -409,43 +425,43 @@ export function HomePage() {
         {/* ---------------- Paket Bundling ---------------- */}
         <BundleShowcase />
 
-        {/* ---------------- Kenapa in.torma: Flat 2x2 Hairline Matrix ---------------- */}
+        {/* ---------------- Standar studio: flat 2x2 hairline matrix ---------------- */}
         <section className="border-t border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
-          <div className="shell grid gap-8 py-14 md:py-16 lg:grid-cols-12 lg:gap-12">
+          <div className="shell grid gap-6 py-10 md:py-12 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
-                Standar studio
-              </p>
-              <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)] sm:text-2xl">
+              <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.6rem]">
                 Dirancang jelas, bukan tebak-tebakan.
               </h2>
-              <p className="mt-2.5 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+              <p className="mt-2 max-w-sm text-[13px] leading-5 text-[var(--v2-text-muted)]">
                 Supaya kamu selalu tahu apa yang dipesan, berapa biayanya, dan kapan selesainya.
               </p>
-              <AppLink href="/kalkulator" className="oc-btn oc-btn-neutral mt-5 h-10 px-3.5 text-xs">
+              <AppLink
+                href="/kalkulator"
+                className="oc-btn oc-btn-neutral comfort-target mt-4 h-10 px-3.5 text-xs"
+              >
                 <span>Buka kalkulator cetak</span>
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
               </AppLink>
             </div>
 
-            <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)] sm:grid-cols-2 lg:col-span-8">
+            <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)] sm:grid-cols-2 lg:col-span-8">
               {REASONS.map((reason) => {
                 const Icon = reason.icon;
                 return (
-                  <li key={reason.title} className="bg-[var(--v2-bg-layer-01)] p-5 sm:p-6">
+                  <li key={reason.title} className="bg-[var(--v2-bg-base)] p-4 sm:p-5">
                     <BlurFade duration={0.18} yOffset={0} blur="0px">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex size-8 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]">
-                          <Icon aria-hidden="true" className="size-4" />
+                        <span className="inline-flex size-7 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-base)]">
+                          <Icon aria-hidden="true" className="size-3.5" />
                         </span>
                         <span className="font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
                           {reason.code}
                         </span>
                       </div>
-                      <h3 className="mt-4 text-[14px] font-semibold tracking-[-0.015em] text-[var(--v2-text-base)]">
+                      <h3 className="mt-3 text-[13.5px] font-semibold tracking-[-0.015em] text-[var(--v2-text-base)]">
                         {reason.title}
                       </h3>
-                      <p className="mt-1.5 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+                      <p className="mt-1 text-[12.5px] leading-[1.55] text-[var(--v2-text-muted)]">
                         {reason.desc}
                       </p>
                     </BlurFade>
@@ -456,7 +472,7 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* ---------------- Pembayaran ---------------- */}
+        {/* ---------------- Pembayaran: BCA card + QRIS ---------------- */}
         <section className="shell grid items-center gap-10 overflow-x-clip py-16 md:py-24 lg:grid-cols-12 lg:gap-12">
           <div className="order-2 flex items-center justify-center py-2 lg:order-1 lg:col-span-7">
             <div className="bca-home-card relative w-full max-w-[11.6cm]">
@@ -473,30 +489,43 @@ export function HomePage() {
             </div>
           </div>
           <div className="order-1 lg:order-2 lg:col-span-5">
-            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
-              Pembayaran
-            </p>
-            <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)] sm:text-2xl">
+            <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.6rem]">
               Bayar sekali, pantau sepanjang produksi.
             </h2>
-            <p className="mt-3 max-w-md text-[13px] leading-6 text-[var(--v2-text-muted)]">
-              Transfer ke rekening resmi studio, konfirmasi langsung lewat halaman lacak, dan unduh
-              nota PDF kapan saja.
+            <p className="mt-2.5 max-w-md text-[13px] leading-[1.6] text-[var(--v2-text-muted)]">
+              Pindai QRIS atau transfer ke rekening resmi studio, konfirmasi lewat halaman lacak,
+              dan unduh nota PDF kapan saja.
             </p>
-            <ul className="mt-5 divide-y divide-[var(--v2-border-muted)] rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] text-[13px] text-[var(--v2-text-muted)]">
+
+            <div className="mt-4 flex flex-wrap gap-1.5">
+              <span className="oc-tag gap-1.5">
+                <QrCode aria-hidden="true" className="size-3.5" />
+                QRIS
+              </span>
+              <span className="oc-tag gap-1.5">
+                <CreditCard aria-hidden="true" className="size-3.5" />
+                Transfer BCA
+              </span>
+              <span className="oc-tag gap-1.5">
+                <Receipt aria-hidden="true" className="size-3.5" />
+                Nota PDF
+              </span>
+            </div>
+
+            <ul className="mt-4 divide-y divide-[var(--v2-border-muted)] rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] text-[12.5px] text-[var(--v2-text-muted)]">
               {[
                 'Nominal tagihan transparan termasuk opsi tambahan.',
-                'Konfirmasi pembayaran langsung dari kode pesanan.',
+                'QRIS otomatis atau konfirmasi transfer dari kode pesanan.',
                 'Nota resmi siap disimpan atau dicetak.',
               ].map((item) => (
-                <li key={item} className="flex items-center gap-2.5 px-3.5 py-2.5">
+                <li key={item} className="flex items-center gap-2.5 px-3 py-2.5">
                   <Check aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-success-fg)]" />
                   <span>{item}</span>
                 </li>
               ))}
             </ul>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <AppLink href="/lacak" className="oc-btn oc-btn-primary h-10 px-4 text-xs font-semibold">
+            <div className="mt-4 flex flex-wrap gap-2">
+              <AppLink href="/lacak" className="oc-btn oc-btn-primary h-11 px-4 text-xs font-semibold">
                 Lacak pesanan
               </AppLink>
               <a
@@ -506,7 +535,7 @@ export function HomePage() {
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="oc-btn oc-btn-neutral h-10 px-3.5 text-xs"
+                className="oc-btn oc-btn-neutral h-11 px-3.5 text-xs"
               >
                 <span>WhatsApp {formatWaDisplay(settings.waNumber)}</span>
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
@@ -518,24 +547,24 @@ export function HomePage() {
         {/* ---------------- Ulasan ---------------- */}
         {approvedReviews.length > 0 && (
           <section className="border-t border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)]/50">
-            <div className="shell py-14 md:py-16">
-              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--v2-border-muted)] pb-5">
+            <div className="shell py-10 md:py-12">
+              <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
-                    Ulasan klien
-                  </p>
-                  <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)] sm:text-2xl">
+                  <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.6rem]">
                     Kata mereka yang sudah pesan.
                   </h2>
+                  <p className="mt-1 text-[13px] text-[var(--v2-text-muted)]">
+                    Ulasan asli pelanggan in.torma.
+                  </p>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 py-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 py-1.5">
                     <Stars value={rating} className="size-3.5" />
                     <span className="font-mono text-xs tabular-nums text-[var(--v2-text-base)]">
                       {rating.toFixed(1)} · {approvedReviews.length}
                     </span>
                   </span>
-                  <AppLink href="/ulasan" className="oc-btn oc-btn-neutral h-9 px-3 text-xs">
+                  <AppLink href="/ulasan" className="oc-btn oc-btn-neutral comfort-target h-9 px-3 text-xs">
                     <span>Semua</span>
                     <ArrowUpRight aria-hidden="true" className="size-3.5" />
                   </AppLink>
@@ -546,13 +575,13 @@ export function HomePage() {
                 {approvedReviews.slice(0, 3).map((review) => (
                   <figure
                     key={review.id}
-                    className="flex h-full flex-col rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-5"
+                    className="flex h-full flex-col rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-4"
                   >
                     <Stars value={review.rating} />
-                    <blockquote className="mt-3.5 flex-1 text-[13px] leading-6 text-[var(--v2-text-muted)]">
+                    <blockquote className="mt-3 flex-1 text-[13px] leading-[1.6] text-[var(--v2-text-muted)]">
                       &ldquo;{review.comment}&rdquo;
                     </blockquote>
-                    <figcaption className="mt-5 flex items-center gap-2.5 border-t border-[var(--v2-border-muted)] pt-3.5">
+                    <figcaption className="mt-4 flex items-center gap-2.5 border-t border-[var(--v2-border-muted)] pt-3">
                       <span className="inline-flex size-7 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] font-mono text-[11px] font-semibold text-[var(--v2-text-base)]">
                         {review.name.slice(0, 1).toUpperCase()}
                       </span>
@@ -574,18 +603,15 @@ export function HomePage() {
 
         {/* ---------------- FAQ ---------------- */}
         <section className="border-t border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
-          <div className="shell grid gap-8 py-14 md:py-16 lg:grid-cols-12 lg:gap-12">
+          <div className="shell grid gap-6 py-10 md:py-12 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-4">
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
-                FAQ
-              </p>
-              <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)] sm:text-2xl">
+              <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.6rem]">
                 Pertanyaan yang sering muncul.
               </h2>
-              <p className="mt-2 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+              <p className="mt-2 max-w-sm text-[13px] leading-5 text-[var(--v2-text-muted)]">
                 Belum menemukan jawabannya? Hubungi tim kami langsung lewat WhatsApp.
               </p>
-              <AppLink href="/faq" className="oc-btn oc-btn-neutral mt-5 h-9 px-3 text-xs">
+              <AppLink href="/faq" className="oc-btn oc-btn-neutral comfort-target mt-4 h-9 px-3 text-xs">
                 <span>Semua FAQ</span>
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
               </AppLink>
@@ -602,9 +628,9 @@ export function HomePage() {
                         onClick={() => setOpenFaq(open ? null : index)}
                         aria-expanded={open}
                         aria-controls={'faq-panel-' + index}
-                        className="group flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-[var(--v2-row-hover)]"
+                        className="group flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-[var(--v2-row-hover)] sm:px-5"
                       >
-                        <span className="min-w-0 text-[14px] font-medium text-[var(--v2-text-base)]">
+                        <span className="min-w-0 text-[13.5px] font-medium text-[var(--v2-text-base)]">
                           {faq.q}
                         </span>
                         <span
@@ -624,7 +650,7 @@ export function HomePage() {
                       <div
                         id={'faq-panel-' + index}
                         hidden={!open}
-                        className="px-5 pb-4 pr-12 text-[13px] leading-6 text-[var(--v2-text-muted)]"
+                        className="px-4 pb-4 pr-12 text-[12.5px] leading-[1.65] text-[var(--v2-text-muted)] sm:px-5"
                       >
                         {faq.a}
                       </div>

@@ -12,126 +12,94 @@ export default async function HomePage() {
 
   return (
     <NextShell>
-      <section className="border-b border-[var(--v2-border-muted)] py-14 md:py-20">
-        <div className="shell space-y-8">
-          <div className="max-w-2xl space-y-4">
-            <p className="inline-flex items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2.5 py-1 font-mono text-[11px] text-[var(--v2-text-muted)]">
+      <section className="border-b border-[var(--v2-border-muted)] py-8 md:py-10">
+        <div className="shell grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="min-w-0 space-y-4 lg:col-span-7">
+            <p className="inline-flex items-center gap-2 font-mono text-[11px] text-[var(--v2-text-faint)]">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--v2-success-fg)]" />
-              Harga terbuka · Garansi revisi · File aman
+              in.torma · Singkawang · Desain &amp; Cetak
             </p>
-            <h1 className="text-4xl font-semibold tracking-tight text-[var(--v2-text-base)] md:text-5xl">
-              Ide kamu, <span className="border-b-2 border-[var(--v2-bg-accent)] pb-0.5">dibikin kelihatan.</span>
+            <h1 className="max-w-[20ch] text-3xl font-semibold leading-[1.1] tracking-[-0.035em] text-balance text-[var(--v2-text-base)] sm:text-4xl lg:text-[2.5rem]">
+              Desain &amp; cetak presisi,{' '}
+              <span className="text-[var(--v2-text-muted)]">harga jelas sejak awal.</span>
             </h1>
-            <p className="text-base text-[var(--v2-text-muted)] md:text-lg">
-              Studio desain &amp; cetak digital end-to-end. Hitung harga otomatis, cek pre-press sebelum produksi, dan pantau progres secara real-time.
+            <p className="max-w-lg text-[13.5px] leading-[1.55] text-[var(--v2-text-muted)]">
+              Hitung spesifikasi otomatis, pesan online tanpa tebak biaya, dan pantau progres
+              produksi dari satu kode pesanan.
             </p>
-          </div>
 
-          <form action="/katalog" method="GET" role="search" className="flex max-w-xl gap-2">
-            <input
-              type="search"
-              name="q"
-              placeholder="Cari layanan (spanduk, stiker, logo, jersey...)"
-              className="min-h-11 min-w-0 flex-1 rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3.5 text-sm text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-faint)] focus:border-[var(--v2-border-focus)] focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="oc-btn-contrast inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-[4px] px-4 text-sm font-semibold"
+            <form
+              action="/katalog"
+              method="GET"
+              role="search"
+              className="flex w-full max-w-lg items-center gap-1.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-1"
             >
-              <Search aria-hidden="true" className="size-4" />
-              Cari
-            </button>
-          </form>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              { href: '/order', title: 'Buat Pesanan', desc: 'Form order + cek pre-press', Icon: ClipboardList },
-              { href: '/kalkulator', title: 'Hitung Cetak', desc: 'Estimasi instan server-side', Icon: Calculator },
-              { href: '/lacak', title: 'Lacak Pesanan', desc: 'Timeline real-time bertoken', Icon: ShieldCheck },
-              { href: '/katalog', title: 'Lihat Katalog', desc: `${services.length} layanan aktif`, Icon: ArrowRight },
-            ].map(({ href, title, desc, Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className="oc-card group flex flex-col justify-between gap-2 p-4 transition-colors hover:border-[var(--v2-border-strong)]"
+              <Search aria-hidden="true" className="ml-2 size-4 shrink-0 text-[var(--v2-text-faint)]" />
+              <input
+                type="search"
+                name="q"
+                aria-label="Cari layanan"
+                placeholder="Cari spanduk, logo, kartu nama, kaos..."
+                className="min-h-11 min-w-0 flex-1 bg-transparent px-2 text-[13px] text-[var(--v2-text-base)] outline-none placeholder:text-[var(--v2-text-faint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
+              />
+              <button
+                type="submit"
+                className="oc-btn oc-btn-primary h-11 shrink-0 cursor-pointer px-4 text-xs font-semibold"
               >
-                <Icon aria-hidden="true" className="size-4 text-[var(--v2-text-accent)]" />
-                <div>
-                  <p className="text-sm font-semibold text-[var(--v2-text-base)]">{title}</p>
-                  <p className="mt-0.5 text-xs tabular-nums text-[var(--v2-text-faint)]">{desc}</p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+                Cari
+              </button>
+            </form>
 
-      <section className="py-12 md:py-16">
-        <div className="shell space-y-6">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <h2 className="text-2xl font-semibold tracking-tight text-[var(--v2-text-base)]">Layanan Unggulan</h2>
-              <p className="mt-1 text-sm text-[var(--v2-text-muted)]">
-                Seluruh estimasi harga dihitung ulang di server dari database layanan aktif.
-              </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/order"
+                className="oc-btn oc-btn-primary h-11 px-4 text-xs font-semibold"
+              >
+                <span>Mulai pesan</span>
+                <ArrowRight aria-hidden="true" className="size-3.5" />
+              </Link>
+              {[
+                { href: '/kalkulator', label: 'Hitung cetak', Icon: Calculator },
+                { href: '/lacak', label: 'Lacak', Icon: ShieldCheck },
+                { href: '/katalog', label: `Katalog (${services.length})`, Icon: ClipboardList },
+              ].map(({ href, label, Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="oc-btn oc-btn-ghost h-11 px-3 text-xs font-medium"
+                >
+                  <Icon aria-hidden="true" className="size-3.5 text-[var(--v2-text-faint)]" />
+                  <span>{label}</span>
+                </Link>
+              ))}
             </div>
-            <Link href="/katalog" className="shrink-0 text-sm font-medium text-[var(--v2-text-accent)] hover:underline">
-              Semua layanan →
-            </Link>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {featured.map((service) => (
-              <Link
-                key={service.id}
-                href={`/order?layanan=${encodeURIComponent(service.id)}`}
-                className="oc-card flex flex-col justify-between gap-4 p-5 transition-colors hover:border-[var(--v2-border-strong)]"
-              >
-                <div className="space-y-1.5">
-                  <span className="inline-block rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">
-                    {service.category}
-                  </span>
-                  <h3 className="text-base font-semibold text-[var(--v2-text-base)]">{service.name}</h3>
-                  <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">{service.blurb}</p>
-                </div>
-                <div className="flex items-center justify-between border-t border-[var(--v2-border-muted)] pt-3 text-xs">
-                  <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
-                    {service.price_from > 0 ? `Mulai ${rupiah(service.price_from)}` : 'Sesuai brief'}
-                  </span>
-                  <span className="tabular-nums text-[var(--v2-text-faint)]">±{service.days} hari</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="border-t border-[var(--v2-border-muted)] bg-[#080808] py-14 md:py-20">
-        <div className="shell">
-          <div className="mx-auto max-w-md text-left">
-            <div className="oc-stacked-wrap">
+          <div className="lg:col-span-5">
+            <div className="oc-stacked-wrap mx-auto max-w-md lg:ml-auto lg:mr-0">
               <div aria-hidden="true" className="oc-stacked-cap" />
               <section className="oc-stacked-card">
                 <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-white">
                   Fokus hari ini
                 </h2>
-                <p className="mt-1 text-[13px] leading-5 text-white/80">
+                <p className="on-color-ink-soft mt-1 text-[13px] leading-5">
                   Mulai dari langkah yang paling dekat dengan kebutuhan cetakmu.
                 </p>
                 <ul className="mt-4 space-y-0.5">
                   {[
-                    { href: '/order', label: 'Mulai pesan sekarang', meta: 'Order' },
-                    { href: '/katalog', label: 'Lihat katalog layanan', meta: 'Katalog' },
+                    { href: '/order', label: 'Buat pesanan baru', meta: 'Order' },
                     { href: '/kalkulator', label: 'Hitung estimasi cetak', meta: 'Hitung' },
+                    { href: '/lacak', label: 'Lacak kode pesanan', meta: 'Lacak' },
+                    { href: '/katalog', label: 'Lihat katalog layanan', meta: 'Katalog' },
                   ].map((action) => (
                     <li key={action.href}>
                       <Link
                         href={action.href}
                         className="oc-stacked-action group -mx-2 flex min-h-11 items-center gap-2 rounded-[6px] px-2 py-1.5 text-[13px] font-medium text-white transition-colors"
                       >
-                        <ChevronRight className="size-3.5 text-white/75 transition-transform group-hover:translate-x-0.5" />
+                        <ChevronRight className="on-color-ink-soft size-3.5 transition-transform group-hover:translate-x-0.5" />
                         <span>{action.label}</span>
-                        <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-white/80">
+                        <span className="on-color-ink-soft ml-auto font-mono text-[10px] uppercase tracking-wider">
                           {action.meta}
                         </span>
                       </Link>
@@ -140,6 +108,57 @@ export default async function HomePage() {
                 </ul>
               </section>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-10 md:py-12">
+        <div className="shell space-y-5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-[1.35rem] font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.6rem]">
+                Layanan unggulan
+              </h2>
+              <p className="mt-1 text-[13px] text-[var(--v2-text-muted)]">
+                Seluruh estimasi harga dihitung ulang di server dari database layanan aktif.
+              </p>
+            </div>
+            <Link
+              href="/katalog"
+              className="oc-btn oc-btn-ghost h-9 shrink-0 self-start px-2.5 text-xs sm:self-auto"
+            >
+              Semua layanan
+              <ArrowRight aria-hidden="true" className="size-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid gap-px overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)] sm:grid-cols-2 lg:grid-cols-3">
+            {featured.map((service) => (
+              <Link
+                key={service.id}
+                href={`/order?layanan=${encodeURIComponent(service.id)}`}
+                className="group flex flex-col bg-[var(--v2-bg-base)] p-4 transition-colors hover:bg-[var(--v2-bg-layer-01)] sm:p-5"
+              >
+                <span className="oc-tag w-fit uppercase">{service.category}</span>
+                <h3 className="mt-3 text-[14px] font-semibold text-[var(--v2-text-base)]">
+                  {service.name}
+                </h3>
+                <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.5] text-[var(--v2-text-muted)]">
+                  {service.blurb}
+                </p>
+                <div className="mt-auto pt-4">
+                  <div className="flex items-center justify-between border-t border-[var(--v2-border-muted)] pt-3 text-xs">
+                    <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
+                      {service.price_from > 0 ? `Mulai ${rupiah(service.price_from)}` : 'Sesuai brief'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--v2-text-faint)]">
+                      ±{service.days} hari
+                      <ArrowRight aria-hidden="true" className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
           </div>
         </div>
       </section>

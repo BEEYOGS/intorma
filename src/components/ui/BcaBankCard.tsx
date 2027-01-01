@@ -472,7 +472,7 @@ export function BcaBankCard({
 
               {/* Front Center: Account Number + Copy */}
               <div className="relative z-10">
-                <p className="bca-kicker mb-1.5 font-mono uppercase text-white/50">
+                <p className="bca-kicker mb-1.5 font-mono uppercase text-white/65">
                   Nomor Rekening {bankName}
                 </p>
                 <div className="flex items-center justify-between gap-2">
@@ -509,7 +509,7 @@ export function BcaBankCard({
               {/* Front Bottom: Holder + Flip + Mastercard mark */}
               <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/[0.08] pt-2">
                 <div className="min-w-0">
-                  <p className="bca-owner-label font-mono uppercase text-white/45">
+                  <p className="bca-owner-label font-mono uppercase text-white/60">
                     Pemilik Rekening
                   </p>
                   <p className="bca-owner-name mt-0.5 truncate font-display font-semibold uppercase text-white">

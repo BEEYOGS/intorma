@@ -34,7 +34,7 @@ export function StackedActionCard({
       />
       <section className="relative rounded-[8px] bg-[#3b5cf6] p-5 text-white shadow-[0_12px_32px_-10px_rgba(59,92,246,0.45),inset_0_1px_0_rgba(255,255,255,0.22)]">
         <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-white">{title}</h2>
-        <p className="mt-1 text-[13px] leading-5 text-white/80">{subtitle}</p>
+        <p className="on-color-ink-soft mt-1 text-[13px] leading-5">{subtitle}</p>
         <ul className="mt-4 space-y-0.5">
           {actions.map((action) => (
             <li key={action.href + action.label}>
@@ -42,10 +42,10 @@ export function StackedActionCard({
                 href={action.href}
                 className="group -mx-2 flex min-h-11 items-center gap-2 rounded-[6px] px-2 py-1.5 text-[13px] font-medium text-white hover:bg-white/10"
               >
-                <ChevronRight className="size-3.5 text-white/75 transition-transform group-hover:translate-x-0.5" />
+                <ChevronRight className="on-color-ink-soft size-3.5 transition-transform group-hover:translate-x-0.5" />
                 <span>{action.label}</span>
                 {action.meta ? (
-                  <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-white/80">
+                  <span className="on-color-ink-soft ml-auto font-mono text-[10px] uppercase tracking-wider">
                     {action.meta}
                   </span>
                 ) : null}
