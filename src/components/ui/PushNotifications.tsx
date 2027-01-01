@@ -144,9 +144,9 @@ export function PushNotifications({
     return (
       <section
         aria-busy="true"
-        className={`relative overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] ${compact ? 'p-3.5' : 'p-4'} ${className}`}
+        className={`relative overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] ${compact ? 'p-3.5' : 'p-4'} ${className}`}
       >
-        <div className="flex items-center gap-2.5 text-xs text-[var(--text-muted)]">
+        <div className="flex items-center gap-2.5 text-xs text-[var(--v2-text-muted)]">
           <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
           Memeriksa notifikasi tembus…
         </div>
@@ -163,20 +163,14 @@ export function PushNotifications({
   return (
     <section
       aria-label="Notifikasi tembus"
-      className={`relative overflow-hidden rounded-lg border bg-[var(--bg)] ${compact ? 'p-3.5' : 'p-4'} ${
+      className={`relative overflow-hidden rounded-[6px] border-[0.5px] bg-[var(--v2-bg-layer-01)] ${compact ? 'p-3.5' : 'p-4'} ${
         subscribed
-          ? 'border-[var(--success)]/25'
+          ? 'border-[var(--v2-success-border)]'
           : status.state === 'denied'
-            ? 'border-[var(--warning)]/30'
-            : 'border-[var(--border)]'
+            ? 'border-[var(--v2-warning-border)]'
+            : 'border-[var(--v2-border-muted)]'
       } ${className}`}
     >
-      <div
-        aria-hidden="true"
-        className={`pointer-events-none absolute -right-10 -top-16 size-40 rounded-full blur-2xl ${
-          subscribed ? 'bg-[var(--success)]/10' : 'bg-[var(--accent-soft)]'
-        }`}
-      />
       <div
         className={`relative grid items-start ${
           compact ? 'gap-x-3 gap-y-2.5 grid-cols-[auto_minmax(0,1fr)]' : 'flex gap-3'
@@ -184,36 +178,40 @@ export function PushNotifications({
       >
         <span
           aria-hidden="true"
-          className={`mt-0.5 grid shrink-0 place-items-center rounded-full border ${compact ? 'size-7' : 'size-9'} ${
+          className={`mt-0.5 grid shrink-0 place-items-center rounded-[6px] border-[0.5px] ${compact ? 'size-8' : 'size-9'} ${
             subscribed
-              ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]'
+              ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
               : status.state === 'denied'
-                ? 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning)]'
-                : 'border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent)]'
+                ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]'
           }`}
         >
-          {subscribed ? <BellRing className="size-4" /> : <BellOff className={compact ? 'size-3.5' : 'size-4'} />}
+          {subscribed ? (
+            <BellRing className={compact ? 'size-3.5' : 'size-4'} />
+          ) : (
+            <BellOff className={compact ? 'size-3.5' : 'size-4'} />
+          )}
         </span>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h3 className="text-sm font-semibold leading-tight text-[var(--text-primary)]">
+                <h3 className="text-[13px] font-semibold leading-tight text-[var(--v2-text-base)]">
                   Notifikasi tembus
                 </h3>
                 {compact && <Toggle />}
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
+                  className={`inline-flex h-5 items-center rounded-[4px] border-[0.5px] px-1.5 font-mono text-[10px] uppercase tracking-[0.06em] ${
                     subscribed
-                      ? 'bg-[var(--success)]/10 text-[var(--success-fg)]'
-                      : 'bg-[var(--surface-hover)] text-[var(--text-muted)]'
+                      ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                      : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-faint)]'
                   }`}
                 >
                   {subscribed ? 'Aktif' : 'Belum aktif'}
                 </span>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+              <p className="mt-1 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                 {subscribed
                   ? 'Kabar pesanan tetap masuk ke perangkat ini walau aplikasi sedang ditutup.'
                   : context === 'admin'
@@ -234,7 +232,7 @@ export function PushNotifications({
                 type="button"
                 onClick={handleTest}
                 disabled={busy !== null}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                className="comfort-target inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2.5 text-[11px] font-medium text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
               >
                 {busy === 'test' ? (
                   <Loader2 aria-hidden="true" className="size-3 animate-spin" />
@@ -247,7 +245,7 @@ export function PushNotifications({
                 type="button"
                 onClick={handleDisable}
                 disabled={busy !== null}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 py-1 text-[11px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] disabled:opacity-50"
+                className="comfort-target inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[11px] text-[var(--v2-text-muted)] transition-colors hover:text-[var(--v2-text-base)] disabled:opacity-50"
               >
                 {busy === 'disable' ? (
                   <Loader2 aria-hidden="true" className="size-3 animate-spin" />
@@ -260,8 +258,8 @@ export function PushNotifications({
           )}
 
           {showDetails && !subscribed && status.state === 'default' && (
-            <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-              <CheckCircle2 aria-hidden="true" className="size-3 text-[var(--success)]" />
+            <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--v2-text-muted)]">
+              <CheckCircle2 aria-hidden="true" className="size-3 text-[var(--v2-success-fg)]" />
               Tanpa spam. Bisa dimatikan kapan saja dari perangkat ini.
             </p>
           )}
@@ -279,22 +277,28 @@ export function PushNotifications({
         aria-label={subscribed ? 'Matikan notifikasi tembus' : 'Aktifkan notifikasi tembus'}
         onClick={subscribed ? handleDisable : handleEnable}
         disabled={!canToggle}
-        className={`relative shrink-0 rounded-full border transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] disabled:cursor-not-allowed disabled:opacity-60 ${
-          compact ? 'mt-0 h-6 w-10' : 'mt-0.5 h-7 w-12'
+        className={`relative shrink-0 cursor-pointer rounded-full border transition-colors before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] disabled:cursor-not-allowed disabled:opacity-60 ${
+          compact ? 'mt-0 h-5 w-9' : 'mt-0.5 h-6 w-11'
         } ${
           subscribed
-            ? 'border-[var(--success)]/40 bg-[var(--success)]'
-            : 'border-[var(--border-strong)] bg-[var(--surface-hover)]'
+            ? 'border-[var(--v2-bg-accent)] bg-[var(--v2-bg-accent)]'
+            : 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)]'
         }`}
       >
         <span
           aria-hidden="true"
-          className={`absolute grid place-items-center rounded-full bg-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] transition-transform ${
-            compact ? 'top-0.5 size-5' : 'top-0.5 size-5.5'
-          } ${subscribed ? (compact ? 'translate-x-4.5' : 'translate-x-5.5') : 'translate-x-0.5'}`}
+          className={`absolute top-1/2 grid -translate-y-1/2 place-items-center rounded-full transition-[left,background-color] duration-150 ${
+            compact ? 'size-3.5' : 'size-4'
+          } ${
+            subscribed
+              ? compact
+                ? 'left-[18px] bg-[#ffffff]'
+                : 'left-[22px] bg-[#ffffff]'
+              : 'left-0.5 bg-[var(--v2-text-muted)]'
+          }`}
         >
           {(busy === 'enable' || busy === 'disable') && (
-            <Loader2 className="size-3 animate-spin text-[var(--accent)]" />
+            <Loader2 className="size-2.5 animate-spin text-[var(--v2-text-inverse)]" />
           )}
         </span>
       </button>
@@ -313,9 +317,9 @@ function StatusHint({
 }) {
   if (state === 'needs-install') {
     return (
-      <div className="mt-2 rounded-lg border border-[var(--border)] bg-[var(--surface-hover)] px-3 py-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-        <p className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-          <Smartphone aria-hidden="true" className="size-3.5 text-[var(--accent)]" />
+      <div className="mt-2 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-3 py-2 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
+        <p className="flex items-center gap-1.5 font-medium text-[var(--v2-text-base)]">
+          <Smartphone aria-hidden="true" className="size-3.5 text-[var(--v2-text-accent)]" />
           Pasang dulu di Layar Utama
         </p>
         <p className="mt-1">
@@ -327,7 +331,7 @@ function StatusHint({
   }
   if (state === 'denied') {
     return (
-      <div className="mt-2 rounded-lg border border-[var(--warning)]/25 bg-[var(--warning)]/5 px-3 py-2 text-[11px] leading-relaxed text-[var(--warning)]">
+      <div className="mt-2 rounded-[6px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)]/60 px-3 py-2 text-[11px] leading-relaxed text-[var(--v2-warning-fg)]">
         <p className="flex items-center gap-1.5 font-medium">
           <ShieldAlert aria-hidden="true" className="size-3.5" />
           Izin diblokir browser
@@ -341,7 +345,7 @@ function StatusHint({
   }
   if (state === 'server-off') {
     return (
-      <div className="mt-2 rounded-lg border border-[var(--warning)]/25 bg-[var(--warning)]/5 px-3 py-2 text-[11px] leading-relaxed text-[var(--warning)]">
+      <div className="mt-2 rounded-[6px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)]/60 px-3 py-2 text-[11px] leading-relaxed text-[var(--v2-warning-fg)]">
         <p className="flex items-center gap-1.5 font-medium">
           <AlertCircle aria-hidden="true" className="size-3.5" />
           Server belum siap
@@ -356,7 +360,7 @@ function StatusHint({
   }
   if (state === 'unsupported' || state === 'insecure' || state === 'error') {
     return (
-      <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+      <p className="mt-2 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
         {message}
       </p>
     );

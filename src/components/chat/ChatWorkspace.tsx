@@ -4688,11 +4688,11 @@ export function ChatWorkspace({
             )}
 
             {(mode !== 'admin' || sidebarTab === 'chats') && (
-              <div className="relative border-b-[0.5px] border-[var(--v2-border-muted)] px-3">
+              <div className="relative flex items-center gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] px-3 py-2">
                 <div
                   role="group"
                   aria-label="Saring percakapan"
-                  className="oc-chat-no-scrollbar flex items-center gap-3 overflow-x-auto"
+                  className="oc-chat-no-scrollbar flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] p-0.5"
                 >
                   {CHAT_FILTERS.map((item) => {
                     const showInline =
@@ -4715,10 +4715,10 @@ export function ChatWorkspace({
                             setLabelFilter('');
                           }
                         }}
-                        className={`relative inline-flex h-9 shrink-0 items-center gap-1 border-b-[1.5px] text-[11.5px] font-medium transition-colors whitespace-nowrap ${
+                        className={`relative inline-flex h-7 shrink-0 items-center gap-1 rounded-[4px] px-2 text-[11px] font-medium transition-colors whitespace-nowrap ${
                           active
-                            ? 'border-[#3b5cf6] text-[var(--v2-text-base)]'
-                            : 'border-transparent text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+                            ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                            : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                         }`}
                       >
                         <span>{item.key === 'unread' ? 'Unread' : item.label}</span>
@@ -4742,10 +4742,10 @@ export function ChatWorkspace({
                       type="button"
                       aria-pressed={assignedOnly}
                       onClick={() => setAssignedOnly((prev) => !prev)}
-                      className={`relative inline-flex h-9 shrink-0 items-center gap-1 border-b-[1.5px] text-[11.5px] font-medium transition-colors whitespace-nowrap ${
+                      className={`relative inline-flex h-7 shrink-0 items-center gap-1 rounded-[4px] px-2 text-[11px] font-medium transition-colors whitespace-nowrap ${
                         assignedOnly
-                          ? 'border-[#3b5cf6] text-[var(--v2-text-accent)]'
-                          : 'border-transparent text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+                          ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] shadow-[var(--v2-elevation-raised)]'
+                          : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                       }`}
                     >
                       <span>Tugas</span>
@@ -4767,10 +4767,10 @@ export function ChatWorkspace({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setLabelFilter((prev) => (prev === lbl ? '' : lbl))}
-                          className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 border-b-[1.5px] text-[11.5px] font-medium transition-colors whitespace-nowrap ${
+                          className={`relative inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] px-2 text-[11px] font-medium transition-colors whitespace-nowrap ${
                             active
-                              ? 'border-[#3b5cf6] text-[var(--v2-text-base)]'
-                              : 'border-transparent text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+                              ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                              : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                           }`}
                         >
                           <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${meta.dot}`} />
@@ -4788,10 +4788,10 @@ export function ChatWorkspace({
                     aria-expanded={moreFiltersOpen}
                     title="Filter lainnya"
                     onClick={() => setMoreFiltersOpen((open) => !open)}
-                    className={`ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-[4px] border-[0.5px] px-1.5 font-mono text-[10px] transition-colors ${
+                    className={`inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] border-[0.5px] transition-colors ${
                       moreFiltersOpen
                         ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
-                        : 'border-transparent text-[var(--v2-text-faint)] hover:border-[var(--v2-border-base)] hover:text-[var(--v2-text-base)]'
+                        : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-base)] hover:text-[var(--v2-text-base)]'
                     }`}
                   >
                     <ChevronDown aria-hidden="true" className="size-3.5" />

@@ -136,11 +136,11 @@ export function PortalPage() {
   }, [orders]);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--v2-bg-deep)] text-[var(--v2-text-base)]">
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="bg-[var(--bg-subtle)]">
+        <section className="bg-[var(--v2-bg-base)]">
           <div className="shell py-8 md:py-12">
             {!customer ? (
               <div className="mx-auto grid max-w-5xl grid-cols-1 gap-10 lg:min-h-[calc(100dvh-var(--header-h)-6rem)] lg:grid-cols-2 lg:items-center">
@@ -216,14 +216,17 @@ export function PortalPage() {
                     </Button>
                   </form>
 
-                  <div className="mt-5 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4 text-xs">
+                  <div className="mt-5 flex items-center justify-between gap-3 border-t-[0.5px] border-[var(--v2-border-muted)] pt-4 text-xs">
                     <div className="min-w-0">
-                      <p className="font-medium text-[var(--text-primary)]">Aplikasi mobile &amp; desktop</p>
-                      <p className="text-[var(--text-muted)]">
+                      <p className="font-medium text-[var(--v2-text-base)]">Aplikasi mobile &amp; desktop</p>
+                      <p className="mt-0.5 text-[var(--v2-text-muted)]">
                         Pasang portal di layar utama HP atau laptop.
                       </p>
                     </div>
-                    <AppLink href="/download" className="btn btn-outline btn-sm shrink-0">
+                    <AppLink
+                      href="/download"
+                      className="comfort-target oc-btn oc-btn-neutral h-9 shrink-0 px-3 text-xs"
+                    >
                       <Download className="size-3.5" />
                       <span>Unduh app</span>
                     </AppLink>
@@ -246,7 +249,7 @@ export function PortalPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <AppLink href="/chat" className="btn btn-secondary btn-sm">
+                    <AppLink href="/chat" className="comfort-target oc-btn oc-btn-neutral h-9 px-3 text-xs">
                       <MessageSquare className="size-3.5" />
                       <span>Pesan studio</span>
                       {chatUnread > 0 && (
@@ -255,21 +258,25 @@ export function PortalPage() {
                         </span>
                       )}
                     </AppLink>
-                    <AppLink href="/notifikasi" className="btn btn-secondary btn-sm">
+                    <AppLink href="/notifikasi" className="comfort-target oc-btn oc-btn-neutral h-9 px-3 text-xs">
                       <Bell className="size-3.5" />
                       <span>Notifikasi</span>
                     </AppLink>
-                    <AppLink href="/download" className="btn btn-secondary btn-sm">
+                    <AppLink href="/download" className="comfort-target oc-btn oc-btn-neutral h-9 px-3 text-xs">
                       <Download className="size-3.5" />
                       <span>Unduh app</span>
                     </AppLink>
-                    <AppLink href="/order" className="btn btn-primary btn-sm">
+                    <AppLink href="/order" className="comfort-target oc-btn oc-btn-primary h-9 px-3 text-xs font-semibold">
                       <span>Pesan baru</span>
                     </AppLink>
-                    <Button variant="ghost" size="sm" onClick={handleLogout}>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="comfort-target oc-btn oc-btn-ghost h-9 cursor-pointer px-3 text-xs"
+                    >
                       <LogOut className="size-3.5" />
                       <span>Keluar</span>
-                    </Button>
+                    </button>
                   </div>
                 </div>
 
@@ -284,10 +291,10 @@ export function PortalPage() {
                     { label: 'Total nilai', value: <AnimatedRupiah value={stats.totalValue} /> },
                   ].map((stat) => (
                     <div key={stat.label} className="card min-w-0 p-4 md:p-5">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
                         {stat.label}
                       </p>
-                      <p className="mt-2 truncate font-display text-xl font-semibold tabular-nums md:text-2xl">
+                      <p className="mt-2 truncate font-mono text-xl font-semibold tabular-nums tracking-[-0.02em] text-[var(--v2-text-base)] md:text-2xl">
                         {stat.value}
                       </p>
                     </div>
@@ -302,7 +309,7 @@ export function PortalPage() {
                     </label>
                     <Search
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+                      className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--v2-text-faint)]"
                     />
                     <input
                       id="portal-search"
@@ -330,19 +337,19 @@ export function PortalPage() {
                   <LoadingSkeleton rows={4} />
                 ) : filteredOrders.length === 0 ? (
                   <div className="card flex flex-col items-center px-6 py-14 text-center">
-                    <span className="inline-flex size-12 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)]">
+                    <span className="inline-flex size-12 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]">
                       <Search aria-hidden="true" className="size-5" />
                     </span>
-                    <h2 className="mt-5 font-display text-xl font-semibold tracking-[-0.02em]">
+                    <h2 className="mt-5 text-lg font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
                       Belum ada pesanan tercatat.
                     </h2>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
+                    <p className="mt-2 max-w-sm text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                       Mulai pesanan pertamamu dari katalog layanan atau formulir pemesanan.
                     </p>
                     <button
                       type="button"
                       onClick={() => navigate('/order')}
-                      className="btn btn-primary btn-sm mt-6"
+                      className="oc-btn oc-btn-primary mt-6 h-10 cursor-pointer px-4 text-xs font-semibold"
                     >
                       <span>Buat pesanan</span>
                       <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -361,13 +368,13 @@ export function PortalPage() {
                             <div className="min-w-0">
                               <AppLink
                                 href={`/lacak/${o.code}`}
-                                className="font-mono text-xs font-semibold text-[var(--accent)] hover:underline"
+                                className="font-mono text-xs font-semibold text-[var(--v2-text-accent)] hover:underline"
                               >
                                 {o.code}
                               </AppLink>
-                              <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
+                              <p className="text-[11px] text-[var(--v2-text-muted)]">{tanggal(o.created_at)}</p>
                               {o.deadline_at && o.status !== 'selesai' && o.status !== 'batal' && (
-                                <p className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                                <p className="mt-0.5 font-mono text-[10px] text-[var(--v2-text-faint)]">
                                   Target {tanggalJam(o.deadline_at)}
                                 </p>
                               )}
@@ -377,7 +384,7 @@ export function PortalPage() {
 
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="text-sm font-medium text-[var(--text-primary)] truncate">
+                              <p className="truncate text-[13px] font-medium text-[var(--v2-text-base)]">
                                 {o.service_label}
                               </p>
                               {(() => {
@@ -387,34 +394,34 @@ export function PortalPage() {
                                   <p
                                     className={`font-mono text-[10px] tabular-nums ${
                                       progress.complete
-                                        ? 'text-[var(--text-primary)]'
-                                        : 'text-[var(--text-secondary)]'
+                                        ? 'text-[var(--v2-success-fg)]'
+                                        : 'text-[var(--v2-text-muted)]'
                                     }`}
                                   >
                                     Progres {progress.done}/{progress.total} · {progress.percent}%
                                   </p>
                                 );
                               })()}
-                              <p className="text-xs text-[var(--text-muted)]">
+                              <p className="text-[11px] text-[var(--v2-text-muted)]">
                                 {o.paid ? 'Lunas' : 'Belum lunas'}
                               </p>
                             </div>
-                            <p className="shrink-0 font-mono text-sm font-semibold tabular-nums">
+                            <p className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[var(--v2-text-base)]">
                               {o.price != null ? rupiah(o.price) : '-'}
                             </p>
                           </div>
 
-                          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                          <div className="flex items-center justify-end gap-2 border-t-[0.5px] border-[var(--v2-border-muted)] pt-3">
                             <AppLink
                               href={`/lacak/${o.code}`}
-                              className={o.paid ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'}
+                              className={o.paid ? 'comfort-target oc-btn oc-btn-neutral h-9 px-3 text-xs' : 'comfort-target oc-btn oc-btn-primary h-9 px-3 text-xs font-semibold'}
                             >
                               {o.paid ? 'Lacak' : 'Bayar'}
                             </AppLink>
                             {reorderLink(o) && (
                               <AppLink
                                 href={reorderLink(o)!}
-                                className="btn btn-outline btn-sm"
+                                className="comfort-target oc-btn oc-btn-neutral h-9 px-3 text-xs"
                               >
                                 <RotateCw className="size-3" />
                                 <span>Pesan Lagi</span>
@@ -427,32 +434,32 @@ export function PortalPage() {
 
                     {/* Desktop Table (>= md) */}
                     <div className="card hidden overflow-x-auto md:block">
-                      <table className="w-full text-left text-sm">
+                      <table className="w-full text-left text-[13px]">
                         <thead>
-                          <tr className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
-                            <th className="px-4 py-3 whitespace-nowrap">Kode</th>
-                            <th className="px-4 py-3 whitespace-nowrap">Layanan</th>
-                            <th className="px-4 py-3 whitespace-nowrap">Status</th>
-                            <th className="px-4 py-3 whitespace-nowrap text-right">Total</th>
-                            <th className="px-4 py-3 whitespace-nowrap text-right">Aksi</th>
+                          <tr className="border-b-[0.5px] border-[var(--v2-border-muted)] font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
+                            <th className="px-4 py-3 whitespace-nowrap font-medium">Kode</th>
+                            <th className="px-4 py-3 whitespace-nowrap font-medium">Layanan</th>
+                            <th className="px-4 py-3 whitespace-nowrap font-medium">Status</th>
+                            <th className="px-4 py-3 whitespace-nowrap text-right font-medium">Total</th>
+                            <th className="px-4 py-3 whitespace-nowrap text-right font-medium">Aksi</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[var(--border)]">
+                        <tbody className="divide-y divide-[var(--v2-border-muted)]">
                           {filteredOrders.map((o) => (
-                            <tr key={o.code} className="hover:bg-[var(--surface-hover)] transition-colors">
-                              <td className="px-4 py-3.5 font-mono text-xs font-semibold whitespace-nowrap">
-                                <AppLink href={`/lacak/${o.code}`} className="hover:text-[var(--accent)]">
+                            <tr key={o.code} className="transition-colors hover:bg-[var(--v2-row-hover)]">
+                              <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs font-semibold text-[var(--v2-text-base)]">
+                                <AppLink href={`/lacak/${o.code}`} className="hover:text-[var(--v2-text-accent)]">
                                   {o.code}
                                 </AppLink>
-                                <p className="font-sans font-normal text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
+                                <p className="font-sans font-normal text-[11px] text-[var(--v2-text-muted)]">{tanggal(o.created_at)}</p>
                                 {o.deadline_at && o.status !== 'selesai' && o.status !== 'batal' && (
-                                  <p className="font-mono font-normal text-[10px] text-[var(--text-muted)]">
+                                  <p className="font-mono text-[10px] font-normal text-[var(--v2-text-faint)]">
                                     Target {tanggalJam(o.deadline_at)}
                                   </p>
                                 )}
                               </td>
                               <td className="px-4 py-3.5">
-                                <p className="font-medium">{o.service_label}</p>
+                                <p className="font-medium text-[var(--v2-text-base)]">{o.service_label}</p>
                                 {(() => {
                                   const progress = productionProgress(o.production_tasks);
                                   if (progress.total === 0) return null;
@@ -460,36 +467,36 @@ export function PortalPage() {
                                     <p
                                       className={`font-mono text-[10px] tabular-nums ${
                                         progress.complete
-                                          ? 'text-[var(--success-fg)]'
-                                          : 'text-[var(--accent)] '
+                                          ? 'text-[var(--v2-success-fg)]'
+                                          : 'text-[var(--v2-text-muted)]'
                                       }`}
                                     >
                                       Progres {progress.done}/{progress.total} · {progress.percent}%
                                     </p>
                                   );
                                 })()}
-                                <p className="text-xs text-[var(--text-muted)]">
+                                <p className="text-[11px] text-[var(--v2-text-muted)]">
                                   {o.paid ? 'Lunas' : 'Belum lunas'}
                                 </p>
                               </td>
                               <td className="px-4 py-3.5 whitespace-nowrap">
                                 <StatusBadge status={o.status} compact />
                               </td>
-                              <td className="px-4 py-3.5 text-right font-mono tabular-nums whitespace-nowrap">
+                              <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono tabular-nums text-[var(--v2-text-base)]">
                                 {o.price != null ? rupiah(o.price) : '-'}
                               </td>
                               <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                                <div className="inline-flex items-center gap-2">
+                                <div className="inline-flex items-center gap-1.5">
                                   <AppLink
                                     href={`/lacak/${o.code}`}
-                                    className="btn btn-outline btn-sm"
+                                    className="comfort-target oc-btn oc-btn-neutral h-8 px-2.5 text-[11px]"
                                   >
                                     Lacak
                                   </AppLink>
                                   {reorderLink(o) && (
                                     <AppLink
                                       href={reorderLink(o)!}
-                                      className="btn btn-outline btn-sm"
+                                      className="comfort-target oc-btn oc-btn-neutral h-8 px-2.5 text-[11px]"
                                     >
                                       <RotateCw className="size-3" />
                                       <span>Pesan Lagi</span>

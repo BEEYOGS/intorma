@@ -27,7 +27,7 @@ export function ChatPage({ conversationId }: { conversationId?: string }) {
                 tersimpan di portalmu.
               </p>
             </div>
-            <AppLink href="/portal" className="btn btn-secondary btn-sm">
+            <AppLink href="/portal" className="comfort-target oc-btn oc-btn-neutral h-9 px-3 text-xs">
               Portal klien
               <ArrowRight aria-hidden="true" className="size-3.5" />
             </AppLink>
@@ -54,7 +54,7 @@ export function ChatPage({ conversationId }: { conversationId?: string }) {
                 Gunakan nomor WhatsApp yang dipakai saat memesan. Percakapan hanya dapat dibuka
                 oleh pemilik nomor tersebut.
               </p>
-              <AppLink href="/portal" className="btn btn-primary mt-5">
+              <AppLink href="/portal" className="oc-btn oc-btn-primary mt-5 h-10 px-4 text-xs font-semibold">
                 Masuk ke portal
                 <ArrowRight aria-hidden="true" className="size-4" />
               </AppLink>

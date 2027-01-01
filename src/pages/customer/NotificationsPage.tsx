@@ -1,5 +1,6 @@
 import { ArrowRight, BellOff } from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
+import { Footer } from '../../components/layout/Footer';
 import { NotificationCenter } from '../../components/notifications/NotificationCenter';
 import { AppLink } from '../../lib/router';
 import { getSavedCustomer } from '../../lib/api';
@@ -11,22 +12,22 @@ export function NotificationsPage() {
     <div className="flex min-h-dvh flex-col bg-[var(--v2-bg-deep)] text-[var(--v2-text-base)]">
       <Header />
       <main id="konten" className="flex-1 bg-[var(--v2-bg-base)]">
-        <div className="shell max-w-5xl py-7 md:py-10">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div className="shell py-6 md:py-8">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b-[0.5px] border-[var(--v2-border-muted)] pb-5">
             <div>
               <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
                 <AppLink href="/" className="hover:text-[var(--v2-text-base)]">Beranda</AppLink>
                 <span aria-hidden="true">/</span>
                 <span className="text-[var(--v2-text-muted)]">Notifikasi</span>
               </nav>
-              <h1 className="mt-1.5 text-xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-2xl">
+              <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.75rem]">
                 Notifikasi
               </h1>
-              <p className="mt-1 max-w-xl text-[13px] text-[var(--v2-text-muted)]">
+              <p className="mt-1 max-w-xl text-[13px] leading-5 text-[var(--v2-text-muted)]">
                 Kabar pesanan, balasan studio, dan status pembayaran dalam satu riwayat.
               </p>
             </div>
-            <AppLink href="/chat" className="btn btn-secondary btn-sm">
+            <AppLink href="/chat" className="comfort-target oc-btn oc-btn-neutral h-9 px-3 text-xs">
               Buka pesan
               <ArrowRight aria-hidden="true" className="size-3.5" />
             </AppLink>
@@ -46,7 +47,7 @@ export function NotificationsPage() {
                 Masuk dengan nomor WhatsApp pemesan untuk melihat riwayat notifikasi dan mengatur
                 preferensinya.
               </p>
-              <AppLink href="/portal" className="btn btn-primary mt-5">
+              <AppLink href="/portal" className="oc-btn oc-btn-primary mt-5 h-10 px-4 text-xs font-semibold">
                 Masuk ke portal
                 <ArrowRight aria-hidden="true" className="size-4" />
               </AppLink>
@@ -54,6 +55,7 @@ export function NotificationsPage() {
           )}
         </div>
       </main>
+      <Footer />
     </div>
   );
 }

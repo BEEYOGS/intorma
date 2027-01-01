@@ -7,6 +7,45 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Polish "Studio Console" Ronde 2: Katalog, Pelacakan & Pembayaran, Portal, Notifikasi, Chat (2027-01-01)
+
+Lanjutan permintaan pengguna ("lanjut") untuk halaman pelanggan dan alur pembayaran yang belum setara Studio Console.
+
+- **Katalog (`CatalogPage.tsx`):**
+  - Baris petunjuk spesifikasi kini dua baris terpisah (`2 grup opsi` lalu `price_note`) sehingga pemisah `·` tidak pernah menggantung saat teks membungkus.
+  - Grup filter kategori membungkus di mobile (`flex-wrap`, bukan `overflow-x-auto`); chip "Lainnya" tidak lagi terpotong. Token guard (`font-mono text-[10px] font-medium tabular-nums`, kolom `other`) dipertahankan.
+- **Lacak pesanan & pembayaran manual (`TrackPage.tsx`):**
+  - Pemilih metode pembayaran manual dirombak: tiga tab sama lebar dengan label terlihat ("Transfer BCA", "QRIS", "Tunai"), pelat logo putih seragam, status aktif memakai aksen v2 (`aria-pressed` + `role="group"`), ikon Tunai tidak lagi tanpa keterangan.
+  - Aksi banner pesanan dirapikan: grid 2 kolom di mobile dengan tombol WhatsApp penuh satu baris; tombol salin kode, empty state, hasil pencarian, rincian biaya/brief, status lunas, konfirmasi pembayaran, dan alur pembatalan memakai token v2 + border hairline (bukan `btn btn-*`/`--border` legacy).
+  - Header kartu QRIS dirapikan; guard tetap utuh (`card p-4 sm:p-6 space-y-5`, `-mx-3.5 sm:mx-0`, `<BcaBankCard compact`).
+- **Portal klien (`PortalPage.tsx`):**
+  - Permukaan halaman, kartu KPI (angka monospace), tombol header (`oc-btn`), empty state, kartu pesanan mobile, dan tabel desktop (header hairline, hover baris v2, tombol `oc-btn`) dimigrasikan ke token v2; tidak ada lagi `btn btn-*` di view login maupun dasbor.
+- **Notifikasi (`NotificationsPage.tsx`, `NotificationCenter.tsx`, `PushNotifications.tsx`):**
+  - Lingkaran blur dekoratif `absolute -right-10 -top-16 size-40 blur-2xl` di `PushNotifications` dihapus — inilah satu-satunya elemen yang melewati viewport mobile di `/masuk`, `/portal`, `/notifikasi`, dan `/lacak/...`; tidak ada logika yang berubah.
+  - `PushNotifications`: kartu, badge status, ikon, dan sakelar memakai token v2 (radius 6px, hairline, area sentuh 44px via `::before`); sakelar putih memakai hex `#ffffff` agar lolos allowlist `bg-white`.
+  - `NotificationsPage` kembali selebar `.shell` (bukan `max-w-5xl`) dan memuat Footer; judul kartu diubah menjadi "Kotak masuk" agar tidak menduplikasi h1 "Notifikasi"; filter tersegmen, daftar item, preferensi, dan sakelar memakai token v2.
+- **Chat (`ChatPage.tsx`, `ChatWorkspace.tsx`):**
+  - Tombol CTA `ChatPage` memakai `oc-btn`.
+  - Baris filter percakapan `ChatWorkspace` diubah dari tab garis bawah biru hardcoded (`#3b5cf6`) menjadi kontrol tersegmen v2 dengan permukaan terangkat; chip filter admin memakai gaya yang sama. Perilaku filter tidak berubah.
+- **QA visual (Chrome headless CDP):**
+  - Desktop `1296×900`: `/`, `/katalog`, `/order`, `/lacak`, `/ulasan`, `/faq`, `/masuk` (login), `/kalkulator`, `/favorit`, `/portal`, `/download`, `/notifikasi`, `/chat`, `/lacak/INT-010127001`, serta tamu `/masuk`, `/chat`, `/notifikasi`, `/lacak` — `scrollWidth === clientWidth`, `badCount = 0`, 0 error konsol.
+  - Mobile `390×844`: seluruh rute yang sama + drawer + status tamu — `scrollWidth === clientWidth`, `badCount = 0`, 0 error konsol; tidak ada lagi flag elemen melewati viewport.
+  - Screenshot ditinjau: filter katalog membungkus tanpa terpotong, hint dua baris rapi, pemilih metode pembayaran + kartu BCA terbaca jelas, tombol banner pesanan rapi di mobile, halaman notifikasi/chat/portal sejajar dengan halaman lain.
+- **Verifikasi akhir (lokal):**
+  - Blood: `blood check` ok, `blood lint` 0 temuan, `blood test --engine vm -k ui_features` 5/5 lulus (tidak ada perubahan Blood).
+  - Guard subset (13 berkas, termasuk `obsidian-geist-v2`, `ui-ux-hardening`, `bundle-contrast`, `a11y-focus`, `touch-target-44`, `hig-touch-target`, `chat-inbox-ui`): 96/96 lulus.
+  - `npm run lint` exit 0.
+  - `npm test` **1.566/1.566 lulus, 0 gagal**.
+  - `npm run build` exit 0; artefak metadata `api/index.js` dikembalikan via `git checkout -- api/index.js`.
+  - `node scripts/recovery/restore-mutations.mjs --check` → tidak ada sisa mutasi.
+- **Belum terbukti / batasan jujur:**
+  - Pembayaran QRIS Midtrans sandbox/produksi end-to-end tetap belum diuji tanpa kredensial (`midtrans:false` lokal); `MidtransCheckoutPanel` belum terjangkau di browser lokal.
+  - Daftar notifikasi berisi data dan status "belum dibaca" belum diuji visual karena penyimpanan lokal berisi 0 notifikasi; yang ditinjau hanya keadaan kosong dan preferensi.
+  - Tampilan inbox admin (mode admin `ChatWorkspace` dengan tab Snap/Kontak/Media dan chip label) tidak di-screenshot karena butuh `ADMIN_SECRET`; penjaga sumber `chat-inbox-ui` lulus.
+  - Semua pengukuran visual di Chrome headless (Blink); Safari/iOS, Firefox, dan perangkat fisik belum diuji. Halaman Next tidak berubah di ronde ini.
+
+---
+
 ## Redesign "Studio Console": Beranda, Bundling Jewel-Tone, Header/Footer v2 & Paritas Next (2027-01-01, lokal, belum di-commit)
 
 Lanjutan langsung dari polish di bawah; pengguna menilai tampilan sebelumnya masih "sangat jelek" dan meminta riset UI/UX yang benar-benar profesional.

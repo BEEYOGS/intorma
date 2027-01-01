@@ -77,12 +77,12 @@ function PreferenceSwitch({
   return (
     <div
       className={`flex items-start justify-between gap-4 py-3.5 ${
-        flush ? '' : 'border-b border-[var(--border)] last:border-b-0'
+        flush ? '' : 'border-b-[0.5px] border-[var(--v2-border-muted)] last:border-b-0'
       }`}
     >
       <div className="min-w-0">
-        <p className="text-[13px] font-medium">{label}</p>
-        <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">{description}</p>
+        <p className="text-[13px] font-medium text-[var(--v2-text-base)]">{label}</p>
+        <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">{description}</p>
       </div>
       <button
         type="button"
@@ -91,16 +91,16 @@ function PreferenceSwitch({
         aria-label={label}
         onClick={() => onChange(!checked)}
         disabled={disabled}
-        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors before:absolute before:-inset-2.5 before:content-[''] disabled:opacity-50 ${
+        className={`relative mt-0.5 h-5 w-9 shrink-0 cursor-pointer rounded-full border transition-colors before:absolute before:-inset-x-1 before:-inset-y-3 before:content-[''] disabled:cursor-not-allowed disabled:opacity-50 ${
           checked
-            ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)]'
-            : 'border-[var(--border-strong)] bg-[var(--surface-hover)]'
+            ? 'border-[var(--v2-bg-accent)] bg-[var(--v2-bg-accent)]'
+            : 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)]'
         }`}
       >
         <span
           aria-hidden="true"
-          className={`absolute top-1/2 size-4 -translate-y-1/2 rounded-full bg-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] transition-[left] duration-150 ${
-            checked ? 'left-6' : 'left-0.5'
+          className={`absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full transition-[left,background-color] duration-150 ${
+            checked ? 'left-[18px] bg-[#ffffff]' : 'left-0.5 bg-[var(--v2-text-muted)]'
           }`}
         />
       </button>
@@ -232,19 +232,19 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
   const visible = filter === 'unread' ? items.filter((item) => !item.read_at) : items;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
-      <section className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg)] shadow-[var(--shadow-soft)]">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-4 sm:px-5">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <section className="overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b-[0.5px] border-[var(--v2-border-muted)] px-4 py-4 sm:px-5">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
               {unread > 0 ? `${unread} belum dibaca` : 'Semua sudah dibaca'}
             </p>
-            <h2 className="mt-1 font-display text-lg font-semibold tracking-[-0.02em]">
-              Notifikasi
+            <h2 className="mt-1 text-base font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
+              Kotak masuk
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-full border border-[var(--border)] p-0.5">
+            <div className="inline-flex items-center gap-0.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] p-0.5">
               {(
                 [
                   { key: 'all', label: 'Semua' },
@@ -256,10 +256,10 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                   type="button"
                   onClick={() => setFilter(item.key)}
                   aria-pressed={filter === item.key}
-                  className={`relative rounded-full px-3 py-2 text-[11px] font-medium transition-colors before:absolute before:-inset-1.5 before:content-[''] ${
+                  className={`relative min-h-8 cursor-pointer rounded-[4px] px-3 text-xs font-medium transition-colors before:absolute before:-inset-y-2 before:content-[''] ${
                     filter === item.key
-                      ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                      : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                   }`}
                 >
                   {item.label}
@@ -271,7 +271,7 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
               onClick={() => void markAll()}
               disabled={unread === 0}
               aria-label="Tandai semua notifikasi sebagai dibaca"
-              className="relative inline-flex min-h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--surface-hover)] focus-visible:bg-[var(--surface-hover)] disabled:opacity-40"
+              className="relative inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[4px] px-2.5 text-[11px] font-medium text-[var(--v2-text-muted)] transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <CheckCheck aria-hidden="true" className="size-3.5" />
               <span className="hidden sm:inline">Tandai semua</span>
@@ -289,23 +289,23 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
           </div>
         ) : visible.length === 0 ? (
           <div className="px-5 py-16 text-center">
-            <span className="mx-auto grid size-12 place-items-center rounded-full border border-[var(--border)]">
+            <span className="mx-auto grid size-12 place-items-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)]">
               {filter === 'unread' ? (
-                <BellRing aria-hidden="true" className="size-5 text-[var(--text-muted)]" />
+                <BellRing aria-hidden="true" className="size-5 text-[var(--v2-text-muted)]" />
               ) : (
-                <Bell aria-hidden="true" className="size-5 text-[var(--text-muted)]" />
+                <Bell aria-hidden="true" className="size-5 text-[var(--v2-text-muted)]" />
               )}
             </span>
-            <p className="mt-4 text-sm font-semibold">
+            <p className="mt-4 text-sm font-semibold text-[var(--v2-text-base)]">
               {filter === 'unread' ? 'Tidak ada yang belum dibaca' : 'Belum ada notifikasi'}
             </p>
-            <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-[var(--text-muted)]">
+            <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-[var(--v2-text-muted)]">
               Kabar pesanan, balasan studio, dan pembayaran akan muncul di sini.
             </p>
           </div>
         ) : (
           <>
-            <ul className="divide-y divide-[var(--border)]">
+            <ul className="divide-y divide-[var(--v2-border-muted)]">
               {visible.map((item) => {
                 const meta = KIND_META[item.kind] ?? KIND_META.system;
                 const Icon = meta.icon;
@@ -314,32 +314,34 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                   <span className="flex min-w-0 items-start gap-3">
                     <span
                       aria-hidden="true"
-                      className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border ${
+                      className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-[6px] border-[0.5px] ${
                         item.read_at
-                          ? 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-                          : 'border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
+                          ? 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-faint)]'
+                          : 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)]'
                       }`}
                     >
                       <Icon className="size-4" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                        <span className="text-[13px] font-semibold leading-snug">{item.title}</span>
-                        <span className="shrink-0 font-mono text-[9px] text-[var(--text-muted)]">
+                        <span className="text-[13px] font-medium leading-snug text-[var(--v2-text-base)]">
+                          {item.title}
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] text-[var(--v2-text-faint)]">
                           {relativeTimeLabel(item.created_at)}
                         </span>
                       </span>
-                      <span className="mt-0.5 line-clamp-2 block text-[12px] leading-relaxed text-[var(--text-secondary)]">
+                      <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-[var(--v2-text-muted)]">
                         {item.body}
                       </span>
                       <span className="mt-1.5 flex items-center gap-1.5">
-                        <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
                           {meta.label}
                         </span>
                         {!item.read_at && (
                           <span
                             aria-label="Belum dibaca"
-                            className="size-1.5 rounded-full bg-[image:var(--gradient-brand)]"
+                            className="size-1.5 rounded-full bg-[var(--v2-bg-accent)]"
                           />
                         )}
                       </span>
@@ -347,7 +349,7 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                     {href && (
                       <ChevronRight
                         aria-hidden="true"
-                        className="mt-2 size-3.5 shrink-0 text-[var(--text-muted)]"
+                        className="mt-2 size-3.5 shrink-0 text-[var(--v2-text-faint)]"
                       />
                     )}
                   </span>
@@ -358,8 +360,8 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                       <AppLink
                         href={href}
                         onClick={() => void markRead(item)}
-                        className={`block px-4 py-3.5 transition-colors hover:bg-[var(--surface-hover)] ${
-                          item.read_at ? '' : 'bg-[var(--accent-soft)]/35'
+                        className={`block px-4 py-3.5 transition-colors hover:bg-[var(--v2-row-hover)] ${
+                          item.read_at ? '' : 'bg-[var(--v2-info-bg)]/40'
                         }`}
                       >
                         {content}
@@ -368,8 +370,8 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                       <button
                         type="button"
                         onClick={() => void markRead(item)}
-                        className={`block w-full px-4 py-3.5 text-left transition-colors hover:bg-[var(--surface-hover)] ${
-                          item.read_at ? '' : 'bg-[var(--accent-soft)]/35'
+                        className={`block w-full cursor-pointer px-4 py-3.5 text-left transition-colors hover:bg-[var(--v2-row-hover)] ${
+                          item.read_at ? '' : 'bg-[var(--v2-info-bg)]/40'
                         }`}
                       >
                         {content}
@@ -380,12 +382,12 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
               })}
             </ul>
             {hasMore && (
-              <div className="border-t border-[var(--border)] p-3 text-center">
+              <div className="border-t-[0.5px] border-[var(--v2-border-muted)] p-3 text-center">
                 <button
                   type="button"
                   onClick={() => void loadMore()}
                   disabled={loadingMore}
-                  className="relative inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--surface-hover)] disabled:opacity-50"
+                  className="relative inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-3 text-[11px] font-medium text-[var(--v2-text-muted)] transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
                 >
                   {loadingMore && <Loader2 aria-hidden="true" className="size-3 animate-spin" />}
                   Muat notifikasi lama
@@ -396,10 +398,10 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
         )}
       </section>
 
-      <aside className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg)] p-4 shadow-[var(--shadow-soft)]">
-        <div className="flex items-center gap-2 border-b border-[var(--border)] pb-3">
-          <Settings2 aria-hidden="true" className="size-4 text-[var(--text-muted)]" />
-          <h2 className="text-sm font-semibold">Preferensi</h2>
+      <aside className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-4">
+        <div className="flex items-center gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] pb-3">
+          <Settings2 aria-hidden="true" className="size-4 text-[var(--v2-text-faint)]" />
+          <h2 className="text-[13px] font-semibold text-[var(--v2-text-base)]">Preferensi</h2>
           {savingPrefs && <Loader2 aria-hidden="true" className="ml-auto size-3.5 animate-spin" />}
         </div>
         <PreferenceSwitch
@@ -417,7 +419,7 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
           disabled={savingPrefs}
         />
 
-        <div className="border-b border-[var(--border)] py-3.5">
+        <div className="border-b-[0.5px] border-[var(--v2-border-muted)] py-3.5">
           <PreferenceSwitch
             checked={preferences.quiet_hours_enabled}
             onChange={(next) => void savePreferences({ quiet_hours_enabled: next })}
@@ -433,7 +435,7 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
           {preferences.quiet_hours_enabled && preferences.push_enabled && (
             <div className="mt-3 grid grid-cols-2 gap-2 pl-0">
               <label className="min-w-0">
-                <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
                   Mulai
                 </span>
                 <TimePicker
@@ -444,7 +446,7 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                 />
               </label>
               <label className="min-w-0">
-                <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
                   Selesai
                 </span>
                 <TimePicker
@@ -454,11 +456,11 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                   onChange={(val) => void savePreferences({ quiet_end: val })}
                 />
               </label>
-              <p className="col-span-2 text-[10px] leading-relaxed text-[var(--text-muted)]">
+              <p className="col-span-2 text-[10px] leading-relaxed text-[var(--v2-text-faint)]">
                 Zona waktu {preferences.timezone}. Berlaku juga bila melewati tengah malam
                 (mis. 21.00–07.00).
                 {isWithinQuietHours(new Date(), preferences) ? (
-                  <span className="ml-1 font-medium text-[var(--text-secondary)]">
+                  <span className="ml-1 font-medium text-[var(--v2-text-muted)]">
                     Saat ini sedang jam tenang —{' '}
                     {(() => {
                       const end = quietHoursEnd(new Date(), preferences, isWithinQuietHours);
@@ -474,7 +476,7 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
             </div>
           )}
         </div>
-        <p className="mt-3 border-t border-[var(--border)] pt-3 text-[10px] leading-relaxed text-[var(--text-muted)]">
+        <p className="mt-3 border-t-[0.5px] border-[var(--v2-border-muted)] pt-3 text-[10px] leading-relaxed text-[var(--v2-text-faint)]">
           Izin browser dan langganan perangkat diatur terpisah. Mematikan preferensi ini tidak
           menghapus langganan yang sudah ada.
         </p>

@@ -455,7 +455,7 @@ export function CatalogPage() {
             <div
               role="group"
               aria-label="Filter kategori katalog"
-              className="flex flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] p-0.5 sm:flex-wrap"
+              className="flex flex-wrap items-center gap-0.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] p-0.5"
             >
               {tabs.map((tab) => {
                 const active = category === tab.key;
@@ -716,18 +716,15 @@ export function CatalogPage() {
                       </p>
                     </div>
 
-                    {/* Spec hint line */}
-                    <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-[var(--v2-text-faint)]">
-                      <span className="tabular-nums">
+                    {/* Spec hint: dua baris terpisah agar pemisah tidak pernah menggantung */}
+                    <div className="mt-3 space-y-0.5 font-mono text-[11px] leading-[1.55] text-[var(--v2-text-faint)]">
+                      <p className="tabular-nums">
                         {svc.option_groups.length > 0
                           ? `${svc.option_groups.length} grup opsi`
                           : 'Brief custom'}
-                      </span>
+                      </p>
                       {svc.price_note ? (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="truncate">{svc.price_note}</span>
-                        </>
+                        <p className="line-clamp-2">{svc.price_note}</p>
                       ) : null}
                     </div>
 

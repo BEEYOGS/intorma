@@ -114,12 +114,12 @@ function StudioQrisCard({
 
   return (
     <div className="overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-base)]">
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-4 py-3">
+      <div className="flex items-center justify-between gap-3 border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-4 py-3">
         <div className="min-w-0">
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
             QRIS Studio · Scan untuk bayar
           </p>
-          <p className="mt-0.5 truncate font-display text-sm font-semibold">
+          <p className="mt-0.5 truncate text-[13px] font-semibold text-[var(--v2-text-base)]">
             {holder} · in.torma
           </p>
         </div>
@@ -195,11 +195,11 @@ const PAYMENT_LOGO_SRC: Record<string, string> = {
   permata_va: '/logos/permata.svg',
 };
 
-function PaymentLogo({ id, className = 'h-6' }: { id: string; className?: string }) {
+function PaymentLogo({ id, className = 'h-5' }: { id: string; className?: string }) {
   const src = PAYMENT_LOGO_SRC[id];
   if (!src) return null;
   return (
-    <span className="flex w-full items-center justify-center rounded-sm bg-white px-2 py-1.5">
+    <span className="flex h-9 w-full items-center justify-center rounded-[4px] bg-white px-2">
       <img src={src} alt="" className={`${className} w-auto max-w-full object-contain`} />
     </span>
   );
@@ -617,11 +617,11 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
 
                 {knownCustomer && (
                   <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                    <span className="inline-flex max-w-full items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 py-1 text-[var(--v2-text-muted)]">
+                    <span className="inline-flex max-w-full items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 py-1.5 text-[var(--v2-text-muted)]">
                       <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
                       <span className="truncate">
                         Lanjutkan sebagai
-                        <strong className="ml-1 font-semibold text-[var(--text-primary)]">
+                        <strong className="ml-1 font-semibold text-[var(--v2-text-base)]">
                           {knownCustomer.name}
                         </strong>
                       </span>
@@ -629,7 +629,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                     <button
                       type="button"
                       onClick={handleKnownCustomer}
-                      className="btn btn-outline btn-sm"
+                      className="comfort-target oc-btn oc-btn-neutral h-9 px-3 text-xs"
                     >
                       Lacak pesanan saya
                     </button>
@@ -638,7 +638,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
 
                 {recentCodes.length > 0 && (
                   <div className="mt-4 flex flex-col gap-2 text-xs sm:flex-row sm:flex-wrap sm:items-center">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)] shrink-0">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)] shrink-0">
                       Terakhir dicek
                     </span>
                     <div className="-mx-3 flex flex-nowrap items-center gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
@@ -659,8 +659,10 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
 
               <div className="hidden lg:col-span-5 lg:block">
                 <div className="card p-5 md:p-6">
-                  <p className="eyebrow">Yang bisa kamu lihat</p>
-                  <ul className="mt-4 space-y-3 text-sm text-[var(--text-secondary)]">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
+                    Yang bisa kamu lihat
+                  </p>
+                  <ul className="mt-4 space-y-3 text-[13px] text-[var(--v2-text-muted)]">
                     {[
                       'Status tiap tahap produksi',
                       'Rincian biaya & status pembayaran',
@@ -688,13 +690,13 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  <div className="space-y-4">
  <div className="flex flex-wrap items-end justify-between gap-3">
  <div>
- <p className="font-mono text-xs text-[var(--text-muted)]">
+ <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
  Hasil pencarian {lookupKind === 'wa' ? 'nomor WA' : 'kode'}
  </p>
- <h2 className="mt-1 font-display text-xl font-semibold tracking-[-0.02em]">
+ <h2 className="mt-1 text-lg font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
  {matches.length} pesanan ditemukan
  </h2>
- <p className="mt-1 text-xs text-[var(--text-secondary)]">
+ <p className="mt-1 text-[13px] text-[var(--v2-text-muted)]">
  Pilih pesanan untuk melihat status, pembayaran, dan progresnya.
  </p>
  </div>
@@ -715,7 +717,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  <AppLink
  key={m.code}
  href={`/lacak/${m.code}`}
- className="flex items-center justify-between gap-4 card p-4 transition-colors hover:border-[var(--accent)] hover:bg-[var(--surface-hover)]"
+ className="card flex items-center justify-between gap-4 p-4 transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-row-hover)]"
  >
  <div className="min-w-0">
  <div className="flex flex-wrap items-center gap-2">
@@ -726,12 +728,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  </span>
  <StatusBadge status={m.status} compact />
  </div>
- <p className="mt-1 truncate text-sm text-[var(--text-primary)]">{m.service_label}</p>
- <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+ <p className="mt-1 truncate text-[13px] text-[var(--v2-text-base)]">{m.service_label}</p>
+ <p className="mt-0.5 text-xs text-[var(--v2-text-muted)]">
  Dibuat {tanggalJam(m.created_at)} · {m.paid ? 'Lunas' : rupiah(m.price)}
  </p>
  </div>
- <ArrowRight className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+ <ArrowRight className="size-4 shrink-0 text-[var(--v2-text-faint)]" aria-hidden="true" />
  </AppLink>
  ))}
  </div>
@@ -777,18 +779,18 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  ) : !order ? (
               <div className="grid items-start gap-4 lg:grid-cols-2">
                 <div className="card p-6 md:p-8">
-                  <span className="inline-flex size-10 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)]">
+                  <span className="inline-flex size-10 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]">
                     <Search aria-hidden="true" className="size-4" />
                   </span>
-                  <h2 className="mt-4 font-display text-xl font-semibold tracking-[-0.02em]">
+                  <h2 className="mt-4 text-lg font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
                     Belum ada pesanan yang dibuka.
                   </h2>
-                  <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
+                  <p className="mt-2 max-w-md text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                     Setelah mencari, status pesanan akan tampil di sini. Kamu bisa kembali kapan
                     saja dengan kode atau nomor WhatsApp yang sama.
                   </p>
                   <div className="mt-5 flex flex-wrap gap-2">
-                    <AppLink href="/order" className="btn btn-primary btn-sm">
+                    <AppLink href="/order" className="oc-btn oc-btn-primary h-10 px-4 text-xs font-semibold">
                       Buat pesanan baru
                     </AppLink>
                     <a
@@ -798,14 +800,16 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn btn-outline btn-sm"
+                      className="oc-btn oc-btn-neutral h-10 px-4 text-xs"
                     >
                       Tanya via WhatsApp
                     </a>
                   </div>
                 </div>
-                <div className="card bg-[var(--bg-subtle)] p-6 md:p-8">
-                  <p className="eyebrow">Cara melacak</p>
+                <div className="card p-6 md:p-8">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
+                    Cara melacak
+                  </p>
                   <ol className="mt-4 space-y-4">
                     {[
                       'Salin kode pesanan dari WhatsApp atau halaman konfirmasi.',
@@ -813,10 +817,10 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                       'Lihat status, rincian biaya, dan unduh nota PDF.',
                     ].map((step, index) => (
                       <li key={step} className="flex gap-3">
-                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                        <span className="pt-0.5 font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
                           {String(index + 1).padStart(2, '0')}
                         </span>
-                        <span className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                        <span className="text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                           {step}
                         </span>
                       </li>
@@ -838,9 +842,9 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                           type="button"
                           onClick={handleCopyCode}
                           aria-label="Salin kode pesanan"
-                          className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-0.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                          className="comfort-target inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2 text-[11px] text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]"
                         >
-                          {copiedCode ? <Check className="size-3 text-[var(--success)]" /> : <Copy className="size-3" />}
+                          {copiedCode ? <Check className="size-3 text-[var(--v2-success-fg)]" /> : <Copy className="size-3" />}
                           <span>{copiedCode ? 'Disalin' : 'Salin'}</span>
                         </button>
                         <StatusBadge status={order.status} />
@@ -857,20 +861,20 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  )}
  </span>
                       </div>
-                      <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight">
+                      <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
                         {order.service_label}
                       </h2>
-                      <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                        Pemesan: <strong className="text-[var(--text-primary)]">{order.name}</strong>
+                      <p className="mt-1 text-[13px] text-[var(--v2-text-muted)]">
+                        Pemesan: <strong className="font-medium text-[var(--v2-text-base)]">{order.name}</strong>
                         {' · '}
                         Dibuat {jam(order.created_at)}
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="grid w-full shrink-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
                       <AppLink
                         href={`/nota/${order.code}`}
-                        className="comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
+                        className="comfort-target inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-3.5 text-xs font-medium text-[var(--v2-text-base)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-03)]"
                       >
                         <Receipt className="size-3.5" />
                         <span>Lihat &amp; Cetak Nota</span>
@@ -878,7 +882,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                       {reorderHref && (
                         <AppLink
                           href={reorderHref}
-                          className="comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
+                          className="comfort-target inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-3.5 text-xs font-medium text-[var(--v2-text-base)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-03)]"
                         >
                           <RotateCw className="size-3.5" />
                           <span>Pesan Lagi</span>
@@ -891,7 +895,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="oc-btn oc-btn-primary comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 px-3.5 py-2 text-xs font-semibold"
+                        className="oc-btn oc-btn-primary comfort-target col-span-2 min-h-10 px-3.5 text-xs font-semibold sm:col-span-1"
                       >
                         <span>Tanya via WhatsApp</span>
                         <ExternalLink className="size-3.5" />
@@ -911,9 +915,13 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                   )}
 
                   {order.admin_note && (
-                    <div className="mt-4 border-t border-[var(--border)] pt-4 text-sm">
-                      <p className="font-mono text-xs text-[var(--text-muted)]">Catatan Studio</p>
-                      <p className="mt-1 text-[var(--text-primary)]">{order.admin_note}</p>
+                    <div className="mt-4 border-t-[0.5px] border-[var(--v2-border-muted)] pt-4 text-sm">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
+                        Catatan Studio
+                      </p>
+                      <p className="mt-1 text-[13px] leading-relaxed text-[var(--v2-text-base)]">
+                        {order.admin_note}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -923,35 +931,35 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                 {/* Detail Grid */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                   {/* Left: Specs & Brief */}
-                  <div className="lg:col-span-7 card p-6 space-y-5">
-                    <h3 className="font-display text-base font-semibold border-b border-[var(--border)] pb-3">
+                  <div className="lg:col-span-7 card p-5 sm:p-6 space-y-5">
+                    <h3 className="border-b-[0.5px] border-[var(--v2-border-muted)] pb-3 text-[15px] font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">
                       Rincian Biaya &amp; Spesifikasi
                     </h3>
 
                     {order.snapshot?.lines?.length ? (
-                      <div className="space-y-2.5 text-sm">
+                      <div className="space-y-2.5 text-[13px]">
                         {order.snapshot.lines.map((line, i) => (
                           <div key={i} className="flex items-start justify-between gap-4">
                             <div>
-                              <p className="text-[var(--text-primary)]">{line.label}</p>
+                              <p className="text-[var(--v2-text-base)]">{line.label}</p>
                               {line.detail && (
-                                <p className="font-mono text-xs text-[var(--text-muted)]">{line.detail}</p>
+                                <p className="font-mono text-[11px] text-[var(--v2-text-faint)]">{line.detail}</p>
                               )}
                             </div>
-                            <span className="font-mono tabular-nums shrink-0">
+                            <span className="shrink-0 font-mono tabular-nums text-[var(--v2-text-base)]">
                               {rupiah(line.amount)}
                             </span>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-sm text-[var(--text-muted)]">
+                      <p className="text-[13px] text-[var(--v2-text-muted)]">
                         Spesifikasi menyesuaikan catatan brief di bawah.
                       </p>
                     )}
 
                     {order.discount_amount > 0 && (
-                      <div className="flex justify-between border-t border-[var(--border)] pt-3 text-sm text-[var(--success-fg)]">
+                      <div className="flex justify-between border-t-[0.5px] border-[var(--v2-border-muted)] pt-3 text-[13px] text-[var(--v2-success-fg)]">
                         <span>Diskon promo ({order.promo_code})</span>
                         <span className="font-mono tabular-nums">
                           −{rupiah(order.discount_amount)}
@@ -959,40 +967,46 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                       </div>
                     )}
 
-                    <div className="flex items-baseline justify-between border-t border-[var(--border)] pt-4">
-                      <span className="text-sm font-medium">Total Tagihan</span>
-                      <span className="font-mono text-xl font-semibold tabular-nums">
+                    <div className="flex items-baseline justify-between border-t-[0.5px] border-[var(--v2-border-muted)] pt-4">
+                      <span className="text-[13px] font-medium text-[var(--v2-text-muted)]">Total Tagihan</span>
+                      <span className="font-mono text-xl font-semibold tabular-nums text-[var(--v2-text-base)]">
                         {order.price != null ? rupiah(order.price) : 'Menunggu konfirmasi'}
                       </span>
                     </div>
 
                     {order.brief && (
-                      <div className="border-t border-[var(--border)] pt-4">
-                        <p className="text-xs font-medium text-[var(--text-muted)]">Brief / Catatan Pemesan</p>
-                        <p className="mt-1 whitespace-pre-line text-sm text-[var(--text-secondary)]">
+                      <div className="border-t-[0.5px] border-[var(--v2-border-muted)] pt-4">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                          Brief / Catatan Pemesan
+                        </p>
+                        <p className="mt-1.5 whitespace-pre-line text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                           {order.brief}
                         </p>
                       </div>
                     )}
 
                     {(order.file_name || order.file_link) && (
-                      <div className="border-t border-[var(--border)] pt-4 space-y-2">
+                      <div className="space-y-2 border-t-[0.5px] border-[var(--v2-border-muted)] pt-4">
                         {order.file_name && (
                           <div>
-                            <p className="text-xs font-medium text-[var(--text-muted)]">File Terlampir</p>
-                            <p className="mt-1 font-mono text-sm text-[var(--text-primary)]">
+                            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                              File Terlampir
+                            </p>
+                            <p className="mt-1 font-mono text-[13px] text-[var(--v2-text-base)]">
                               {order.file_name}
                             </p>
                           </div>
                         )}
                         {order.file_link && (
                           <div>
-                            <p className="text-xs font-medium text-[var(--text-muted)]">Tautan File</p>
+                            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                              Tautan File
+                            </p>
                             <a
                               href={order.file_link}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--accent)] hover:underline break-all"
+                              className="mt-1 inline-flex items-center gap-1.5 break-all text-[13px] text-[var(--v2-text-accent)] hover:underline"
                             >
                               <span>{order.file_link}</span>
                               <ExternalLink className="size-3.5 shrink-0" />
@@ -1006,10 +1020,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                   {/* Right: Payment Module & Confirmation */}
                   <div className="lg:col-span-5 space-y-6">
                     <div className="card p-4 sm:p-6 space-y-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] pb-3">
                         <div className="flex items-center gap-2">
-                          <CreditCard aria-hidden="true" className="size-4 text-[var(--accent)]" />
-                          <h3 className="font-display text-base font-semibold">Modul Pembayaran</h3>
+                          <CreditCard aria-hidden="true" className="size-4 text-[var(--v2-text-faint)]" />
+                          <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">
+                            Modul Pembayaran
+                          </h3>
                         </div>
                         <div className="flex items-center gap-3">
                           <ContextCard
@@ -1025,14 +1041,14 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                           />
                           {/* Unboxed semantic payment status */}
                           <span
-                            className={`inline-flex items-center gap-1 font-mono text-xs font-medium ${
+                            className={`inline-flex items-center gap-1 font-mono text-[11px] font-medium ${
                               order.paid
-                                ? 'text-[var(--success-fg)]'
+                                ? 'text-[var(--v2-success-fg)]'
                                 : order.payment_status === 'pending_review'
-                                  ? 'text-[var(--warning-fg)]'
+                                  ? 'text-[var(--v2-warning-fg)]'
                                   : order.payment_status === 'rejected'
-                                    ? 'text-[var(--danger-fg)]'
-                                    : 'text-[var(--text-muted)]'
+                                    ? 'text-[var(--v2-danger-fg)]'
+                                    : 'text-[var(--v2-text-muted)]'
                             }`}
                           >
                             {order.paid ? (
@@ -1056,15 +1072,15 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                       </div>
 
                       {order.paid ? (
-                        <div className="rounded-md border border-[var(--success)]/30 bg-[var(--success)]/[0.06] p-4 space-y-3">
-                          <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                        <div className="space-y-3 rounded-[6px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)]/60 p-4">
+                          <p className="text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                             Pembayaran sebesar{' '}
-                            <strong className="font-mono text-[var(--text-primary)]">{rupiah(order.price)}</strong>{' '}
+                            <strong className="font-mono text-[var(--v2-text-base)]">{rupiah(order.price)}</strong>{' '}
                             telah diverifikasi admin. Nota resmi tersedia untuk diunduh atau dicetak.
                           </p>
                           <AppLink
                             href={`/nota/${order.code}`}
-                            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-[var(--success)]/40 bg-[var(--success)]/15 px-4 py-2 text-xs font-medium text-[var(--success)] hover:bg-[var(--success)]/25 transition-colors"
+                            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-bg-layer-01)] px-4 text-xs font-medium text-[var(--v2-success-fg)] transition-colors hover:bg-[var(--v2-bg-layer-02)]"
                           >
                             <Receipt className="size-3.5" />
                             <span>Buka Nota Resmi Lunas</span>
@@ -1073,14 +1089,15 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                       ) : (
                         <>
                           {midtransEnabled && (order.price ?? 0) >= 1000 && (
-                            <div className="grid grid-cols-2 gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-1">
+                            <div className="grid grid-cols-2 gap-0.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] p-0.5">
                               <button
                                 type="button"
                                 onClick={() => setPayTab('gateway')}
-                                className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                                aria-pressed={payTab === 'gateway'}
+                                className={`inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium transition-colors ${
                                   payTab === 'gateway'
-                                    ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
-                                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                                    : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                                 }`}
                               >
                                 <Zap aria-hidden="true" className="size-3.5" />
@@ -1089,10 +1106,11 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                               <button
                                 type="button"
                                 onClick={() => setPayTab('manual')}
-                                className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                                aria-pressed={payTab === 'manual'}
+                                className={`inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[4px] px-3 text-xs font-medium transition-colors ${
                                   payTab === 'manual'
-                                    ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
-                                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                                    : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                                 }`}
                               >
                                 <Building2 aria-hidden="true" className="size-3.5" />
@@ -1126,10 +1144,14 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                           ) : (
                             <>
                               <div className="space-y-2">
-                                <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
                                   Pilih Metode Pembayaran
                                 </p>
-                                <div className="grid grid-cols-3 gap-1.5">
+                                <div
+                                  role="group"
+                                  aria-label="Metode pembayaran"
+                                  className="grid grid-cols-3 gap-2"
+                                >
                                   {(
                                     [
                                       { id: 'bca', label: 'Transfer BCA' },
@@ -1144,20 +1166,24 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                         type="button"
                                         onClick={() => setPayMethod(id)}
                                         aria-label={label}
+                                        aria-pressed={active}
                                         title={label}
-                                        className={`flex items-center justify-center rounded-md border p-2 min-h-12 transition-colors cursor-pointer ${
+                                        className={`flex min-h-[68px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[6px] border-[0.5px] px-2 py-2 transition-colors ${
                                           active
-                                            ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]'
-                                            : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]'
+                                            ? 'border-[var(--v2-bg-accent)] bg-[var(--v2-info-bg)] text-[var(--v2-text-base)]'
+                                            : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]'
                                         }`}
                                       >
                                         {id === 'tunai' ? (
-                                          <span className="flex w-full items-center justify-center rounded-sm bg-[var(--bg)] px-2 py-1.5 text-[var(--text-primary)]">
+                                          <span className="flex h-9 w-full items-center justify-center">
                                             <Store aria-hidden="true" className="size-5" />
                                           </span>
                                         ) : (
                                           <PaymentLogo id={id} />
                                         )}
+                                        <span className="text-[11px] font-medium leading-none">
+                                          {label}
+                                        </span>
                                       </button>
                                     );
                                   })}
@@ -1184,13 +1210,13 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                               )}
 
                               {payMethod === 'tunai' && (
-                                <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-4 space-y-1.5 text-xs">
-                                  <p className="font-semibold text-[var(--text-primary)]">
+                                <div className="space-y-1.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-02)] p-4 text-xs">
+                                  <p className="font-semibold text-[var(--v2-text-base)]">
                                     Pembayaran Langsung di Studio
                                   </p>
-                                  <p className="text-[var(--text-secondary)] leading-relaxed">
+                                  <p className="leading-relaxed text-[var(--v2-text-muted)]">
                                     Lakukan pembayaran tunai saat pengambilan atau konsultasi di meja kasir studio dengan menyebutkan kode{' '}
-                                    <strong className="font-mono text-[var(--text-primary)]">
+                                    <strong className="font-mono text-[var(--v2-text-base)]">
                                       {order.code}
                                     </strong>
                                     .
@@ -1199,12 +1225,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                               )}
 
                               {order.payment_proof_note && (
-                                <div className="rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/10 p-3.5 text-xs space-y-1.5">
-                                  <p className="font-medium text-[var(--warning-fg)]">
+                                <div className="space-y-1.5 rounded-[6px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)]/60 p-3.5 text-xs">
+                                  <p className="font-medium text-[var(--v2-warning-fg)]">
                                     Konfirmasi Terakhir Tercatat
                                   </p>
                                   {parsedProof.isStructured ? (
-                                    <p className="font-mono text-[11px] leading-relaxed text-[var(--warning-fg)]">
+                                    <p className="font-mono text-[11px] leading-relaxed text-[var(--v2-warning-fg)]">
                                       {[
                                         parsedProof.method,
                                         parsedProof.sender ? `a.n. ${parsedProof.sender}` : null,
@@ -1215,14 +1241,14 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                         .join(' · ')}
                                     </p>
                                   ) : (
-                                    <p className="text-[var(--warning-fg)] font-medium">
+                                    <p className="text-[var(--v2-warning-fg)] font-medium">
                                       {order.payment_proof_note}
                                     </p>
                                   )}
                                 </div>
                               )}
 
-                              <form onSubmit={handleProofSubmit} className="space-y-3 border-t border-[var(--border)] pt-4">
+                              <form onSubmit={handleProofSubmit} className="space-y-3 border-t-[0.5px] border-[var(--v2-border-muted)] pt-4">
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                   <FormField
                                     id="pay-sender"
@@ -1295,12 +1321,14 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                     {order.status !== 'selesai' && order.status !== 'batal' && (
                       <div className="card p-5 space-y-3">
                         <div className="flex items-start gap-2.5">
-                          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--warning)]/10 text-[var(--warning)]">
+                          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]">
                             <AlertTriangle aria-hidden="true" className="size-4" />
                           </span>
                           <div>
-                            <h3 className="font-display text-base font-semibold">Pembatalan Pesanan</h3>
-                            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                            <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">
+                              Pembatalan Pesanan
+                            </h3>
+                            <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                               {order.cancel_requested_at
                                 ? 'Permintaan Anda sudah diterima dan sedang ditinjau admin studio.'
                                 : 'Perlu membatalkan? Kirim alasan singkat, admin akan menghubungi Anda untuk konfirmasi.'}
@@ -1309,19 +1337,19 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         </div>
 
                         {order.cancel_requested_at ? (
-                          <div className="rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/[0.07] p-3.5 space-y-1.5 text-xs">
-                            <p className="font-medium text-[var(--warning-fg)]">
+                          <div className="space-y-1.5 rounded-[6px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)]/60 p-3.5 text-xs">
+                            <p className="font-medium text-[var(--v2-warning-fg)]">
                               Menunggu tinjauan admin
                             </p>
-                            <p className="text-[var(--text-secondary)]">
+                            <p className="text-[var(--v2-text-muted)]">
                               Diajukan {tanggalJam(order.cancel_requested_at)}
                             </p>
                             {order.cancel_reason && (
-                              <p className="whitespace-pre-line text-[var(--text-secondary)]">
+                              <p className="whitespace-pre-line text-[var(--v2-text-base)]">
                                 “{order.cancel_reason}”
                               </p>
                             )}
-                            <p className="text-[var(--text-muted)]">
+                            <p className="text-[var(--v2-text-faint)]">
                               Status pesanan tidak berubah sampai admin menyetujui pembatalan.
                             </p>
                           </div>
@@ -1337,12 +1365,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                               />
                             </FormField>
                             {order.paid && (
-                              <p className="rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/[0.07] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                              <p className="rounded-[6px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)]/60 p-3 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                                 Pesanan ini sudah lunas. Jika disetujui, admin akan menghubungi Anda untuk proses pengembalian dana atau kredit produksi.
                               </p>
                             )}
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                              <span className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
                                 {cancelReason.trim().length}/{CANCEL_REASON_MAX}
                               </span>
                               <div className="flex items-center gap-2">
