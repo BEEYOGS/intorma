@@ -116,6 +116,10 @@ async function createMidtransSnapFallback(
         order_id: snapOrderId,
         gross_amount: Math.round(order.price),
       },
+      enabled_payments:
+        method === 'qris'
+          ? ['other_qris', 'gopay']
+          : [method],
       customer_details: {
         first_name: safeName,
         ...(safePhone ? { phone: safePhone } : {}),

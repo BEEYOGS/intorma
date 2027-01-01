@@ -97,3 +97,33 @@ pub fn c_est_prod_days(queue_count: i64, daily_capacity: i64, is_express: i64) -
 pub fn c_webhook_backoff_sec(attempt: i64) -> i64 {
     webhook_backoff_sec(attempt)
 }
+
+@export("intorma_bundle_discount_amt")
+pub fn c_bundle_discount_amt(normal_total: i64, discount_pct: i64) -> i64 {
+    bundle_discount_amount(normal_total, discount_pct)
+}
+
+@export("intorma_bundle_final_total")
+pub fn c_bundle_final_total(normal_total: i64, discount_pct: i64) -> i64 {
+    bundle_final_total(normal_total, discount_pct)
+}
+
+@export("intorma_bundle_theme_code")
+pub fn c_bundle_theme_code(index: i64, is_featured: i64) -> i64 {
+    bundle_theme_code(index, is_featured != 0)
+}
+
+@export("intorma_bca_account_valid")
+pub fn c_bca_account_valid(digit_count: i64) -> i64 {
+    if bca_account_is_valid_digits(digit_count) { 1 } else { 0 }
+}
+
+@export("intorma_qris_checkout_mode")
+pub fn c_qris_checkout_mode(has_qr: i64, has_va: i64, has_redirect: i64) -> i64 {
+    qris_checkout_mode(has_qr, has_va, has_redirect)
+}
+
+@export("intorma_qris_urgency_level")
+pub fn c_qris_urgency_level(seconds_left: i64) -> i64 {
+    qris_urgency_level(seconds_left)
+}

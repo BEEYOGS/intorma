@@ -338,19 +338,17 @@ export function BcaBankCard({
               />
 
               {/* Front Top Row: studio mark + bank mark */}
-              <div className="relative z-10 flex items-start justify-between gap-2">
+              <div className="relative z-10 flex items-center justify-between gap-2">
                 <BrandLogo variant="dark" className="bca-brand-front" />
-                <div className="flex shrink-0 flex-col items-end gap-0.5">
-                  <div className="flex items-center gap-1.5">
-                    <BankLogo bank={bankName} className="bca-bank-logo" />
-                    {!isBca && (
-                      <span className="bca-bank-name font-display font-bold text-white">
-                        {bankName}
-                      </span>
-                    )}
-                  </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {!isBca && (
+                    <span className="bca-bank-name font-display font-bold text-white">
+                      {bankName}
+                    </span>
+                  )}
+                  <BankLogo bank={bankName} className="bca-bank-logo" />
                   {isBca && (
-                    <span className="bca-bank-code font-mono tracking-[0.14em] text-white/55">
+                    <span className="bca-bank-code rounded-[4px] border border-white/15 bg-white/[0.06] px-1.5 py-0.5 font-mono font-medium tracking-[0.1em] text-white/75">
                       KODE 014
                     </span>
                   )}
@@ -429,10 +427,10 @@ export function BcaBankCard({
                 </svg>
 
                 <div className="flex items-center gap-2">
-                  <p className="bca-status flex items-center gap-1.5 font-mono text-white/60">
+                  <p className="bca-status flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 font-mono text-white/75">
                     <ShieldCheck
                       aria-hidden="true"
-                      className="bca-status-icon shrink-0 text-white/70"
+                      className="bca-status-icon shrink-0 text-[#6bd586]"
                     />
                     <span>Terverifikasi</span>
                     <span aria-hidden="true" className="text-white/25">
@@ -448,7 +446,7 @@ export function BcaBankCard({
                     aria-hidden="true"
                     viewBox="0 0 24 24"
                     fill="none"
-                    className="bca-contactless text-white/80"
+                    className="bca-contactless text-white/70"
                   >
                     <path
                       d="M6.5 15.5a6.5 6.5 0 0 0 0-7"
@@ -474,8 +472,11 @@ export function BcaBankCard({
 
               {/* Front Center: Account Number + Copy */}
               <div className="relative z-10">
-                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                  <p className="bca-account-number whitespace-nowrap bg-gradient-to-b from-white via-[#f4f4f5] to-[#a8a8b0] bg-clip-text font-mono font-semibold text-transparent drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] tabular-nums">
+                <p className="bca-kicker mb-1.5 font-mono uppercase text-white/50">
+                  Nomor Rekening {bankName}
+                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="bca-account-number min-w-0 whitespace-nowrap bg-gradient-to-b from-white via-[#f4f4f5] to-[#b8bcc8] bg-clip-text font-mono font-semibold text-transparent drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] tabular-nums">
                     {formatAccountGroups(bankAccount)}
                   </p>
 
@@ -484,15 +485,15 @@ export function BcaBankCard({
                     tabIndex={flipped ? -1 : 0}
                     onClick={handleCopy}
                     aria-label={copyLabel}
-                    className={`bca-copy-button inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-xs font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
+                    className={`bca-copy-button inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[6px] border px-3 text-[11px] font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 ${
                       copied
-                        ? 'border-emerald-300/60 bg-emerald-300/15 text-emerald-100'
-                        : 'border-white/80 bg-[#f4f4f5] text-[#09090b] shadow-[0_10px_24px_-14px_rgba(0,0,0,0.95)] hover:border-white hover:bg-white'
+                        ? 'border-emerald-300/60 bg-emerald-400/20 text-emerald-100'
+                        : 'border-white/25 bg-white/[0.12] text-white backdrop-blur-sm hover:border-white/50 hover:bg-white/[0.22]'
                     }`}
                   >
                     {copied ? (
                       <>
-                        <Check aria-hidden="true" className="size-3.5" />
+                        <Check aria-hidden="true" className="size-3.5 text-[#6bd586]" />
                         <span>Disalin</span>
                       </>
                     ) : (
@@ -503,30 +504,27 @@ export function BcaBankCard({
                     )}
                   </button>
                 </div>
-                <p className="bca-kicker mt-1 font-mono uppercase text-white/45">
-                  Nomor Rekening {bankName}
-                </p>
               </div>
 
               {/* Front Bottom: Holder + Flip + Mastercard mark */}
-              <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/10 pt-1.5">
+              <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/[0.08] pt-2">
                 <div className="min-w-0">
                   <p className="bca-owner-label font-mono uppercase text-white/45">
                     Pemilik Rekening
                   </p>
-                  <p className="bca-owner-name mt-1 truncate font-display font-semibold uppercase text-white">
+                  <p className="bca-owner-name mt-0.5 truncate font-display font-semibold uppercase text-white">
                     {bankHolder}
                   </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2.5">
                   <button
                     ref={frontFlipRef}
                     type="button"
                     tabIndex={flipped ? -1 : 0}
                     onClick={toggleFlip}
                     aria-label="Balik kartu, lihat sisi belakang"
-                    className="bca-flip-button inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-3.5 font-mono text-white/85 transition-all duration-200 hover:border-white/40 hover:bg-white/[0.12] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70"
+                    className="bca-flip-button inline-flex h-11 cursor-pointer items-center gap-1 rounded-[6px] border border-white/15 bg-white/[0.05] px-2.5 font-mono text-white/80 transition-all duration-200 hover:border-white/35 hover:bg-white/[0.12] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70"
                   >
                     <RotateCw aria-hidden="true" className="size-3" />
                     <span>Balik</span>

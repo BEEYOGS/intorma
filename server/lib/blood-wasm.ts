@@ -62,6 +62,12 @@ interface BloodWasmExports {
     monthlyBurn: bigint,
     expectedRev: bigint,
   ) => bigint;
+  intorma_bundle_discount_amt?: (normalTotal: bigint, discountPct: bigint) => bigint;
+  intorma_bundle_final_total?: (normalTotal: bigint, discountPct: bigint) => bigint;
+  intorma_bundle_theme_code?: (index: bigint, isFeatured: bigint) => bigint;
+  intorma_bca_account_valid?: (digitCount: bigint) => bigint;
+  intorma_qris_checkout_mode?: (hasQr: bigint, hasVa: bigint, hasRedirect: bigint) => bigint;
+  intorma_qris_urgency_level?: (secondsLeft: bigint) => bigint;
 }
 
 let cachedExports: BloodWasmExports | null | undefined;
@@ -448,6 +454,98 @@ export async function bloodRunwayTenths(
     tenths: Math.floor((reserve * 10 + Math.floor(netBurn / 2)) / netBurn),
     engine: 'ts-fallback',
   };
+}
+
+/** Diskon paket bundling/langganan via Blood WASM (persen dibatasi 0–50%). */
+export async function bloodBundleDiscountAmt(
+  normalTotal: number,
+  discountPct: number,
+): Promise<{ amount: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const base = Math.max(0, toSafeInt(normalTotal));
+  const pct = Math.min(50, Math.max(0, toSafeInt(discountPct)));
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_bundle_discount_amt === 'function') {
+    return {
+      amount: Number(wasm.intorma_bundle_discount_amt(BigInt(base), BigInt(pct))),
+      engine: 'blood-wasm',
+    };
+  }
+  return { amount: Math.floor((base * pct + 50) / 100), engine: 'ts-fallback' };
+}
+
+/** Total akhir paket bundling/langganan via Blood WASM. */
+export async function bloodBundleFinalTotal(
+  normalTotal: number,
+  discountPct: number,
+): Promise<{ total: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const base = Math.max(0, toSafeInt(normalTotal));
+  const pct = Math.min(50, Math.max(0, toSafeInt(discountPct)));
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_bundle_final_total === 'function') {
+    return {
+      total: Number(wasm.intorma_bundle_final_total(BigInt(base), BigInt(pct))),
+      engine: 'blood-wasm',
+    };
+  }
+  const disc = Math.floor((base * pct + 50) / 100);
+  return { total: Math.max(0, base - disc), engine: 'ts-fallback' };
+}
+
+/** Kode tema warna kartu langganan bertumpuk (0–3) via Blood WASM. */
+export async function bloodBundleThemeCode(
+  index: number,
+  isFeatured: boolean,
+): Promise<{ code: 0 | 1 | 2 | 3; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const idx = Math.max(0, toSafeInt(index));
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_bundle_theme_code === 'function') {
+    const raw = Number(wasm.intorma_bundle_theme_code(BigInt(idx), isFeatured ? 1n : 0n));
+    return { code: (raw >= 0 && raw <= 3 ? raw : 0) as 0 | 1 | 2 | 3, engine: 'blood-wasm' };
+  }
+  return { code: (isFeatured ? 1 : idx % 4) as 0 | 1 | 2 | 3, engine: 'ts-fallback' };
+}
+
+/** Validasi jumlah digit rekening BCA (standar 10 digit) via Blood WASM. */
+export async function bloodBcaAccountValid(
+  digitCount: number,
+): Promise<{ valid: boolean; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const count = Math.max(0, toSafeInt(digitCount));
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_bca_account_valid === 'function') {
+    return { valid: wasm.intorma_bca_account_valid(BigInt(count)) !== 0n, engine: 'blood-wasm' };
+  }
+  return { valid: count === 10, engine: 'ts-fallback' };
+}
+
+/** Mode tampilan checkout QRIS (1 QR-only, 2 VA, 3 Snap fallback, 0 idle) via Blood WASM. */
+export async function bloodQrisCheckoutMode(
+  hasQr: boolean,
+  hasVa: boolean,
+  hasRedirect: boolean,
+): Promise<{ mode: 0 | 1 | 2 | 3; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_qris_checkout_mode === 'function') {
+    const raw = Number(
+      wasm.intorma_qris_checkout_mode(hasQr ? 1n : 0n, hasVa ? 1n : 0n, hasRedirect ? 1n : 0n),
+    );
+    return { mode: (raw >= 0 && raw <= 3 ? raw : 0) as 0 | 1 | 2 | 3, engine: 'blood-wasm' };
+  }
+  const fallback = hasQr ? 1 : hasVa ? 2 : hasRedirect ? 3 : 0;
+  return { mode: fallback as 0 | 1 | 2 | 3, engine: 'ts-fallback' };
+}
+
+/** Level urgensi countdown QRIS (0 normal, 1 <5m, 2 habis) via Blood WASM. */
+export async function bloodQrisUrgencyLevel(
+  secondsLeft: number,
+): Promise<{ level: 0 | 1 | 2; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const sec = toSafeInt(secondsLeft);
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_qris_urgency_level === 'function') {
+    const raw = Number(wasm.intorma_qris_urgency_level(BigInt(sec)));
+    return { level: (raw >= 0 && raw <= 2 ? raw : 0) as 0 | 1 | 2, engine: 'blood-wasm' };
+  }
+  const fallback = sec <= 0 ? 2 : sec < 300 ? 1 : 0;
+  return { level: fallback as 0 | 1 | 2, engine: 'ts-fallback' };
 }
 
 export async function getBloodWasmDiagnostics(): Promise<{

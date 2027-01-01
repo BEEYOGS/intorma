@@ -78,7 +78,8 @@ test('createMidtransCharge fallback otomatis ke Snap saat Core API mengembalikan
   process.env.MIDTRANS_IS_PRODUCTION = 'false';
   const origFetch = globalThis.fetch;
   const calls: string[] = [];
-  globalThis.fetch = (async (input: URL | RequestInfo) => {
+  let snapBody: Record<string, unknown> | null = null;
+  globalThis.fetch = (async (input: URL | RequestInfo, init?: RequestInit) => {
     const url = String(input);
     calls.push(url);
     if (url.includes('/v2/charge')) {
@@ -86,6 +87,9 @@ test('createMidtransCharge fallback otomatis ke Snap saat Core API mengembalikan
         JSON.stringify({ status_code: '402', status_message: 'Payment channel is not activated.' }),
         { status: 402, headers: { 'content-type': 'application/json' } },
       );
+    }
+    if (typeof init?.body === 'string') {
+      snapBody = JSON.parse(init.body) as Record<string, unknown>;
     }
     return new Response(
       JSON.stringify({
@@ -106,6 +110,7 @@ test('createMidtransCharge fallback otomatis ke Snap saat Core API mengembalikan
     assert.equal(out.snapToken, 'snap-tok-123');
     assert.equal(out.redirectUrl, 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-tok-123');
     assert.equal(calls.length, 3);
+    assert.deepEqual(snapBody?.['enabled_payments'], ['other_qris', 'gopay']);
   } finally {
     globalThis.fetch = origFetch;
   }

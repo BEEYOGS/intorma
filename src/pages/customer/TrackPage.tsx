@@ -62,6 +62,7 @@ import {
   parsePaymentProofNote,
   type PaymentMethod,
 } from '../../lib/payment';
+import { buildPreviewQrisPayload } from '../../lib/qris';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Textarea } from '../../components/ui/Input';
@@ -88,47 +89,98 @@ function StudioQrisCard({
   amount: number | null;
   holder: string;
 }) {
-  const numericAmount = amount != null ? Math.round(amount) : 10000;
-  const qrisPayload = `00020101021126660014ID.CO.QRIS.WWW01189360091400000000303UMI51440014ID.CO.QRIS.WWW0215ID202300000000303UMI0303UMI53033605802ID5913${holder.toUpperCase()}6007JAKARTA61051234063041234${numericAmount}`;
+  const { showToast } = useToast();
+  const [copiedAmount, setCopiedAmount] = useState(false);
+  const qrisPayload = useMemo(
+    () =>
+      buildPreviewQrisPayload({
+        merchantName: holder || 'INTORMA STUDIO',
+        city: 'SINGKAWANG',
+        amount,
+        reference: code,
+      }),
+    [holder, amount, code],
+  );
+
+  const handleCopyAmount = async () => {
+    if (amount == null) return;
+    const result = await copyText(String(Math.round(amount)));
+    if (result.ok) {
+      setCopiedAmount(true);
+      showToast('Nominal pembayaran disalin.', 'success');
+      window.setTimeout(() => setCopiedAmount(false), 1800);
+    }
+  };
 
   return (
-    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] p-5 space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-            QRIS Dinamis · Scan untuk bayar
+    <div className="overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-base)]">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-4 py-3">
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
+            QRIS Studio · Scan untuk bayar
           </p>
-          <p className="mt-0.5 font-display text-sm font-semibold">{holder} · in.torma</p>
+          <p className="mt-0.5 truncate font-display text-sm font-semibold">
+            {holder} · in.torma
+          </p>
         </div>
-        <div className="shrink-0 rounded-md bg-white px-2.5 py-1">
+        <div className="shrink-0 rounded-[4px] bg-white px-2.5 py-1">
           <img
             src="/logos/qris.svg"
             alt="Logo QRIS"
-            className="h-4 w-auto object-contain"
+            className="h-3.5 w-auto object-contain"
           />
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center gap-4 border-t border-[var(--v2-border-muted)] pt-4">
-        <div className="shrink-0 rounded-md bg-white p-2.5">
-          <QRCodeSVG
-            value={qrisPayload}
-            size={96}
-            level="M"
-            bgColor="#ffffff"
-            fgColor="#000000"
-            includeMargin={false}
-          />
+      <div className="flex flex-col items-center gap-4 p-5">
+        <div className="qris-plate-wrap">
+          <span aria-hidden="true" className="qris-corner qris-corner-tl" />
+          <span aria-hidden="true" className="qris-corner qris-corner-tr" />
+          <span aria-hidden="true" className="qris-corner qris-corner-bl" />
+          <span aria-hidden="true" className="qris-corner qris-corner-br" />
+          <div className="flex flex-col items-center rounded-[6px] bg-white p-3.5">
+            <QRCodeSVG
+              value={qrisPayload}
+              size={188}
+              level="M"
+              bgColor="#ffffff"
+              fgColor="#09090b"
+              includeMargin={false}
+            />
+            <p className="mt-2 font-mono text-[10px] font-semibold tracking-[0.06em] text-[#111111]">
+              IN.TORMA · {code}
+            </p>
+          </div>
         </div>
-        <div className="space-y-1.5 text-center sm:text-left min-w-0">
-          <p className="font-mono text-xs text-[var(--v2-text-muted)]">Nominal Pembayaran</p>
-          <p className="font-mono text-lg font-semibold tabular-nums text-[var(--v2-text-base)]">
-            {amount != null ? rupiah(amount) : 'Sesuai nota'}
-          </p>
-          <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
-            Scan via BCA Mobile, GoPay, OVO, Dana, atau ShopeePay, lalu kirim nama pengirim di bawah.
-          </p>
+
+        <div className="flex w-full items-center justify-between gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-3.5 py-2.5">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
+              Nominal Pembayaran
+            </p>
+            <p className="font-mono text-base font-semibold tabular-nums text-[var(--v2-success-fg)]">
+              {amount != null ? rupiah(amount) : 'Sesuai nota'}
+            </p>
+          </div>
+          {amount != null && (
+            <button
+              type="button"
+              onClick={() => void handleCopyAmount()}
+              className="oc-btn oc-btn-neutral h-9 px-2.5 font-mono text-[11px]"
+            >
+              {copiedAmount ? (
+                <Check className="size-3.5 text-[var(--v2-success-fg)]" />
+              ) : (
+                <Copy className="size-3.5" />
+              )}
+              <span>{copiedAmount ? 'Disalin' : 'Salin'}</span>
+            </button>
+          )}
         </div>
+
+        <p className="text-center text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
+          Scan via BCA Mobile, GoPay, OVO, DANA, atau ShopeePay, lalu kirim nama pengirim di bawah.
+        </p>
       </div>
     </div>
   );

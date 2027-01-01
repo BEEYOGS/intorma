@@ -18,6 +18,12 @@ Package {
             "intorma_chargeable_weight_g",
             "intorma_est_prod_days",
             "intorma_webhook_backoff_sec",
+            "intorma_bundle_discount_amt",
+            "intorma_bundle_final_total",
+            "intorma_bundle_theme_code",
+            "intorma_bca_account_valid",
+            "intorma_qris_checkout_mode",
+            "intorma_qris_urgency_level",
         ],
     },
 }

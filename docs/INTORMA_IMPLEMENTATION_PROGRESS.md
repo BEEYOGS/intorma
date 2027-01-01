@@ -7,6 +7,28 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Redesign Bundling Bertumpuk, Kartu BCA Obsidian, Custom QRIS & Blood Lang v0.0.26 (2027-01-01)
+
+- **Blood Lang (`blood/src/ui_features.blood` + `c_abi.blood` + `package.blood`):**
+  - Menambahkan aturan bisnis paket bundling (`bundle_discount_amount`, `bundle_final_total`, `bundle_theme_code`), validasi rekening BCA 10 digit (`bca_account_is_valid_digits`), prioritas mode checkout QRIS (`qris_checkout_mode`: `1` QR-only > `2` VA > `3` Snap fallback), urgensi timer (`qris_urgency_level`), dan EMVCo CRC16-CCITT (`qris_crc16_ccitt`).
+  - `blood check` ok, **`blood lint` 0 findings**, `blood test --engine vm -k ui_features` **5/5 lulus**, kompilasi `public/wasm/intorma_core.wasm` (**21 simbol ekspor**, `6.773` B).
+  - Seluruh 6 ekspor baru terhubung di `server/lib/blood-wasm.ts` dan dikunci paritasnya lewat `src/lib/ui-features-blood-parity.test.ts`.
+- **UI/UX Paket Bundling / Langganan bertumpuk warna-warni:**
+  - `src/components/ui/BundleShowcase.tsx` (SPA) dan `app/paket/page.tsx` (Next.js) menggunakan model *stacked card* seperti `StackedActionCard` dengan tiga warna: Emerald Teal (`#0f766e`), Royal Blue (`#3b5cf6`, populer), dan Royal Violet (`#6d28d9`).
+- **UI/UX Kartu BCA:**
+  - `src/components/ui/BcaBankCard.tsx` + `src/index.css`: permukaan obsidian-titanium dengan pantulan biru safir halus, badge `KODE 014`, pill `Terverifikasi · BI-FAST · IDR`, tata letak nomor rekening dan tombol `Salin`/`Balik` lebih rapi; tetap menjaga ukuran fisik `8,7 × 5,5 cm`, chip emas, tanda Mastercard, target sentuh `44px`, dan skala `zoom`.
+- **Custom Checkout QRIS-only:**
+  - `src/components/payment/MidtransCheckoutPanel.tsx`: modal fokus QRIS-only gelap dengan piringan putih kontras tinggi berbingkai sudut *viewfinder* scan, tombol salin nominal, progress bar timer + hitung mundur, overlay kedaluwarsa, tombol `Simpan QRIS`, `Perbesar QR`, `Cek Status`, dan auto-polling 5 detik.
+  - `server/gateways/midtrans.ts`: fallback Snap kini mengunci `enabled_payments` ke `['other_qris', 'gopay']` saat metode `qris` (dan `[method]` untuk VA).
+  - `src/lib/qris.ts` & `StudioQrisCard` (`TrackPage.tsx`): QR manual diseragamkan dengan bingkai scan QR putih dan CRC16-CCITT valid.
+- **Verifikasi visual browser (`1280×800` & `390×844` via `vite preview`):**
+  - Hero `StackedActionCard`, 3 kartu bundling sejajar (`476px` tinggi di desktop), kartu BCA depan/belakang (flip `Balik`/`Depan`), dan mobile `390px` tanpa horizontal overflow (`scrollWidth = 390px`).
+- **Belum terbukti / batasan jujur:**
+  - Pembayaran QRIS Midtrans sandbox/produksi nyata end-to-end belum diuji di sesi ini (hanya uji unit & mock fetch).
+  - SPA/Next.js + Express tetap menjadi runtime web; Blood Lang dijalankan sebagai mesin WebAssembly sisi server.
+
+---
+
 ## Sprint Inbox Studio WA Web, Blood WASM & Integration Center (2026-12-31)
 
 - **Commit yang sudah di-push ke `main`:**

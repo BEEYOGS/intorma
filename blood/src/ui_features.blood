@@ -1,0 +1,165 @@
+namespace intorma_core
+
+// Pure business rules for the upgraded UI/UX modules:
+// 1. Multi-color stacked Subscription / Bundle cards (bundling-engine.ts parity)
+// 2. BCA bank transfer card account format validation (account-format.ts parity)
+// 3. Custom QRIS-only checkout mode, expiry urgency & EMVCo CRC16-CCITT
+
+// --- 1. Bundle / Subscription Pricing & Color Theme ---
+
+pub fn bundle_discount_amount(normal_total: i64, discount_pct: i64) -> i64 {
+    let base = if normal_total > 0 { normal_total } else { 0 }
+    let pct = if discount_pct < 0 { 0 } else if discount_pct > 50 { 50 } else { discount_pct }
+    (base * pct + 50) / 100
+}
+
+pub fn bundle_final_total(normal_total: i64, discount_pct: i64) -> i64 {
+    let base = if normal_total > 0 { normal_total } else { 0 }
+    let disc = bundle_discount_amount(base, discount_pct)
+    if base > disc { base - disc } else { 0 }
+}
+
+// Theme codes for stacked colored cards (inspired by StackedActionCard):
+// 0 = Emerald Teal (#0f766e), 1 = Royal Blue (#3b5cf6, featured),
+// 2 = Royal Violet (#6d28d9), 3 = Crimson Rose (#be123c)
+pub fn bundle_theme_code(index: i64, is_featured: bool) -> i64 {
+    if is_featured {
+        return 1
+    }
+    let idx = if index < 0 { 0 } else { index }
+    idx % 4
+}
+
+priv fn bundle_theme_key(code: i64) -> str {
+    if code == 1 {
+        "royal-blue"
+    } else if code == 2 {
+        "royal-violet"
+    } else if code == 3 {
+        "crimson-rose"
+    } else {
+        "emerald-teal"
+    }
+}
+
+// --- 2. BCA Card Account Validation ---
+
+// Standard Indonesian BCA personal/studio account numbers contain exactly 10 digits.
+pub fn bca_account_is_valid_digits(digit_count: i64) -> bool {
+    digit_count == 10
+}
+
+// Number of 4-digit display groups (10 digits -> 3 groups: 4-4-2, e.g. 8171 7002 13).
+priv fn bca_group_count(digit_count: i64) -> i64 {
+    if digit_count <= 0 { 0 } else { (digit_count + 3) / 4 }
+}
+
+// --- 3. Custom QRIS-Only Checkout Mode, Urgency & EMVCo CRC16-CCITT ---
+
+// Priority order ensures pure QR-only UI ALWAYS wins over Snap iframe fallback:
+// 1 = Custom QR-only modal/plate (qr_string or qr_data_url available)
+// 2 = Custom Virtual Account panel
+// 3 = Restricted Snap fallback iframe
+// 0 = Idle (no active charge yet)
+pub fn qris_checkout_mode(has_qr: i64, has_va: i64, has_redirect: i64) -> i64 {
+    if has_qr != 0 {
+        1
+    } else if has_va != 0 {
+        2
+    } else if has_redirect != 0 {
+        3
+    } else {
+        0
+    }
+}
+
+// Timer urgency level:
+// 0 = Normal (>= 300s / 5m left)
+// 1 = Urgent (< 300s left)
+// 2 = Expired (<= 0s left)
+pub fn qris_urgency_level(seconds_left: i64) -> i64 {
+    if seconds_left <= 0 {
+        2
+    } else if seconds_left < 300 {
+        1
+    } else {
+        0
+    }
+}
+
+// EMVCo / ISO-IEC 13239 CRC16-CCITT-FALSE (poly 0x1021, init 0xFFFF).
+// Standard test vector: "123456789" -> 0x29B1 (10673).
+priv fn qris_crc16_ccitt(payload: str) -> i64 {
+    let crc: i64 = 65535
+    let i: u64 = 0
+    while i < payload.len() {
+        let byte_val: i64 = payload.byte(i).to_i64()
+        crc = (crc ^ (byte_val * 256)) % 65536
+        let b: i64 = 0
+        while b < 8 {
+            if crc >= 32768 {
+                crc = ((crc * 2) ^ 4129) % 65536
+            } else {
+                crc = (crc * 2) % 65536
+            }
+            b = b + 1
+        }
+        i = i + 1
+    }
+    crc
+}
+
+test "ui_features: bundle pricing matches bundling-engine.ts" {
+    // Paket Mulai Usaha: 250000 + 65000 + 90000 = 405000, 12% off
+    assert bundle_discount_amount(405000, 12) == 48600
+    assert bundle_final_total(405000, 12) == 356400
+    // Paket Event & Bazar: 90000 + 375000 + 60000 = 525000, 15% off
+    assert bundle_discount_amount(525000, 15) == 78750
+    assert bundle_final_total(525000, 15) == 446250
+    // Paket Branding Kemasan: 100000 + 90000 = 190000, 10% off
+    assert bundle_discount_amount(190000, 10) == 19000
+    assert bundle_final_total(190000, 10) == 171000
+    // Discount capped at 50%
+    assert bundle_discount_amount(100000, 99) == 50000
+    assert bundle_final_total(100000, 99) == 50000
+    // Negative guarded
+    assert bundle_discount_amount(-1000, 10) == 0
+    assert bundle_final_total(100000, -5) == 100000
+}
+
+test "ui_features: bundle theme rotation produces distinct colors" {
+    assert bundle_theme_code(0, false) == 0
+    assert bundle_theme_code(1, true) == 1
+    assert bundle_theme_code(2, false) == 2
+    assert bundle_theme_code(3, false) == 3
+    assert bundle_theme_key(0) == "emerald-teal"
+    assert bundle_theme_key(1) == "royal-blue"
+    assert bundle_theme_key(2) == "royal-violet"
+    assert bundle_theme_key(3) == "crimson-rose"
+}
+
+test "ui_features: bca account digit validation and grouping" {
+    assert bca_account_is_valid_digits(10)
+    assert !bca_account_is_valid_digits(9)
+    assert !bca_account_is_valid_digits(12)
+    assert bca_group_count(10) == 3
+    assert bca_group_count(8) == 2
+    assert bca_group_count(0) == 0
+}
+
+test "ui_features: qris checkout mode and urgency" {
+    assert qris_checkout_mode(1, 1, 1) == 1
+    assert qris_checkout_mode(0, 1, 1) == 2
+    assert qris_checkout_mode(0, 0, 1) == 3
+    assert qris_checkout_mode(0, 0, 0) == 0
+    assert qris_urgency_level(0) == 2
+    assert qris_urgency_level(-10) == 2
+    assert qris_urgency_level(120) == 1
+    assert qris_urgency_level(299) == 1
+    assert qris_urgency_level(300) == 0
+    assert qris_urgency_level(3600) == 0
+}
+
+test "ui_features: EMVCo CRC16-CCITT standard test vector" {
+    assert qris_crc16_ccitt("123456789") == 10673
+}

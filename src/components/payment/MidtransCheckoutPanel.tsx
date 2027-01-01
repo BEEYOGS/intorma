@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   Check,
   ChevronDown,
@@ -7,6 +8,7 @@ import {
   Download,
   ExternalLink,
   Lock,
+  Maximize2,
   QrCode,
   RefreshCw,
   ShieldCheck,
@@ -19,6 +21,7 @@ import { useToast } from '../ui/Toast';
 import { copyFailureMessage, copyText } from '../../lib/clipboard';
 import { rupiah, tanggalJam } from '../../lib/format';
 import { GATEWAY_PAYMENT_METHODS, type GatewayPaymentMethod } from '../../lib/gateway-config';
+import { resolveQrisCheckoutMode, resolveQrisUrgencyLevel } from '../../lib/qris';
 import type { MidtransChargeResult, Order } from '../../lib/types';
 
 interface MidtransCheckoutPanelProps {
@@ -39,6 +42,7 @@ interface MidtransCheckoutPanelProps {
 }
 
 const SAFE_MIDTRANS_URL_RE = /^https:\/\/app(?:\.sandbox)?\.midtrans\.com\//i;
+const DEFAULT_QR_TTL_MS = 60 * 60_000;
 
 function formatCountdown(msLeft: number): string {
   const clamped = Math.max(0, Math.floor(msLeft / 1000));
@@ -58,7 +62,7 @@ function paymentStepsFor(method: GatewayPaymentMethod): string[] {
     return [
       'Buka GoPay, OVO, DANA, ShopeePay, BCA Mobile, atau m-banking apa saja.',
       'Pilih menu Scan QR lalu arahkan kamera ke kode QR di atas (atau unggah gambar QRIS).',
-      'Pastikan nama merchant dan nominal sudah sesuai, lalu konfirmasi bayar.',
+      'Pastikan nama merchant in.torma dan nominal sudah sesuai, lalu konfirmasi bayar.',
       'Status pesanan di halaman ini otomatis berubah menjadi Lunas.',
     ];
   }
@@ -91,37 +95,68 @@ export function MidtransCheckoutPanel({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showGuide, setShowGuide] = useState(false);
   const [snapModalOpen, setSnapModalOpen] = useState(false);
+  const [qrisModalOpen, setQrisModalOpen] = useState(false);
   const [frameLoading, setFrameLoading] = useState(true);
   const [copiedField, setCopiedField] = useState<'va' | 'amount' | 'ref' | null>(null);
+  const lastAutoOpenedTxRef = useRef<string | null>(null);
+  const initialTotalMsRef = useRef<number>(DEFAULT_QR_TTL_MS);
 
   const safeRedirectUrl =
     midtransCharge?.redirectUrl && SAFE_MIDTRANS_URL_RE.test(midtransCharge.redirectUrl)
       ? midtransCharge.redirectUrl
       : null;
 
+  const hasQr = Boolean(midtransCharge?.qrDataUrl || midtransCharge?.qrString);
+  const hasVa = Boolean(midtransCharge?.vaNumber);
+  // Mode checkout (paritas Blood WASM `intorma_qris_checkout_mode`):
+  // 1 = QR-only custom, 2 = VA custom, 3 = Snap fallback, 0 = belum dibuat
+  const checkoutMode = resolveQrisCheckoutMode(hasQr, hasVa, Boolean(safeRedirectUrl));
+
   useEffect(() => {
-    if (!midtransCharge) return;
-    setNowMs(Date.now());
+    if (!midtransCharge) {
+      setQrisModalOpen(false);
+      lastAutoOpenedTxRef.current = null;
+      return;
+    }
+    const now = Date.now();
+    setNowMs(now);
+    const exp = Date.parse(midtransCharge.expiresAt);
+    if (Number.isFinite(exp) && exp > now) {
+      initialTotalMsRef.current = Math.max(60_000, exp - now);
+    }
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [midtransCharge?.expiresAt, midtransCharge?.transactionId]);
 
+  // Buka modal QRIS-only otomatis begitu kode QR siap agar pelanggan fokus scan.
   useEffect(() => {
-    if (autoOpenSnap && safeRedirectUrl) {
+    if (checkoutMode === 1 && midtransCharge?.transactionId) {
+      if (lastAutoOpenedTxRef.current !== midtransCharge.transactionId) {
+        lastAutoOpenedTxRef.current = midtransCharge.transactionId;
+        setQrisModalOpen(true);
+      }
+    }
+  }, [checkoutMode, midtransCharge?.transactionId]);
+
+  useEffect(() => {
+    if (autoOpenSnap && safeRedirectUrl && checkoutMode === 3) {
       setFrameLoading(true);
       setSnapModalOpen(true);
       onSnapAutoOpened();
     }
-  }, [autoOpenSnap, safeRedirectUrl, onSnapAutoOpened]);
+  }, [autoOpenSnap, safeRedirectUrl, checkoutMode, onSnapAutoOpened]);
 
   useEffect(() => {
-    if (!snapModalOpen) return;
+    if (!snapModalOpen && !qrisModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSnapModalOpen(false);
+      if (e.key === 'Escape') {
+        setSnapModalOpen(false);
+        setQrisModalOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [snapModalOpen]);
+  }, [snapModalOpen, qrisModalOpen]);
 
   // Cegah overlay "Memuat..." macet selamanya bila cross-origin iframe menahan event onLoad.
   useEffect(() => {
@@ -132,8 +167,14 @@ export function MidtransCheckoutPanel({
 
   const expiresMs = midtransCharge ? Date.parse(midtransCharge.expiresAt) : 0;
   const msLeft = midtransCharge && Number.isFinite(expiresMs) ? expiresMs - nowMs : 0;
-  const expired = Boolean(midtransCharge && msLeft <= 0);
-  const urgent = Boolean(midtransCharge && !expired && msLeft < 5 * 60_000);
+  const secondsLeft = Math.floor(msLeft / 1000);
+  // Tingkat urgensi (paritas Blood WASM `intorma_qris_urgency_level`): 0 normal, 1 <5m, 2 habis
+  const urgencyLevel = midtransCharge ? resolveQrisUrgencyLevel(secondsLeft) : 0;
+  const expired = urgencyLevel === 2;
+  const urgent = urgencyLevel === 1;
+  const progressPct = midtransCharge
+    ? Math.max(0, Math.min(100, (msLeft / Math.max(1, initialTotalMsRef.current)) * 100))
+    : 0;
 
   const selectedMeta = useMemo(
     () => GATEWAY_PAYMENT_METHODS.find((m) => m.id === gatewayMethod) ?? GATEWAY_PAYMENT_METHODS[0],
@@ -159,7 +200,10 @@ export function MidtransCheckoutPanel({
   };
 
   const handleDownloadQr = () => {
-    if (!midtransCharge?.qrDataUrl) return;
+    if (!midtransCharge?.qrDataUrl) {
+      showToast('Gunakan screenshot untuk menyimpan QR ini.', 'info');
+      return;
+    }
     const link = document.createElement('a');
     link.href = midtransCharge.qrDataUrl;
     link.download = `QRIS-${order.code}.png`;
@@ -169,9 +213,43 @@ export function MidtransCheckoutPanel({
     showToast('Gambar QRIS diunduh.', 'success');
   };
 
+  const renderQrGraphic = (sizePx: number) => {
+    if (midtransCharge?.qrDataUrl) {
+      return (
+        <img
+          src={midtransCharge.qrDataUrl}
+          alt={`QRIS ${order.code}`}
+          style={{ width: sizePx, height: sizePx }}
+          className={`object-contain transition-all duration-200 ${expired ? 'blur-sm opacity-35' : ''}`}
+        />
+      );
+    }
+    if (midtransCharge?.qrString) {
+      return (
+        <div className={expired ? 'blur-sm opacity-35' : ''}>
+          <QRCodeSVG
+            value={midtransCharge.qrString}
+            size={sizePx}
+            level="M"
+            bgColor="#ffffff"
+            fgColor="#09090b"
+            includeMargin={false}
+          />
+        </div>
+      );
+    }
+    return null;
+  };
+
+  const timerBarColor = expired
+    ? 'bg-[var(--v2-danger-fg)]'
+    : urgent
+      ? 'bg-[var(--v2-warning-fg)]'
+      : 'bg-[var(--v2-success-fg)]';
+
   return (
     <div className="space-y-3.5">
-      {/* Pemilih kanal Obsidian Geist Nyx */}
+      {/* Pemilih kanal pembayaran otomatis */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
@@ -193,37 +271,35 @@ export function MidtransCheckoutPanel({
                 type="button"
                 onClick={() => onSelectMethod(m.id)}
                 aria-pressed={active}
-                className={`group flex items-center gap-2.5 rounded-[6px] border px-3 py-2.5 text-left transition-all cursor-pointer ${
+                className={`group flex min-h-12 cursor-pointer items-center gap-2.5 rounded-[6px] border-[0.5px] px-3 py-2 text-left transition-colors ${
                   active
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]'
-                    : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]'
+                    ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]/50'
+                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-02)]'
                 }`}
               >
                 <span className="flex h-7 w-12 shrink-0 items-center justify-center rounded-[4px] bg-[var(--v2-bg-button-contrast)] px-1.5">
                   {logo ? (
                     <img src={logo} alt="" className="max-h-4 w-auto max-w-full object-contain" />
                   ) : (
-                    <QrCode aria-hidden="true" className="size-3.5 text-neutral-900" />
+                    <QrCode aria-hidden="true" className="size-3.5 text-[#111111]" />
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-medium text-[var(--text-primary)]">
+                  <span className="block truncate text-xs font-medium text-[var(--v2-text-base)]">
                     {m.kind === 'qris' ? 'QRIS Instant' : `${m.bank} Virtual Account`}
                   </span>
-                  <span className="block truncate font-mono text-[10px] text-[var(--text-muted)]">
+                  <span className="block truncate font-mono text-[10px] text-[var(--v2-text-faint)]">
                     {m.kind === 'qris'
-                      ? 'GoPay · OVO · DANA · Bank'
-                      : m.id === 'bca_va'
-                        ? 'Via Snap / Belum aktif langsung'
-                        : 'Cek otomatis'}
+                      ? 'Langsung tampil kode QR'
+                      : 'Cek otomatis'}
                   </span>
                 </span>
                 <span
                   aria-hidden="true"
                   className={`flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
                     active
-                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
-                      : 'border-[var(--border-strong)] bg-transparent'
+                      ? 'border-[var(--v2-bg-accent)] bg-[var(--v2-bg-accent)] text-white'
+                      : 'border-[var(--v2-border-strong)] bg-transparent'
                   }`}
                 >
                   {active && <Check className="size-2.5" />}
@@ -234,29 +310,29 @@ export function MidtransCheckoutPanel({
         </div>
       </div>
 
-      {/* Ringkasan tagihan aktif / modal checkout in-app */}
+      {/* Ringkasan tagihan aktif */}
       {midtransCharge ? (
-        <div className="overflow-hidden rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)]">
-          {/* Header status + countdown live */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5">
+        <div className="overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]">
+          {/* Header status + countdown */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-3.5 py-2.5">
             <div className="flex items-center gap-2 text-xs">
               <span
                 aria-hidden="true"
                 className={`size-2 rounded-full ${
-                  expired ? 'bg-[var(--danger)]' : 'animate-pulse bg-[var(--accent)]'
+                  expired ? 'bg-[var(--v2-danger-fg)]' : 'animate-pulse bg-[var(--v2-success-fg)]'
                 }`}
               />
-              <span className="font-medium text-[var(--text-primary)]">
+              <span className="font-medium text-[var(--v2-text-base)]">
                 {expired ? 'Tagihan kedaluwarsa' : 'Menunggu pembayaran'}
               </span>
             </div>
             <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] tabular-nums ${
+              className={`inline-flex items-center gap-1 rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[11px] tabular-nums ${
                 expired
-                  ? 'border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger)]'
+                  ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]'
                   : urgent
-                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-400'
-                    : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                    ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]'
               }`}
               title={`Berlaku s.d. ${tanggalJam(midtransCharge.expiresAt)}`}
             >
@@ -265,77 +341,88 @@ export function MidtransCheckoutPanel({
             </span>
           </div>
 
-          <div className="space-y-3 p-3.5">
-            {/* Bar nominal & kode referensi */}
-            <div className="grid grid-cols-1 gap-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-3 sm:grid-cols-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
-                    Total bayar
-                  </p>
-                  <p className="font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]">
-                    {rupiah(order.price ?? 0)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleCopy(String(Math.round(order.price ?? 0)), 'amount', 'Nominal')}
-                  aria-label="Salin nominal"
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
-                >
-                  {copiedField === 'amount' ? <Check className="size-3.5 text-[var(--success)]" /> : <Copy className="size-3.5" />}
-                </button>
-              </div>
-              <div className="flex items-center justify-between gap-2 sm:border-l sm:border-[var(--border)] sm:pl-3">
-                <div className="min-w-0">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
-                    ID transaksi
-                  </p>
-                  <p className="truncate font-mono text-xs text-[var(--text-secondary)]">
-                    {midtransCharge.orderIdUsed}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleCopy(midtransCharge.orderIdUsed, 'ref', 'ID transaksi')}
-                  aria-label="Salin ID transaksi"
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
-                >
-                  {copiedField === 'ref' ? <Check className="size-3.5 text-[var(--success)]" /> : <Copy className="size-3.5" />}
-                </button>
-              </div>
-            </div>
+          {/* Linear progress bar */}
+          <div className="h-[2px] w-full bg-[var(--v2-bg-layer-02)]">
+            <div
+              className={`h-full transition-all duration-700 ${timerBarColor}`}
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
 
-            {/* Mode Core API QRIS */}
-            {midtransCharge.qrDataUrl && (
-              <div className="flex flex-col items-center gap-3 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-4">
-                <div className="rounded-[8px] border border-[var(--border)] bg-[var(--v2-bg-button-contrast)] p-3 shadow-[var(--v2-elevation-raised)]">
-                  <img
-                    src={midtransCharge.qrDataUrl}
-                    alt={`QRIS ${order.code}`}
-                    className="size-48 object-contain"
-                  />
+          <div className="space-y-3 p-3.5">
+            {/* Mode 1: Pure QRIS-only inline plate */}
+            {checkoutMode === 1 && (
+              <div className="flex flex-col items-center gap-3 rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-4">
+                <div className="flex w-full items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
+                      Total bayar QRIS
+                    </p>
+                    <p className="font-mono text-lg font-semibold tabular-nums text-[var(--v2-success-fg)]">
+                      {rupiah(order.price ?? 0)}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-[4px] bg-white px-2 py-1">
+                    <img src="/logos/qris.svg" alt="QRIS" className="h-3.5 w-auto object-contain" />
+                  </span>
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+
+                <div className="qris-plate-wrap">
+                  <span aria-hidden="true" className="qris-corner qris-corner-tl" />
+                  <span aria-hidden="true" className="qris-corner qris-corner-tr" />
+                  <span aria-hidden="true" className="qris-corner qris-corner-bl" />
+                  <span aria-hidden="true" className="qris-corner qris-corner-br" />
+                  <div className="relative flex flex-col items-center rounded-[6px] bg-white p-3">
+                    {renderQrGraphic(188)}
+                    <p className="mt-2 font-mono text-[10px] font-semibold tracking-[0.06em] text-[#111111]">
+                      IN.TORMA · {order.code}
+                    </p>
+                    {expired && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-[6px] bg-black/55 p-3 text-center">
+                        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-white">
+                          QR Kedaluwarsa
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex w-full flex-wrap items-center justify-center gap-1.5 font-mono text-[10px] text-[var(--v2-text-faint)]">
                   <Smartphone aria-hidden="true" className="size-3" />
                   <span>GoPay · OVO · DANA · ShopeePay · Semua m-Banking</span>
                 </div>
-                <Button type="button" size="sm" variant="secondary" onClick={handleDownloadQr} className="w-full sm:w-auto">
-                  <Download className="size-3.5" />
-                  <span>Unduh Gambar QRIS</span>
-                </Button>
+
+                <div className="grid w-full grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadQr}
+                    disabled={expired}
+                    className="oc-btn oc-btn-primary h-11 px-3 text-xs font-semibold disabled:opacity-50"
+                  >
+                    <Download className="size-3.5" />
+                    <span>Simpan QR</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQrisModalOpen(true)}
+                    className="oc-btn oc-btn-neutral h-11 px-3 text-xs font-medium"
+                  >
+                    <Maximize2 className="size-3.5" />
+                    <span>Perbesar QR</span>
+                  </button>
+                </div>
               </div>
             )}
 
-            {/* Mode Core API Virtual Account */}
-            {midtransCharge.vaNumber && (
-              <div className="rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-3.5">
+            {/* Mode 2: Custom Virtual Account */}
+            {checkoutMode === 2 && midtransCharge.vaNumber && (
+              <div className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-3.5">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
                       Virtual Account {midtransCharge.bank || ''}
                     </p>
-                    <p className="mt-1 break-all font-mono text-lg font-semibold tracking-[0.06em] tabular-nums text-[var(--text-primary)]">
+                    <p className="mt-1 break-all font-mono text-lg font-semibold tracking-[0.06em] tabular-nums text-[var(--v2-text-base)]">
                       {segmentVa(midtransCharge.vaNumber)}
                     </p>
                   </div>
@@ -353,28 +440,62 @@ export function MidtransCheckoutPanel({
               </div>
             )}
 
-            {/* Mode Snap In-App Checkout (tetap di dalam in.torma!) */}
-            {safeRedirectUrl && (
-              <div className="rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-3.5 space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-[var(--text-primary)]">
-                      Checkout aman Midtrans siap dibuka di dalam aplikasi
+            {/* Bar nominal & referensi */}
+            {checkoutMode !== 1 && (
+              <div className="grid grid-cols-1 gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-3 sm:grid-cols-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
+                      Total bayar
                     </p>
-                    <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-                      Pilih GoPay QRIS, QRIS, Mandiri, BNI, BRI, Permata, atau CIMB Niaga langsung tanpa meninggalkan halaman pesanan ini.
+                    <p className="font-mono text-base font-semibold tabular-nums text-[var(--v2-text-base)]">
+                      {rupiah(order.price ?? 0)}
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(String(Math.round(order.price ?? 0)), 'amount', 'Nominal')}
+                    aria-label="Salin nominal"
+                    className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]"
+                  >
+                    {copiedField === 'amount' ? <Check className="size-3.5 text-[var(--success)]" /> : <Copy className="size-3.5" />}
+                  </button>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {['GoPay QRIS', 'QRIS', 'Mandiri VA', 'BNI VA', 'BRI VA', 'Permata VA'].map((pill) => (
-                    <span
-                      key={pill}
-                      className="rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]"
-                    >
-                      {pill}
-                    </span>
-                  ))}
+                <div className="flex items-center justify-between gap-2 sm:border-l sm:border-[var(--v2-border-muted)] sm:pl-3">
+                  <div className="min-w-0">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
+                      ID transaksi
+                    </p>
+                    <p className="truncate font-mono text-xs text-[var(--v2-text-muted)]">
+                      {midtransCharge.orderIdUsed}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(midtransCharge.orderIdUsed, 'ref', 'ID transaksi')}
+                    aria-label="Salin ID transaksi"
+                    className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]"
+                  >
+                    {copiedField === 'ref' ? <Check className="size-3.5 text-[var(--success)]" /> : <Copy className="size-3.5" />}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Mode 3: Restricted Snap fallback (terkunci ke kanal yang dipilih) */}
+            {checkoutMode === 3 && safeRedirectUrl && (
+              <div className="space-y-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-3.5">
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-[var(--v2-text-base)]">
+                    {activeMeta.id === 'qris'
+                      ? 'Jendela QRIS siap dibuka'
+                      : `Checkout ${activeMeta.bank || 'Bank'} siap dibuka`}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
+                    {activeMeta.id === 'qris'
+                      ? 'Kanal QRIS terkunci langsung tanpa daftar metode bank lain.'
+                      : 'Tetap di dalam halaman pesanan ini tanpa berpindah aplikasi.'}
+                  </p>
                 </div>
                 {!expired && (
                   <div className="flex flex-col gap-2">
@@ -388,7 +509,11 @@ export function MidtransCheckoutPanel({
                       className="w-full"
                     >
                       <Lock className="size-3.5" />
-                      <span>Buka Pembayaran In-App ({rupiah(order.price ?? 0)})</span>
+                      <span>
+                        {activeMeta.id === 'qris'
+                          ? `Buka QRIS (${rupiah(order.price ?? 0)})`
+                          : `Buka Pembayaran (${rupiah(order.price ?? 0)})`}
+                      </span>
                     </Button>
                     <Button
                       type="button"
@@ -398,22 +523,22 @@ export function MidtransCheckoutPanel({
                       onClick={onForceRefreshCharge}
                       className="w-full"
                     >
-                      <Zap className="size-3.5" />
-                      <span>Muat Ulang dengan QRIS / VA Custom</span>
+                      <QrCode className="size-3.5" />
+                      <span>Coba Muat QR Langsung</span>
                     </Button>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Panduan langkah bayar untuk QRIS/VA Core API */}
-            {!safeRedirectUrl && (
-              <div className="rounded-[6px] border border-[var(--border)] bg-[var(--bg)]">
+            {/* Panduan langkah bayar */}
+            {checkoutMode !== 3 && (
+              <div className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
                 <button
                   type="button"
                   onClick={() => setShowGuide((v) => !v)}
                   aria-expanded={showGuide}
-                  className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2 text-left text-xs font-medium text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]"
                 >
                   <span>Cara bayar ({activeMeta.label})</span>
                   <ChevronDown
@@ -422,7 +547,7 @@ export function MidtransCheckoutPanel({
                   />
                 </button>
                 {showGuide && (
-                  <ol className="space-y-1.5 border-t border-[var(--border)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-secondary)] list-decimal list-inside">
+                  <ol className="list-inside list-decimal space-y-1.5 border-t border-[var(--v2-border-muted)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                     {steps.map((step) => (
                       <li key={step}>{step}</li>
                     ))}
@@ -441,7 +566,7 @@ export function MidtransCheckoutPanel({
                 className="w-full"
               >
                 <Zap className="size-3.5" />
-                <span>Buat Ulang Tagihan ({rupiah(order.price ?? 0)})</span>
+                <span>Buat Ulang {activeMeta.id === 'qris' ? 'QRIS' : 'Tagihan'} ({rupiah(order.price ?? 0)})</span>
               </Button>
             ) : (
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -476,13 +601,13 @@ export function MidtransCheckoutPanel({
           {chargeError && (
             <div
               role="alert"
-              className="space-y-1.5 rounded-[6px] border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2.5 text-xs leading-relaxed text-[var(--text-primary)]"
+              className="space-y-1.5 rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2.5 text-xs leading-relaxed text-[var(--v2-danger-fg)]"
             >
               <p className="break-words">{chargeError}</p>
               <button
                 type="button"
                 onClick={onSwitchManual}
-                className="font-medium text-[var(--accent)] underline underline-offset-2 cursor-pointer"
+                className="cursor-pointer font-medium text-[var(--v2-text-base)] underline underline-offset-2"
               >
                 Beralih ke Transfer Manual
               </button>
@@ -495,17 +620,167 @@ export function MidtransCheckoutPanel({
             onClick={onCreateCharge}
             className="w-full"
           >
-            <Zap className="size-3.5" />
-            <span>Bayar Otomatis ({rupiah(order.price ?? 0)})</span>
+            {gatewayMethod === 'qris' ? <QrCode className="size-3.5" /> : <Zap className="size-3.5" />}
+            <span>
+              {gatewayMethod === 'qris'
+                ? `Tampilkan QRIS (${rupiah(order.price ?? 0)})`
+                : `Bayar Otomatis (${rupiah(order.price ?? 0)})`}
+            </span>
           </Button>
-          <p className="text-center font-mono text-[10px] text-[var(--text-muted)]">
+          <p className="text-center font-mono text-[10px] text-[var(--v2-text-faint)]">
             Verifikasi lunas otomatis tiap 5 detik · Terenkripsi oleh Midtrans
           </p>
         </div>
       )}
 
-      {/* Modal Checkout Midtrans In-App (Obsidian Frame) */}
-      {snapModalOpen && safeRedirectUrl && (
+      {/* Modal QRIS-Only Focus (Obsidian dark modal + pure white QR plate) */}
+      {qrisModalOpen && checkoutMode === 1 && midtransCharge && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Scan QRIS ${order.code}`}
+          className="fixed inset-0 z-[130] flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQrisModalOpen(false);
+          }}
+        >
+          <div className="w-full max-w-[400px] overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-base)]">
+            {/* Header ringkas */}
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="shrink-0 rounded-[4px] bg-white px-2 py-1">
+                  <img src="/logos/qris.svg" alt="QRIS" className="h-3.5 w-auto object-contain" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[var(--v2-text-base)]">
+                    Scan untuk bayar
+                  </p>
+                  <p className="truncate font-mono text-[10px] text-[var(--v2-text-faint)]">
+                    in.torma · {order.code}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrisModalOpen(false)}
+                aria-label="Tutup jendela QRIS"
+                className="inline-flex size-10 cursor-pointer items-center justify-center rounded-[6px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {/* Linear timer bar */}
+            <div className="h-[2px] w-full bg-[var(--v2-bg-layer-02)]">
+              <div
+                className={`h-full transition-all duration-700 ${timerBarColor}`}
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+
+            {/* Body fokus QR */}
+            <div className="space-y-4 p-5">
+              {/* Bar nominal & timer */}
+              <div className="flex items-center justify-between gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] px-3.5 py-2.5">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
+                    Nominal
+                  </p>
+                  <p className="font-mono text-xl font-semibold tabular-nums text-[var(--v2-success-fg)]">
+                    {rupiah(order.price ?? 0)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(String(Math.round(order.price ?? 0)), 'amount', 'Nominal')}
+                    aria-label="Salin nominal"
+                    className="oc-btn oc-btn-neutral h-9 px-2.5 font-mono text-[11px]"
+                  >
+                    {copiedField === 'amount' ? (
+                      <Check className="size-3.5 text-[var(--v2-success-fg)]" />
+                    ) : (
+                      <Copy className="size-3.5" />
+                    )}
+                    <span>{copiedField === 'amount' ? 'Disalin' : 'Salin'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Piringan QR putih kontras tinggi + sudut scan viewfinder */}
+              <div className="flex flex-col items-center">
+                <div className="qris-plate-wrap">
+                  <span aria-hidden="true" className="qris-corner qris-corner-tl" />
+                  <span aria-hidden="true" className="qris-corner qris-corner-tr" />
+                  <span aria-hidden="true" className="qris-corner qris-corner-bl" />
+                  <span aria-hidden="true" className="qris-corner qris-corner-br" />
+                  <div className="relative flex flex-col items-center rounded-[6px] bg-white p-4">
+                    {renderQrGraphic(240)}
+                    <div className="mt-2.5 flex w-full items-center justify-between gap-2 border-t border-black/10 pt-2 font-mono text-[10px] text-[#111111]">
+                      <span className="font-semibold">IN.TORMA STUDIO</span>
+                      <span className="tabular-nums text-black/60">{order.code}</span>
+                    </div>
+                    {expired && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-[6px] bg-black/65 p-4 text-center">
+                        <p className="text-xs font-semibold text-white">QRIS Kedaluwarsa</p>
+                        <button
+                          type="button"
+                          onClick={onCreateCharge}
+                          className="oc-btn oc-btn-primary h-10 px-4 text-xs font-semibold"
+                        >
+                          <RefreshCw className="size-3.5" />
+                          <span>Buat QRIS Baru</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <p className="mt-3 flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">
+                  <Clock aria-hidden="true" className="size-3.5" />
+                  <span>
+                    {expired ? 'Waktu habis' : `Berlaku ${formatCountdown(msLeft)}`}
+                  </span>
+                </p>
+              </div>
+
+              {/* Aksi utama */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadQr}
+                  disabled={expired}
+                  className="oc-btn oc-btn-primary h-11 px-3 text-xs font-semibold disabled:opacity-50"
+                >
+                  <Download className="size-3.5" />
+                  <span>Simpan QRIS</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onCheckStatus}
+                  disabled={checkingPayment}
+                  className="oc-btn oc-btn-neutral h-11 px-3 text-xs font-medium disabled:opacity-50"
+                >
+                  <RefreshCw className={`size-3.5 ${checkingPayment ? 'animate-spin' : ''}`} />
+                  <span>{checkingPayment ? 'Mengecek…' : 'Cek Status'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Footer status live */}
+            <div className="flex items-center justify-between gap-2 border-t border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] px-4 py-2.5 font-mono text-[10px] text-[var(--v2-text-faint)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-1.5 animate-pulse rounded-full bg-[var(--v2-success-fg)]" />
+                Otomatis cek status tiap 5 dtk
+              </span>
+              <span>Semua e-Wallet &amp; Bank</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Checkout Midtrans Snap (terkunci ke kanal yang dipilih) */}
+      {snapModalOpen && safeRedirectUrl && checkoutMode === 3 && (
         <div
           role="dialog"
           aria-modal="true"
@@ -515,19 +790,18 @@ export function MidtransCheckoutPanel({
             if (e.target === e.currentTarget) setSnapModalOpen(false);
           }}
         >
-          <div className="flex h-[92dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-t-[14px] border border-[var(--border-strong)] bg-[#0b0b0d] shadow-[var(--v2-elevation-floating)] sm:h-[min(740px,90dvh)] sm:rounded-[12px]">
-            {/* Top bar Obsidian branded */}
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[#0e0e11] px-4 py-3">
+          <div className="flex h-[92dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] sm:h-[min(700px,90dvh)]">
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-4 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
-                <img src="/int.svg" alt="in.torma" className="size-5 shrink-0" />
+                <img src="/icon.svg" alt="in.torma" className="size-5 shrink-0" />
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                    Pembayaran {order.code}
+                  <p className="truncate text-xs font-semibold text-[var(--v2-text-base)]">
+                    {activeMeta.id === 'qris' ? `QRIS · ${order.code}` : `Pembayaran ${order.code}`}
                   </p>
-                  <p className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
-                    <span className="text-[var(--text-primary)]">{rupiah(order.price ?? 0)}</span>
+                  <p className="flex items-center gap-1.5 font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
+                    <span className="text-[var(--v2-text-base)]">{rupiah(order.price ?? 0)}</span>
                     <span>·</span>
-                    <span className={urgent ? 'text-amber-400' : ''}>
+                    <span className={urgent ? 'text-[var(--v2-warning-fg)]' : ''}>
                       {expired ? 'Kedaluwarsa' : formatCountdown(msLeft)}
                     </span>
                   </p>
@@ -540,7 +814,7 @@ export function MidtransCheckoutPanel({
                   rel="noopener noreferrer"
                   title="Buka di tab baru"
                   aria-label="Buka pembayaran di tab baru"
-                  className="inline-flex size-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                  className="inline-flex size-9 items-center justify-center rounded-[6px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
                 >
                   <ExternalLink className="size-3.5" />
                 </a>
@@ -548,19 +822,18 @@ export function MidtransCheckoutPanel({
                   type="button"
                   onClick={() => setSnapModalOpen(false)}
                   aria-label="Tutup jendela pembayaran"
-                  className="inline-flex size-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="inline-flex size-9 cursor-pointer items-center justify-center rounded-[6px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
                 >
                   <X className="size-4" />
                 </button>
               </div>
             </div>
 
-            {/* Area checkout Midtrans embedded */}
             <div className="relative flex-1 bg-[var(--v2-bg-layer-01)]">
               {frameLoading && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#0b0b0d] text-xs text-[var(--text-muted)]">
-                  <RefreshCw className="size-5 animate-spin text-[var(--accent)]" />
-                  <span>Memuat kanal pembayaran aman…</span>
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[var(--v2-bg-deep)] text-xs text-[var(--v2-text-muted)]">
+                  <RefreshCw className="size-5 animate-spin text-[var(--v2-text-accent)]" />
+                  <span>Memuat {activeMeta.id === 'qris' ? 'QRIS' : 'pembayaran'} aman…</span>
                 </div>
               )}
               <iframe
@@ -573,10 +846,9 @@ export function MidtransCheckoutPanel({
               />
             </div>
 
-            {/* Footer live auto-check + fallback */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[#0e0e11] px-4 py-2.5 text-[11px]">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
-                <span className="size-1.5 animate-pulse rounded-full bg-[var(--success)]" />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-4 py-2.5 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[var(--v2-text-faint)]">
+                <span className="size-1.5 animate-pulse rounded-full bg-[var(--v2-success-fg)]" />
                 Otomatis cek status tiap 5 dtk
               </span>
               <div className="flex items-center gap-2">
@@ -584,15 +856,15 @@ export function MidtransCheckoutPanel({
                   href={safeRedirectUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-[var(--text-secondary)] underline underline-offset-2 hover:text-[var(--text-primary)]"
+                  className="font-medium text-[var(--v2-text-muted)] underline underline-offset-2 hover:text-[var(--v2-text-base)]"
                 >
-                  Tidak tampil? Buka tab baru
+                  Tab baru
                 </a>
                 <button
                   type="button"
                   onClick={onCheckStatus}
                   disabled={checkingPayment}
-                  className="font-medium text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-50"
+                  className="cursor-pointer font-medium text-[var(--v2-text-accent)] hover:underline disabled:opacity-50"
                 >
                   {checkingPayment ? 'Mengecek…' : 'Cek sekarang'}
                 </button>

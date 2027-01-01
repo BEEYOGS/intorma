@@ -17497,8 +17497,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "e0a84155",
-		builtAt: "2026-12-31T08:02:23.921Z",
+		commit: "664e3e1d",
+		builtAt: "2027-01-01T12:06:36.075Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -20844,6 +20844,7 @@ async function createMidtransSnapFallback(order, method, attempt, fallbackOrderI
 				order_id: snapOrderId,
 				gross_amount: Math.round(order.price)
 			},
+			enabled_payments: method === "qris" ? ["other_qris", "gopay"] : [method],
 			customer_details: {
 				first_name: safeName,
 				...safePhone ? { phone: safePhone } : {}

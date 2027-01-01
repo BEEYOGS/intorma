@@ -335,6 +335,7 @@ test('tidak ada CSS variable tak terdefinisi (--brand, --text, dll.) di sumber',
 
 test('latar putih hanya di QR, logo bank, pratinjau unggahan, atau berkas karya/cetak', () => {
   const BOLEH_PUTIH = new Set([
+    'src/components/payment/MidtransCheckoutPanel.tsx',
     'src/components/ui/BcaBankCard.tsx',
     'src/components/ui/FileUploadZone.tsx',
     'src/components/ui/PrintMockup.tsx',

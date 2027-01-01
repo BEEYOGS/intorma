@@ -21,6 +21,32 @@ export interface BundleQuote {
   savingsPercent: number;
 }
 
+/**
+ * Kode tema warna kartu bundling (paritas `blood/src/ui_features.blood` -> `bundle_theme_code`):
+ * - 0: emerald-teal (`#0f766e`)
+ * - 1: royal-blue   (`#3b5cf6` — aksen utama / populer, identik dengan StackedActionCard)
+ * - 2: royal-violet (`#6d28d9`)
+ * - 3: crimson-rose (`#be123c`)
+ */
+export type BundleThemeKey = 'emerald-teal' | 'royal-blue' | 'royal-violet' | 'crimson-rose';
+
+export const BUNDLE_THEME_KEYS: readonly BundleThemeKey[] = [
+  'emerald-teal',
+  'royal-blue',
+  'royal-violet',
+  'crimson-rose',
+];
+
+export function resolveBundleThemeCode(index: number, isFeatured: boolean): 0 | 1 | 2 | 3 {
+  if (isFeatured) return 1;
+  const idx = Number.isFinite(index) && index >= 0 ? Math.trunc(index) : 0;
+  return (idx % 4) as 0 | 1 | 2 | 3;
+}
+
+export function resolveBundleThemeKey(index: number, isFeatured: boolean): BundleThemeKey {
+  return BUNDLE_THEME_KEYS[resolveBundleThemeCode(index, isFeatured)];
+}
+
 export const STUDIO_BUNDLES: ReadonlyArray<BundlePackage> = [
   {
     id: 'umkm-starter',
@@ -56,12 +82,17 @@ export const STUDIO_BUNDLES: ReadonlyArray<BundlePackage> = [
   },
 ];
 
+/** Hitung diskon & total paket (paritas integer-rupiah dengan `blood/src/ui_features.blood`). */
 export function calculateBundleQuote(pkg: BundlePackage): BundleQuote {
-  const normalTotal = pkg.items.reduce((sum, item) => sum + Math.max(0, Math.round(item.normalPrice)), 0);
-  const pct = Math.min(50, Math.max(0, pkg.discountPercent));
-  const discountAmount = Math.round((normalTotal * pct) / 100);
+  const normalTotal = pkg.items.reduce(
+    (sum, item) => sum + Math.max(0, Math.round(item.normalPrice)),
+    0,
+  );
+  const pct = Math.min(50, Math.max(0, Math.trunc(pkg.discountPercent)));
+  const discountAmount = Math.floor((normalTotal * pct + 50) / 100);
   const bundleTotal = Math.max(0, normalTotal - discountAmount);
-  const savingsPercent = normalTotal > 0 ? Number(((discountAmount / normalTotal) * 100).toFixed(1)) : 0;
+  const savingsPercent =
+    normalTotal > 0 ? Number(((discountAmount / normalTotal) * 100).toFixed(1)) : 0;
 
   return {
     id: pkg.id,

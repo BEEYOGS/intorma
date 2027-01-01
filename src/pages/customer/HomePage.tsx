@@ -467,6 +467,9 @@ export function HomePage() {
                   bankHolder={settings.bankHolder}
                 />
               </Suspense>
+              <p className="mt-3 text-center font-mono text-[11px] text-[var(--v2-text-faint)]">
+                {settings.bankName} · Kode 014 · Bebas biaya BI-FAST · Klik Balik untuk panduan
+              </p>
             </div>
           </div>
           <div className="order-1 lg:order-2 lg:col-span-5">

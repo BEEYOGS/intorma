@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { Check, Sparkles } from '../../src/components/ui/d2-icons-client';
+import { ArrowRight, ChevronRight, Sparkles } from '../../src/components/ui/d2-icons-client';
 import { NextShell } from '../_components/NextShell';
 import { bundleSavings, PROMO_BUNDLES } from '../../src/lib/promo-bundle';
+import { resolveBundleThemeKey } from '../../src/lib/bundling-engine';
 import { PRINT_MEDIA_SPECS } from '../../src/lib/price-compare';
 import { rupiah } from '../../src/lib/format';
 
@@ -27,46 +28,63 @@ export default function PaketPage() {
           </p>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-3">
-          {PROMO_BUNDLES.map((bundle) => {
+        <div className="grid items-stretch gap-5 md:grid-cols-3">
+          {PROMO_BUNDLES.map((bundle, idx) => {
             const savings = bundleSavings(bundle);
+            const featured = idx === 1;
+            const themeKey = resolveBundleThemeKey(idx, featured);
+
             return (
-              <article key={bundle.id} className="oc-card flex flex-col justify-between gap-6 p-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-lg font-semibold text-[var(--v2-text-base)]">{bundle.name}</h2>
-                    <span className="rounded-[4px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--v2-info-fg)]">
-                      {bundle.badge}
-                    </span>
+              <div key={bundle.id} className={`bundle-stack bundle-theme-${themeKey}`}>
+                <div aria-hidden="true" className="bundle-stack-tab" />
+                <article className="bundle-stack-card justify-between gap-5 p-6">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-medium tabular-nums text-white/80">
+                        0{idx + 1}
+                        {featured ? ' · Populer' : ''}
+                      </span>
+                      <span className="rounded-[4px] border border-white/25 bg-black/20 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
+                        {bundle.badge}
+                      </span>
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-semibold tracking-[-0.015em] text-white">{bundle.name}</h2>
+                      <p className="mt-1 text-[13px] leading-5 text-white/85">{bundle.description}</p>
+                    </div>
+                    <div className="border-y border-white/20 py-4">
+                      <p className="font-mono text-xs tabular-nums text-white/70 line-through">
+                        Normal {rupiah(bundle.normalPrice)}
+                      </p>
+                      <p className="mt-1 font-mono text-[1.75rem] font-semibold leading-none tabular-nums text-white">
+                        {rupiah(bundle.bundlePrice)}
+                      </p>
+                      <p className="mt-1.5 text-xs tabular-nums text-white/85">
+                        Hemat <strong className="font-mono text-white">{rupiah(savings.amount)}</strong> ({savings.percent}%) · {bundle.etaDays}
+                      </p>
+                    </div>
+                    <ul className="space-y-1 text-[13px] text-white/95">
+                      {bundle.items.map((item) => (
+                        <li key={item} className="flex items-start gap-2 rounded-[6px] px-1 py-1 hover:bg-black/15">
+                          <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-white/80" aria-hidden="true" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">{bundle.description}</p>
-                  <div>
-                    <p className="font-mono text-xs tabular-nums text-[var(--v2-text-faint)] line-through">
-                      {rupiah(bundle.normalPrice)}
-                    </p>
-                    <p className="font-mono text-3xl font-semibold tabular-nums text-[var(--v2-text-base)]">
-                      {rupiah(bundle.bundlePrice)}
-                    </p>
-                    <p className="mt-0.5 text-xs tabular-nums text-[var(--v2-success-fg)]">
-                      Hemat {rupiah(savings.amount)} ({savings.percent}%) · {bundle.etaDays}
-                    </p>
-                  </div>
-                  <ul className="space-y-2 border-t border-[var(--v2-border-muted)] pt-4 text-xs text-[var(--v2-text-muted)]">
-                    {bundle.items.map((item) => (
-                      <li key={item} className="flex items-start gap-2">
-                        <Check className="mt-0.5 size-3.5 shrink-0 text-[var(--v2-text-accent)]" aria-hidden="true" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <Link
-                  href="/order"
-                  className="oc-btn-contrast inline-flex min-h-11 w-full items-center justify-center rounded-[4px] px-4 text-sm font-semibold"
-                >
-                  Pesan Paket Ini
-                </Link>
-              </article>
+                  <Link
+                    href="/order"
+                    className={`inline-flex min-h-11 w-full items-center justify-between rounded-[6px] px-4 text-xs font-semibold transition-colors ${
+                      featured
+                        ? 'bg-[#f4f4f5] text-[#111111] hover:bg-[#fafafa]'
+                        : 'border border-white/25 bg-black/20 text-white hover:bg-black/30'
+                    }`}
+                  >
+                    <span>Pesan Paket Ini</span>
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                </article>
+              </div>
             );
           })}
         </div>
