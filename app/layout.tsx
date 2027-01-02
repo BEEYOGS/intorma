@@ -50,7 +50,7 @@ const LOCAL_BUSINESS_LD = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id" className="dark">
-      <body className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] antialiased">
+      <body className="min-h-dvh bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] antialiased">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(LOCAL_BUSINESS_LD) }}

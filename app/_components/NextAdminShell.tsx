@@ -158,14 +158,14 @@ export function NextAdminShell({
 
   if (checking) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[var(--bg)] text-sm text-[var(--text-muted)]">
+      <div className="flex min-h-dvh items-center justify-center bg-[var(--v2-bg-base)] text-sm text-[var(--v2-text-muted)]">
         Memeriksa sesi admin…
       </div>
     );
   }
 
   return (
-    <div className="min-h-dvh bg-[#080808] text-[var(--text-primary)] md:p-2">
+    <div className="min-h-dvh bg-[#080808] text-[var(--v2-text-base)] md:p-2">
       <header className="sticky top-0 z-30 border-b border-[var(--v2-border-muted)] bg-[#080808]/95 backdrop-blur-xl md:rounded-t-[6px]">
         <div className="shell flex h-12 items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -187,18 +187,18 @@ export function NextAdminShell({
                 draggable={false}
               />
             </Link>
-            <span className="truncate text-xs text-[var(--text-muted)]">/ {title}</span>
+            <span className="truncate text-xs text-[var(--v2-text-muted)]">/ {title}</span>
           </div>
 
           <div className="flex items-center gap-2 text-xs sm:gap-3">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs text-[var(--text-secondary)] hover:border-[var(--v2-border-strong)] hover:text-[var(--text-primary)]"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]"
             >
               <Search className="size-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Cari cepat…</span>
-              <kbd className="hidden rounded border border-[var(--border)] px-1 py-0.5 font-mono text-[9px] text-[var(--text-muted)] md:inline">
+              <kbd className="hidden rounded border border-[var(--v2-border-base)] px-1 py-0.5 font-mono text-[9px] text-[var(--v2-text-muted)] md:inline">
                 Ctrl K
               </kbd>
             </button>

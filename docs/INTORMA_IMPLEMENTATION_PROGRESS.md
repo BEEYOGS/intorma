@@ -7,6 +7,34 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Penutupan Migrasi Token `--v2-*` Next.js `app/` + Verifikasi Penuh 1.575/1.575 (2027-01-02)
+
+Menuntaskan 6 berkas terakhir di direktori Next.js `app/` (**32 penggantian**) sehingga seluruh codebase `.tsx` (`src/` dan `app/`) memakai token kanonik **Studio Console (`obsidian-geist-nyx` v2)**, hanya menyisakan pengecualian cetak A4 dan gradien CSS eksplisit.
+
+- **Migrasi `app/` (32 penggantian pada 6 berkas):**
+  - `app/_components/NextShell.tsx` (17)
+  - `app/_components/NextAdminShell.tsx` (8)
+  - `app/lacak/[kode]/page.tsx` (3)
+  - `app/layout.tsx` (2)
+  - `app/kalkulator/page.tsx` (1)
+  - `app/order/page.tsx` (1)
+- **Pengecualian eksplisit yang tersisa di seluruh repo:**
+  - `src/pages/customer/NotaPage.tsx` & `app/nota/[kode]/page.tsx` (gaya cetak A4 kertas putih).
+  - `src/components/ui/magic/animated-gradient-text.tsx` (gradien CSS eksplisit).
+- **Penjaga regresi diperluas (`src/lib/v2-tokens-complete.test.ts`):**
+  - Mengunci `0` alias CSS v1 dan `0` pasangan kontras rendah `--v2-bg-accent` + `--v2-text-inverse` di seluruh `src/**/*.tsx` **dan** `app/**/*.tsx`.
+  - Uji mutasi atomik pada `app/_components/NextShell.tsx`: tes gagal (`MUTATION_EXIT=1`), lalu dipulihkan dan lulus 2/2.
+- **Verifikasi penuh (semua hijau):**
+  - `npm run lint` → exit `0`.
+  - `npm test` (penuh) → **1.575/1.575 lulus, 0 gagal**.
+  - `npm run build` (Vite SPA + `api/index.js`) → exit `0` (diff metadata `api/index.js` dikembalikan).
+  - `npm run next:build` (Next.js 16.5.3 Turbopack) → exit `0` (**78/78** halaman statis).
+- **Belum terbukti / batasan jujur:**
+  - Screenshot runtime halaman Next.js (`app/`) belum diambil pada putaran ini.
+  - Verifikasi terhadap server produksi (setelah auto-deploy Vercel), perangkat fisik, dan browser non-Blink belum dijalankan.
+
+---
+
 ## Penutupan Migrasi Token `--v2-*` Seluruh `src/` (2027-01-02)
 
 Menuntaskan seluruh sisa alias CSS v1 di luar direktori admin/layout agar 100% berkas `.tsx` di `src/` memakai token kanonik **Studio Console (`obsidian-geist-nyx` v2)** — total **1.198 penggantian pada 45 berkas**.
