@@ -112,7 +112,7 @@ export function OrderPage() {
     [services, serviceId],
   );
   // Grup 'breakdown' (mis. pcs per ukuran): total rincian menggantikan input jumlah.
-  const breakdownGroup = service.option_groups.find((g) => g.select_type === 'breakdown');
+  const breakdownGroup = service?.option_groups?.find((g) => g.select_type === 'breakdown');
 
   const [qty, setQty] = useState<string>(
     () => queryParams.get('qty') || String(Math.max(1, initialServiceObj?.min_qty || 1)),
@@ -466,7 +466,33 @@ export function OrderPage() {
     }
   };
 
-  if (!service) return null;
+  if (!service) {
+    return (
+      <div className="min-h-dvh flex flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
+        <Header />
+        <main id="konten" className="shell flex flex-1 flex-col items-center justify-center py-16 text-center">
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-text-faint)]">
+            Formulir pesanan
+          </p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+            Daftar layanan belum tersedia
+          </h1>
+          <p className="mt-2 max-w-md text-[13px] text-[var(--v2-text-muted)]">
+            Muat ulang halaman beberapa saat lagi, atau gunakan Hub Alat Cetak sambil menunggu koneksi ke studio.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <AppLink href="/alat" className="oc-btn oc-btn-primary h-10 px-4 text-xs font-semibold">
+              Buka Hub Alat Cetak
+            </AppLink>
+            <AppLink href="/katalog" className="oc-btn oc-btn-neutral h-10 px-4 text-xs font-medium">
+              Lihat katalog
+            </AppLink>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-dvh flex flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">

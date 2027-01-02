@@ -7,6 +7,24 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaiki Crash `option_groups` & Empty State `OrderPage` Saat Layanan Kosong (2027-01-02)
+
+Audit `return null;` di seluruh `src/pages/customer/*.tsx` menemukan `OrderPage.tsx` memiliki bug layar kosong yang bahkan lebih berat dari `CalculatorPage.tsx`: ketika `/api/bootstrap` mengembalikan `services: []`, `OrderPage.tsx:115` memicu `TypeError: Cannot read properties of undefined (reading 'option_groups')` sehingga jatuh ke error boundary (`Halaman gagal dimuat`).
+
+- **`src/pages/customer/OrderPage.tsx`**:
+  - Mengubah `service.option_groups.find(...)` menjadi `service?.option_groups?.find(...)`.
+  - Mengganti `if (!service) return null;` menjadi empty state informatif (`Header` + `Daftar layanan belum tersedia` + tautan `/alat` & `/katalog` + `Footer`).
+- **Verifikasi:**
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+  - Verifikasi visual dari `dist/` (`verify-order-empty.mjs`, 2× DPR `1280×800`, mock `services: []`): **`ORDER_EMPTY {"h1":"Daftar layanan belum tersedia","sw":1280,"cw":1280} ERRORS=[]`**; `order-empty.png` tampil rapi tanpa crash.
+  - **Produksi terverifikasi live (`3552e676`)**: `GET /api/health` → `ok: true`, `db: "postgres"`, `latencyMs: 48`, `midtrans: true (production)`, `wa: true (gowa)`, `drive: true`, **`build.commit: "3552e676"`**.
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi untuk commit perbaikan `OrderPage` ini belum dicek ulang di `/api/health`.
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) belum diuji langsung terhadap perangkat WhatsApp produksi.
+
+---
+
 ## Strip Tautan Alat Bantu di `/katalog` & `/kalkulator` + Empty State `CalculatorPage` (2027-01-02)
 
 Audit keterjangkauan menemukan pelanggan di halaman bertrafik tinggi (`/katalog` dan `/kalkulator`) belum memiliki jalur menuju 18 alat/paket baru yang sudah di-porting, serta menemukan `CalculatorPage.tsx` mengembalikan `null` (layar hitam kosong) saat daftar layanan kosong.
