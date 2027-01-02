@@ -632,7 +632,7 @@ export function MidtransCheckoutPanel({
                     href={safeRedirectUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn btn-secondary btn-sm inline-flex items-center justify-center gap-1.5"
+                    className="oc-btn oc-btn-neutral inline-flex h-8 items-center justify-center gap-1.5 px-3 text-xs font-medium"
                   >
                     <ExternalLink className="size-3.5" />
                     <span>Tab Baru</span>

@@ -26,7 +26,6 @@ import { BrandLogo } from '../../components/ui/BrandLogo';
 import { Button } from '../../components/ui/Button';
 import { ContextCard } from '../../components/ui/ContextCard';
 import { StudioModal } from '../../components/ui/StudioModal';
-import { GeistSection } from '../../components/ui/GeistGrid';
 import { useToast } from '../../components/ui/Toast';
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -131,24 +130,24 @@ export function DownloadPage() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
       <Header />
 
       <main id="konten" className="flex-1">
         {/* Hero */}
-        <section className="border-b border-[var(--border)]">
-          <div className="shell py-10 md:py-14">
-            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
-              <div className="space-y-6 lg:col-span-7">
+        <section className="border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
+          <div className="shell py-8 md:py-12">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
+              <div className="space-y-5 lg:col-span-7">
                 <div className="hidden items-center gap-3 sm:flex">
                   <img
                     src="/icon.svg"
                     alt="Ikon aplikasi in.torma"
-                    className="size-10 shrink-0 rounded-[8px] border border-[var(--border)] bg-[var(--bg)]"
+                    className="size-10 shrink-0 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)]"
                   />
                   <div>
                     <BrandLogo className="h-4 w-auto" />
-                    <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                    <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
                       PWA · Gratis &amp; ringan
                     </p>
                   </div>
@@ -176,7 +175,7 @@ export function DownloadPage() {
                       <span>Aplikasi sudah terpasang</span>
                     </span>
                   ) : (
-                    <button type="button" onClick={handleInstallAction} className="btn btn-primary btn-lg w-full sm:w-auto">
+                    <button type="button" onClick={handleInstallAction} className="oc-btn oc-btn-primary h-10 w-full px-4 text-xs font-semibold sm:w-auto">
                       <Download aria-hidden="true" className="size-4" />
                       <span>
                         {isInstallable ? 'Pasang aplikasi' : 'Pasang / buka panduan'}
@@ -187,14 +186,14 @@ export function DownloadPage() {
                   <button
                     type="button"
                     onClick={() => setGuideOpen(true)}
-                    className="btn btn-secondary btn-lg w-full sm:w-auto"
+                    className="oc-btn oc-btn-neutral h-10 w-full px-4 text-xs sm:w-auto"
                   >
                     <QrCode aria-hidden="true" className="size-4" />
                     <span>Pop-up &amp; QR</span>
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-muted)]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t-[0.5px] border-[var(--v2-border-muted)] pt-4 text-xs text-[var(--v2-text-faint)]">
                   <ContextCard
                     triggerLabel="Tanpa kuota toko aplikasi"
                     eyebrow="Teknologi PWA resmi"
@@ -269,14 +268,14 @@ export function DownloadPage() {
                     className="flex items-center justify-between gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-4 py-3"
                   >
                     <div className="min-w-0">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
                         Buka di HP lewat kamera
                       </p>
-                      <p className="mt-1 text-xs font-medium leading-snug">
+                      <p className="mt-1 text-xs font-medium leading-snug text-[var(--v2-text-base)]">
                         Scan QR untuk langsung buka &amp; pasang
                       </p>
                     </div>
-                    <div className="shrink-0 rounded-md bg-white p-1.5">
+                    <div className="shrink-0 rounded-[4px] bg-white p-1.5">
                       <DownloadPageQr url={appUrl + '/download'} />
                     </div>
                   </div>
@@ -287,8 +286,8 @@ export function DownloadPage() {
         </section>
 
         {/* Panduan perangkat */}
-        <section className="bg-[var(--bg-subtle)]">
-          <div className="shell py-8 md:py-12">
+        <section className="bg-[var(--v2-bg-base)]">
+          <div className="shell py-8 md:py-10">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">Panduan perangkat</p>
@@ -327,24 +326,24 @@ export function DownloadPage() {
               <div
                 ref={panelRef}
                 role="tabpanel"
-                className="card space-y-5 p-5 md:p-6 lg:col-span-8"
+                className="space-y-4 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-5 md:p-6 lg:col-span-8"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-                  <h3 className="font-display text-lg font-semibold tracking-[-0.02em]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] pb-3">
+                  <h3 className="text-base font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
                     {activeGuide.title}
                   </h3>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
                     {activeGuide.browserNote}
                   </span>
                 </div>
 
-                <ol className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
+                <ol className="divide-y divide-[var(--v2-border-muted)] overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
                   {activeGuide.steps.map((step, i) => (
                     <li key={step} className="flex items-start gap-3.5 p-4">
-                      <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--text-primary)] font-mono text-xs font-semibold text-[var(--bg)]">
+                      <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-[4px] bg-[var(--v2-bg-button-contrast)] font-mono text-xs font-semibold tabular-nums text-[var(--v2-text-inverse)]">
                         {i + 1}
                       </span>
-                      <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                      <p className="text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                         {step}
                       </p>
                     </li>
@@ -353,28 +352,28 @@ export function DownloadPage() {
               </div>
 
               <div className="space-y-4 lg:col-span-4">
-                <div className="card space-y-3 p-5">
-                  <WifiOff className="size-4 text-[var(--text-primary)]" />
-                  <h3 className="font-display text-base font-semibold">
+                <div className="space-y-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-5">
+                  <WifiOff className="size-4 text-[var(--v2-text-base)]" />
+                  <h3 className="text-sm font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">
                     Katalog &amp; kalkulator tetap responsif
                   </h3>
-                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                     Aset studio dan halaman utama tersimpan otomatis di cache perangkat setelah
                     pemasangan sehingga waktu muat berikutnya lebih cepat.
                   </p>
                 </div>
 
-                <div className="card space-y-3 p-5">
-                  <h3 className="font-display text-base font-semibold">Siap langsung memesan?</h3>
-                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                <div className="space-y-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-5">
+                  <h3 className="text-sm font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">Siap langsung memesan?</h3>
+                  <p className="text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                     Lanjutkan ke kalkulator atau formulir order kapan saja.
                   </p>
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <AppLink href="/order" className="btn btn-primary btn-sm">
+                    <AppLink href="/order" className="oc-btn oc-btn-primary h-9 px-3.5 text-xs font-semibold">
                       <span>Buat pesanan</span>
                       <ArrowRight className="size-3.5" />
                     </AppLink>
-                    <AppLink href="/lacak" className="btn btn-outline btn-sm">
+                    <AppLink href="/lacak" className="oc-btn oc-btn-neutral h-9 px-3.5 text-xs">
                       <span>Lacak pesanan</span>
                     </AppLink>
                   </div>
@@ -407,30 +406,30 @@ export function DownloadPage() {
         }
       >
         <div className="space-y-4">
-          <div className="flex items-center gap-4 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
-            <img src="/icon.svg" alt="in.torma" className="size-11 shrink-0 rounded-md border border-[var(--border)]" />
+          <div className="flex items-center gap-4 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3.5">
+            <img src="/icon.svg" alt="in.torma" className="size-11 shrink-0 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)]" />
             <div className="min-w-0">
               <BrandLogo className="h-4 w-auto" />
-              <p className="mt-1 font-mono text-[11px] text-[var(--text-muted)] truncate">
+              <p className="mt-1 truncate font-mono text-[11px] text-[var(--v2-text-faint)]">
                 {appUrl}
               </p>
             </div>
           </div>
 
-          <ol className="space-y-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <ol className="space-y-2 text-xs leading-relaxed text-[var(--v2-text-muted)]">
             {activeGuide.steps.map((step, idx) => (
               <li key={step} className="flex items-start gap-2.5">
-                <span className="font-mono font-semibold text-[var(--accent)]">{idx + 1}.</span>
+                <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-accent)]">{idx + 1}.</span>
                 <span>{step}</span>
               </li>
             ))}
           </ol>
 
-          <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
-            <p className="text-xs text-[var(--text-secondary)]">
+          <div className="flex items-center justify-between gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3">
+            <p className="text-xs text-[var(--v2-text-muted)]">
               Atau scan QR ini di kamera HP untuk membuka halaman unduh langsung.
             </p>
-            <div className="rounded-md bg-white p-1.5 shrink-0 border border-[var(--border)]">
+            <div className="shrink-0 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-white p-1.5">
               <DownloadPageQr url={`${appUrl}/download`} />
             </div>
           </div>

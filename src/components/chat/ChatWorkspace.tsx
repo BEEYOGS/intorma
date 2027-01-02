@@ -5223,7 +5223,7 @@ export function ChatWorkspace({
                     : 'Buka percakapan dari nomor pelanggan yang sudah memesan atau tunggu pesan WhatsApp masuk.'}
                 </p>
                 {mode === 'customer' && (
-                  <AppLink href="/order" className="btn btn-primary btn-sm mt-4">
+                  <AppLink href="/order" className="oc-btn oc-btn-primary mt-4 h-9 px-3.5 text-xs font-semibold">
                     Mulai pesanan
                   </AppLink>
                 )}

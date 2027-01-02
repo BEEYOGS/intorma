@@ -88,18 +88,18 @@ export function PublicApprovalPage({ token }: { token: string }) {
   const canRevise = Boolean(canDecide && approval && approval.revision_remaining > 0);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
       <Header />
 
-      <main id="konten" className="shell flex-1 py-10 md:py-14">
-        <div className="mx-auto max-w-2xl space-y-6">
+      <main id="konten" className="shell flex-1 py-8 md:py-12">
+        <div className="mx-auto max-w-2xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
                 <ShieldCheck aria-hidden="true" className="size-3.5" />
                 Gerbang ACC Desain
               </p>
-              <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight md:text-3xl">
+              <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] md:text-[1.75rem]">
                 Konfirmasi Final Sebelum Cetak
               </h1>
             </div>
@@ -159,12 +159,12 @@ export function PublicApprovalPage({ token }: { token: string }) {
               </section>
 
               {approval.status === 'disetujui' && (
-                <section className="card space-y-2 border-[var(--success)]/40 bg-[var(--success)]/5 p-5">
-                  <p className="flex items-center gap-2 text-sm font-semibold text-[var(--success-fg)]">
+                <section className="space-y-2 rounded-[6px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)]/70 p-5">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-[var(--v2-success-fg)]">
                     <Lock aria-hidden="true" className="size-4" />
                     Desain Disetujui &amp; File Terkunci
                   </p>
-                  <p className="text-xs text-[var(--text-secondary)]">
+                  <p className="text-xs text-[var(--v2-text-muted)]">
                     Disetujui pada {approval.approved_at ? tanggalJam(approval.approved_at) : '-'}. Pesanan sudah dipindahkan ke status siap cetak.
                   </p>
                   {approval.locked_file_url && (
@@ -172,7 +172,7 @@ export function PublicApprovalPage({ token }: { token: string }) {
                       href={approval.locked_file_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--v2-text-accent)] hover:underline"
                     >
                       Lihat file final terkunci
                       <ExternalLink aria-hidden="true" className="size-3" />
@@ -182,23 +182,23 @@ export function PublicApprovalPage({ token }: { token: string }) {
               )}
 
               {approval.status === 'revisi' && (
-                <section className="card space-y-2 border-[var(--warning)]/40 bg-[var(--warning)]/5 p-5">
-                  <p className="flex items-center gap-2 text-sm font-semibold text-[var(--warning-fg)]">
+                <section className="space-y-2 rounded-[6px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)]/70 p-5">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-[var(--v2-warning-fg)]">
                     <RotateCcw aria-hidden="true" className="size-4" />
                     Revisi Diajukan
                   </p>
-                  <p className="text-sm text-[var(--text-secondary)]">{approval.customer_note}</p>
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <p className="text-[13px] text-[var(--v2-text-base)]">{approval.customer_note}</p>
+                  <p className="text-xs text-[var(--v2-text-muted)]">
                     Tim desain sedang menyiapkan versi proof berikutnya.
                   </p>
                 </section>
               )}
 
               {canDecide && (
-                <section className="card space-y-5 p-5 md:p-6">
+                <section className="space-y-5 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-5 md:p-6">
                   <div className="space-y-1">
-                    <h2 className="font-display text-base font-semibold">Keputusan Anda</h2>
-                    <p className="text-xs text-[var(--text-secondary)]">
+                    <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">Keputusan Anda</h2>
+                    <p className="text-xs text-[var(--v2-text-muted)]">
                       Periksa ejaan nama, nomor, ukuran, dan warna. Setelah klik Setuju Cetak, file otomatis terkunci dan langsung masuk produksi.
                     </p>
                   </div>
@@ -213,7 +213,7 @@ export function PublicApprovalPage({ token }: { token: string }) {
                     Setuju Cetak &amp; Kunci File
                   </Button>
 
-                  <div className="space-y-3 border-t border-[var(--border)] pt-4">
+                  <div className="space-y-3 border-t-[0.5px] border-[var(--v2-border-muted)] pt-4">
                     <FormField
                       id="acc-revision-note"
                       label="Ajukan Revisi (opsional bila perlu perubahan)"
@@ -246,9 +246,9 @@ export function PublicApprovalPage({ token }: { token: string }) {
                 </section>
               )}
 
-              <p className="text-center text-xs text-[var(--text-muted)]">
+              <p className="text-center text-xs text-[var(--v2-text-faint)]">
                 Ingin melihat histori pesanan?{' '}
-                <AppLink href={`/lacak/${encodeURIComponent(approval.order_code)}`} className="font-medium text-[var(--accent)] hover:underline">
+                <AppLink href={`/lacak/${encodeURIComponent(approval.order_code)}`} className="font-medium text-[var(--v2-text-accent)] hover:underline">
                   Buka {approval.order_code}
                 </AppLink>
                 .

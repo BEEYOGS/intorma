@@ -47,18 +47,18 @@ export function PublicTrackTokenPage({ token }: { token: string }) {
   }, [load]);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
       <Header />
 
-      <main id="konten" className="shell flex-1 py-10 md:py-14">
-        <div className="mx-auto max-w-2xl space-y-6">
+      <main id="konten" className="shell flex-1 py-8 md:py-12">
+        <div className="mx-auto max-w-2xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
                 <ShieldCheck aria-hidden="true" className="size-3.5" />
                 Tracking Publik Bertoken
               </p>
-              <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight md:text-3xl">
+              <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] md:text-[1.75rem]">
                 Status Pesanan Real-Time
               </h1>
             </div>
@@ -160,14 +160,14 @@ export function PublicTrackTokenPage({ token }: { token: string }) {
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-sm font-medium text-[var(--text-primary)]">{step.label}</p>
+                            <p className="text-[13px] font-medium text-[var(--v2-text-base)]">{step.label}</p>
                             {isActive && (
                               <span className="rounded-[4px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--v2-text-accent)]">
                                 Berjalan
                               </span>
                             )}
                           </div>
-                          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{step.detail}</p>
+                          <p className="mt-0.5 text-xs text-[var(--v2-text-muted)]">{step.detail}</p>
                         </div>
                       </li>
                     );

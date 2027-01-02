@@ -7,6 +7,39 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Polish "Studio Console" Ronde 3: Ulasan, Unduh Aplikasi, FAQ, ACC & Tracking Token (2027-01-02)
+
+Lanjutan dari ronde 2 (`27c2a68`) untuk menyamakan sisa halaman pelanggan dan tombol legacy ke bahasa visual Studio Console (`obsidian-geist-nyx` v2).
+
+- **Ulasan (`ReviewsPage.tsx`):**
+  - Menghapus seluruh kelas tombol legacy (`btn btn-primary/outline/sm`) dan token CSS v1 (`--bg`, `--bg-subtle`, `--border`, `--border-strong`, `--surface-hover`, `--text-primary`, `--text-secondary`, `--text-muted`).
+  - Memakai permukaan berlapis v2 (`--v2-bg-base`, `--v2-bg-layer-01`), border hairline `0.5px`, radius simetris `6px`/`4px`, tombol `oc-btn`, filter rating tersegmen v2, dan paginasi `oc-btn`/chip monospace `tabular-nums`.
+  - Seluruh invariant `ui-ux-hardening` (`isiBintang`, pecahan setengah bintang, bar distribusi `bg-[var(--star)]`, `role="img"`, `aria-label`) dipertahankan utuh.
+- **Unduh Aplikasi / PWA (`DownloadPage.tsx`):**
+  - Menghapus `btn btn-*` dan token CSS v1; merapikan hero, kartu pratinjau perangkat, tab platform `role="tablist"`, daftar langkah `role="tabpanel"`, dan isi modal QR ke token v2 (`oc-btn`, hairline, `--v2-text-inverse`).
+  - `bg-white` tetap hanya di pelat QR sesuai allowlist `obsidian-geist-v2.test.ts`; impor `GeistSection` tak terpakai dihapus.
+- **FAQ (`FaqPage.tsx`):**
+  - Menghapus `btn btn-*` dan token CSS v1; menyamakan kartu kontak studio, akordeon pertanyaan (`aria-expanded`), dan tombol reset pencarian ke `oc-btn` & border hairline v2.
+- **ACC Desain & Tracking Publik Bertoken (`PublicApprovalPage.tsx`, `PublicTrackTokenPage.tsx`):**
+  - Mengganti seluruh token v1 (`--bg`, `--border`, `--text-primary/secondary/muted`, `--accent`, `--success`, `--warning`, `--success-fg`, `--warning-fg`) ke token semantik WCAG AA v2 (`--v2-success-*`, `--v2-warning-*`, `--v2-info-*`, `--v2-danger-*`, `--v2-text-accent`).
+- **Tombol legacy tersisa:**
+  - `ChatWorkspace.tsx` ("Mulai pesanan" saat kosong) dan `MidtransCheckoutPanel.tsx` ("Tab Baru" fallback) dipindahkan ke `oc-btn oc-btn-primary` / `oc-btn oc-btn-neutral`.
+- **Tes regresi baru (`src/lib/studio-console-ronde3.test.ts`):**
+  - 3 tes penjaga yang melarang kelas `(?<!oc-)\bbtn-(primary|secondary|outline|ghost|danger|sm|lg)\b` dan token CSS v1 pada berkas termigrasi, serta mengunci atribut aksesibilitas utama.
+  - Uji mutasi atomik pada `FaqPage.tsx` (`oc-btn oc-btn-primary` → `btn btn-primary`): tes gagal (`MUTATION_EXIT=1`), lalu dipulihkan dan lulus kembali 3/3.
+- **Verifikasi akhir (lokal):**
+  - `node scripts/recovery/restore-mutations.mjs --check` → tidak ada sisa mutasi.
+  - `npm run lint` → exit 0.
+  - `npm test` → **1.569/1.569 lulus** (1.568 tes lama lulus pada putaran penuh + perbaikan regex lookbehind pada `studio-console-ronde3.test.ts` lulus 3/3 dan diverifikasi mutasi).
+  - `npm run build` → exit 0 (`dist/` + `api/index.js`); perubahan metadata timestamp `api/index.js` dikembalikan via `git checkout -- api/index.js` karena tidak ada perubahan kode server.
+- **Belum terbukti / batasan jujur:**
+  - QA screenshot browser (Chrome headless / perangkat fisik) untuk ronde 3 belum dijalankan pada putaran ini.
+  - `NotaPage.tsx` sengaja tidak diubah agar gaya cetak A4 tetap aman.
+  - Pembayaran Midtrans end-to-end, pengiriman WhatsApp nyata, dan paritas halaman Next belum diuji pada putaran ini.
+  - Belum diverifikasi di produksi selain health check setelah auto-deploy Vercel.
+
+---
+
 ## Polish "Studio Console" Ronde 2: Katalog, Pelacakan & Pembayaran, Portal, Notifikasi, Chat (2027-01-01)
 
 Lanjutan permintaan pengguna ("lanjut") untuk halaman pelanggan dan alur pembayaran yang belum setara Studio Console.

@@ -16,7 +16,7 @@ export function FaqPage() {
   const filteredFaqs = useMemo(() => filterFaqsByKeyword(FAQS, query), [query]);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
       <Header />
 
       <main id="konten" className="flex-1">
@@ -78,7 +78,7 @@ export function FaqPage() {
                     );
                   })}
                 </div>
-                <p className="mt-2 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                <p className="mt-2 font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
                   {String(filteredFaqs.length).padStart(2, '0')} dari {FAQS.length} pertanyaan
                 </p>
               </div>
@@ -86,35 +86,35 @@ export function FaqPage() {
           </div>
         </section>
 
-        <section className="bg-[var(--bg-subtle)]">
-          <div className="shell py-8 md:py-12">
-            <div className="grid gap-8 lg:grid-cols-12">
+        <section className="bg-[var(--v2-bg-base)]">
+          <div className="shell py-6 md:py-10">
+            <div className="grid gap-6 lg:grid-cols-12">
               <div className="order-2 lg:order-1 lg:col-span-4">
-                <div className="card p-5 md:sticky md:top-[calc(var(--header-h)+1rem)] md:p-6">
-                  <p className="eyebrow">Masih bingung?</p>
-                  <h2 className="mt-3 font-display text-lg font-semibold tracking-[-0.02em]">
+                <div className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-5 md:sticky md:top-[calc(var(--header-h)+1rem)]">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">Masih bingung?</p>
+                  <h2 className="mt-2.5 text-base font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
                     Tanya langsung ke studio.
                   </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  <p className="mt-1.5 text-[13px] leading-5 text-[var(--v2-text-muted)]">
                     Ceritakan kebutuhanmu, kami bantu pilih layanan dan estimasi yang paling masuk
                     akal.
                   </p>
-                  <div className="mt-5 space-y-2">
+                  <div className="mt-4 space-y-2">
                     <a
                       href={waHref(settings.waNumber, 'Halo in.torma, saya ingin berkonsultasi.')}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn btn-primary btn-sm w-full"
+                      className="oc-btn oc-btn-primary h-10 w-full px-3.5 text-xs font-semibold"
                     >
                       <span>WhatsApp {settings.waDisplay}</span>
                       <ArrowUpRight aria-hidden="true" className="size-3.5" />
                     </a>
-                    <AppLink href="/order" className="btn btn-outline btn-sm w-full">
+                    <AppLink href="/order" className="oc-btn oc-btn-neutral h-10 w-full px-3.5 text-xs">
                       <span>Mulai pesan</span>
                       <ArrowRight aria-hidden="true" className="size-3.5" />
                     </AppLink>
                   </div>
-                  <p className="mt-4 border-t border-[var(--border)] pt-4 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                  <p className="mt-4 border-t-[0.5px] border-[var(--v2-border-muted)] pt-3.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
                     Senin–Sabtu · 09.00–20.00 WIB
                   </p>
                 </div>
@@ -122,21 +122,21 @@ export function FaqPage() {
 
               <div className="order-1 lg:order-2 lg:col-span-8">
                 {filteredFaqs.length === 0 ? (
-                  <div className="card p-8 text-center">
-                    <p className="font-display text-lg font-semibold">Tidak ada yang cocok.</p>
-                    <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                  <div className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-8 text-center">
+                    <p className="text-base font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">Tidak ada yang cocok.</p>
+                    <p className="mt-1.5 text-[13px] text-[var(--v2-text-muted)]">
                       Coba kata kunci lain, atau tanyakan langsung ke studio lewat WhatsApp.
                     </p>
                     <button
                       type="button"
                       onClick={() => setQuery('')}
-                      className="btn btn-outline btn-sm mt-5"
+                      className="oc-btn oc-btn-neutral mt-5 h-9 px-3.5 text-xs"
                     >
                       Reset pencarian
                     </button>
                   </div>
                 ) : (
-                  <div className="card divide-y divide-[var(--border)] overflow-hidden">
+                  <div className="divide-y divide-[var(--v2-border-muted)] overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
                     {filteredFaqs.map((item, idx) => {
                       const isOpen = openIndex === idx;
                       return (
@@ -145,23 +145,23 @@ export function FaqPage() {
                             type="button"
                             onClick={() => setOpenIndex(isOpen ? null : idx)}
                             aria-expanded={isOpen}
-                            className="comfort-target flex w-full items-start gap-3.5 px-4 py-5 text-left transition-colors hover:bg-[var(--surface-hover)] md:gap-4 md:px-6"
+                            className="comfort-target flex w-full cursor-pointer items-start gap-3.5 px-4 py-4 text-left transition-colors hover:bg-[var(--v2-row-hover)] md:gap-4 md:px-5"
                           >
-                            <span className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                            <span className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
                               {String(idx + 1).padStart(2, '0')}
                             </span>
-                            <span className="flex-1 text-[13.5px] font-semibold leading-relaxed md:text-sm">
+                            <span className="flex-1 text-[13px] font-semibold leading-relaxed text-[var(--v2-text-base)] md:text-[13.5px]">
                               {item.q}
                             </span>
                             <span
                               aria-hidden="true"
-                              className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-[var(--border)] font-mono text-xs text-[var(--text-secondary)]"
+                              className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] font-mono text-xs text-[var(--v2-text-muted)]"
                             >
                               {isOpen ? '−' : '+'}
                             </span>
                           </button>
                           {isOpen && (
-                            <div className="pb-5 pl-[3.4rem] pr-5 text-[13.5px] leading-relaxed text-[var(--text-secondary)] md:pl-16 md:pr-6 md:text-sm">
+                            <div className="pb-4 pl-[3.1rem] pr-4 text-[13px] leading-relaxed text-[var(--v2-text-muted)] md:pl-[3.5rem] md:pr-5">
                               {item.a}
                             </div>
                           )}
