@@ -7,6 +7,25 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Unit Test `src/lib/seo.test.ts` & Selaraskan OG/Twitter `app/layout.tsx` + Verifikasi Live `3cd51d84` (2027-01-02)
+
+Melengkapi pengujian perilaku dinamis `applyRouteMeta()` serta menyelaraskan metadata Open Graph / Twitter di Next.js `app/layout.tsx` dengan `index.html` produksi Vite.
+
+- **`src/lib/seo.test.ts`**: menambahkan 2 unit test tanpa dependensi DOM eksternal untuk memverifikasi sinkronisasi `title`, `description`, `og:*`, `twitter:*`, `canonical` (normalisasi query/hash/trailing slash), penghapusan `canonical`/`og:url` saat `noindex`, dan pemulihannya saat kembali ke rute publik.
+- **`app/layout.tsx`**: menambahkan `metadataBase`, `openGraph.url`, `openGraph.images` (`/pwa-512x512.png`), dan `twitter` (`card: 'summary'`, `images: ['/pwa-512x512.png']`).
+- **Verifikasi:**
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `src/lib/seo.test.ts` + `src/lib/route-meta.test.ts` → **10/10 lulus**.
+  - `npm run next:build` → exit `0` (**78/78 halaman statis terbangun**).
+  - **Produksi terverifikasi live (`3cd51d84`)**:
+    - `GET /api/health` → `ok: true`, `db: "postgres"`, `latencyMs: 43`, `midtrans: true (production)`, `wa: true (gowa)`, `drive: true`, **`build.commit: "3cd51d84"`**.
+    - `GET /` HTML memuat `og:site_name`, `og:locale`, `og:url`, `og:image`, `twitter:card="summary"`, `twitter:image`, dan `<link rel="canonical">`.
+- **Belum terbukti / batasan jujur:**
+  - Tidak ada perubahan pada bundle Vite SPA produksi (`src/`), sehingga `npm run build` tidak dijalankan ulang pada ronde ini.
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) belum diuji langsung terhadap perangkat WhatsApp produksi.
+
+---
+
 ## Lengkapi Metadata Open Graph, Twitter Card & Canonical URL Dinamis (2027-01-02)
 
 Audit `index.html` menemukan `twitter:card="summary_large_image"` tanpa `og:image`/`twitter:image`, serta ketiadaan `og:site_name`, `og:locale`, `og:url`, dan `<link rel="canonical">` pada shell produksi Vite.

@@ -8,6 +8,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://in-torma.vercel.app'),
   title: 'in.torma — Studio Desain & Cetak Singkawang',
   description:
     'in.torma adalah studio desain dan percetakan digital presisi di Singkawang. Hitung spesifikasi otomatis, pesan online, cek pre-press, dan pantau progres produksi secara real-time.',
@@ -30,6 +31,15 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'id_ID',
     siteName: 'in.torma',
+    url: 'https://in-torma.vercel.app/',
+    images: [{ url: '/pwa-512x512.png', width: 512, height: 512, alt: 'in.torma' }],
+  },
+  twitter: {
+    card: 'summary',
+    title: 'in.torma — Studio Desain & Cetak Singkawang',
+    description:
+      'Hitung spesifikasi cetak otomatis, pesan online, cek pre-press, dan pantau progres produksi secara transparan.',
+    images: ['/pwa-512x512.png'],
   },
 };
 
