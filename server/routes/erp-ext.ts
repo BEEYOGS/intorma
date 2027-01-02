@@ -15,6 +15,8 @@ import {
   bloodEstimateProductionDays,
   bloodExpressQuote,
   bloodImposeSheets,
+  bloodLoyaltySummary,
+  bloodPrintPreflight,
   bloodRfmTotal,
   bloodRoundPrettyPrice,
   bloodRunwayTenths,
@@ -194,6 +196,21 @@ export function mountErpExtRoutes(app: express.Express): void {
       case 'bulk_discount': {
         const r = await bloodBulkDiscount(num('unitPrice'), num('qty', 1));
         return res.json({ ok: true, op, result: r.net, detail: r, engine: r.engine });
+      }
+      case 'preflight_dpi': {
+        const usage = args.usage === 'outdoor_banner' ? 'outdoor_banner' : 'indoor_a3';
+        const r = await bloodPrintPreflight({
+          pixelWidth: num('pixelWidth', 1000),
+          pixelHeight: num('pixelHeight', 1000),
+          targetWidthCm: num('targetWidthCm', 10),
+          targetHeightCm: num('targetHeightCm', 10),
+          usage,
+        });
+        return res.json({ ok: true, op, result: r.effectiveDpi, detail: r, engine: r.engine });
+      }
+      case 'loyalty_points': {
+        const r = await bloodLoyaltySummary(num('totalSpendRupiah'));
+        return res.json({ ok: true, op, result: r.pointsEarned, detail: r, engine: r.engine });
       }
       default:
         return res.status(400).json({ error: 'Operasi Blood WASM tidak dikenali.' });

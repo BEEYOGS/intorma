@@ -181,6 +181,8 @@ test('endpoint /api/integrations/sla-estimate, maps/route, dan accurate/preview-
     { op: 'pretty_price', args: { value: 12_340, step: 500 }, expected: 12_500 },
     { op: 'express_quote', args: { basePrice: 100_000, tierCode: 2 }, expected: 150_000 },
     { op: 'bulk_discount', args: { unitPrice: 10_000, qty: 100 }, expected: 820_000 },
+    { op: 'preflight_dpi', args: { pixelWidth: 3543, pixelHeight: 4724, targetWidthCm: 30, targetHeightCm: 40, usage: 'indoor_a3' }, expected: 300 },
+    { op: 'loyalty_points', args: { totalSpendRupiah: 3_030_000 }, expected: 455 },
   ];
   for (const item of liveOps) {
     const r = await fetch(`${baseUrl}/api/integrations/blood/compute`, {

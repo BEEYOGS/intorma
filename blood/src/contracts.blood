@@ -63,3 +63,13 @@ pub fn zero_alloc_express_final(base_price: i64, tier: ExpressTier) -> i64 {
 pub fn zero_alloc_bulk_net(unit_price: i64, qty: i64) -> i64 {
     compute_bulk_net_total(unit_price, qty)
 }
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_preflight_dpi(pw: i64, ph: i64, tw_x100: i64, th_x100: i64, usage: PreflightUsage) -> i64 {
+    evaluate_print_preflight(pw, ph, tw_x100, th_x100, usage).effective_dpi
+}
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_loyalty_points(total_spend: i64) -> i64 {
+    evaluate_loyalty_summary(total_spend).points_earned
+}

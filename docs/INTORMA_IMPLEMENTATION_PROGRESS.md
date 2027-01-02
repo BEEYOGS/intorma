@@ -7,6 +7,35 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Blood Lang `print_loyalty.blood` (35 Simbol WASM) & Panel Uji 16 Operasi di `/admin/integrations` (2027-01-02)
+
+Menambahkan modul **`blood/src/print_loyalty.blood`** (paritas `print-preflight.ts` & `loyalty-points.ts`, 0 temuan `blood lint`), memperluas `public/wasm/intorma_core.wasm` menjadi **35/35 simbol `@export`** (`10.095 B`), menghubungkan 2 operasi baru (`preflight_dpi`, `loyalty_points`) ke `POST /api/integrations/blood/compute` (**16 operasi live**, `api/index.js` `1.108,29 kB` → `1.111,60 kB`), dan memperluas dropdown uji langsung di `AdminIntegrationsPage.tsx` dari 6 menjadi **16 operasi Blood WASM**.
+
+- **`blood/src/print_loyalty.blood`** (baru): enum bertipe `@derive(Copy)` (`PreflightUsage`, `PreflightGrade`, `MemberTier`), struct `@derive(Copy)` (`PreflightResult`, `LoyaltySummaryResult`), `evaluate_print_preflight` (presisi `cm × 100` tanpa floating point), dan `evaluate_loyalty_summary` (Bronze/Silver/Gold/Platinum).
+- **`blood/src/contracts.blood`**: 2 bukti `@budget(max_heap_allocs: 0)` (`zero_alloc_preflight_dpi`, `zero_alloc_loyalty_points`).
+- **`blood/src/property_tests.blood`**: 2 properti `std.Tape` (total 19 properti × 250 = **`4.750` kasus fuzz**).
+- **`blood/src/c_abi.blood` & `blood/package.blood`**: ekspor 4 simbol `@export` (`intorma_preflight_dpi`, `intorma_preflight_grade`, `intorma_loyalty_tier_code`, `intorma_loyalty_points`).
+- **`server/lib/blood-wasm.ts`**, **`server/routes/erp-ext.ts`**, & **`api/index.js`**: menambah `bloodPrintPreflight` & `bloodLoyaltySummary` serta menghubungkan `preflight_dpi` & `loyalty_points` ke API live.
+- **`src/pages/admin/AdminIntegrationsPage.tsx`**: memperluas `<select aria-label="Pilih operasi Blood WASM">` dari 6 menjadi seluruh **16 operasi live**.
+- **`src/lib/print-loyalty-blood-parity.test.ts`** (baru) & **`server/routes/erp-ext.test.ts`**: tes paritas TS ↔ Blood WASM dan tes HTTP langsung.
+- **Produksi terverifikasi live (`f145ca58`)**: `GET /api/health` → `ok: true`, `db: "postgres"`, `latencyMs: 84ms`.
+- **Verifikasi:**
+  - `blood check` → `ok: check`.
+  - `blood lint` → **`ok: 0 lint findings`**.
+  - `blood test --engine native --release` → **`64/64` lulus (`fail 0`)**.
+  - `blood test --engine vm --fuzz 250 -k property:` → **`19/19` properti × 250 = `4.750` kasus fuzz lulus**.
+  - `blood build --release --target wasm32-unknown-unknown --emit cdylib` → `public/wasm/intorma_core.wasm` (**`10.095 B`**).
+  - `npx tsx --test print-loyalty-blood-parity finance-blood-parity ui-features-blood-parity server/routes/erp-ext.test.ts` → **`16/16` lulus** (`engine: 'blood-wasm'`).
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js` `1.111,60 kB`).
+  - `verify-mobile-and-a11y-rest.mjs` (`390×844`, 44 rute termasuk `/admin/integrations`) → **`TOTAL_ROUTES=44 TOTAL_ISSUES=0`**.
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi commit baru ini (35 simbol WASM + 16 op live) belum dicek ulang di `/api/health` atau `/api/admin/blood-status`.
+  - Suite penuh `npm test` (1.600+ tes) belum dijalankan ulang pada ronde ini.
+  - Endpoint GoWA live serta alur tulis checkout Midtrans dan unggah Google Drive E2E belum diuji di produksi.
+
+---
+
 ## Blood Lang `commercial_tiers.blood` (+4 Simbol WASM) & Wiring Live 5 Op ke `/api/integrations/blood/compute` (2027-01-02)
 
 Menambahkan modul **`blood/src/commercial_tiers.blood`** (paritas `express-tier.ts` & `wholesale-tier.ts`, 0 temuan `blood lint`), memperluas `public/wasm/intorma_core.wasm` ke **31/31 simbol `@export`** (`9.186 B`), sekaligus **menghubungkan 5 operasi finansial & komersial langsung ke endpoint produksi `POST /api/integrations/blood/compute`** (`api/index.js` bertambah dari `1.102,23 kB` → `1.108,29 kB`, tidak lagi di-tree-shake).

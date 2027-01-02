@@ -182,3 +182,24 @@ pub fn c_bulk_discount_pct(qty: i64) -> i64 {
 pub fn c_bulk_net_total(unit_price: i64, qty: i64) -> i64 {
     compute_bulk_net_total(unit_price, qty)
 }
+
+@export("intorma_preflight_dpi")
+pub fn c_preflight_dpi(pixel_w: i64, pixel_h: i64, target_w_x100: i64, target_h_x100: i64) -> i64 {
+    evaluate_print_preflight(pixel_w, pixel_h, target_w_x100, target_h_x100, PreflightUsage.IndoorA3).effective_dpi
+}
+
+@export("intorma_preflight_grade")
+pub fn c_preflight_grade(pixel_w: i64, pixel_h: i64, target_w_x100: i64, target_h_x100: i64, is_outdoor: i64) -> i64 {
+    let usage = preflight_usage_from_flag(is_outdoor)
+    preflight_grade_code(evaluate_print_preflight(pixel_w, pixel_h, target_w_x100, target_h_x100, usage).grade)
+}
+
+@export("intorma_loyalty_tier_code")
+pub fn c_loyalty_tier_code(total_spend: i64) -> i64 {
+    evaluate_loyalty_summary(total_spend).tier_code
+}
+
+@export("intorma_loyalty_points")
+pub fn c_loyalty_points(total_spend: i64) -> i64 {
+    evaluate_loyalty_summary(total_spend).points_earned
+}

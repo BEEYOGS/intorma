@@ -143,7 +143,24 @@ export function AdminIntegrationsPage() {
   const [tplExtra, setTplExtra] = useState('JNE · JNE123456789');
   const [tplOut, setTplOut] = useState<{ previewText: string; payload: Record<string, unknown> } | null>(null);
   const [tplBusy, setTplBusy] = useState(false);
-  const [bloodOp, setBloodOp] = useState<'thr_allowance' | 'impose_sheets' | 'rfm_total' | 'churn_score' | 'runway_tenths' | 'spanduk_area_total'>('thr_allowance');
+  const [bloodOp, setBloodOp] = useState<
+    | 'thr_allowance'
+    | 'impose_sheets'
+    | 'rfm_total'
+    | 'churn_score'
+    | 'runway_tenths'
+    | 'spanduk_area_total'
+    | 'chargeable_weight_g'
+    | 'est_prod_days'
+    | 'webhook_backoff_sec'
+    | 'tax_invoice'
+    | 'dp_split'
+    | 'pretty_price'
+    | 'express_quote'
+    | 'bulk_discount'
+    | 'preflight_dpi'
+    | 'loyalty_points'
+  >('thr_allowance');
   const [bloodBusy, setBloodBusy] = useState(false);
   const [bloodCalcOut, setBloodCalcOut] = useState<{ op: string; result: number; engine: string } | null>(null);
 
@@ -153,13 +170,23 @@ export function AdminIntegrationsPage() {
       showToast('Masuk sebagai admin dulu untuk menjalankan Blood WASM.', 'info');
       return;
     }
-    const samples: Record<typeof bloodOp, Record<string, number>> = {
+    const samples: Record<typeof bloodOp, Record<string, number | boolean | string>> = {
       thr_allowance: { tenureMonths: 6, fixedWage: 3_600_000 },
       impose_sheets: { sheetW: 325, sheetH: 485, itemW: 90, itemH: 55, qty: 100 },
       rfm_total: { days: 10, count: 12, spent: 12_000_000 },
       churn_score: { daysSinceLast: 95, avgCycleDays: 30, orderCount: 5, complaints: 1 },
       runway_tenths: { cashReserve: 30_000_000, monthlyBurn: 10_000_000, expectedRevenue: 4_000_000 },
       spanduk_area_total: { widthCm: 300, heightCm: 100, rate: 25_000 },
+      chargeable_weight_g: { actualGrams: 500, lengthCm: 30, widthCm: 20, heightCm: 10 },
+      est_prod_days: { queueCount: 12, dailyCapacity: 6, express: false },
+      webhook_backoff_sec: { attempt: 3 },
+      tax_invoice: { amount: 1_000_000, ppnRatePercent: 11, ppnIncluded: false, applyPph23: true },
+      dp_split: { totalAmount: 105_000, dpPercent: 50 },
+      pretty_price: { value: 12_340, step: 500 },
+      express_quote: { basePrice: 100_000, tierCode: 2 },
+      bulk_discount: { unitPrice: 10_000, qty: 100 },
+      preflight_dpi: { pixelWidth: 3543, pixelHeight: 4724, targetWidthCm: 30, targetHeightCm: 40, usage: 'indoor_a3' },
+      loyalty_points: { totalSpendRupiah: 3_030_000 },
     };
     setBloodBusy(true);
     try {
@@ -895,6 +922,16 @@ export function AdminIntegrationsPage() {
                     <option value="rfm_total">rfm_total (skor pelanggan)</option>
                     <option value="churn_score">churn_score (risiko 0–100)</option>
                     <option value="runway_tenths">runway_tenths (kas / burn)</option>
+                    <option value="chargeable_weight_g">chargeable_weight_g (volumetrik kurir)</option>
+                    <option value="est_prod_days">est_prod_days (antrean produksi)</option>
+                    <option value="webhook_backoff_sec">webhook_backoff_sec (retry #3)</option>
+                    <option value="tax_invoice">tax_invoice (PPN 11% + PPh 23)</option>
+                    <option value="dp_split">dp_split (DP 50% ceil Rp1.000)</option>
+                    <option value="pretty_price">pretty_price (kelipatan Rp500)</option>
+                    <option value="express_quote">express_quote (kilat same-day)</option>
+                    <option value="bulk_discount">bulk_discount (grosir 100 pcs)</option>
+                    <option value="preflight_dpi">preflight_dpi (A3+ 3543×4724 px)</option>
+                    <option value="loyalty_points">loyalty_points (belanja Rp3,03 jt)</option>
                   </select>
                   <button
                     type="button"

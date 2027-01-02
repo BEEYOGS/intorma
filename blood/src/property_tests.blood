@@ -318,3 +318,32 @@ test "property: bulk net total stays within 0..gross and matches tier discount" 
         assert net == gross
     }
 }
+
+test "property: preflight effective_dpi is min(dpi_x, dpi_y) and grade respects bounds" (seed: u64, mut t: std.Tape) {
+    let pw = t.pick(8000u64).to_i64() + 100i64
+    let ph = t.pick(8000u64).to_i64() + 100i64
+    let tw = t.pick(30000u64).to_i64() + 100i64
+    let th = t.pick(30000u64).to_i64() + 100i64
+    let usage = if t.pick(2u64) == 1u64 { PreflightUsage.OutdoorBanner } else { PreflightUsage.IndoorA3 }
+    let r = evaluate_print_preflight(pw, ph, tw, th, usage)
+    assert r.effective_dpi <= r.dpi_x && r.effective_dpi <= r.dpi_y
+    let gc = preflight_grade_code(r.grade)
+    assert gc >= 0 && gc <= 2
+}
+
+test "property: loyalty tier and redeemable value are consistent and non-negative" (seed: u64, mut t: std.Tape) {
+    let spend = t.pick(25000000u64).to_i64()
+    let r = evaluate_loyalty_summary(spend)
+    assert r.tier_code >= 0 && r.tier_code <= 3
+    assert r.points_earned >= 0
+    assert r.redeemable_rupiah == r.points_earned * 100
+    if spend >= 10000000 {
+        assert r.tier_code == 3
+    } else if spend >= 3000000 {
+        assert r.tier_code == 2
+    } else if spend >= 1000000 {
+        assert r.tier_code == 1
+    } else {
+        assert r.tier_code == 0
+    }
+}

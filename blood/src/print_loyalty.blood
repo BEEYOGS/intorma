@@ -1,0 +1,162 @@
+namespace intorma_core
+
+// Pure zero-allocation integer business rules for print quality & loyalty:
+// 1. Print Preflight DPI & Grade — parity with src/lib/print-preflight.ts
+// 2. Loyalty Member Tier & Points — parity with src/lib/loyalty-points.ts
+
+@derive(Copy)
+pub enum PreflightUsage {
+    IndoorA3,
+    OutdoorBanner,
+}
+
+@derive(Copy)
+pub enum PreflightGrade {
+    Buram,
+    Cukup,
+    SiapCetak,
+}
+
+@derive(Copy)
+pub struct PreflightResult {
+    pub dpi_x: i64,
+    pub dpi_y: i64,
+    pub effective_dpi: i64,
+    pub grade: PreflightGrade,
+}
+
+pub fn preflight_usage_from_flag(is_outdoor: i64) -> PreflightUsage {
+    if is_outdoor != 0 { PreflightUsage.OutdoorBanner } else { PreflightUsage.IndoorA3 }
+}
+
+pub fn preflight_grade_code(grade: PreflightGrade) -> i64 {
+    match grade {
+        .Buram => 0,
+        .Cukup => 1,
+        .SiapCetak => 2,
+    }
+}
+
+// target_w_x100 and target_h_x100 are centimeters * 100 (e.g., 29.7 cm -> 2970).
+pub fn evaluate_print_preflight(
+    pixel_w: i64,
+    pixel_h: i64,
+    target_w_x100: i64,
+    target_h_x100: i64,
+    usage: PreflightUsage,
+) -> PreflightResult {
+    let pw = if pixel_w < 1 { 1 } else { pixel_w }
+    let ph = if pixel_h < 1 { 1 } else { pixel_h }
+    let tw = if target_w_x100 < 50 { 50 } else { target_w_x100 }
+    let th = if target_h_x100 < 50 { 50 } else { target_h_x100 }
+    // dpi = round(px / (cm / 2.54)) = round(px * 254 / cm_x100)
+    let dpi_x = (pw * 254 + tw / 2) / tw
+    let dpi_y = (ph * 254 + th / 2) / th
+    let eff = if dpi_x < dpi_y { dpi_x } else { dpi_y }
+    let ideal = match usage {
+        .IndoorA3 => 300,
+        .OutdoorBanner => 100,
+    }
+    let min_ok = match usage {
+        .IndoorA3 => 150,
+        .OutdoorBanner => 60,
+    }
+    let grade = if eff >= ideal {
+        PreflightGrade.SiapCetak
+    } else if eff >= min_ok {
+        PreflightGrade.Cukup
+    } else {
+        PreflightGrade.Buram
+    }
+    PreflightResult {
+        dpi_x: dpi_x,
+        dpi_y: dpi_y,
+        effective_dpi: eff,
+        grade: grade,
+    }
+}
+
+@derive(Copy)
+pub enum MemberTier {
+    Bronze,
+    Silver,
+    Gold,
+    Platinum,
+}
+
+@derive(Copy)
+pub struct LoyaltySummaryResult {
+    pub tier: MemberTier,
+    pub tier_code: i64,
+    pub points_earned: i64,
+    pub redeemable_rupiah: i64,
+}
+
+pub fn evaluate_loyalty_summary(total_spend_rupiah: i64) -> LoyaltySummaryResult {
+    let spend = if total_spend_rupiah > 0 { total_spend_rupiah } else { 0 }
+    let tier = if spend >= 10000000 {
+        MemberTier.Platinum
+    } else if spend >= 3000000 {
+        MemberTier.Gold
+    } else if spend >= 1000000 {
+        MemberTier.Silver
+    } else {
+        MemberTier.Bronze
+    }
+    let tier_code = match tier {
+        .Bronze => 0,
+        .Silver => 1,
+        .Gold => 2,
+        .Platinum => 3,
+    }
+    let mult_x10 = match tier {
+        .Bronze => 10,
+        .Silver => 12,
+        .Gold => 15,
+        .Platinum => 20,
+    }
+    let base_points = spend / 10000
+    let points = (base_points * mult_x10 + 5) / 10
+    LoyaltySummaryResult {
+        tier: tier,
+        tier_code: tier_code,
+        points_earned: points,
+        redeemable_rupiah: points * 100,
+    }
+}
+
+test "print_loyalty: preflight DPI matches print-preflight.ts" {
+    // A3+ ~ 30x40 cm at 300 DPI = ~3543x4724 px
+    let sharp = evaluate_print_preflight(3543, 4724, 3000, 4000, PreflightUsage.IndoorA3)
+    assert sharp.effective_dpi >= 299
+    assert preflight_grade_code(sharp.grade) == 2
+
+    // Outdoor banner 300x100 cm at 7200x2400 px -> ~61 DPI (Cukup)
+    let banner = evaluate_print_preflight(7200, 2400, 30000, 10000, PreflightUsage.OutdoorBanner)
+    assert banner.effective_dpi == 61
+    assert preflight_grade_code(banner.grade) == 1
+
+    // Low res indoor 400x400 px for 30x30 cm -> Buram
+    let blurry = evaluate_print_preflight(400, 400, 3000, 3000, PreflightUsage.IndoorA3)
+    assert preflight_grade_code(blurry.grade) == 0
+}
+
+test "print_loyalty: loyalty tiers and points match loyalty-points.ts" {
+    let b = evaluate_loyalty_summary(500000)
+    assert b.tier_code == 0
+    assert b.points_earned == 50
+    assert b.redeemable_rupiah == 5000
+
+    let s = evaluate_loyalty_summary(1500000)
+    assert s.tier_code == 1
+    assert s.points_earned == 180
+
+    let g = evaluate_loyalty_summary(3030000)
+    assert g.tier_code == 2
+    assert g.points_earned == 455
+
+    let p = evaluate_loyalty_summary(10000000)
+    assert p.tier_code == 3
+    assert p.points_earned == 2000
+    assert p.redeemable_rupiah == 200000
+}

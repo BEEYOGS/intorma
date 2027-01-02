@@ -34,6 +34,10 @@ Package {
             "intorma_express_final_price",
             "intorma_bulk_discount_pct",
             "intorma_bulk_net_total",
+            "intorma_preflight_dpi",
+            "intorma_preflight_grade",
+            "intorma_loyalty_tier_code",
+            "intorma_loyalty_points",
         ],
     },
 }

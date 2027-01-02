@@ -3836,6 +3836,74 @@ async function bloodBulkDiscount(unitPrice, qty) {
 		engine: "ts-fallback"
 	};
 }
+/** Evaluasi DPI efektif & kelayakan cetak via Blood WASM (paritas `print-preflight.ts`). */
+async function bloodPrintPreflight(input) {
+	const pw = Math.max(1, toSafeInt(input.pixelWidth));
+	const ph = Math.max(1, toSafeInt(input.pixelHeight));
+	const twX100 = Math.max(50, Math.round((Number(input.targetWidthCm) || 1) * 100));
+	const thX100 = Math.max(50, Math.round((Number(input.targetHeightCm) || 1) * 100));
+	const isOutdoor = input.usage === "outdoor_banner";
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_preflight_dpi === "function" && typeof wasm.intorma_preflight_grade === "function") {
+		const effectiveDpi = Number(wasm.intorma_preflight_dpi(BigInt(pw), BigInt(ph), BigInt(twX100), BigInt(thX100)));
+		const rawGrade = Number(wasm.intorma_preflight_grade(BigInt(pw), BigInt(ph), BigInt(twX100), BigInt(thX100), isOutdoor ? 1n : 0n));
+		const gradeCode = rawGrade === 2 ? 2 : rawGrade === 1 ? 1 : 0;
+		return {
+			effectiveDpi,
+			gradeCode,
+			grade: gradeCode === 2 ? "SIAP_CETAK" : gradeCode === 1 ? "CUKUP" : "BURAM",
+			engine: "blood-wasm"
+		};
+	}
+	const dpiX = Math.round(pw * 254 / twX100);
+	const dpiY = Math.round(ph * 254 / thX100);
+	const effectiveDpi = Math.min(dpiX, dpiY);
+	const gradeCode = effectiveDpi >= (isOutdoor ? 100 : 300) ? 2 : effectiveDpi >= (isOutdoor ? 60 : 150) ? 1 : 0;
+	return {
+		effectiveDpi,
+		gradeCode,
+		grade: gradeCode === 2 ? "SIAP_CETAK" : gradeCode === 1 ? "CUKUP" : "BURAM",
+		engine: "ts-fallback"
+	};
+}
+/** Ringkasan tier & poin loyalitas pelanggan via Blood WASM (paritas `loyalty-points.ts`). */
+async function bloodLoyaltySummary(totalSpendRupiah) {
+	const spend = Math.max(0, toSafeInt(totalSpendRupiah));
+	const tierNames = [
+		"Bronze",
+		"Silver",
+		"Gold",
+		"Platinum"
+	];
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_loyalty_tier_code === "function" && typeof wasm.intorma_loyalty_points === "function") {
+		const rawTier = Number(wasm.intorma_loyalty_tier_code(BigInt(spend)));
+		const tierCode = rawTier >= 0 && rawTier <= 3 ? rawTier : 0;
+		const pointsEarned = Number(wasm.intorma_loyalty_points(BigInt(spend)));
+		return {
+			tierCode,
+			tier: tierNames[tierCode],
+			pointsEarned,
+			redeemableRupiah: pointsEarned * 100,
+			engine: "blood-wasm"
+		};
+	}
+	const tierCode = spend >= 1e7 ? 3 : spend >= 3e6 ? 2 : spend >= 1e6 ? 1 : 0;
+	const mult = [
+		1,
+		1.2,
+		1.5,
+		2
+	][tierCode];
+	const pointsEarned = Math.round(Math.floor(spend / 1e4) * mult);
+	return {
+		tierCode,
+		tier: tierNames[tierCode],
+		pointsEarned,
+		redeemableRupiah: pointsEarned * 100,
+		engine: "ts-fallback"
+	};
+}
 async function getBloodWasmDiagnostics() {
 	const wasm = await loadBloodWasm();
 	const filePath = findWasmPath();
@@ -17609,8 +17677,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "3a19d7f6",
-		builtAt: "2027-01-02T07:33:15.131Z",
+		commit: "f145ca58",
+		builtAt: "2027-01-02T07:35:07.168Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -23568,6 +23636,33 @@ function mountErpExtRoutes(app) {
 					ok: true,
 					op,
 					result: r.net,
+					detail: r,
+					engine: r.engine
+				});
+			}
+			case "preflight_dpi": {
+				const usage = args.usage === "outdoor_banner" ? "outdoor_banner" : "indoor_a3";
+				const r = await bloodPrintPreflight({
+					pixelWidth: num("pixelWidth", 1e3),
+					pixelHeight: num("pixelHeight", 1e3),
+					targetWidthCm: num("targetWidthCm", 10),
+					targetHeightCm: num("targetHeightCm", 10),
+					usage
+				});
+				return res.json({
+					ok: true,
+					op,
+					result: r.effectiveDpi,
+					detail: r,
+					engine: r.engine
+				});
+			}
+			case "loyalty_points": {
+				const r = await bloodLoyaltySummary(num("totalSpendRupiah"));
+				return res.json({
+					ok: true,
+					op,
+					result: r.pointsEarned,
 					detail: r,
 					engine: r.engine
 				});

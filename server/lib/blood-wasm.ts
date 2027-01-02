@@ -83,6 +83,21 @@ interface BloodWasmExports {
   intorma_express_final_price?: (basePrice: bigint, tierCode: bigint) => bigint;
   intorma_bulk_discount_pct?: (qty: bigint) => bigint;
   intorma_bulk_net_total?: (unitPrice: bigint, qty: bigint) => bigint;
+  intorma_preflight_dpi?: (
+    pixelW: bigint,
+    pixelH: bigint,
+    targetWX100: bigint,
+    targetHX100: bigint,
+  ) => bigint;
+  intorma_preflight_grade?: (
+    pixelW: bigint,
+    pixelH: bigint,
+    targetWX100: bigint,
+    targetHX100: bigint,
+    isOutdoor: bigint,
+  ) => bigint;
+  intorma_loyalty_tier_code?: (totalSpend: bigint) => bigint;
+  intorma_loyalty_points?: (totalSpend: bigint) => bigint;
 }
 
 let cachedExports: BloodWasmExports | null | undefined;
@@ -720,6 +735,104 @@ export async function bloodBulkDiscount(
     gross,
     discountAmount,
     net: Math.max(0, gross - discountAmount),
+    engine: 'ts-fallback',
+  };
+}
+
+/** Evaluasi DPI efektif & kelayakan cetak via Blood WASM (paritas `print-preflight.ts`). */
+export async function bloodPrintPreflight(input: {
+  pixelWidth: number;
+  pixelHeight: number;
+  targetWidthCm: number;
+  targetHeightCm: number;
+  usage: 'indoor_a3' | 'outdoor_banner';
+}): Promise<{
+  effectiveDpi: number;
+  gradeCode: 0 | 1 | 2;
+  grade: 'BURAM' | 'CUKUP' | 'SIAP_CETAK';
+  engine: 'blood-wasm' | 'ts-fallback';
+}> {
+  const pw = Math.max(1, toSafeInt(input.pixelWidth));
+  const ph = Math.max(1, toSafeInt(input.pixelHeight));
+  const twX100 = Math.max(50, Math.round((Number(input.targetWidthCm) || 1) * 100));
+  const thX100 = Math.max(50, Math.round((Number(input.targetHeightCm) || 1) * 100));
+  const isOutdoor = input.usage === 'outdoor_banner';
+  const wasm = await loadBloodWasm();
+  if (
+    wasm &&
+    typeof wasm.intorma_preflight_dpi === 'function' &&
+    typeof wasm.intorma_preflight_grade === 'function'
+  ) {
+    const effectiveDpi = Number(
+      wasm.intorma_preflight_dpi(BigInt(pw), BigInt(ph), BigInt(twX100), BigInt(thX100)),
+    );
+    const rawGrade = Number(
+      wasm.intorma_preflight_grade(
+        BigInt(pw),
+        BigInt(ph),
+        BigInt(twX100),
+        BigInt(thX100),
+        isOutdoor ? 1n : 0n,
+      ),
+    );
+    const gradeCode = (rawGrade === 2 ? 2 : rawGrade === 1 ? 1 : 0) as 0 | 1 | 2;
+    return {
+      effectiveDpi,
+      gradeCode,
+      grade: gradeCode === 2 ? 'SIAP_CETAK' : gradeCode === 1 ? 'CUKUP' : 'BURAM',
+      engine: 'blood-wasm',
+    };
+  }
+  const dpiX = Math.round((pw * 254) / twX100);
+  const dpiY = Math.round((ph * 254) / thX100);
+  const effectiveDpi = Math.min(dpiX, dpiY);
+  const ideal = isOutdoor ? 100 : 300;
+  const minOk = isOutdoor ? 60 : 150;
+  const gradeCode: 0 | 1 | 2 = effectiveDpi >= ideal ? 2 : effectiveDpi >= minOk ? 1 : 0;
+  return {
+    effectiveDpi,
+    gradeCode,
+    grade: gradeCode === 2 ? 'SIAP_CETAK' : gradeCode === 1 ? 'CUKUP' : 'BURAM',
+    engine: 'ts-fallback',
+  };
+}
+
+/** Ringkasan tier & poin loyalitas pelanggan via Blood WASM (paritas `loyalty-points.ts`). */
+export async function bloodLoyaltySummary(totalSpendRupiah: number): Promise<{
+  tierCode: 0 | 1 | 2 | 3;
+  tier: 'Bronze' | 'Silver' | 'Gold' | 'Platinum';
+  pointsEarned: number;
+  redeemableRupiah: number;
+  engine: 'blood-wasm' | 'ts-fallback';
+}> {
+  const spend = Math.max(0, toSafeInt(totalSpendRupiah));
+  const tierNames = ['Bronze', 'Silver', 'Gold', 'Platinum'] as const;
+  const wasm = await loadBloodWasm();
+  if (
+    wasm &&
+    typeof wasm.intorma_loyalty_tier_code === 'function' &&
+    typeof wasm.intorma_loyalty_points === 'function'
+  ) {
+    const rawTier = Number(wasm.intorma_loyalty_tier_code(BigInt(spend)));
+    const tierCode = (rawTier >= 0 && rawTier <= 3 ? rawTier : 0) as 0 | 1 | 2 | 3;
+    const pointsEarned = Number(wasm.intorma_loyalty_points(BigInt(spend)));
+    return {
+      tierCode,
+      tier: tierNames[tierCode],
+      pointsEarned,
+      redeemableRupiah: pointsEarned * 100,
+      engine: 'blood-wasm',
+    };
+  }
+  const tierCode: 0 | 1 | 2 | 3 =
+    spend >= 10_000_000 ? 3 : spend >= 3_000_000 ? 2 : spend >= 1_000_000 ? 1 : 0;
+  const mult = [1.0, 1.2, 1.5, 2.0][tierCode];
+  const pointsEarned = Math.round(Math.floor(spend / 10_000) * mult);
+  return {
+    tierCode,
+    tier: tierNames[tierCode],
+    pointsEarned,
+    redeemableRupiah: pointsEarned * 100,
     engine: 'ts-fallback',
   };
 }
