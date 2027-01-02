@@ -7,6 +7,27 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Upgrade Visual Kartu Bundling (`#paket` & `/paket`) (2027-01-02)
+
+Menindaklanjuti permintaan pengguna ("buat lebih keren") pada seksi **Paket bundling hemat.** agar tidak terlihat datar dan kotak.
+
+- **CSS Kedalaman & Pencahayaan (`src/index.css`, `app/globals.css`):**
+  - Menambahkan lapisan tab ganda (`.bundle-stack-tab-back` + `.bundle-stack-tab`) dengan animasi hover lembut yang menghormati `prefers-reduced-motion`.
+  - Menambahkan kilau specular radial kiri-atas (`::before`), bayangan rim dalam, dan tekstur micro-grid cetak tipis bermask di sudut kanan-atas (`::after`) — tetap mempertahankan `background: #hex` kanonik agar `bundle-contrast.test.ts` utuh.
+  - Mengangkat kartu unggulan (`.bundle-stack-featured` `translateY(-0.5rem)` pada `md+`) serta menambahkan kelas `.bundle-popular-pill`, `.bundle-savings-pill`, `.bundle-check`, dan `.bundle-cta` putih tajam (`#fafafa` → `#ffffff` dengan teks `#111111`).
+- **Markup (`src/components/ui/BundleShowcase.tsx`, `app/paket/page.tsx`):**
+  - Memasang tumpukan tab ganda, pill **`POPULER`** solid berikon `Sparkles`, blok harga lebih tegas (`2rem` tabular monospace + pill potongan `-Rp...`), chip centang transparan per item, dan baris metadata `N layanan termasuk · Harga tetap` agar kartu 2 item dan 3 item terasa seimbang.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (`bundle-contrast`, `obsidian-geist-v2`, `home-redesign`, `touch-target-44`, `hig-touch-target`, `a11y-focus`) → **38/38 lulus** (termasuk verifikasi matematis kontras AA keempat tema di `src/index.css` & `app/globals.css`).
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata `api/index.js` dikembalikan).
+  - Screenshot Chrome headless CDP pada `#paket` (`1280×760` desktop & `390×844` mobile, 2× DPR) ditinjau langsung → `scrollWidth === clientWidth` di kedua ukuran.
+- **Belum terbukti / batasan jujur:**
+  - `next:build` dan screenshot runtime `/paket` Next.js belum dijalankan (paritas CSS & TSX dijaga oleh `bundle-contrast.test.ts` dan `tsc --noEmit`).
+  - Efek hover/transisi tidak diuji di perangkat sentuh fisik atau browser non-Blink.
+
+---
+
 ## Sesi 25 Gelombang: Migrasi Penuh Token `--v2-*` Admin & Layout (2027-01-02)
 
 Menghapus seluruh alias CSS v1 (`--bg`, `--bg-subtle`, `--surface*`, `--border*`, `--text-primary/secondary/muted`, `--accent*`, `--on-accent`, `--success/warning/danger/info*`, `--gradient-*`, `--shadow-*`) dari **seluruh** `src/pages/admin/*.tsx` dan `src/components/layout/*.tsx` menjadi token kanonik **Studio Console (`obsidian-geist-nyx` v2)** — total **2.301 penggantian pada 34 berkas** + **26 perbaikan kontras AAA**.

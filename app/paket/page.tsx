@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, ChevronRight } from '../../src/components/ui/d2-icons-client';
+import { ArrowRight, Check, Sparkles } from '../../src/components/ui/d2-icons-client';
 import { NextShell } from '../_components/NextShell';
 import { bundleSavings, PROMO_BUNDLES } from '../../src/lib/promo-bundle';
 import { resolveBundleThemeKey } from '../../src/lib/bundling-engine';
@@ -14,7 +14,7 @@ export const metadata = {
 export default function PaketPage() {
   return (
     <NextShell>
-      <section className="shell max-w-5xl space-y-8 py-8 md:py-10">
+      <section className="shell max-w-5xl space-y-8 py-8 md:py-12">
         <div className="max-w-2xl">
           <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-3xl">
             Paket Bundling UMKM &amp; Event
@@ -24,56 +24,82 @@ export default function PaketPage() {
           </p>
         </div>
 
-        <div className="grid items-stretch gap-4 md:grid-cols-3 md:gap-5">
+        <div className="grid items-stretch gap-6 md:grid-cols-3 md:gap-5">
           {PROMO_BUNDLES.map((bundle, idx) => {
             const savings = bundleSavings(bundle);
             const featured = idx === 1;
             const themeKey = resolveBundleThemeKey(idx, featured);
 
             return (
-              <div key={bundle.id} className={`bundle-stack bundle-theme-${themeKey}`}>
+              <div
+                key={bundle.id}
+                className={`bundle-stack bundle-theme-${themeKey}${featured ? ' bundle-stack-featured' : ''}`}
+              >
+                <div aria-hidden="true" className="bundle-stack-tab-back" />
                 <div aria-hidden="true" className="bundle-stack-tab" />
-                <article className="bundle-stack-card justify-between p-5">
+                <article className="bundle-stack-card justify-between p-5 sm:p-6">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tabular-nums text-white">
+                      <span className="inline-flex items-center gap-2 font-mono text-[11px] font-medium tabular-nums text-white">
                         <span aria-hidden="true" className="bundle-dot" />
                         0{idx + 1}
-                        {featured ? <span className="bundle-badge ml-1">Populer</span> : null}
+                        {featured ? (
+                          <span className="bundle-popular-pill">
+                            <Sparkles aria-hidden="true" className="size-2.5" />
+                            <span>Populer</span>
+                          </span>
+                        ) : null}
                       </span>
                       <span className="bundle-badge">{bundle.badge}</span>
                     </div>
-                    <div className="mt-3.5">
-                      <h2 className="text-base font-semibold tracking-[-0.015em] text-white">{bundle.name}</h2>
-                      <p className="on-color-ink-soft mt-1 text-xs leading-5">{bundle.description}</p>
-                    </div>
-                    <div className="bundle-divider mt-4 pt-3.5">
-                      <p className="on-color-ink-muted font-mono text-[11px] tabular-nums line-through">
-                        Normal {rupiah(bundle.normalPrice)}
+                    <div className="mt-4">
+                      <h2 className="text-[1.125rem] font-semibold tracking-[-0.02em] text-white">
+                        {bundle.name}
+                      </h2>
+                      <p className="on-color-ink-soft mt-1 text-[12.5px] leading-5">
+                        {bundle.description}
                       </p>
-                      <p className="mt-1 font-mono text-[1.625rem] font-semibold leading-none tracking-[-0.03em] tabular-nums text-white">
+                    </div>
+                    <div className="bundle-divider mt-5 pt-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="on-color-ink-muted font-mono text-[11px] tabular-nums line-through">
+                          Normal {rupiah(bundle.normalPrice)}
+                        </span>
+                        <span className="bundle-savings-pill">
+                          -{rupiah(savings.amount)}
+                        </span>
+                      </div>
+                      <p className="mt-2 font-mono text-[2rem] font-semibold leading-none tracking-[-0.04em] tabular-nums text-white">
                         {rupiah(bundle.bundlePrice)}
                       </p>
                       <p className="on-color-ink-soft mt-1.5 text-[11px] tabular-nums">
-                        Hemat <strong className="font-mono text-white">{rupiah(savings.amount)}</strong> ({savings.percent}%) · {bundle.etaDays}
+                        Hemat {savings.percent}% · {bundle.etaDays}
                       </p>
                     </div>
-                    <ul className="on-color-ink-soft mt-2 divide-y divide-white/15 text-[13px]">
+                    <ul className="on-color-ink-soft mt-5 divide-y divide-white/15 border-t border-white/15 text-[13px]">
                       {bundle.items.map((item) => (
-                        <li key={item} className="flex items-start gap-2 py-1.5 leading-4">
-                          <ChevronRight className="on-color-ink-soft mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                        <li key={item} className="flex items-start gap-2.5 py-2 leading-4">
+                          <span aria-hidden="true" className="bundle-check mt-0.5">
+                            <Check className="size-3" />
+                          </span>
                           <span>{item}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
-                  <Link
-                    href="/order"
-                    className="oc-btn oc-btn-primary mt-3 h-11 w-full justify-between px-3.5 text-xs font-semibold"
-                  >
-                    <span>Pesan Paket Ini</span>
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Link>
+                  <div className="mt-5 space-y-2.5 pt-1">
+                    <p className="on-color-ink-muted flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.06em]">
+                      <span>{bundle.items.length} item termasuk</span>
+                      <span>Harga tetap</span>
+                    </p>
+                    <Link href="/order" className="bundle-cta group/cta">
+                      <span>Pesan Paket Ini</span>
+                      <ArrowRight
+                        className="size-4 transition-transform duration-150 group-hover/cta:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </div>
                 </article>
               </div>
             );
