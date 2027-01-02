@@ -30,6 +30,10 @@ Package {
             "intorma_tax_net_payable",
             "intorma_dp_split_amount",
             "intorma_round_pretty_price",
+            "intorma_express_surcharge",
+            "intorma_express_final_price",
+            "intorma_bulk_discount_pct",
+            "intorma_bulk_net_total",
         ],
     },
 }

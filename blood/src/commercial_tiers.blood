@@ -1,0 +1,94 @@
+namespace intorma_core
+
+// Pure zero-allocation integer business rules for commercial print tiers:
+// 1. Express / Same-day surcharge tiers — parity with src/lib/express-tier.ts
+// 2. Wholesale bulk discount tiers — parity with src/lib/wholesale-tier.ts
+
+@derive(Copy)
+pub enum ExpressTier {
+    Reguler,
+    Express24h,
+    KilatSameDay,
+}
+
+pub fn express_tier_from_code(code: i64) -> ExpressTier {
+    if code == 1 {
+        ExpressTier.Express24h
+    } else if code == 2 {
+        ExpressTier.KilatSameDay
+    } else {
+        ExpressTier.Reguler
+    }
+}
+
+pub fn compute_express_surcharge(base_price: i64, tier: ExpressTier) -> i64 {
+    let base = if base_price > 0 { base_price } else { 0 }
+    match tier {
+        .Reguler => 0,
+        .Express24h => {
+            let pct_amt = (base * 25 + 50) / 100
+            if pct_amt > 15000 { pct_amt } else { 15000 }
+        }
+        .KilatSameDay => {
+            let pct_amt = (base * 50 + 50) / 100
+            if pct_amt > 30000 { pct_amt } else { 30000 }
+        }
+    }
+}
+
+pub fn compute_express_final_price(base_price: i64, tier: ExpressTier) -> i64 {
+    let base = if base_price > 0 { base_price } else { 0 }
+    base + compute_express_surcharge(base, tier)
+}
+
+pub fn bulk_discount_pct(qty: i64) -> i64 {
+    let safe_qty = if qty < 1 { 1 } else { qty }
+    if safe_qty >= 100 {
+        18
+    } else if safe_qty >= 50 {
+        12
+    } else if safe_qty >= 25 {
+        8
+    } else if safe_qty >= 10 {
+        5
+    } else {
+        0
+    }
+}
+
+pub fn compute_bulk_net_total(unit_price: i64, qty: i64) -> i64 {
+    let price = if unit_price > 0 { unit_price } else { 0 }
+    let safe_qty = if qty < 1 { 1 } else { qty }
+    let gross = price * safe_qty
+    let pct = bulk_discount_pct(safe_qty)
+    let disc = (gross * pct + 50) / 100
+    if gross > disc { gross - disc } else { 0 }
+}
+
+test "commercial_tiers: express surcharge matches express-tier.ts" {
+    assert compute_express_surcharge(100000, ExpressTier.Reguler) == 0
+    assert compute_express_final_price(100000, ExpressTier.Reguler) == 100000
+
+    assert compute_express_surcharge(40000, ExpressTier.Express24h) == 15000
+    assert compute_express_surcharge(100000, ExpressTier.Express24h) == 25000
+    assert compute_express_final_price(100000, ExpressTier.Express24h) == 125000
+
+    assert compute_express_surcharge(40000, ExpressTier.KilatSameDay) == 30000
+    assert compute_express_surcharge(100000, ExpressTier.KilatSameDay) == 50000
+    assert compute_express_final_price(100000, ExpressTier.KilatSameDay) == 150000
+}
+
+test "commercial_tiers: wholesale bulk discount matches wholesale-tier.ts" {
+    assert bulk_discount_pct(1) == 0
+    assert bulk_discount_pct(9) == 0
+    assert bulk_discount_pct(10) == 5
+    assert bulk_discount_pct(25) == 8
+    assert bulk_discount_pct(50) == 12
+    assert bulk_discount_pct(100) == 18
+
+    assert compute_bulk_net_total(10000, 1) == 10000
+    assert compute_bulk_net_total(10000, 10) == 95000
+    assert compute_bulk_net_total(10000, 25) == 230000
+    assert compute_bulk_net_total(10000, 50) == 440000
+    assert compute_bulk_net_total(10000, 100) == 820000
+}

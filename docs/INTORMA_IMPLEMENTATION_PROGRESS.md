@@ -7,6 +7,34 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Blood Lang `commercial_tiers.blood` (+4 Simbol WASM) & Wiring Live 5 Op ke `/api/integrations/blood/compute` (2027-01-02)
+
+Menambahkan modul **`blood/src/commercial_tiers.blood`** (paritas `express-tier.ts` & `wholesale-tier.ts`, 0 temuan `blood lint`), memperluas `public/wasm/intorma_core.wasm` ke **31/31 simbol `@export`** (`9.186 B`), sekaligus **menghubungkan 5 operasi finansial & komersial langsung ke endpoint produksi `POST /api/integrations/blood/compute`** (`api/index.js` bertambah dari `1.102,23 kB` → `1.108,29 kB`, tidak lagi di-tree-shake).
+
+- **`blood/src/commercial_tiers.blood`** (baru): enum bertipe `@derive(Copy) ExpressTier` (`Reguler`, `Express24h`, `KilatSameDay`), `compute_express_surcharge`, `compute_express_final_price`, `bulk_discount_pct` (1/10/25/50/100 → 0/5/8/12/18%), dan `compute_bulk_net_total`.
+- **`blood/src/contracts.blood`**: menambah 2 bukti `@budget(max_heap_allocs: 0)` (`zero_alloc_express_final`, `zero_alloc_bulk_net`).
+- **`blood/src/property_tests.blood`**: menambah 2 properti `std.Tape` (total 17 properti × 250 = **`4.250` kasus fuzz**).
+- **`blood/src/c_abi.blood` & `blood/package.blood`**: ekspor 4 simbol `@export` baru (`intorma_express_surcharge`, `intorma_express_final_price`, `intorma_bulk_discount_pct`, `intorma_bulk_net_total`).
+- **`server/lib/blood-wasm.ts`**: menambah `bloodExpressQuote` dan `bloodBulkDiscount`.
+- **`server/routes/erp-ext.ts` & `api/index.js`**: menghubungkan `tax_invoice`, `dp_split`, `pretty_price`, `express_quote`, dan `bulk_discount` ke `POST /api/integrations/blood/compute` (total 14 operasi live).
+- **`src/lib/finance-blood-parity.test.ts` & `server/routes/erp-ext.test.ts`**: menambah uji paritas TS ↔ WASM dan uji HTTP langsung ke `POST /api/integrations/blood/compute` (semua wajib `engine: 'blood-wasm'`).
+- **Produksi terverifikasi live (`3a19d7f6`)**: `GET /api/health` → `ok: true`, `db: "postgres"`, `latencyMs: 76ms`.
+- **Verifikasi:**
+  - `blood check` → `ok: check`.
+  - `blood lint` → **`ok: 0 lint findings`**.
+  - `blood test --engine native --release` → **`60/60` lulus (`fail 0`)**.
+  - `blood test --engine vm --fuzz 250 -k property:` → **`17/17` properti × 250 = `4.250` kasus fuzz lulus**.
+  - `blood build --release --target wasm32-unknown-unknown --emit cdylib` → `public/wasm/intorma_core.wasm` (**`9.186 B`**).
+  - `npx tsx --test finance-blood-parity ui-features-blood-parity server/routes/erp-ext.test.ts` → **`13/13` lulus** (`engine: 'blood-wasm'`).
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js` `1.108,29 kB`).
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi commit baru ini (31 simbol WASM + 14 op live di `/api/integrations/blood/compute`) belum dicek ulang di `/api/health` atau `/api/admin/blood-status`.
+  - Suite penuh `npm test` (1.600+ tes) belum dijalankan ulang pada ronde ini.
+  - Endpoint GoWA live serta alur tulis checkout Midtrans dan unggah Google Drive E2E belum diuji di produksi.
+
+---
+
 ## Modul Blood Lang `finance_utils.blood` (+6 Simbol WASM: PPN/PPh 23, DP Split, Harga Cantik) (2027-01-02)
 
 Mengimplementasikan logika finansial inti (`tax-invoice.ts`, `dp-split.ts`, `price-tier.ts`) dalam **Blood Lang `v0.0.26`** murni tanpa alokasi heap, mengekspor 6 simbol `@export` baru ke **`public/wasm/intorma_core.wasm`** (total **27/27 simbol**, `8.062 B`), dan menghubungkannya ke bridge Node.js `server/lib/blood-wasm.ts`.

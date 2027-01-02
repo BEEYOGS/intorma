@@ -79,6 +79,10 @@ interface BloodWasmExports {
   ) => bigint;
   intorma_dp_split_amount?: (totalAmount: bigint, dpPercent: bigint) => bigint;
   intorma_round_pretty_price?: (value: bigint, step: bigint) => bigint;
+  intorma_express_surcharge?: (basePrice: bigint, tierCode: bigint) => bigint;
+  intorma_express_final_price?: (basePrice: bigint, tierCode: bigint) => bigint;
+  intorma_bulk_discount_pct?: (qty: bigint) => bigint;
+  intorma_bulk_net_total?: (unitPrice: bigint, qty: bigint) => bigint;
 }
 
 let cachedExports: BloodWasmExports | null | undefined;
@@ -650,6 +654,74 @@ export async function bloodRoundPrettyPrice(
     };
   }
   return { price: clean === 0 ? 0 : Math.ceil(clean / step) * step, engine: 'ts-fallback' };
+}
+
+/** Biaya tambahan & harga akhir express/kilat via Blood WASM (paritas `express-tier.ts`). */
+export async function bloodExpressQuote(
+  basePrice: number,
+  tierCode: 0 | 1 | 2,
+): Promise<{ surcharge: number; finalPrice: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const base = Math.max(0, toSafeInt(basePrice));
+  const code = tierCode === 1 ? 1n : tierCode === 2 ? 2n : 0n;
+  const wasm = await loadBloodWasm();
+  if (
+    wasm &&
+    typeof wasm.intorma_express_surcharge === 'function' &&
+    typeof wasm.intorma_express_final_price === 'function'
+  ) {
+    const surcharge = Number(wasm.intorma_express_surcharge(BigInt(base), code));
+    const finalPrice = Number(wasm.intorma_express_final_price(BigInt(base), code));
+    return { surcharge, finalPrice, engine: 'blood-wasm' };
+  }
+  const surcharge =
+    code === 0n
+      ? 0
+      : code === 1n
+        ? Math.max(15_000, Math.round((base * 25) / 100))
+        : Math.max(30_000, Math.round((base * 50) / 100));
+  return { surcharge, finalPrice: base + surcharge, engine: 'ts-fallback' };
+}
+
+/** Diskon grosir bertingkat via Blood WASM (paritas `wholesale-tier.ts`). */
+export async function bloodBulkDiscount(
+  unitPrice: number,
+  qty: number,
+): Promise<{
+  discountPercent: number;
+  gross: number;
+  discountAmount: number;
+  net: number;
+  engine: 'blood-wasm' | 'ts-fallback';
+}> {
+  const price = Math.max(0, toSafeInt(unitPrice));
+  const safeQty = Math.max(1, toSafeInt(qty));
+  const gross = price * safeQty;
+  const wasm = await loadBloodWasm();
+  if (
+    wasm &&
+    typeof wasm.intorma_bulk_discount_pct === 'function' &&
+    typeof wasm.intorma_bulk_net_total === 'function'
+  ) {
+    const discountPercent = Number(wasm.intorma_bulk_discount_pct(BigInt(safeQty)));
+    const net = Number(wasm.intorma_bulk_net_total(BigInt(price), BigInt(safeQty)));
+    return {
+      discountPercent,
+      gross,
+      discountAmount: Math.max(0, gross - net),
+      net,
+      engine: 'blood-wasm',
+    };
+  }
+  const discountPercent =
+    safeQty >= 100 ? 18 : safeQty >= 50 ? 12 : safeQty >= 25 ? 8 : safeQty >= 10 ? 5 : 0;
+  const discountAmount = Math.round((gross * discountPercent) / 100);
+  return {
+    discountPercent,
+    gross,
+    discountAmount,
+    net: Math.max(0, gross - discountAmount),
+    engine: 'ts-fallback',
+  };
 }
 
 export async function getBloodWasmDiagnostics(): Promise<{

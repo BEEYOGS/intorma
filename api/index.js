@@ -3724,6 +3724,118 @@ async function bloodRunwayTenths(cashReserve, monthlyBurn, expectedRevenue) {
 		engine: "ts-fallback"
 	};
 }
+/** Perhitungan faktur pajak PPN & PPh 23 via Blood WASM (paritas `tax-invoice.ts`). */
+async function bloodTaxInvoice(input) {
+	const raw = Math.max(0, toSafeInt(input.amount));
+	const rate = Math.min(50, Math.max(0, toSafeInt(input.ppnRatePercent ?? 11)));
+	const inc = input.ppnIncluded ? 1n : 0n;
+	const pph = input.applyPph23 ? 1n : 0n;
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_tax_dpp === "function" && typeof wasm.intorma_tax_ppn === "function" && typeof wasm.intorma_tax_pph23 === "function" && typeof wasm.intorma_tax_net_payable === "function") {
+		const dpp = Number(wasm.intorma_tax_dpp(BigInt(raw), BigInt(rate), inc));
+		const ppnAmount = Number(wasm.intorma_tax_ppn(BigInt(raw), BigInt(rate), inc));
+		const pph23Amount = input.applyPph23 ? Number(wasm.intorma_tax_pph23(BigInt(raw), BigInt(rate), inc)) : 0;
+		const netPayable = Number(wasm.intorma_tax_net_payable(BigInt(raw), BigInt(rate), inc, pph));
+		return {
+			dpp,
+			ppnAmount,
+			grossTotal: dpp + ppnAmount,
+			pph23Amount,
+			netPayable,
+			engine: "blood-wasm"
+		};
+	}
+	const rateDec = rate / 100;
+	const dpp = input.ppnIncluded ? Math.round(raw / (1 + rateDec)) : raw;
+	const ppnAmount = Math.round(dpp * rateDec);
+	const grossTotal = dpp + ppnAmount;
+	const pph23Amount = input.applyPph23 ? Math.round(dpp * .02) : 0;
+	return {
+		dpp,
+		ppnAmount,
+		grossTotal,
+		pph23Amount,
+		netPayable: Math.max(0, grossTotal - pph23Amount),
+		engine: "ts-fallback"
+	};
+}
+/** Nominal DP (dibulatkan ke atas kelipatan Rp1.000) via Blood WASM (paritas `dp-split.ts`). */
+async function bloodDpSplit(totalAmount, dpPercent = 50) {
+	const total = Math.max(0, toSafeInt(totalAmount));
+	const pct = Math.min(100, Math.max(0, toSafeInt(dpPercent)));
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_dp_split_amount === "function") {
+		const dpAmount = Number(wasm.intorma_dp_split_amount(BigInt(total), BigInt(pct)));
+		return {
+			dpAmount,
+			remainingAmount: Math.max(0, total - dpAmount),
+			engine: "blood-wasm"
+		};
+	}
+	const dpAmount = pct >= 100 || total === 0 ? total : pct <= 0 ? 0 : Math.min(total, Math.ceil(total * pct / 100 / 1e3) * 1e3);
+	return {
+		dpAmount,
+		remainingAmount: Math.max(0, total - dpAmount),
+		engine: "ts-fallback"
+	};
+}
+/** Pembulatan harga jual cantik (kelipatan 500/1.000/5.000) via Blood WASM (paritas `price-tier.ts`). */
+async function bloodRoundPrettyPrice(value, step = 1e3) {
+	const clean = Math.max(0, toSafeInt(value));
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_round_pretty_price === "function") return {
+		price: Number(wasm.intorma_round_pretty_price(BigInt(clean), BigInt(step))),
+		engine: "blood-wasm"
+	};
+	return {
+		price: clean === 0 ? 0 : Math.ceil(clean / step) * step,
+		engine: "ts-fallback"
+	};
+}
+/** Biaya tambahan & harga akhir express/kilat via Blood WASM (paritas `express-tier.ts`). */
+async function bloodExpressQuote(basePrice, tierCode) {
+	const base = Math.max(0, toSafeInt(basePrice));
+	const code = tierCode === 1 ? 1n : tierCode === 2 ? 2n : 0n;
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_express_surcharge === "function" && typeof wasm.intorma_express_final_price === "function") return {
+		surcharge: Number(wasm.intorma_express_surcharge(BigInt(base), code)),
+		finalPrice: Number(wasm.intorma_express_final_price(BigInt(base), code)),
+		engine: "blood-wasm"
+	};
+	const surcharge = code === 0n ? 0 : code === 1n ? Math.max(15e3, Math.round(base * 25 / 100)) : Math.max(3e4, Math.round(base * 50 / 100));
+	return {
+		surcharge,
+		finalPrice: base + surcharge,
+		engine: "ts-fallback"
+	};
+}
+/** Diskon grosir bertingkat via Blood WASM (paritas `wholesale-tier.ts`). */
+async function bloodBulkDiscount(unitPrice, qty) {
+	const price = Math.max(0, toSafeInt(unitPrice));
+	const safeQty = Math.max(1, toSafeInt(qty));
+	const gross = price * safeQty;
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_bulk_discount_pct === "function" && typeof wasm.intorma_bulk_net_total === "function") {
+		const discountPercent = Number(wasm.intorma_bulk_discount_pct(BigInt(safeQty)));
+		const net = Number(wasm.intorma_bulk_net_total(BigInt(price), BigInt(safeQty)));
+		return {
+			discountPercent,
+			gross,
+			discountAmount: Math.max(0, gross - net),
+			net,
+			engine: "blood-wasm"
+		};
+	}
+	const discountPercent = safeQty >= 100 ? 18 : safeQty >= 50 ? 12 : safeQty >= 25 ? 8 : safeQty >= 10 ? 5 : 0;
+	const discountAmount = Math.round(gross * discountPercent / 100);
+	return {
+		discountPercent,
+		gross,
+		discountAmount,
+		net: Math.max(0, gross - discountAmount),
+		engine: "ts-fallback"
+	};
+}
 async function getBloodWasmDiagnostics() {
 	const wasm = await loadBloodWasm();
 	const filePath = findWasmPath();
@@ -17497,8 +17609,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "693dcc19",
-		builtAt: "2027-01-02T07:31:32.866Z",
+		commit: "3a19d7f6",
+		builtAt: "2027-01-02T07:33:15.131Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -23399,6 +23511,64 @@ function mountErpExtRoutes(app) {
 					ok: true,
 					op,
 					result: r.seconds,
+					engine: r.engine
+				});
+			}
+			case "tax_invoice": {
+				const r = await bloodTaxInvoice({
+					amount: num("amount"),
+					ppnRatePercent: num("ppnRatePercent", 11),
+					ppnIncluded: Boolean(args.ppnIncluded),
+					applyPph23: Boolean(args.applyPph23)
+				});
+				return res.json({
+					ok: true,
+					op,
+					result: r.netPayable,
+					detail: r,
+					engine: r.engine
+				});
+			}
+			case "dp_split": {
+				const r = await bloodDpSplit(num("totalAmount"), num("dpPercent", 50));
+				return res.json({
+					ok: true,
+					op,
+					result: r.dpAmount,
+					detail: r,
+					engine: r.engine
+				});
+			}
+			case "pretty_price": {
+				const rawStep = num("step", 1e3);
+				const step = rawStep === 500 ? 500 : rawStep === 5e3 ? 5e3 : 1e3;
+				const r = await bloodRoundPrettyPrice(num("value"), step);
+				return res.json({
+					ok: true,
+					op,
+					result: r.price,
+					engine: r.engine
+				});
+			}
+			case "express_quote": {
+				const rawTier = num("tierCode", 0);
+				const tierCode = rawTier === 1 ? 1 : rawTier === 2 ? 2 : 0;
+				const r = await bloodExpressQuote(num("basePrice"), tierCode);
+				return res.json({
+					ok: true,
+					op,
+					result: r.finalPrice,
+					detail: r,
+					engine: r.engine
+				});
+			}
+			case "bulk_discount": {
+				const r = await bloodBulkDiscount(num("unitPrice"), num("qty", 1));
+				return res.json({
+					ok: true,
+					op,
+					result: r.net,
+					detail: r,
 					engine: r.engine
 				});
 			}

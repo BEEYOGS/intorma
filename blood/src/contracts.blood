@@ -53,3 +53,13 @@ pub fn zero_alloc_dp_split(total_amount: i64, dp_percent: i64) -> i64 {
 pub fn zero_alloc_pretty_price(value: i64, step: i64) -> i64 {
     compute_pretty_price(value, step)
 }
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_express_final(base_price: i64, tier: ExpressTier) -> i64 {
+    compute_express_final_price(base_price, tier)
+}
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_bulk_net(unit_price: i64, qty: i64) -> i64 {
+    compute_bulk_net_total(unit_price, qty)
+}

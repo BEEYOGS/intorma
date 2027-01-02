@@ -173,4 +173,25 @@ test('endpoint /api/integrations/sla-estimate, maps/route, dan accurate/preview-
     body: JSON.stringify({ op: 'unknown_op' }),
   });
   assert.equal(badOp.status, 400);
+
+  // 5 operasi finansial & komersial Blood WASM aktif langsung di API
+  const liveOps: Array<{ op: string; args: Record<string, unknown>; expected: number }> = [
+    { op: 'tax_invoice', args: { amount: 1_000_000, ppnRatePercent: 11, ppnIncluded: false, applyPph23: true }, expected: 1_090_000 },
+    { op: 'dp_split', args: { totalAmount: 105_000, dpPercent: 50 }, expected: 53_000 },
+    { op: 'pretty_price', args: { value: 12_340, step: 500 }, expected: 12_500 },
+    { op: 'express_quote', args: { basePrice: 100_000, tierCode: 2 }, expected: 150_000 },
+    { op: 'bulk_discount', args: { unitPrice: 10_000, qty: 100 }, expected: 820_000 },
+  ];
+  for (const item of liveOps) {
+    const r = await fetch(`${baseUrl}/api/integrations/blood/compute`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ op: item.op, args: item.args }),
+    });
+    assert.equal(r.status, 200, `${item.op} HTTP status`);
+    const j = (await r.json()) as { ok: boolean; result: number; engine: string };
+    assert.equal(j.ok, true);
+    assert.equal(j.engine, 'blood-wasm', `${item.op} must use blood-wasm`);
+    assert.equal(j.result, item.expected, `${item.op} result mismatch`);
+  }
 });

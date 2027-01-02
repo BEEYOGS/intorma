@@ -8,13 +8,18 @@ import express from 'express';
 import { buildAccurateInvoicePayload, isAccurateConfigured } from '../gateways/accurate';
 import { computeFieldRoute } from '../gateways/maps-routes';
 import {
+  bloodBulkDiscount,
   bloodChargeableWeightGrams,
   bloodChurnScore,
+  bloodDpSplit,
   bloodEstimateProductionDays,
+  bloodExpressQuote,
   bloodImposeSheets,
   bloodRfmTotal,
+  bloodRoundPrettyPrice,
   bloodRunwayTenths,
   bloodSpandukAreaTotal,
+  bloodTaxInvoice,
   bloodThrAllowance,
   bloodWebhookBackoffSec,
 } from '../lib/blood-wasm';
@@ -160,6 +165,35 @@ export function mountErpExtRoutes(app: express.Express): void {
       case 'webhook_backoff_sec': {
         const r = await bloodWebhookBackoffSec(num('attempt', 1));
         return res.json({ ok: true, op, result: r.seconds, engine: r.engine });
+      }
+      case 'tax_invoice': {
+        const r = await bloodTaxInvoice({
+          amount: num('amount'),
+          ppnRatePercent: num('ppnRatePercent', 11),
+          ppnIncluded: Boolean(args.ppnIncluded),
+          applyPph23: Boolean(args.applyPph23),
+        });
+        return res.json({ ok: true, op, result: r.netPayable, detail: r, engine: r.engine });
+      }
+      case 'dp_split': {
+        const r = await bloodDpSplit(num('totalAmount'), num('dpPercent', 50));
+        return res.json({ ok: true, op, result: r.dpAmount, detail: r, engine: r.engine });
+      }
+      case 'pretty_price': {
+        const rawStep = num('step', 1000);
+        const step: 500 | 1000 | 5000 = rawStep === 500 ? 500 : rawStep === 5000 ? 5000 : 1000;
+        const r = await bloodRoundPrettyPrice(num('value'), step);
+        return res.json({ ok: true, op, result: r.price, engine: r.engine });
+      }
+      case 'express_quote': {
+        const rawTier = num('tierCode', 0);
+        const tierCode: 0 | 1 | 2 = rawTier === 1 ? 1 : rawTier === 2 ? 2 : 0;
+        const r = await bloodExpressQuote(num('basePrice'), tierCode);
+        return res.json({ ok: true, op, result: r.finalPrice, detail: r, engine: r.engine });
+      }
+      case 'bulk_discount': {
+        const r = await bloodBulkDiscount(num('unitPrice'), num('qty', 1));
+        return res.json({ ok: true, op, result: r.net, detail: r, engine: r.engine });
       }
       default:
         return res.status(400).json({ error: 'Operasi Blood WASM tidak dikenali.' });

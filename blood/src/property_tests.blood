@@ -294,3 +294,27 @@ test "property: pretty price rounds up to exact multiple of step" (seed: u64, mu
     assert rounded % step == 0
     assert rounded - val < step
 }
+
+test "property: express final price strictly reflects tier ordering and minimums" (seed: u64, mut t: std.Tape) {
+    let base = t.pick(10000000u64).to_i64()
+    let reg = compute_express_final_price(base, ExpressTier.Reguler)
+    let exp = compute_express_final_price(base, ExpressTier.Express24h)
+    let kilat = compute_express_final_price(base, ExpressTier.KilatSameDay)
+    assert reg == base
+    assert exp >= base + 15000
+    assert kilat >= base + 30000
+    assert kilat > exp
+}
+
+test "property: bulk net total stays within 0..gross and matches tier discount" (seed: u64, mut t: std.Tape) {
+    let unit = t.pick(500000u64).to_i64()
+    let qty = t.pick(200u64).to_i64() + 1i64
+    let gross = unit * qty
+    let pct = bulk_discount_pct(qty)
+    let net = compute_bulk_net_total(unit, qty)
+    assert pct == 0 || pct == 5 || pct == 8 || pct == 12 || pct == 18
+    assert net >= 0 && net <= gross
+    if pct == 0 {
+        assert net == gross
+    }
+}

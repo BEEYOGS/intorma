@@ -162,3 +162,23 @@ pub fn c_dp_split_amount(total_amount: i64, dp_percent: i64) -> i64 {
 pub fn c_round_pretty_price(value: i64, step: i64) -> i64 {
     compute_pretty_price(value, step)
 }
+
+@export("intorma_express_surcharge")
+pub fn c_express_surcharge(base_price: i64, tier_code: i64) -> i64 {
+    compute_express_surcharge(base_price, express_tier_from_code(tier_code))
+}
+
+@export("intorma_express_final_price")
+pub fn c_express_final_price(base_price: i64, tier_code: i64) -> i64 {
+    compute_express_final_price(base_price, express_tier_from_code(tier_code))
+}
+
+@export("intorma_bulk_discount_pct")
+pub fn c_bulk_discount_pct(qty: i64) -> i64 {
+    bulk_discount_pct(qty)
+}
+
+@export("intorma_bulk_net_total")
+pub fn c_bulk_net_total(unit_price: i64, qty: i64) -> i64 {
+    compute_bulk_net_total(unit_price, qty)
+}
