@@ -8,7 +8,7 @@ Port murni dengan **paritas 100%** terhadap aturan bisnis inti **BEEYOGS/intorma
 - **Zero-Allocation Hot-Path Proofs** (`src/contracts.blood`) — `@budget(max_heap_allocs: 0)` membuktikan imposisi, RFM, THR, dan SPK risk tidak mengalokasikan heap.
 - **Property-Based & Coverage-Guided Fuzz Testing** (`src/property_tests.blood`) — 19 properti `std.Tape` (otomatis shrinking) yang diuji 250 kandidat/properti (`4.750` kasus total: imposisi, promo, RFM, THR, inventaris, SPK risk, idempotensi `normalize_wa`, `normalize_wa_jid`, churn, cashflow runway, allowlist URL Snap `is_safe_midtrans_redirect_url`, keputusan centang `wa_receipt_code`, faktur pajak PPN/PPh 23, DP split, pembulatan harga cantik, express/kilat tier, diskon grosir, preflight DPI, dan loyalitas member).
 - **C-ABI & WebAssembly Exports** (`src/c_abi.blood`, `package.blood`) — **35/35 simbol `@export` sudah terhubung penuh** di `server/lib/blood-wasm.ts` (`intorma_spanduk_area_total`, `intorma_impose_sheets`, `intorma_rfm_total`, `intorma_thr_allowance`, `intorma_churn_score`, `intorma_runway_tenths`, `intorma_midtrans_402_fallback`, `intorma_matches_invoice_amt`, `intorma_wa_name_update_code`, `intorma_wa_receipt_code`, `intorma_wa_receipt_transition_allowed`, `intorma_inbox_can_send_remote`, `intorma_chargeable_weight_g`, `intorma_est_prod_days`, `intorma_webhook_backoff_sec`, `intorma_bundle_discount_amt`, `intorma_bundle_final_total`, `intorma_bundle_theme_code`, `intorma_bca_account_valid`, `intorma_qris_checkout_mode`, `intorma_qris_urgency_level`, `intorma_tax_dpp`, `intorma_tax_ppn`, `intorma_tax_pph23`, `intorma_tax_net_payable`, `intorma_dp_split_amount`, `intorma_round_pretty_price`, `intorma_express_surcharge`, `intorma_express_final_price`, `intorma_bulk_discount_pct`, `intorma_bulk_net_total`, `intorma_preflight_dpi`, `intorma_preflight_grade`, `intorma_loyalty_tier_code`, `intorma_loyalty_points`) untuk build native dan `.wasm` (`10.095` B).
-- **Statistical Benchmark Harness** (`src/benchmarks.blood`) — 7 benchmark dinamis (`black_box()` anti constant-folding) dengan `std.perf.Bencher`, termasuk `bench_wa_receipt`.
+- **Statistical Benchmark Harness** (`src/benchmarks.blood`) — 10 benchmark dinamis (`black_box()` anti constant-folding) dengan `std.perf.Bencher`, termasuk `bench_wa_receipt`, `bench_preflight_dpi`, `bench_express_quote`, dan `bench_tax_invoice`.
 
 ## Modul (`src/` — 33 file sumber)
 - Domain & Harga: `domain.blood`, `catalog.blood`, `pricing.blood`, `capacity.blood`, `audit.blood`, `shipping.blood`, `finance_utils.blood`, `commercial_tiers.blood`, `print_loyalty.blood`.
@@ -21,23 +21,26 @@ Port murni dengan **paritas 100%** terhadap aturan bisnis inti **BEEYOGS/intorma
 ## Hasil Benchmark Native `-O3` (Windows x86-64, Clang 23.1.7 + xwin)
 | Benchmark | Median (ns/iter) | p95 (ns/iter) | Peak RSS |
 |---|---:|---:|---:|
-| `intorma_core.bench_wa_receipt` | `2.25` | `2.64` | `3.7 MiB` |
-| `intorma_core.bench_thr_allowance` | `4.01` | `5.77` | `3.7 MiB` |
-| `intorma_core.bench_cashflow_runway` | `5.25` | `5.96` | `3.7 MiB` |
-| `intorma_core.bench_rfm_score` | `6.21` | `7.87` | `3.7 MiB` |
-| `intorma_core.bench_churn_risk` | `6.96` | `7.74` | `3.7 MiB` |
-| `intorma_core.bench_spk_risk` | `10.08` | `12.91` | `3.7 MiB` |
-| `intorma_core.bench_impose_sheet` | `11.61` | `13.66` | `3.7 MiB` |
+| `intorma_core.bench_wa_receipt` | `1.76` | `1.93` | `3.7 MiB` |
+| `intorma_core.bench_thr_allowance` | `1.88` | `2.09` | `3.7 MiB` |
+| `intorma_core.bench_preflight_dpi` | `2.30` | `2.41` | `3.7 MiB` |
+| `intorma_core.bench_cashflow_runway` | `2.54` | `2.80` | `3.7 MiB` |
+| `intorma_core.bench_express_quote` | `2.63` | `2.80` | `3.7 MiB` |
+| `intorma_core.bench_tax_invoice` | `2.65` | `2.85` | `3.7 MiB` |
+| `intorma_core.bench_rfm_score` | `3.35` | `3.46` | `3.7 MiB` |
+| `intorma_core.bench_churn_risk` | `3.57` | `3.76` | `3.7 MiB` |
+| `intorma_core.bench_impose_sheet` | `6.31` | `6.72` | `3.7 MiB` |
+| `intorma_core.bench_spk_risk` | `6.42` | `6.95` | `3.7 MiB` |
 
 ## Verifikasi & Build
 ```powershell
 cd blood
 blood check
 blood lint                                                                         # 0 findings
-blood test --engine native --release                                               # 45 / 45 lulus
-blood test --engine vm --fuzz 250 -k property:                                     # 3.000 kasus fuzz (12 properti) lulus
-blood bench --samples 15 --warmup-ms 100 --min-ms 250                              # 7 benchmark (-O3)
-blood build --release -o intorma_core.exe                                          # 297.984 B
-blood build --release --emit cdylib --emit-header intorma_core.h -o intorma_core.dll # 70.656 B
-blood build --release --target wasm32-unknown-unknown --emit cdylib -o intorma_core.wasm # 6.102 B
+blood test --engine native --release                                               # 64 / 64 lulus
+blood test --engine vm --fuzz 250 -k property:                                     # 4.750 kasus fuzz (19 properti) lulus
+blood bench --samples 15 --warmup-ms 100 --min-ms 250                              # 10 benchmark (-O3)
+blood build --release -o intorma_core.exe
+blood build --release --emit cdylib --emit-header intorma_core.h -o intorma_core.dll
+blood build --release --target wasm32-unknown-unknown --emit cdylib -o ..\public\wasm\intorma_core.wasm # 10.095 B
 ```

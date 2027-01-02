@@ -7,6 +7,25 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Benchmark Blood `-O3` (10 Benchmark), Guard `app/admin/integrations`, & Suite Penuh 1.607/1.607 (2027-01-02)
+
+Menambahkan 3 benchmark native `-O3` untuk modul Blood Lang terbaru (`bench_tax_invoice`, `bench_express_quote`, `bench_preflight_dpi`), menyamakan null-safety Blood WASM di `app/admin/integrations/page.tsx`, serta menjalankan suite penuh `npm test` dan `next:build` untuk mengonfirmasi seluruh perubahan terakhir (CDN immutable, JSON-LD, Blood 35 simbol + 16 op live) bebas regresi.
+
+- **`blood/src/benchmarks.blood` & `blood/README.md`**: menambah `bench_preflight_dpi` (**`2.30` ns/iter**), `bench_express_quote` (**`2.63` ns/iter**), dan `bench_tax_invoice` (**`2.65` ns/iter**), seluruhnya **`3.7 MiB` peak RSS** (`blood bench --samples 15 --warmup-ms 100 --min-ms 250`).
+- **`app/admin/integrations/page.tsx`**: menjaga `blood.bytes != null` dan `(blood.exports ?? [])`.
+- **Produksi terverifikasi live (`6235abb7`)**: `GET /api/health` → `ok: true`, `db: "postgres"`, `latencyMs: 76ms`.
+- **Verifikasi:**
+  - `blood check` → `ok: check`; `blood lint` → **`ok: 0 lint findings`**.
+  - `blood bench --samples 15 --warmup-ms 100 --min-ms 250` → **10 benchmark `-O3` lulus** (`1.76`–`6.42` ns/iter median, `3.7 MiB` peak RSS).
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm test` (suite penuh) → **`1.607/1.607` lulus (`fail 0`, `66.8s`)**.
+  - `npm run next:build` → exit `0` (`78/78` halaman statis).
+- **Belum terbukti / batasan jujur:**
+  - Endpoint terautentikasi `/api/admin/blood-status` produksi belum dipanggil langsung (membutuhkan kredensial admin).
+  - Endpoint GoWA live serta alur tulis checkout Midtrans dan unggah Google Drive E2E belum diuji di produksi.
+
+---
+
 ## Blood Lang `print_loyalty.blood` (35 Simbol WASM) & Panel Uji 16 Operasi di `/admin/integrations` (2027-01-02)
 
 Menambahkan modul **`blood/src/print_loyalty.blood`** (paritas `print-preflight.ts` & `loyalty-points.ts`, 0 temuan `blood lint`), memperluas `public/wasm/intorma_core.wasm` menjadi **35/35 simbol `@export`** (`10.095 B`), menghubungkan 2 operasi baru (`preflight_dpi`, `loyalty_points`) ke `POST /api/integrations/blood/compute` (**16 operasi live**, `api/index.js` `1.108,29 kB` → `1.111,60 kB`), dan memperluas dropdown uji langsung di `AdminIntegrationsPage.tsx` dari 6 menjadi **16 operasi Blood WASM**.

@@ -114,3 +114,44 @@ pub fn bench_wa_receipt(mut b: std.perf.Bencher) -> u64 {
     }
     acc.black_box()
 }
+
+pub fn bench_tax_invoice(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    let step: i64 = 0
+    while b.step() {
+        let s = step.black_box()
+        let amt = 50000 + (s % 200) * 15000
+        let mode = if s % 2 == 0 { PpnMode.Exclude } else { PpnMode.Include }
+        let pph = if s % 3 == 0 { Pph23Mode.Apply2Pct } else { Pph23Mode.Exempt }
+        acc = acc.wrapping_add(compute_tax_invoice(amt, 11, mode, pph).net_payable.to_u64())
+        step = step + 1
+    }
+    acc.black_box()
+}
+
+pub fn bench_express_quote(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    let step: i64 = 0
+    while b.step() {
+        let s = step.black_box()
+        let base = 20000 + (s % 100) * 5000
+        let tier = express_tier_from_code(s % 3)
+        acc = acc.wrapping_add(compute_express_final_price(base, tier).to_u64())
+        step = step + 1
+    }
+    acc.black_box()
+}
+
+pub fn bench_preflight_dpi(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    let step: i64 = 0
+    while b.step() {
+        let s = step.black_box()
+        let pw = 1200 + (s % 3000)
+        let ph = 1600 + (s % 3000)
+        let usage = preflight_usage_from_flag(s % 2)
+        acc = acc.wrapping_add(evaluate_print_preflight(pw, ph, 3000, 4000, usage).effective_dpi.to_u64())
+        step = step + 1
+    }
+    acc.black_box()
+}

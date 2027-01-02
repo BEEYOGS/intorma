@@ -117,7 +117,7 @@ export default function NextAdminIntegrationsPage() {
           </div>
         )}
 
-        {blood && (
+        {blood && blood.bytes != null && (
           <section className="oc-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-[13px] font-semibold text-[var(--v2-text-base)]">
@@ -126,10 +126,10 @@ export default function NextAdminIntegrationsPage() {
               <span className="oc-tag">{blood.engine}</span>
             </div>
             <p className="mt-1 font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">
-              {blood.bytes.toLocaleString('id-ID')} B · {blood.exports.length} ekspor aktif
+              {blood.bytes.toLocaleString('id-ID')} B · {(blood.exports ?? []).length} ekspor aktif
             </p>
             <div className="mt-2 flex flex-wrap gap-1">
-              {blood.exports.map((sym) => (
+              {(blood.exports ?? []).map((sym) => (
                 <span
                   key={sym}
                   className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--v2-text-muted)]"
