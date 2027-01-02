@@ -242,18 +242,21 @@ export default function AdminAutopilotPage() {
           </section>
 
           <section className="oc-card space-y-4 p-5">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">
                 3. Simulasi Elastisitas Margin
               </h2>
-              <input
-                type="text"
-                inputMode="numeric"
-                value={formatIdInput(hpp)}
-                onChange={(e) => setHpp(digitsOnly(e.target.value))}
-                className="oc-input h-9 w-32 rounded-[4px] px-2.5 font-mono text-xs tabular-nums"
-                aria-label="HPP dasar"
-              />
+              <label className="flex items-center gap-2 text-xs text-[var(--v2-text-muted)]">
+                <span>HPP (Rp)</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={formatIdInput(hpp)}
+                  onChange={(e) => setHpp(digitsOnly(e.target.value))}
+                  className="oc-input h-9 w-28 rounded-[4px] px-2.5 font-mono text-xs tabular-nums text-[var(--v2-text-base)]"
+                  aria-label="HPP dasar"
+                />
+              </label>
             </div>
             <div className="space-y-1.5 text-xs">
               {bands.map((b) => (

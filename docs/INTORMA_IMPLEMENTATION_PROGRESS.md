@@ -7,6 +7,22 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Polish Label `HPP (Rp)` `/admin/autopilot` & Grid Select `/admin/sablon-uv` (2027-01-02)
+
+Menindaklanjuti dua catatan visual minor dari audit 8 alat admin khusus Next.js.
+
+- **`app/admin/autopilot/page.tsx`:** membungkus input `45.000` pada bagian `3. Simulasi Elastisitas Margin` dengan `<label>` `HPP (Rp)` yang jelas dan `flex-wrap`.
+- **`app/admin/sablon-uv/page.tsx`:** mengubah grid Standing Banner menjadi 2 kolom (`grid-cols-1 gap-3 sm:grid-cols-2`, `min-w-0` pada select, dan `Qty` `sm:col-span-2`) agar `Roll-Up 80×200`, `Albatros / Luster`, dan angka `Qty` tampil utuh tanpa terpotong atau meluber antar kartu.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard `v2-tokens-complete.test.ts` → **5/5 lulus**.
+  - `npm run next:build` → exit `0` (**78/78 halaman statis**).
+  - Screenshot ulang Chrome headless CDP (2× DPR, `1280×800`, `sw === cw`, `ERRORS=[]`): `/admin/autopilot` dan `/admin/sablon-uv`.
+- **Belum terbukti / batasan jujur:**
+  - Verifikasi produksi tetap GET-only; belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Audit Visual 8 Alat Admin Khusus Next.js (`app/admin/*`) (2027-01-02)
 
 Melakukan audit visual Chrome headless CDP (2× DPR, `1280×800`) dengan intersepsi mock `Fetch.enable` (hanya di harness CDP, tanpa menyentuh kode/guard keamanan aplikasi) untuk 8 halaman alat admin khusus Next.js:

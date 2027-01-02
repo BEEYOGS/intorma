@@ -120,8 +120,8 @@ export default function AdminSablonUvPage() {
         <div className="grid gap-5 lg:grid-cols-2">
           <section className="oc-card space-y-4 p-5">
             <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">1. Standing Banner</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="min-w-0">
                 <span className="mb-1 block text-xs text-[var(--v2-text-muted)]">Tipe Stand</span>
                 <Select
                   aria-label="Tipe standing banner"
@@ -135,7 +135,7 @@ export default function AdminSablonUvPage() {
                   <option value="tripod">Tripod Banner</option>
                 </Select>
               </div>
-              <div>
+              <div className="min-w-0">
                 <span className="mb-1 block text-xs text-[var(--v2-text-muted)]">Media</span>
                 <Select
                   aria-label="Media cetak"
@@ -147,7 +147,7 @@ export default function AdminSablonUvPage() {
                   <option value="albatros_luster">Albatros / Luster</option>
                 </Select>
               </div>
-              <label className="text-xs text-[var(--v2-text-muted)]">
+              <label className="text-xs text-[var(--v2-text-muted)] sm:col-span-2">
                 Qty
                 <input
                   type="number"
