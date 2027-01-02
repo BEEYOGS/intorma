@@ -33,3 +33,11 @@ test('halaman pesan tidak diindeks mesin pencari', () => {
   const pesanBlock = meta.slice(meta.indexOf("'/pesan':"));
   assert.match(pesanBlock.slice(0, 200), /noindex: true/);
 });
+
+test('InboxButtons menolak count undefined/NaN dan AdminShell tidak menggandakan tombol Cari saat sidebar terbuka', () => {
+  const inboxButtons = readFileSync(new URL('../components/layout/InboxButtons.tsx', import.meta.url), 'utf8');
+  const adminShell = readFileSync(new URL('../components/layout/AdminShell.tsx', import.meta.url), 'utf8');
+  assert.match(inboxButtons, /if \(!Number\.isFinite\(count\) \|\| count <= 0\) return null;/);
+  assert.match(inboxButtons, /Number\.isFinite\(notifications\?\.total\)/);
+  assert.match(adminShell, /sidebarCollapsed \? 'sm:inline-flex' : 'sm:inline-flex lg:hidden'/);
+});

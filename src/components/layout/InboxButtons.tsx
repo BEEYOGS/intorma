@@ -13,7 +13,7 @@ interface InboxButtonsProps {
 }
 
 function Badge({ count }: { count: number }) {
-  if (count <= 0) return null;
+  if (!Number.isFinite(count) || count <= 0) return null;
   return (
     <span
       aria-hidden="true"
@@ -50,8 +50,8 @@ export function InboxButtons({
           api.chatUnread(mode === 'customer' ? customerWa : undefined),
           api.notificationUnread(mode === 'customer' ? customerWa : undefined),
         ]);
-        setChatUnread(chat.total);
-        setNotificationUnread(notifications.total);
+        setChatUnread(Number.isFinite(chat?.total) ? chat.total : 0);
+        setNotificationUnread(Number.isFinite(notifications?.total) ? notifications.total : 0);
       } catch {
         // Header tidak boleh memunculkan error global hanya karena badge gagal dimuat.
       } finally {

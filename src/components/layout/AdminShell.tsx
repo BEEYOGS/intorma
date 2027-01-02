@@ -555,7 +555,6 @@ export function AdminShell({
               mode="admin"
               chatHref="/admin/pesan"
               notificationsHref="/admin/notifikasi"
-              className="-mr-1"
             />
             <button
               type="button"
@@ -569,7 +568,9 @@ export function AdminShell({
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Cari perintah admin (Ctrl K)"
-              className="relative hidden h-8 cursor-pointer items-center gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-button-neutral-hover)] hover:text-[var(--v2-text-base)] before:absolute before:inset-x-0 before:inset-y-[-6px] before:content-[''] sm:inline-flex"
+              className={`relative hidden h-8 cursor-pointer items-center gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-button-neutral-hover)] hover:text-[var(--v2-text-base)] before:absolute before:inset-x-0 before:inset-y-[-6px] before:content-[''] ${
+                sidebarCollapsed ? 'sm:inline-flex' : 'sm:inline-flex lg:hidden'
+              }`}
             >
               <Search aria-hidden="true" className="size-3.5" />
               <span className="hidden md:inline">Cari</span>

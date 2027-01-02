@@ -7,6 +7,30 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaikan Badge Kosong `InboxButtons` & Hapus Duplikat `Cari Ctrl K` di Header Admin (2027-01-02)
+
+Menindaklanjuti dua temuan nyata dari screenshot header `/admin` di `1280px`.
+
+- **Bug badge kosong (`src/components/layout/InboxButtons.tsx`):**
+  - Sebelumnya `if (count <= 0) return null;` meloloskan `undefined`/`NaN` (`undefined <= 0 === false`), sehingga respons parsial tanpa `total` memunculkan kotak merah kosong pada ikon lonceng.
+  - Diubah ke `if (!Number.isFinite(count) || count <= 0) return null;` dan nilai hasil API dinormalisasi dengan `Number.isFinite(...)`.
+- **Header admin lebih lega (`src/components/layout/AdminShell.tsx`):**
+  - Tombol `Cari Ctrl K` di header atas disembunyikan pada `lg+` saat sidebar terbuka (karena sidebar sudah memiliki `Cari... Ctrl K`); tombol tetap muncul di mobile/tablet dan saat sidebar diciutkan.
+  - Menghapus `-mr-1` pada `<InboxButtons>` agar spasi ikon notifikasi ke tombol aksi seimbang.
+- **Penjaga regresi (`src/lib/inbox-routes.test.ts`):**
+  - Mengunci guard `Number.isFinite(count)` pada `InboxButtons.tsx` dan kondisi `sidebarCollapsed ? 'sm:inline-flex' : 'sm:inline-flex lg:hidden'` pada `AdminShell.tsx`.
+  - Uji mutasi atomik pada `InboxButtons.tsx`: tes gagal (`MUTATION_EXIT=1`), lalu dipulihkan bersih.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (6 berkas: `inbox-routes`, `admin-nav-and-nullsafe`, `nav-redesign`, `admin-sidebar-badge`, `admin-sidebar-overlap`, `v2-tokens-complete`) → **16/16 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata `api/index.js` dikembalikan).
+  - Screenshot Chrome headless `1280×800` pada `/admin` dan `/admin/pemilik` ditinjau langsung → kotak merah kosong hilang, tombol `Cari Ctrl K` tidak lagi ganda, spasi header rapi, `scrollWidth === clientWidth`.
+- **Belum terbukti / batasan jujur:**
+  - Status sidebar diciutkan (`sidebarCollapsed = true`) dan tampilan mobile `< lg` untuk header baru belum di-screenshot pada putaran ini.
+  - Belum diuji terhadap data produksi, perangkat fisik, atau browser non-Blink.
+
+---
+
 ## Perbaikan Crash Null-Safety `workflow.designer` & Label Sidebar Terpotong (2027-01-02)
 
 Menindaklanjuti dua temuan nyata dari audit visual & produksi (health check produksi `https://in-torma.vercel.app/api/health`: `ok:true`, `db:"postgres"`, `latencyMs:2`, `build.commit:"c6ab1c39"`).
