@@ -7,6 +7,31 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Redesign Halaman Login Admin (`/admin/login`) — Hapus Visual Wireframe/Slop (2027-01-02)
+
+Menindaklanjuti umpan balik pengguna bahwa panel kiri `/admin/login` terasa "slop" dan kosong.
+
+- **Perubahan (`src/pages/admin/AdminLoginPage.tsx`, `app/admin/login/page.tsx`):**
+  - Menghapus elemen dekoratif/cliché wireframe: `CropMarks()` di sudut, titik palsu `CMYK · WIB`, label `OPS-CONSOLE` / `AUTENTIKASI / HMAC`, headline besar dua warna putih/abu-abu, dan daftar `STASIUN DIVISI` ganda yang mengulang pilihan role di kolom kanan.
+  - Mengganti layout layar penuh timpang dengan komposisi terpusat (`max-w-[960px]`) di atas kanvas `#080808`, header tunggal ringkas (`BrandLogo` + pil status server + tombol kembali ke toko), dan footer satu baris.
+  - Kolom kiri (desktop) kini menampilkan pratinjau dinamis divisi yang dipilih (ikon, deskripsi, serta rute tujuan nyata dari `getWorkspaceHome(selectedRole)`) dan kartu **Status layanan** 2×2 tenang dengan indikator titik semantik dari `/api/health` (tanpa tumpukan pil hijau atau label mentah `/api/health`).
+  - Kolom kanan berupa kartu login `#111111` terfokus (`420px`) dengan grid kartu divisi 2×3 berikon (`aria-pressed`, border/check Royal Blue `#3b5cf6`), kolom sandi muncul setelah divisi dipilih, dan tombol utama kontras `#dbdbdb`.
+  - Memperbaiki bentrok `relative absolute` pada tombol tampil/sembunyikan sandi.
+- **Tes penjaga (`src/lib/admin-login-badges.test.ts`):**
+  - Menambah tes yang melarang kembalinya `CropMarks`, `OPS-CONSOLE`, `CMYK · WIB`, dan `STASIUN DIVISI`, serta mengunci penggunaan `getWorkspaceHome(selectedRole)`.
+  - Uji mutasi atomik pada `AdminLoginPage.tsx`: tes gagal (`MUTATION_EXIT=1`) saat `CropMarks` disuntikkan, lalu dipulihkan bersih.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Subset tes penjaga (`admin-login-badges`, `workspace-login-guard`, `obsidian-geist-v2`, `a11y-focus`, `touch-target-44`, `hig-touch-target`) → **38/38 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata `api/index.js` dikembalikan).
+  - QA screenshot Chrome headless (CDP, mock `/api/health`): `1280×800` (belum dipilih & `Owner / Pemilik` aktif) dan `390×844` → `scrollWidth === clientWidth`, `0` error konsol. Screenshot ditinjau langsung.
+- **Belum terbukti / batasan jujur:**
+  - `next:build` dan screenshot server Next.js belum dijalankan pada putaran ini; paritas kode `app/admin/login/page.tsx` diperiksa lewat `tsc --noEmit`.
+  - Alur submit login nyata terhadap server produksi / `admin_sessions` tidak diuji (screenshot memakai mock health lokal).
+  - Belum diuji di browser non-Blink (Safari/Firefox) atau perangkat fisik.
+
+---
+
 ## Polish "Studio Console" Ronde 3: Ulasan, Unduh Aplikasi, FAQ, ACC & Tracking Token (2027-01-02)
 
 Lanjutan dari ronde 2 (`27c2a68`) untuk menyamakan sisa halaman pelanggan dan tombol legacy ke bahasa visual Studio Console (`obsidian-geist-nyx` v2).

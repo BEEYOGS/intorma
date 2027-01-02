@@ -34,3 +34,8 @@ test('setiap badge memakai ikon peran yang sama dengan sidebar', () => {
   assert.match(page, /Boxes/);
   assert.match(page, /Truck/);
 });
+
+test('halaman login bebas dekorasi crop marks dan daftar divisi ganda', () => {
+  assert.doesNotMatch(page, /CropMarks|OPS-CONSOLE|CMYK · WIB|STASIUN DIVISI/);
+  assert.match(page, /getWorkspaceHome\(selectedRole\)/);
+});

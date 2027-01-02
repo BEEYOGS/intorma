@@ -2,10 +2,17 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Boxes,
+  Check,
+  CreditCard,
   Crown,
+  Database,
   Eye,
   EyeOff,
+  HardDrive,
+  Lock,
+  MessageCircle,
   PenTool,
   Printer,
   ShieldCheck,
@@ -42,15 +49,6 @@ const ROLE_ORDER: RoleKey[] = [
   'FIELD_TEAM',
 ];
 
-const ROLE_CODE: Record<RoleKey, string> = {
-  OWNER: '01',
-  ADMIN: '02',
-  DESIGNER: '03',
-  PRODUCTION: '04',
-  INVENTORY_QC: '05',
-  FIELD_TEAM: '06',
-};
-
 interface HealthSnapshot {
   state: 'checking' | 'online' | 'offline';
   db?: string;
@@ -62,19 +60,32 @@ interface HealthSnapshot {
   drive?: boolean;
 }
 
-function CropMarks() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      <span className="absolute left-3 top-3 h-3 w-[0.5px] bg-[rgba(255,255,255,0.24)]" />
-      <span className="absolute left-3 top-3 h-[0.5px] w-3 bg-[rgba(255,255,255,0.24)]" />
-      <span className="absolute right-3 top-3 h-3 w-[0.5px] bg-[rgba(255,255,255,0.24)]" />
-      <span className="absolute right-3 top-3 h-[0.5px] w-3 bg-[rgba(255,255,255,0.24)]" />
-      <span className="absolute bottom-3 left-3 h-3 w-[0.5px] bg-[rgba(255,255,255,0.24)]" />
-      <span className="absolute bottom-3 left-3 h-[0.5px] w-3 bg-[rgba(255,255,255,0.24)]" />
-      <span className="absolute bottom-3 right-3 h-3 w-[0.5px] bg-[rgba(255,255,255,0.24)]" />
-      <span className="absolute bottom-3 right-3 h-[0.5px] w-3 bg-[rgba(255,255,255,0.24)]" />
-    </div>
-  );
+type StatusTone = 'ok' | 'warn' | 'muted' | 'danger';
+
+function statusDotClass(tone: StatusTone): string {
+  switch (tone) {
+    case 'ok':
+      return 'bg-[#6bd586]';
+    case 'warn':
+      return 'bg-[#f2cf76]';
+    case 'danger':
+      return 'bg-[#f17471]';
+    default:
+      return 'bg-[#8e8e8e]';
+  }
+}
+
+function statusTextClass(tone: StatusTone): string {
+  switch (tone) {
+    case 'ok':
+      return 'text-[var(--v2-text-base)]';
+    case 'warn':
+      return 'text-[var(--v2-warning-fg)]';
+    case 'danger':
+      return 'text-[var(--v2-danger-fg)]';
+    default:
+      return 'text-[var(--v2-text-faint)]';
+  }
 }
 
 export function AdminLoginPage() {
@@ -204,189 +215,213 @@ export function AdminLoginPage() {
     }
   };
 
+  const ActiveIcon = selectedRole ? ROLE_ICONS[selectedRole] : Lock;
+
+  const serviceRows: Array<{
+    key: string;
+    label: string;
+    Icon: React.ComponentType<{ className?: string }>;
+    value: string;
+    tone: StatusTone;
+  }> = [
+    {
+      key: 'db',
+      label: 'Database',
+      Icon: Database,
+      value:
+        health.state === 'checking'
+          ? 'Memeriksa'
+          : health.state === 'offline'
+            ? 'Offline'
+            : `${health.db ?? 'aktif'}${health.latencyMs != null ? ` · ${health.latencyMs}ms` : ''}`,
+      tone:
+        health.state === 'online'
+          ? 'ok'
+          : health.state === 'offline'
+            ? 'danger'
+            : 'muted',
+    },
+    {
+      key: 'wa',
+      label: 'WhatsApp',
+      Icon: MessageCircle,
+      value:
+        health.state === 'checking'
+          ? 'Memeriksa'
+          : health.wa
+            ? health.waProvider ?? 'Aktif'
+            : 'Nonaktif',
+      tone: health.state === 'checking' ? 'muted' : health.wa ? 'ok' : 'muted',
+    },
+    {
+      key: 'pay',
+      label: 'Pembayaran',
+      Icon: CreditCard,
+      value:
+        health.state === 'checking'
+          ? 'Memeriksa'
+          : health.midtrans
+            ? health.midtransEnv === 'production'
+              ? 'Live'
+              : 'Sandbox'
+            : 'Nonaktif',
+      tone:
+        health.state === 'checking'
+          ? 'muted'
+          : health.midtrans
+            ? health.midtransEnv === 'production'
+              ? 'ok'
+              : 'warn'
+            : 'muted',
+    },
+    {
+      key: 'drive',
+      label: 'Berkas',
+      Icon: HardDrive,
+      value:
+        health.state === 'checking'
+          ? 'Memeriksa'
+          : health.drive
+            ? 'Google Drive'
+            : 'Lokal',
+      tone: health.state === 'checking' ? 'muted' : health.drive ? 'ok' : 'muted',
+    },
+  ];
+
   return (
-    <div className="min-h-dvh w-full bg-[#080808] text-[#fafafa] lg:grid lg:grid-cols-[minmax(0,1.12fr)_minmax(420px,0.88fr)]">
-      {/* Kolom kiri: lembar kontrol / specimen produksi studio */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden border-r-[0.5px] border-[var(--v2-border-base)] bg-[#080808] p-10 lg:flex xl:p-12">
-        <CropMarks />
+    <div className="flex min-h-dvh w-full flex-col bg-[var(--v2-bg-deep)] text-[var(--v2-text-base)]">
+      {/* Header tunggal ringkas */}
+      <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)]/95 px-5 backdrop-blur sm:px-8">
+        <AppLink href="/" aria-label="in.torma beranda" className="inline-flex shrink-0 items-center">
+          <BrandLogo className="h-[18px] w-auto" />
+        </AppLink>
 
-        <div className="flex items-center justify-between gap-4 border-b-[0.5px] border-[var(--v2-border-muted)] pb-5">
-          <AppLink href="/" aria-label="in.torma beranda" className="inline-flex shrink-0 items-center">
-            <BrandLogo className="h-5 w-auto" />
-          </AppLink>
-          <div className="flex items-center gap-3 font-mono text-[10px] tracking-[0.08em] text-[#8e8e8e]">
-            <span>OPS-CONSOLE</span>
-            <span className="h-2.5 w-[0.5px] bg-[var(--v2-border-strong)]" aria-hidden="true" />
-            <span className="inline-flex items-center gap-1.5 tabular-nums">
-              <span
-                aria-hidden="true"
-                className={`size-1.5 rounded-full ${
-                  health.state === 'online'
-                    ? 'bg-[#6bd586]'
-                    : health.state === 'offline'
-                      ? 'bg-[#f17471]'
-                      : 'bg-[#8e8e8e]'
-                }`}
-              />
-              {health.state === 'online'
-                ? 'SISTEM SIAP'
-                : health.state === 'offline'
-                  ? 'GANGGUAN API'
-                  : 'MEMERIKSA'}
-            </span>
-          </div>
-        </div>
-
-        <div className="my-10 space-y-10">
-          <div className="max-w-lg space-y-3">
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8e8e8e]">
-              Ruang Kerja Internal · Percetakan &amp; Desain
-            </p>
-            <h1 className="font-display text-[44px] font-semibold leading-[1.03] tracking-[-0.04em] text-[#fafafa] xl:text-[52px]">
-              Meja kendali
-              <span className="block text-[#8e8e8e]">cetak &amp; pesanan.</span>
-            </h1>
-          </div>
-
-          {/* Telemetri langsung dari /api/health — tanpa angka rekaan */}
-          <div className="border-y-[0.5px] border-[var(--v2-border-base)]">
-            <dl className="grid grid-cols-4 divide-x-[0.5px] divide-[var(--v2-border-muted)]">
-              <div className="py-3 pr-3">
-                <dt className="font-mono text-[10px] tracking-[0.08em] text-[#8e8e8e]">DB</dt>
-                <dd className="mt-1 truncate font-mono text-[11px] tabular-nums text-[#fafafa]">
-                  {health.state === 'checking'
-                    ? '—'
-                    : health.state === 'offline'
-                      ? 'offline'
-                      : `${health.db ?? 'aktif'}${health.latencyMs != null ? ` · ${health.latencyMs}ms` : ''}`}
-                </dd>
-              </div>
-              <div className="px-3 py-3">
-                <dt className="font-mono text-[10px] tracking-[0.08em] text-[#8e8e8e]">WA</dt>
-                <dd className="mt-1 truncate font-mono text-[11px] text-[#fafafa]">
-                  {health.state === 'checking'
-                    ? '—'
-                    : health.wa
-                      ? health.waProvider ?? 'aktif'
-                      : 'nonaktif'}
-                </dd>
-              </div>
-              <div className="px-3 py-3">
-                <dt className="font-mono text-[10px] tracking-[0.08em] text-[#8e8e8e]">BAYAR</dt>
-                <dd className="mt-1 truncate font-mono text-[11px] text-[#fafafa]">
-                  {health.state === 'checking'
-                    ? '—'
-                    : health.midtrans
-                      ? health.midtransEnv === 'production'
-                        ? 'live'
-                        : 'sandbox'
-                      : 'nonaktif'}
-                </dd>
-              </div>
-              <div className="py-3 pl-3">
-                <dt className="font-mono text-[10px] tracking-[0.08em] text-[#8e8e8e]">FILE</dt>
-                <dd className="mt-1 truncate font-mono text-[11px] text-[#fafafa]">
-                  {health.state === 'checking' ? '—' : health.drive ? 'drive' : 'lokal'}
-                </dd>
-              </div>
-            </dl>
-          </div>
-
-          {/* Indeks 6 stasiun divisi interaktif */}
-          {!needsSetup && (
-            <div>
-              <div className="mb-2 flex items-center justify-between font-mono text-[10px] tracking-[0.1em] text-[#8e8e8e]">
-                <span>STASIUN DIVISI</span>
-                <span>01 — 06</span>
-              </div>
-              <ul className="divide-y-[0.5px] divide-[var(--v2-border-muted)] border-y-[0.5px] border-[var(--v2-border-muted)]">
-                {ROLE_ORDER.map((role) => {
-                  const active = selectedRole === role;
-                  return (
-                    <li key={role}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedRole(role);
-                          setError('');
-                        }}
-                        aria-pressed={active}
-                        className={`relative flex w-full items-center gap-4 px-2 py-2.5 text-left transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-[#111111] text-[#fafafa]'
-                            : 'text-[#aeaeae] hover:bg-[var(--v2-row-hover)] hover:text-[#fafafa]'
-                        }`}
-                      >
-                        {active && (
-                          <span
-                            aria-hidden="true"
-                            className="absolute inset-y-0 left-0 w-[2px] bg-[#3b5cf6]"
-                          />
-                        )}
-                        <span
-                          className={`font-mono text-[10px] tabular-nums ${
-                            active ? 'text-[#a2bcff]' : 'text-[#8e8e8e]'
-                          }`}
-                        >
-                          {ROLE_CODE[role]}
-                        </span>
-                        <span className="w-28 shrink-0 text-[12.5px] font-medium">
-                          {ROLE_LABELS[role]}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-[11.5px] text-[#8e8e8e]">
-                          {ROLE_DESCRIPTIONS[role]}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between gap-4 border-t-[0.5px] border-[var(--v2-border-muted)] pt-5">
-          <div className="flex items-center gap-2" aria-hidden="true">
-            <span className="size-1.5 bg-[#00a6d6]" />
-            <span className="size-1.5 bg-[#d4267e]" />
-            <span className="size-1.5 bg-[#e5c100]" />
-            <span className="size-1.5 bg-[#fafafa]" />
-            <span className="ml-2 font-mono text-[10px] tracking-[0.08em] text-[#8e8e8e]">
-              CMYK · WIB
-            </span>
-          </div>
-          <span className="font-mono text-[10px] tracking-[0.06em] text-[#8e8e8e]">
-            in.torma / print ops
-          </span>
-        </div>
-      </aside>
-
-      {/* Kolom kanan: workstation autentikasi rata tanpa kartu mengambang */}
-      <div className="flex min-h-dvh flex-col justify-between bg-[#111111]">
-        <header className="flex h-12 shrink-0 items-center justify-between border-b-[0.5px] border-[var(--v2-border-muted)] px-5 sm:px-8">
-          <AppLink
-            href="/"
-            aria-label="in.torma beranda"
-            className="inline-flex shrink-0 items-center lg:hidden"
+        <div className="flex items-center gap-3">
+          <span
+            className="hidden items-center gap-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)] sm:inline-flex"
+            aria-live="polite"
           >
-            <BrandLogo className="h-[18px] w-auto" />
-          </AppLink>
-          <span className="hidden font-mono text-[10px] tracking-[0.1em] text-[#8e8e8e] lg:inline">
-            {needsSetup ? 'SETUP / 00' : 'AUTENTIKASI / HMAC'}
+            <span
+              aria-hidden="true"
+              className={`size-1.5 rounded-full ${
+                health.state === 'online'
+                  ? 'bg-[#6bd586]'
+                  : health.state === 'offline'
+                    ? 'bg-[#f17471]'
+                    : 'bg-[#8e8e8e]'
+              }`}
+            />
+            {health.state === 'online'
+              ? 'Server online'
+              : health.state === 'offline'
+                ? 'API gangguan'
+                : 'Memeriksa'}
           </span>
+
           <AppLink
             href="/"
-            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#aeaeae] transition-colors hover:text-[#fafafa]"
+            className="oc-btn oc-btn-ghost comfort-target h-9 gap-1.5 px-2.5 text-xs font-medium"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             <span>Kembali ke toko</span>
           </AppLink>
-        </header>
+        </div>
+      </header>
 
-        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center px-5 py-10 sm:px-8">
-          <div className="space-y-8">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.1em] text-[#8e8e8e] lg:hidden">
+      {/* Area utama terpusat & seimbang */}
+      <main className="mx-auto flex w-full max-w-[960px] flex-1 items-center px-5 py-8 sm:px-8 lg:py-12">
+        <div className="grid w-full grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-center lg:gap-12">
+          {/* Kolom kiri: ringkasan ruang kerja & pratinjau divisi terpilih */}
+          <section className="hidden space-y-6 lg:block" aria-label="Ringkasan ruang kerja">
+            <div className="space-y-2.5">
+              <h1 className="text-[30px] font-semibold leading-[1.15] tracking-[-0.03em] text-[var(--v2-text-base)]">
+                Ruang kerja internal in.torma
+              </h1>
+              <p className="max-w-md text-[13.5px] leading-6 text-[var(--v2-text-muted)]">
+                Kelola pesanan masuk, antrean produksi, proofing desain, pembayaran, dan stok bahan
+                dari satu tempat.
+              </p>
+            </div>
+
+            {/* Pratinjau divisi aktif */}
+            <div className="rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
+              <div className="flex items-start gap-3">
+                <span
+                  className={`inline-flex size-9 shrink-0 items-center justify-center rounded-[6px] border-[0.5px] transition-colors ${
+                    selectedRole
+                      ? 'border-[#3b5cf6] bg-[#3b5cf6] text-[#ffffff]'
+                      : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]'
+                  }`}
+                >
+                  <ActiveIcon className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[13.5px] font-semibold text-[var(--v2-text-base)]">
+                      {selectedRole ? ROLE_LABELS[selectedRole] : 'Belum ada divisi dipilih'}
+                    </p>
+                    {selectedRole && (
+                      <code className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--v2-text-muted)]">
+                        {getWorkspaceHome(selectedRole)}
+                      </code>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[12.5px] leading-5 text-[var(--v2-text-muted)]">
+                    {selectedRole
+                      ? ROLE_DESCRIPTIONS[selectedRole]
+                      : 'Pilih divisi di formulir sebelah kanan untuk melihat ringkasan akses dan membuka kolom sandi.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Status layanan langsung dari /api/health */}
+            <div className="overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
+              <div className="flex items-center justify-between border-b-[0.5px] border-[var(--v2-border-muted)] px-4 py-2.5">
+                <p className="text-[11.5px] font-medium text-[var(--v2-text-muted)]">
+                  Status layanan
+                </p>
+                <span className="font-mono text-[10px] text-[var(--v2-text-faint)]">
+                  {health.state === 'online'
+                    ? 'aktif'
+                    : health.state === 'offline'
+                      ? 'terputus'
+                      : 'memeriksa'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-px bg-[var(--v2-border-muted)]">
+                {serviceRows.map(({ key, label, Icon, value, tone }) => (
+                  <div
+                    key={key}
+                    className="flex flex-col gap-1.5 bg-[var(--v2-bg-base)] px-4 py-3"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--v2-text-faint)]">
+                      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>{label}</span>
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 font-mono text-[12px] font-medium tabular-nums ${statusTextClass(tone)}`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`size-1.5 shrink-0 rounded-full ${statusDotClass(tone)}`}
+                      />
+                      <span className="truncate">{value}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <p className="text-[11.5px] text-[var(--v2-text-faint)]">
+              Semua sesi dan hak akses divisi divalidasi langsung di server.
+            </p>
+          </section>
+
+          {/* Kolom kanan: kartu masuk terfokus */}
+          <div className="mx-auto w-full max-w-[420px] rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-6 sm:p-7">
+            <div className="space-y-1.5">
+              <div className="mb-2 flex items-center gap-2 font-mono text-[10px] text-[var(--v2-text-faint)] lg:hidden">
                 <span
                   aria-hidden="true"
                   className={`size-1.5 rounded-full ${
@@ -405,20 +440,20 @@ export function AdminLoginPage() {
                       : 'Memeriksa server…'}
                 </span>
               </div>
-              <h2 className="font-display text-[26px] font-semibold leading-tight tracking-[-0.03em] text-[#fafafa]">
-                {needsSetup ? 'Atur Sandi Awal' : 'Masuk ke Konsol'}
+              <h2 className="text-[20px] font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+                {needsSetup ? 'Atur sandi awal' : 'Masuk ke konsol'}
               </h2>
-              <p className="text-[13px] leading-5 text-[#aeaeae]">
+              <p className="text-[13px] leading-5 text-[var(--v2-text-muted)]">
                 {needsSetup
-                  ? 'Buat kata sandi pertama untuk mengunci operasional studio.'
-                  : 'Gunakan divisi dan sandi kerja Anda untuk melanjutkan.'}
+                  ? 'Buat sandi pertama untuk mengamankan akses studio.'
+                  : 'Pilih divisi lalu masukkan sandi kerja Anda.'}
               </p>
             </div>
 
             {secretRequired && (
               <p
                 role="alert"
-                className="flex items-start gap-2.5 rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-3 py-2.5 text-[12px] leading-relaxed text-[var(--v2-warning-fg)]"
+                className="mt-5 flex items-start gap-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-3 py-2.5 text-[12px] leading-relaxed text-[var(--v2-warning-fg)]"
               >
                 <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                 <span>
@@ -429,16 +464,19 @@ export function AdminLoginPage() {
             )}
 
             {!needsSetup && (
-              <section aria-label="Pilih divisi untuk masuk" className="space-y-3">
-                <div className="flex items-center justify-between font-mono text-[10px] tracking-[0.1em] text-[#8e8e8e]">
-                  <span>01 / PILIH DIVISI</span>
+              <section aria-label="Pilih divisi untuk masuk" className="mt-6 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-medium text-[var(--v2-text-muted)]">
+                    Divisi
+                  </span>
                   {selectedRole && (
-                    <span className="text-[#a2bcff]">
-                      {ROLE_CODE[selectedRole]} · {ROLE_LABELS[selectedRole].toUpperCase()}
+                    <span className="font-mono text-[11px] text-[var(--v2-text-accent)]">
+                      {ROLE_LABELS[selectedRole]}
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+
+                <div className="grid grid-cols-2 gap-2">
                   {ROLE_ORDER.map((role) => {
                     const Icon = ROLE_ICONS[role];
                     const active = selectedRole === role;
@@ -452,21 +490,33 @@ export function AdminLoginPage() {
                         }}
                         aria-pressed={active}
                         title={ROLE_DESCRIPTIONS[role]}
-                        className={`flex min-h-11 items-center gap-2 rounded-[4px] border-[0.5px] px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                        className={`group relative flex min-h-[58px] cursor-pointer flex-col justify-between rounded-[6px] border-[0.5px] p-2.5 text-left transition-colors ${
                           active
-                            ? 'border-[var(--v2-border-focus)] bg-[#3b5cf6]/12 text-[#fafafa]'
-                            : 'border-[var(--v2-border-base)] bg-[#080808] text-[#aeaeae] hover:border-[var(--v2-border-strong)] hover:text-[#fafafa]'
+                            ? 'border-[#3b5cf6] bg-[#3b5cf6]/10 text-[var(--v2-text-base)]'
+                            : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]'
                         }`}
                       >
-                        <Icon
-                          className={`size-3.5 shrink-0 ${active ? 'text-[#a2bcff]' : 'text-[#8e8e8e]'}`}
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0 flex-1 truncate text-[12px] font-medium">
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex size-6 items-center justify-center rounded-[4px] border-[0.5px] transition-colors ${
+                              active
+                                ? 'border-[#3b5cf6] bg-[#3b5cf6] text-[#ffffff]'
+                                : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)] group-hover:text-[var(--v2-text-base)]'
+                            }`}
+                          >
+                            <Icon className="size-3.5" aria-hidden="true" />
+                          </span>
+                          {active && (
+                            <span
+                              aria-hidden="true"
+                              className="inline-flex size-4 items-center justify-center rounded-full bg-[#3b5cf6] text-[#ffffff]"
+                            >
+                              <Check className="size-2.5" />
+                            </span>
+                          )}
+                        </div>
+                        <span className="mt-2 truncate text-[12px] font-medium leading-tight">
                           {ROLE_LABELS[role]}
-                        </span>
-                        <span className="font-mono text-[10px] tabular-nums text-[#8e8e8e]">
-                          {ROLE_CODE[role]}
                         </span>
                       </button>
                     );
@@ -475,20 +525,21 @@ export function AdminLoginPage() {
               </section>
             )}
 
-            <div className="border-t-[0.5px] border-[var(--v2-border-muted)] pt-6">
-              <p className="mb-3 font-mono text-[10px] tracking-[0.1em] text-[#8e8e8e]">
-                {needsSetup ? '01 / KATA SANDI BARU' : '02 / VERIFIKASI SANDI'}
-              </p>
-
+            <div className="mt-6 border-t-[0.5px] border-[var(--v2-border-muted)] pt-5">
               {!needsSetup && !selectedRole ? (
-                <div className="rounded-[4px] border-[0.5px] border-dashed border-[var(--v2-border-base)] bg-[#080808] px-3.5 py-4 text-[12px] text-[#8e8e8e]">
-                  Pilih salah satu divisi di atas untuk membuka kolom sandi.
-                </div>
+                <p className="flex items-center gap-2 text-[12.5px] text-[var(--v2-text-faint)]">
+                  <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>Pilih divisi di atas untuk membuka kolom sandi.</span>
+                </p>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <FormField
                     id="admin-password"
-                    label={needsSetup ? 'Password Baru (min. 8 karakter)' : `Password · ${selectedRole ? ROLE_LABELS[selectedRole] : 'Admin'}`}
+                    label={
+                      needsSetup
+                        ? 'Password baru (min. 8 karakter)'
+                        : `Password ${selectedRole ? ROLE_LABELS[selectedRole] : 'Admin'}`
+                    }
                     required
                     error={error}
                   >
@@ -500,14 +551,14 @@ export function AdminLoginPage() {
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder={needsSetup ? 'Minimal 8 karakter' : 'Masukkan sandi kerja'}
                         hasError={Boolean(error)}
-                        className="h-11 rounded-[4px] bg-[#080808] pr-10 text-[13px]"
+                        className="h-11 rounded-[6px] bg-[var(--v2-bg-deep)] pr-11 text-[13px]"
                         autoFocus
                       />
                       <button
                         type="button"
                         onClick={() => setShowPass((v) => !v)}
                         aria-label={showPass ? 'Sembunyikan password' : 'Lihat password'}
-                        className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-[4px] text-[#8e8e8e] transition-colors hover:text-[#fafafa] cursor-pointer"
+                        className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-[4px] text-[var(--v2-text-faint)] transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:text-[var(--v2-text-base)]"
                       >
                         {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                       </button>
@@ -515,14 +566,14 @@ export function AdminLoginPage() {
                   </FormField>
 
                   {needsSetup && (
-                    <FormField id="admin-password-confirm" label="Ulangi Password" required>
+                    <FormField id="admin-password-confirm" label="Ulangi password" required>
                       <Input
                         id="admin-password-confirm"
                         type={showPass ? 'text' : 'password'}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Ketik ulang password"
-                        className="h-11 rounded-[4px] bg-[#080808] text-[13px]"
+                        className="h-11 rounded-[6px] bg-[var(--v2-bg-deep)] text-[13px]"
                       />
                     </FormField>
                   )}
@@ -531,24 +582,22 @@ export function AdminLoginPage() {
                     type="submit"
                     loading={loading || checkingStatus}
                     disabled={secretRequired}
-                    className="h-11 w-full justify-between rounded-[4px] px-4 text-[13px] font-semibold"
+                    className="h-11 w-full justify-center gap-2 rounded-[6px] px-4 text-[13px] font-semibold"
                   >
-                    <span>{needsSetup ? 'Simpan & Masuk' : 'Masuk ke Konsol'}</span>
-                    <span className="font-mono text-[10px] opacity-70" aria-hidden="true">
-                      Enter ↵
-                    </span>
+                    <span>{needsSetup ? 'Simpan & masuk' : 'Masuk ke konsol'}</span>
+                    <ArrowRight className="size-4" aria-hidden="true" />
                   </Button>
                 </form>
               )}
             </div>
           </div>
-        </main>
+        </div>
+      </main>
 
-        <footer className="flex h-11 shrink-0 items-center justify-between border-t-[0.5px] border-[var(--v2-border-muted)] px-5 font-mono text-[10px] text-[#8e8e8e] sm:px-8">
-          <span>Akses khusus tim internal</span>
-          <span>{needsSetup ? 'Bootstrap aktif' : 'in.torma v2'}</span>
-        </footer>
-      </div>
+      <footer className="flex h-12 shrink-0 items-center justify-between border-t-[0.5px] border-[var(--v2-border-muted)] px-5 text-[11.5px] text-[var(--v2-text-faint)] sm:px-8">
+        <span>Akses khusus tim internal in.torma</span>
+        <span className="font-mono text-[10px]">{needsSetup ? 'setup' : 'v2'}</span>
+      </footer>
     </div>
   );
 }
