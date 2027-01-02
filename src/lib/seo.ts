@@ -2,6 +2,32 @@ import { useEffect } from 'react';
 import { getRouteMeta, type RouteMeta } from './route-meta';
 
 const SITE_ORIGIN = 'https://in-torma.vercel.app';
+const LD_SCRIPT_ID = 'intorma-local-business-ld';
+
+export const LOCAL_BUSINESS_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'LocalBusiness',
+  name: 'in.torma',
+  description: 'Studio desain dan percetakan digital presisi di Singkawang.',
+  url: SITE_ORIGIN,
+  image: `${SITE_ORIGIN}/pwa-512x512.png`,
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'Singkawang',
+    addressRegion: 'Kalimantan Barat',
+    addressCountry: 'ID',
+  },
+  areaServed: 'Kalimantan Barat',
+} as const;
+
+function upsertLocalBusinessLd(doc: Document): void {
+  if (doc.head.querySelector(`script#${LD_SCRIPT_ID}`)) return;
+  const el = doc.createElement('script');
+  el.setAttribute('id', LD_SCRIPT_ID);
+  el.setAttribute('type', 'application/ld+json');
+  el.textContent = JSON.stringify(LOCAL_BUSINESS_LD);
+  doc.head.appendChild(el);
+}
 
 function upsertMeta(doc: Document, attr: 'name' | 'property', key: string, content: string): void {
   let el = doc.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -46,8 +72,10 @@ export function applyRouteMeta(meta: RouteMeta, doc: Document = document, pathna
     upsertMeta(doc, 'name', 'robots', 'noindex, nofollow');
     doc.head.querySelector('link[rel="canonical"]')?.remove();
     doc.head.querySelector('meta[property="og:url"]')?.remove();
+    doc.head.querySelector(`script#${LD_SCRIPT_ID}`)?.remove();
   } else {
     doc.head.querySelector('meta[name="robots"]')?.remove();
+    upsertLocalBusinessLd(doc);
     if (pathname) {
       const url = canonicalUrlForPath(pathname);
       upsertCanonical(doc, url);

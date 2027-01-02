@@ -7,6 +7,31 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Cache `immutable` Aset Vite & Structured Data `LocalBusiness` JSON-LD (CSP-Safe) (2027-01-02)
+
+Audit header HTTP produksi (`in-torma.vercel.app`) menemukan seluruh bundel Vite ber-hash (`/assets/*.js`, CSS, WOFF2) masih dikirim dengan `Cache-Control: public, max-age=0, must-revalidate`, sehingga kunjungan ulang selalu memvalidasi ulang setiap aset. Selain itu, Vite SPA belum memiliki JSON-LD `LocalBusiness` seperti `app/layout.tsx`.
+
+- **`vercel.json`**: menambahkan aturan `Cache-Control` khusus tanpa mengubah header keamanan/CSP:
+  - `/assets/(.*)` → `public, max-age=31536000, immutable`
+  - `/sw.js` → `public, max-age=0, must-revalidate`
+  - `/sitemap.xml` & `/robots.txt` → `public, max-age=3600, stale-while-revalidate=86400`
+- **`src/lib/seo.ts`**: menambahkan `LOCAL_BUSINESS_LD` (`@type: "LocalBusiness"`, Singkawang, Kalimantan Barat, `areaServed`, `image`) yang disuntikkan ke `<head>` lewat DOM sebagai `<script id="intorma-local-business-ld" type="application/ld+json">` pada rute publik dan otomatis dihapus pada rute `noindex` — `index.html` tetap bebas skrip inline (`script-src 'self'` utuh).
+- **`src/lib/seo.test.ts`**: memperluas tes unit untuk JSON-LD `LocalBusiness` (hadir di rute publik, terhapus di `noindex`) dan header `Cache-Control` di `vercel.json`.
+- **Produksi terverifikasi**: `GET https://in-torma.vercel.app/api/health` → `build.commit: "74b5a281"`, `ok: true`, `db: "postgres"`, `latencyMs: 47ms`; `GET /api/cron/reminders` tanpa otorisasi → `401 Unauthorized`.
+- **Verifikasi:**
+  - Uji mutasi `vercel.json` (`/assets/(.*)` diubah dari `immutable`): `MUTATION_EXIT=1` (lalu dikembalikan otomatis).
+  - `node scripts/recovery/restore-mutations.mjs --check` → `tidak ada sisa mutasi.`
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - Guard terarah (`server/csp.test.ts`, `route-meta.test.ts`, `route-parity.test.ts`, `seo.test.ts`) → **`20/20` lulus**.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+  - `verify-seo-ld.mjs` di Chrome headless dengan header CSP produksi persis dari `vercel.json`: `/` & `/alat` memuat JSON-LD + canonical valid, `/portal` menghapus JSON-LD + canonical dan memasang `noindex, nofollow`, **`ERRORS=[]`**.
+- **Belum terbukti / batasan jujur:**
+  - Header live `Cache-Control: immutable` di `/assets/*` baru aktif setelah Vercel selesai men-deploy commit ini (belum dicek ulang pasca-push).
+  - Suite penuh `npm test` (1.597+ tes) belum dijalankan ulang pada ronde ini (yang dijalankan: 20 tes SEO/CSP/rute + uji mutasi + `lint` + `build` + Chrome CSP check).
+  - Endpoint GoWA live serta alur tulis checkout Midtrans dan unggah Google Drive E2E belum diuji di produksi.
+
+---
+
 ## Audit `setState` Parsial, Label `app/admin/konversi`, Smoke Test Live, & Suite Penuh 1.597/1.597 (2027-01-02)
 
 Audit lanjutan `setX(res.arr)` di seluruh `src/pages/**/*.tsx`, textarea `app/admin/**/*.tsx`, serta smoke test GET produksi menemukan 4 celah fallback `?? []` di `AdminInventoryPage`, `AdminOwnerPage`, dan `PortalPage`, plus 2 `<textarea>` tanpa `aria-label` di `app/admin/konversi/page.tsx`.
