@@ -7,6 +7,29 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit Integritas Kelas `oc-*`, Tambahan `.comfort-target` & QA 8 Halaman Sekunder Next.js (2027-01-02)
+
+Menjalankan pemindaian terprogram untuk seluruh kelas `oc-*` dan kelas utilitas lintas `src/` dan `app/`, ditambah audit visual 8 halaman sekunder Next.js `app/`.
+
+- **Audit kelas `oc-*` (seluruh `src/` & `app/`):**
+  - `src/index.css`: **19/19** kelas `oc-*` terdefinisi (0 hilang).
+  - `app/globals.css`: **19/19** kelas `oc-*` terdefinisi (0 hilang).
+  - Menambah penjaga permanen `semua kelas oc-* yang dipakai di src/ dan app/ didefinisikan di kedua stylesheet` di `src/lib/v2-tokens-complete.test.ts` (uji mutasi atomik hapus `.oc-btn-neutral` di `app/globals.css`: `MUTATION_EXIT=1`, dipulihkan bersih).
+- **Perbaikan `.comfort-target` (`app/globals.css`):**
+  - `app/admin/login/page.tsx` memakai `.comfort-target` yang sebelumnya hanya didefinisikan di `src/index.css`. Definisi minimal `.comfort-target` (`position: relative` + `::before` `inset: -2px`) disalin ke `app/globals.css`.
+- **QA visual 8 halaman sekunder Next.js (`next start` lokal, Chrome headless CDP 2× DPR, `1280×800`, `sw === cw`, `ERRORS=[]`):**
+  - `/bandingkan-paket`, `/estimasi-kilat`, `/loyalitas`, `/merch`, `/nota-ncr`, `/pajak`, `/preflight`, `/promo-musiman`.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (`v2-tokens-complete`, `admin-login-badges`) → **12/12 lulus**.
+  - `npm run next:build` → exit `0` (**78/78 halaman statis**).
+  - `GET https://in-torma.vercel.app/api/health` → `ok: true`, `db: "postgres"` (`2ms`), `build.commit: "b1788375"`.
+- **Belum terbukti / batasan jujur:**
+  - Halaman Next.js `app/admin/*` dan beberapa halaman publik tersisa (`/jadwal-ambil`, `/jam-buka`, `/panduan-desain`, `/penawaran`, `/penawaran-cepat`, `/pesan`, `/portal`, `/referral`, `/rekomendasi`, `/ukuran`, `/ulasan`) belum diaudit visual di browser pada sesi ini.
+  - Tidak ada uji tulis ke DB/API produksi (GET-only) dan belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Audit Visual Next.js `app/` (8 Halaman) & Perbaikan `.oc-btn-contrast` (59 Tombol) + `[object Object]` (2027-01-02)
 
 Menjalankan server Next.js lokal sementara (`next start`) dan audit visual Chrome headless CDP (2× DPR, `1280×800`) pada 8 halaman `app/`: `/`, `/paket`, `/katalog`, `/kalkulator`, `/order`, `/admin/login`, `/faq`, dan `/download`. Audit langsung menemukan 2 bug nyata di produksi:

@@ -95,3 +95,24 @@ test('helper runtime src/lib/*.ts bebas alias token CSS v1', () => {
   }
   assert.deepEqual(hits, [], `token CSS v1 ditemukan di src/lib/*.ts:\n${hits.join('\n')}`);
 });
+
+test('semua kelas oc-* yang dipakai di src/ dan app/ didefinisikan di kedua stylesheet', () => {
+  const collectDefined = (rel: string) => {
+    const css = fs.readFileSync(path.join(root, rel), 'utf8');
+    const set = new Set<string>();
+    for (const m of css.matchAll(/\.(oc-[a-z0-9-]+)/g)) set.add(m[1]);
+    return set;
+  };
+  const defSrc = collectDefined('src/index.css');
+  const defApp = collectDefined('app/globals.css');
+  const missing: string[] = [];
+  for (const rel of [...walkTsx('src'), ...walkTsx('app')]) {
+    const content = fs.readFileSync(path.join(root, rel), 'utf8');
+    const target = rel.startsWith('src/') ? defSrc : defApp;
+    const cssName = rel.startsWith('src/') ? 'src/index.css' : 'app/globals.css';
+    for (const m of content.matchAll(/\b(oc-[a-z0-9-]+)\b/g)) {
+      if (!target.has(m[1])) missing.push(`${rel}: .${m[1]} belum ada di ${cssName}`);
+    }
+  }
+  assert.deepEqual([...new Set(missing)], [], `kelas oc-* belum terdefinisi:\n${missing.join('\n')}`);
+});

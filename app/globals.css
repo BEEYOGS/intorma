@@ -488,6 +488,16 @@ html.dark {
     background-color: var(--v2-bg-button-contrast-hover);
   }
 
+  .comfort-target {
+    position: relative;
+  }
+
+  .comfort-target::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+  }
+
   .oc-btn-neutral {
     background-color: var(--v2-bg-button-neutral);
     color: var(--v2-text-base);
