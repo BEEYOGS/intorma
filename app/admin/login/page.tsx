@@ -108,7 +108,7 @@ export default function AdminLoginPage() {
         if (!r.ok) throw new Error('health');
         const data = (await r.json()) as {
           ok?: boolean;
-          db?: string;
+          db?: string | { ok?: boolean; mode?: string; driver?: string; latencyMs?: number };
           latencyMs?: number;
           gateways?: {
             midtrans?: boolean;
@@ -119,10 +119,22 @@ export default function AdminLoginPage() {
           };
         };
         if (!active) return;
+        const dbLabel =
+          typeof data.db === 'string'
+            ? data.db
+            : data.db && typeof data.db === 'object'
+              ? data.db.driver || data.db.mode || (data.db.ok === false ? 'offline' : 'aktif')
+              : undefined;
+        const latency =
+          typeof data.latencyMs === 'number'
+            ? data.latencyMs
+            : data.db && typeof data.db === 'object' && typeof data.db.latencyMs === 'number'
+              ? data.db.latencyMs
+              : undefined;
         setHealth({
           state: data.ok ? 'online' : 'offline',
-          db: data.db,
-          latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : undefined,
+          db: dbLabel,
+          latencyMs: latency,
           wa: data.gateways?.wa,
           waProvider: data.gateways?.waProvider,
           midtrans: data.gateways?.midtrans,

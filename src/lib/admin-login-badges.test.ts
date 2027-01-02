@@ -50,3 +50,18 @@ test('selector workspace memakai grid 3 kolom dan ikon divisi selaras dengan log
     assert.match(workspacePage, new RegExp(icon), `WorkspaceSelectorPage harus memakai ikon ${icon}`);
   }
 });
+
+test('kedua halaman login menormalisasi /api/health data.db (hindari [object Object])', () => {
+  for (const rel of ['src/pages/admin/AdminLoginPage.tsx', 'app/admin/login/page.tsx']) {
+    const src = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.doesNotMatch(src, /db:\s*data\.db\b/, `${rel} tidak boleh langsung memakai db: data.db tanpa normalisasi`);
+    assert.match(src, /typeof data\.db === 'string'/);
+  }
+});
+
+test('kelas tombol utama .oc-btn-contrast didefinisikan di src/index.css dan app/globals.css', () => {
+  for (const rel of ['src/index.css', 'app/globals.css']) {
+    const css = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.match(css, /\.oc-btn-contrast\s*\{/, `${rel} wajib mendefinisikan .oc-btn-contrast`);
+  }
+});

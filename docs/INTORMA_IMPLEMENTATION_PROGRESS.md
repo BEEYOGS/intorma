@@ -7,6 +7,31 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit Visual Next.js `app/` (8 Halaman) & Perbaikan `.oc-btn-contrast` (59 Tombol) + `[object Object]` (2027-01-02)
+
+Menjalankan server Next.js lokal sementara (`next start`) dan audit visual Chrome headless CDP (2× DPR, `1280×800`) pada 8 halaman `app/`: `/`, `/paket`, `/katalog`, `/kalkulator`, `/order`, `/admin/login`, `/faq`, dan `/download`. Audit langsung menemukan 2 bug nyata di produksi:
+
+- **Bug 1 — Kelas `.oc-btn-contrast` belum didefinisikan (`app/globals.css`, `src/index.css`):**
+  - Dipakai di **59 tempat** (55 di `app/` termasuk `/order`, `/katalog`, `/download`, `/admin/*`, serta 4 di `src/` termasuk `AdminReceivablesPage`, `AdminIncidentsPage`, `AdminSettingsPage`, `AppErrorBoundary`) sehingga tombol aksi utama tampil tanpa latar/kontras.
+  - Didefinisikan identik dengan `.oc-btn-primary` (`--v2-bg-button-contrast`, `--v2-text-inverse`, `--v2-elevation-button-contrast`, hover `--v2-bg-button-contrast-hover`) di kedua stylesheet.
+- **Bug 2 — `[object Object]` pada kartu `Database` di `/admin/login` (`app/admin/login/page.tsx`, `src/pages/admin/AdminLoginPage.tsx`):**
+  - Endpoint Next.js `app/api/health/route.ts` mengembalikan `db` berupa objek (`{ ok, mode }`), sedangkan Express mengembalikan string (`"postgres"`). Kedua halaman login kini menormalisasi `data.db` (`string` vs objek `driver`/`mode`/`ok`) dan `latencyMs` secara aman.
+- **Penjaga regresi (`src/lib/admin-login-badges.test.ts`):**
+  - Menambah 2 tes: normalisasi `data.db` di kedua halaman login serta keberadaan definisi `.oc-btn-contrast` di `src/index.css` dan `app/globals.css`.
+  - Uji mutasi atomik pada `app/globals.css` (hapus selector `.oc-btn-contrast`): gagal sesuai ekspektasi (`MUTATION_EXIT=1`), dipulihkan bersih.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (`admin-login-badges`, `v2-tokens-complete`) → **11/11 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata-only `api/index.js` dikembalikan).
+  - `npm run next:build` → exit `0` (**78/78 halaman statis**).
+  - Screenshot ulang Chrome headless CDP (2× DPR, `1280×800`, `sw === cw`, `ERRORS=[]`): 8 halaman `app/` + 6 halaman admin Vite (`Catat Aktivitas`, `Buka Control Center`, `Kirim Laporan` kini kontras tajam).
+- **Belum terbukti / batasan jujur:**
+  - Server lokal Next.js dijalankan tanpa koneksi DB Postgres (`unknown` di `/admin/login`, `0 layanan` di `/katalog`), sehingga isi katalog dinamis SSR belum diverifikasi terhadap DB produksi (verifikasi produksi tetap GET-only).
+  - Sisa ~70 halaman sekunder Next.js (`app/admin/*`, `/nota-ncr`, `/pajak`, dll.) belum diaudit satu per satu secara visual.
+  - Belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Migrasi Tuntas Token `--v2-*` di Helper `src/lib/*.ts` & Verifikasi `next:build` 78/78 (2027-01-02)
 
 Menyapu sisa alias CSS v1 di berkas runtime non-test `src/lib/*.ts` dan memverifikasi ulang build Next.js setelah seluruh perbaikan sesi ini.

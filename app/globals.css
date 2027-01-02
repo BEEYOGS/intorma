@@ -475,14 +475,16 @@ html.dark {
     transform: translateY(0.5px);
   }
 
-  .oc-btn-primary {
+  .oc-btn-primary,
+  .oc-btn-contrast {
     background-color: var(--v2-bg-button-contrast);
     color: var(--v2-text-inverse);
     border-color: transparent;
     box-shadow: var(--v2-elevation-button-contrast);
   }
 
-  .oc-btn-primary:hover {
+  .oc-btn-primary:hover,
+  .oc-btn-contrast:hover {
     background-color: var(--v2-bg-button-contrast-hover);
   }
 
