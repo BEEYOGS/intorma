@@ -7,6 +7,29 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Upgrade Toolchain ke Blood `v0.0.30` & Rebuild WASM (`11.828 B` → `9.748 B`, `-17,6%`) (2027-01-02)
+
+Menginstal **Blood `v0.0.30` (`#29ac5249`, store vintage `#0a10e4f8`)** menggunakan installer resmi dengan verifikasi SHA-256 (`cd2afe5aeeb4a63d72cf7800b27bb349a99b069ddbae7592852778dbf9fddbec`) secara berdampingan di `C:\Users\Deskprint\.blood-0.0.30` (`v0.0.26` tetap aman di `.blood` karena tidak tercatat di manifest installer lama) dan membangun ulang **`public/wasm/intorma_core.wasm`** dengan `v0.0.30`.
+
+- **`public/wasm/intorma_core.wasm`**: menyusut dari **`11.828 B` → `9.748 B` (`-2.080 B`, `-17,6%`)** dengan seluruh **40/40 simbol `@export`** tetap utuh.
+- **`blood/README.md`**: diperbarui ke Blood `v0.0.30`, ukuran WASM `9.748 B`, dan hasil 11 benchmark `-O3` terbaru (`1.76`–`6.48` ns/iter median, `3.7 MiB` peak RSS).
+- **Produksi terverifikasi live (`82d25be6`)**: `GET /api/health` → `ok: true`, `db: "postgres"`, `latencyMs: 94ms`.
+- **Verifikasi:**
+  - `blood 0.0.30 check` → `ok: check`.
+  - `blood 0.0.30 lint` → **`ok: 0 lint findings`**.
+  - `blood 0.0.30 test --engine native --release` → **`70/70` lulus (`fail 0`)**.
+  - `blood 0.0.30 test --engine vm --fuzz 250 -k property:` → **`22/22` properti × 250 = `5.500` kasus fuzz lulus**.
+  - `blood 0.0.30 bench --samples 15 --warmup-ms 100 --min-ms 250` → **11 benchmark `-O3` lulus** (`1.76`–`6.48` ns/iter, `3.7 MiB` peak RSS).
+  - `npx tsx --test production/print-loyalty/finance/ui-features parity + server/routes/erp-ext.test.ts` → **`20/20` lulus** (`engine: 'blood-wasm'`).
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi untuk `intorma_core.wasm` hasil compile `v0.0.30` (`9.748 B`) belum dicek ulang di `/api/admin/blood-status` atau `/api/health`.
+  - Suite penuh `npm test` (1.611 tes) belum dijalankan ulang pasca-rebuild WASM `v0.0.30` (yang dijalankan: seluruh 20 tes paritas WASM & API ERP).
+  - `blood 0.0.26` lama di `C:\Users\Deskprint\.blood` masih ada di disk (bisa dibersihkan manual kapan saja bila user mau).
+
+---
+
 ## Verifikasi Penuh Milestone 40/40 Blood WASM Live (`8a31c704`), 11 Benchmark `-O3`, & 1.611/1.611 Tes (2027-01-02)
 
 Mengonfirmasi deploy produksi **`8a31c704`** (40/40 simbol WASM + 19 operasi live `/api/integrations/blood/compute`) sudah aktif, mengeksekusi seluruh 11 benchmark native `-O3` (termasuk `bench_sticker_sheet`), serta lulus suite penuh `npm test` dan `next:build`.
