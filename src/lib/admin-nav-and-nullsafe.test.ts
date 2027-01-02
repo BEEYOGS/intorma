@@ -11,21 +11,18 @@ import { ADMIN_NAV } from '../components/layout/admin-nav';
 const root = process.cwd();
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n');
 
-test('AdminOrdersPage dan AdminStudioPage menjaga trim workflow.designer/folder_url dari nilai undefined', () => {
+test('AdminOrdersPage, AdminStudioPage, spk-intelligence, dan spk-engine menjaga trim workflow dari nilai undefined', () => {
   for (const rel of [
     'src/pages/admin/AdminOrdersPage.tsx',
     'src/pages/admin/AdminStudioPage.tsx',
+    'src/lib/spk-intelligence.ts',
+    'src/lib/spk-engine.ts',
   ]) {
     const src = read(rel);
     assert.doesNotMatch(
       src,
-      /\.workflow\.designer\.trim\(/,
-      `${rel} tidak boleh memanggil .workflow.designer.trim() tanpa penjaga nullish`,
-    );
-    assert.doesNotMatch(
-      src,
-      /\.workflow\.folder_url\.trim\(/,
-      `${rel} tidak boleh memanggil .workflow.folder_url.trim() tanpa penjaga nullish`,
+      /(?:order\.workflow|wf)\.(?:designer|folder_url|preflight_note|design_note)\.trim\(/,
+      `${rel} tidak boleh memanggil .trim() langsung pada field workflow tanpa penjaga nullish`,
     );
   }
 });

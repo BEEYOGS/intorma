@@ -7,6 +7,29 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaikan Crash Null-Safety `spk-intelligence` & `spk-engine` + Verifikasi `/admin/studio` (2027-01-02)
+
+Ditemukan saat memotret `/admin/studio`, sidebar diciutkan, dan `/admin` mobile (`390×844`) pada harness mock lokal: pesanan tanpa `workflow.designer`/`folder_url`/`preflight_note`/`design_note` menyebabkan `TypeError: Cannot read properties of undefined (reading 'trim')` yang menjatuhkan seluruh `/admin/studio` ke `ErrorBoundary`.
+
+- **Perbaikan null-safety:**
+  - `src/lib/spk-intelligence.ts`: menambahkan helper `trimStr(value: unknown)` dan mengganti seluruh 13 pemanggilan langsung `wf.<field>.trim()` / `order.workflow.designer.trim()`.
+  - `src/lib/spk-engine.ts`: menjaga `wf.designer.trim()` dan `order.workflow.preflight_note.trim()` dengan `String(... ?? '').trim()`.
+- **Penjaga regresi (`src/lib/admin-nav-and-nullsafe.test.ts`):**
+  - Diperluas untuk mencakup `src/lib/spk-intelligence.ts` dan `src/lib/spk-engine.ts`, serta melarang `(order.workflow|wf).(designer|folder_url|preflight_note|design_note).trim(` langsung.
+  - Uji mutasi atomik pada `src/lib/spk-intelligence.ts`: tes gagal (`MUTATION_EXIT=1`), lalu dipulihkan bersih.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (4 berkas: `spk-intelligence`, `spk-engine`, `admin-nav-and-nullsafe`, `v2-tokens-complete`) → **22/22 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`).
+  - Screenshot Chrome headless CDP (2× DPR) ditinjau langsung — **`ERRORS=[]`**, `scrollWidth === clientWidth`:
+    - `/admin/studio` (`1280×800`, order #3 tanpa `workflow.designer`/`folder_url`/`preflight_note`/`design_note`) → termuat bersih.
+    - `/admin` (`1280×800`, `sidebarCollapsed=true`) → tombol `Cari Ctrl K` kembali tampil rapi di header.
+    - `/admin` (`390×844`, mobile) → layout & navigasi bawah rapi tanpa overflow.
+- **Belum terbukti / batasan jujur:**
+  - Belum diuji terhadap data produksi nyata, perangkat fisik, atau browser non-Blink.
+
+---
+
 ## Perbaikan Badge Kosong `InboxButtons` & Hapus Duplikat `Cari Ctrl K` di Header Admin (2027-01-02)
 
 Menindaklanjuti dua temuan nyata dari screenshot header `/admin` di `1280px`.

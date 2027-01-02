@@ -138,7 +138,7 @@ export function proyeksiTahapSpk(order: Order): SpkStage {
     return bayar ? 'paid' : 'invoiced';
   }
   if (wf.design_stage === 'brief') {
-    return wf.designer.trim() ? 'admin_review' : 'draft';
+    return String(wf?.designer ?? '').trim() ? 'admin_review' : 'draft';
   }
   return 'designer_final_check';
 }
@@ -272,7 +272,7 @@ export function susunItemMesinSpk(
   const aktif = orderAktif(order);
   const gerbang = gerbangSpk(order, { proofStatus });
   const peringatan: string[] = [];
-  if (aktif && order.workflow.design_stage === 'siap' && !order.workflow.preflight_note.trim()) {
+  if (aktif && order.workflow?.design_stage === 'siap' && !String(order.workflow?.preflight_note ?? '').trim()) {
     peringatan.push('Catatan pre-flight belum diisi.');
   }
   return {

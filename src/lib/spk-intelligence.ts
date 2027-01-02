@@ -138,6 +138,10 @@ export function sisaJamSpk(order: Order, now = Date.now()): number | null {
   return ms === null ? null : (ms - now) / JAM_MS;
 }
 
+function trimStr(value: unknown): string {
+  return String(value ?? '').trim();
+}
+
 /** Kelengkapan field dasar SPK (kode, pelanggan, item, qty, tenggat, brief). */
 export function kekuranganDasarSpk(order: Order): string[] {
   const wf = order.workflow;
@@ -159,12 +163,12 @@ export function kekuranganSpk(order: Order): string[] {
   const wf = order.workflow;
   const stage = wf.design_stage;
   if (stage !== 'tidak_wajib') {
-    if (!wf.designer.trim()) kurang.push('desainer/PIC');
-    if ((stage === 'verifikasi' || stage === 'siap') && !wf.folder_url.trim()) {
+    if (!trimStr(wf.designer)) kurang.push('desainer/PIC');
+    if ((stage === 'verifikasi' || stage === 'siap') && !trimStr(wf.folder_url)) {
       kurang.push('folder kerja');
     }
     if (stage === 'siap') {
-      if (!wf.preflight_note.trim()) kurang.push('catatan pre-flight');
+      if (!trimStr(wf.preflight_note)) kurang.push('catatan pre-flight');
       if (!wf.verified_at) kurang.push('verifikasi desain');
     }
   }
@@ -233,13 +237,13 @@ function faktorRisiko(
     });
   }
 
-  if (stage !== 'tidak_wajib' && !wf.designer.trim()) {
+  if (stage !== 'tidak_wajib' && !trimStr(wf.designer)) {
     faktor.push({ kode: 'tanpa-pic', label: 'Belum ada desainer/PIC', bobot: 12 });
   }
-  if ((stage === 'verifikasi' || stage === 'siap') && !wf.folder_url.trim()) {
+  if ((stage === 'verifikasi' || stage === 'siap') && !trimStr(wf.folder_url)) {
     faktor.push({ kode: 'tanpa-folder', label: 'Folder kerja belum diisi', bobot: 8 });
   }
-  if (stage === 'siap' && !wf.preflight_note.trim()) {
+  if (stage === 'siap' && !trimStr(wf.preflight_note)) {
     faktor.push({ kode: 'tanpa-preflight', label: 'Catatan pre-flight belum diisi', bobot: 5 });
   }
   if (order.priority === 'urgent') {
@@ -357,19 +361,19 @@ export function langkahSpk(order: Order, proofStatus?: ProofStatus): SpkLangkah[
     langkah.push({
       kode: 'desainer',
       label: 'Desainer/PIC ditugaskan',
-      selesai: Boolean(wf.designer.trim()),
+      selesai: Boolean(trimStr(wf.designer)),
       wajib: true,
     });
     langkah.push({
       kode: 'folder',
       label: 'Folder kerja tersedia',
-      selesai: Boolean(wf.folder_url.trim()),
+      selesai: Boolean(trimStr(wf.folder_url)),
       wajib: stage === 'verifikasi' || stage === 'siap',
     });
     langkah.push({
       kode: 'preflight',
       label: 'Catatan pre-flight diisi',
-      selesai: Boolean(wf.preflight_note.trim()),
+      selesai: Boolean(trimStr(wf.preflight_note)),
       wajib: stage === 'siap',
     });
   }
@@ -429,9 +433,9 @@ export function cekGerbangTahapSpk(
     return { boleh: true, blockers: [], warnings: [] };
   }
   if (target === 'siap') {
-    if (!wf.designer.trim()) blockers.push('Nama desainer wajib diisi sebelum verifikasi.');
-    if (!wf.folder_url.trim()) blockers.push('Folder kerja wajib diisi sebelum verifikasi.');
-    if (!wf.preflight_note.trim()) warnings.push('Catatan pre-flight belum diisi.');
+    if (!trimStr(wf.designer)) blockers.push('Nama desainer wajib diisi sebelum verifikasi.');
+    if (!trimStr(wf.folder_url)) blockers.push('Folder kerja wajib diisi sebelum verifikasi.');
+    if (!trimStr(wf.preflight_note)) warnings.push('Catatan pre-flight belum diisi.');
     if (ctx.proofStatus === 'revisi') {
       warnings.push('Pelanggan meminta revisi proof desain.');
     } else if (ctx.proofStatus === 'menunggu') {
@@ -444,7 +448,7 @@ export function cekGerbangTahapSpk(
       warnings.push('Tugas lapangan belum selesai.');
     }
   }
-  if (target === 'revisi' && wf.design_note.trim().length < 3) {
+  if (target === 'revisi' && trimStr(wf.design_note).length < 3) {
     blockers.push('Alasan revisi wajib diisi minimal 3 karakter.');
   }
   return { boleh: blockers.length === 0, blockers, warnings };
@@ -467,7 +471,7 @@ export function rekomendasiAksiSpk(
     };
   }
 
-  if (stage !== 'tidak_wajib' && !wf.designer.trim()) {
+  if (stage !== 'tidak_wajib' && !trimStr(wf.designer)) {
     const saran = ctx.saranDesainer;
     return {
       jenis: 'tugaskan',
@@ -606,7 +610,7 @@ export function hitungBebanDesainer(
   >();
   for (const order of orders) {
     if (!orderAktif(order)) continue;
-    const nama = order.workflow.designer.trim();
+    const nama = (order.workflow?.designer ?? '').trim();
     if (!nama) continue;
     const entry = peta.get(nama) ?? { aktif: 0, revisi: 0, mepet: 0, terlambat: 0 };
     entry.aktif += 1;
@@ -651,7 +655,7 @@ export function analisisSpk(order: Order, ctx: SpkContext = {}): SpkInsight {
   const risiko = nilaiRisikoSpk(order, { now, proofStatus: ctx.proofStatus });
   const aktif = orderAktif(order);
   const tanpaPic =
-    order.workflow.design_stage !== 'tidak_wajib' && !order.workflow.designer.trim();
+    order.workflow?.design_stage !== 'tidak_wajib' && !(order.workflow?.designer ?? '').trim();
   const saranDesainer =
     aktif && tanpaPic && ctx.semuaOrder
       ? rekomendasiDesainer(ctx.semuaOrder, order, now)[0] ?? null
