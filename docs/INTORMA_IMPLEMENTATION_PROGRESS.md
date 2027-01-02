@@ -7,6 +7,29 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit Visual 8 Alat Admin Khusus Next.js (`app/admin/*`) (2027-01-02)
+
+Melakukan audit visual Chrome headless CDP (2× DPR, `1280×800`) dengan intersepsi mock `Fetch.enable` (hanya di harness CDP, tanpa menyentuh kode/guard keamanan aplikasi) untuk 8 halaman alat admin khusus Next.js:
+
+- **Lulus bersih (`sw === cw`, `ERRORS=[]`):**
+  - `/admin/kasir` (`Tutup Kasir Harian, QC & Stok Roll`)
+  - `/admin/hpp` (`Kalkulator HPP & Margin Laba`)
+  - `/admin/grosir` (`Kalkulator Grosir & Produksi`)
+  - `/admin/imposisi` (`Imposisi Lembar, Roll & CMYK`)
+  - `/admin/sablon-uv` (`Kalkulator Sablon, DTF, UV & Standing Banner`)
+  - `/admin/signage-pro` (`Neon Flex, Car Wrap, Plakat, Jersey & Lembur`)
+  - `/admin/milestone-200` (`Wave 200 Command Hub`)
+  - `/admin/autopilot` (`Autopilot Operasional Studio`)
+- **Verifikasi guard autentikasi:** tanpa intersepsi `/api/admin/me`, kedelapan rute otomatis mengarahkan ke `/admin/login`.
+- **Catatan polish minor (belum diubah):**
+  - Di `/admin/autopilot`, input `45.000` pada bagian `3. Simulasi Elastisitas Margin` belum memiliki label teks yang terlihat (`HPP (Rp)`).
+  - Di `/admin/sablon-uv`, select 3 kolom memotong label `Roll-Up ...` / `Albatro...`.
+- **Belum terbukti / batasan jujur:**
+  - Tidak ada perubahan kode sumber aplikasi pada ronde ini (hanya catatan progres).
+  - Verifikasi produksi GET-only; belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Audit Visual 11 Halaman Publik Next.js Tersisa + 3 Mobile & Perbaikan Rating Kosong `/ulasan` (2027-01-02)
 
 Menuntaskan audit visual seluruh halaman publik Next.js (`app/`) — desktop `1280×800` dan mobile `390×844` (`next start` lokal, Chrome headless CDP 2× DPR).
