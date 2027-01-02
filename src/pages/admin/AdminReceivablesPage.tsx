@@ -5,7 +5,7 @@ import { Select } from '../../components/ui/Input';
 import { DatePicker } from '../../components/ui/DatePicker';
 import { adminFetch } from '../../lib/api';
 import { useApp } from '../../lib/router';
-import { rupiah } from '../../lib/format';
+import { rupiah, tanggal } from '../../lib/format';
 
 interface ReceivablesData {
   paymentTermsDays: number;
@@ -176,7 +176,7 @@ export function AdminReceivablesPage() {
                   <td className="px-3 py-2 font-mono">{item.orderCode}</td>
                   <td className="px-3 py-2">{item.customerName} <span className="font-mono text-[10px] text-[var(--v2-text-muted)]">{item.customerWaMasked}</span></td>
                   <td className="px-3 py-2 font-mono">{rupiah(item.remainingAmount)}</td>
-                  <td className="px-3 py-2 font-mono">{item.dueDate} ({item.daysOverdue > 0 ? `+${item.daysOverdue} hr` : 'aman'})</td>
+                  <td className="px-3 py-2 font-mono">{tanggal(item.dueDate)} ({item.daysOverdue > 0 ? `+${item.daysOverdue} hr` : 'aman'})</td>
                   <td className="px-3 py-2">{AR_STATUS_LABEL[item.collectionStatus] ?? item.collectionStatus}{item.reminderPaused ? ' · Pengingat dijeda' : ''}</td>
                 </tr>
               ))}

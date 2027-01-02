@@ -7,6 +7,31 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit Visual Admin Batch 3 (6 Halaman) & Perbaikan Kontras Gelap-di-Gelap (2027-01-02)
+
+Melanjutkan QA visual Chrome headless CDP (2× DPR, `1280×800`) untuk `/admin/penagihan`, `/admin/pengaturan`, `/admin/insiden`, `/admin/sistem`, `/admin/vendor`, dan `/admin/promo`.
+
+- **Perbaikan kontras gelap-di-gelap (ditemukan dari visual + grep seluruh `src/` & `app/`):**
+  - `src/pages/admin/AdminVendorsPage.tsx`: monogram `CS` memakai `bg-[var(--v2-bg-layer-03)]` dengan `text-[var(--v2-text-inverse)]` (gelap di atas gelap). Diubah ke `border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]`.
+  - `src/components/ui/PrintMockup.tsx`: label `Area aman` memakai `bg-[var(--v2-bg-layer-02)]` dengan `text-[var(--v2-text-inverse)]`. Diubah ke `border border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]`.
+- **Perbaikan format tanggal, typo & null-safety tampilan:**
+  - `src/pages/admin/AdminReceivablesPage.tsx`: kolom jatuh tempo sebelumnya menampilkan string ISO mentah (`2027-01-02T...Z`), kini diformat via `tanggal(item.dueDate)` (`2 Jan 2027 (aman)`).
+  - `src/pages/admin/AdminVendorsPage.tsx`: memperbaiki copy `tepat time` → `tepat waktu`, serta menjaga `supplier.lead_days` agar tidak merender `· lead  hari` saat kosong/0.
+- **Penjaga regresi (`src/lib/v2-tokens-complete.test.ts`):**
+  - Menambah tes `tidak ada teks --v2-text-inverse pada permukaan gelap --v2-bg-base/deep/layer/subtle` untuk seluruh `src/**/*.tsx` dan `app/**/*.tsx`.
+  - Uji mutasi atomik (`AdminVendorsPage.tsx` `text-[var(--v2-text-base)]` → `text-[var(--v2-text-inverse)]`): gagal sesuai ekspektasi (`MUTATION_EXIT=1`), dipulihkan bersih.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (`v2-tokens-complete`, `admin-v2-tokens`, `admin-nav-and-nullsafe`, `capacity`) → **14/14 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata-only `api/index.js` dikembalikan).
+  - Screenshot Chrome headless CDP (2× DPR, `1280×800`, `sw === cw`, `ERRORS=[]`): `/admin/penagihan`, `/admin/pengaturan`, `/admin/insiden`, `/admin/sistem`, `/admin/vendor`, `/admin/promo`.
+- **Belum terbukti / batasan jujur:**
+  - Halaman Next.js runtime (`app/`), `/admin/kalender`, `/admin/ulasan`, `/admin/notifikasi`, `/admin/pesan`, dan halaman alat produksi (`/admin/stiker`, `/admin/batch`, `/admin/gambar`, `/admin/qr`, `/admin/fisika`) belum diaudit visual dengan kontrak mock lengkap di sesi ini.
+  - Tidak ada mutasi/uji tulis terhadap DB atau API produksi (verifikasi produksi GET-only).
+  - Belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Audit Visual Admin (7 Halaman) & Perbaikan `BankLogo` + KPI `AdminCustomersPage` (2027-01-02)
 
 Melanjutkan QA visual halaman operasional admin (Chrome headless CDP 2× DPR, `1280×800`) dan perbaikan yang ditemukan langsung dari render nyata.

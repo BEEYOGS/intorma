@@ -60,3 +60,18 @@ test('tidak ada pasangan kontras rendah --v2-bg-accent + --v2-text-inverse di sr
   }
   assert.deepEqual(hits, [], `pasangan kontras rendah ditemukan:\n${hits.join('\n')}`);
 });
+
+test('tidak ada teks --v2-text-inverse pada permukaan gelap --v2-bg-base/deep/layer/subtle', () => {
+  const files = [...walkTsx('src'), ...walkTsx('app')].filter((rel) => !EXCLUDED.has(rel));
+  const darkBgRe = /bg-\[var\(--v2-bg-(?:base|deep|layer-\d+|subtle)\)\]/;
+  const hits: string[] = [];
+  for (const rel of files) {
+    const lines = fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n').split('\n');
+    for (const [idx, line] of lines.entries()) {
+      if (darkBgRe.test(line) && line.includes('text-[var(--v2-text-inverse)]')) {
+        hits.push(`${rel}:${idx + 1}: ${line.trim().slice(0, 120)}`);
+      }
+    }
+  }
+  assert.deepEqual(hits, [], `teks gelap di permukaan gelap ditemukan:\n${hits.join('\n')}`);
+});

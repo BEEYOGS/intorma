@@ -139,7 +139,7 @@ export function AdminVendorsPage() {
               <div>
                 <h2 className="text-xl font-semibold tracking-tight">Bahan, kontak, dan toko online dalam satu kartu.</h2>
                 <p className="mt-1 max-w-2xl text-sm text-[var(--v2-text-muted)]">
-                  Cek siapa yang paling tepat time, bahan apa yang biasa dipasok, lalu kirim daftar restock lewat WhatsApp.
+                  Cek siapa yang paling tepat waktu, bahan apa yang biasa dipasok, lalu kirim daftar restock lewat WhatsApp.
                 </p>
               </div>
               <a href="/admin/pengadaan" className="oc-btn-neutral inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-xs font-medium">
@@ -211,7 +211,7 @@ export function AdminVendorsPage() {
                 return (
                   <article key={supplier.id} className={cx('rounded-lg border bg-[var(--v2-bg-base)] p-4', supplier.active ? 'border-[var(--v2-border-base)]' : 'border-dashed border-[var(--v2-border-base)] opacity-70')}>
                     <div className="flex items-start gap-3">
-                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--v2-bg-layer-03)] font-mono text-[11px] font-semibold text-[var(--v2-text-inverse)]">
+                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] font-mono text-[11px] font-semibold text-[var(--v2-text-base)]">
                         {supplierInitials(supplier.name)}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -219,7 +219,7 @@ export function AdminVendorsPage() {
                           <h2 className="truncate text-sm font-semibold">{supplier.name}</h2>
                           {!supplier.active && <span className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--v2-text-muted)]">NONAKTIF</span>}
                         </div>
-                        <p className="truncate text-xs text-[var(--v2-text-muted)]">{supplier.contact_name || 'Tanpa kontak'} · lead {supplier.lead_days} hari</p>
+                        <p className="truncate text-xs text-[var(--v2-text-muted)]">{supplier.contact_name || 'Tanpa kontak'}{Number.isFinite(supplier.lead_days) && supplier.lead_days > 0 ? ` · lead ${supplier.lead_days} hari` : ''}</p>
                       </div>
                       <div className="flex shrink-0 gap-1">
                         <a href={waHref(supplier.wa, stockMessage(supplier, related.map((item) => ({ name: item.item.name, quantity: item.suggested_quantity, unit: item.item.unit }))))} target="_blank" rel="noreferrer" className="inline-flex size-8 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-success-border)] text-[var(--v2-success-fg)] hover:bg-[var(--v2-success-bg)]" title="Chat WhatsApp">
