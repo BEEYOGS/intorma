@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { summarizeRatings } from './review-score.ts';
 
 test('summarizeRatings menghitung rata-rata dan distribusi bintang', () => {
@@ -16,4 +17,10 @@ test('summarizeRatings mempertahankan nilai pecahan dan mengabaikan NaN', () => 
   assert.equal(res.count, 2);
   assert.equal(res.average, 4.75);
   assert.equal(res.distribution[5], 2);
+});
+
+test('app/ulasan tidak memalsukan rating 5.0 saat daftar ulasan kosong', () => {
+  const src = fs.readFileSync('app/ulasan/page.tsx', 'utf8');
+  assert.match(src, /reviews\.length \? reviews\.reduce\(.*\) \/ reviews\.length : null/);
+  assert.match(src, /average === null \? '—' : average\.toFixed\(1\)/);
 });

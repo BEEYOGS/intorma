@@ -7,6 +7,29 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit Visual 11 Halaman Publik Next.js Tersisa + 3 Mobile & Perbaikan Rating Kosong `/ulasan` (2027-01-02)
+
+Menuntaskan audit visual seluruh halaman publik Next.js (`app/`) — desktop `1280×800` dan mobile `390×844` (`next start` lokal, Chrome headless CDP 2× DPR).
+
+- **Perbaikan kejujuran metrik (`app/ulasan/page.tsx`):**
+  - Saat `reviews.length === 0`, sebelumnya nilai `average` dipatok ke `5` sehingga menampilkan `★ 5.0 / 5 (0 ulasan)`.
+  - Diubah agar `average` bernilai `null` saat kosong, badge menampilkan `— / 5 (0 ulasan)` dengan ikon bintang netral.
+- **Penjaga regresi (`src/lib/review-score.test.ts`):**
+  - Menambah tes `app/ulasan tidak memalsukan rating 5.0 saat daftar ulasan kosong` (uji mutasi atomik `: null` → `: 5`: gagal sesuai ekspektasi `MUTATION_EXIT=1`, dipulihkan bersih).
+- **QA visual (Chrome headless CDP 2× DPR, `sw === cw`, `ERRORS=[]`):**
+  - 11 halaman publik desktop (`1280×800`): `/jadwal-ambil`, `/jam-buka`, `/panduan-desain`, `/penawaran`, `/penawaran-cepat`, `/pesan`, `/portal`, `/referral`, `/rekomendasi`, `/ukuran`, `/ulasan`.
+  - 3 tampilan mobile (`390×844`): `/`, `/paket`, `/order`.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (`review-score`, `v2-tokens-complete`) → **8/8 lulus**.
+  - `npm run next:build` → exit `0` (**78/78 halaman statis**).
+- **Belum terbukti / batasan jujur:**
+  - Halaman Next.js `app/admin/*` (padanan Next.js dari console admin Vite yang sudah diaudit penuh) belum diaudit visual satu per satu di runtime Next.js.
+  - Konten dinamis SSR/API dijalankan tanpa DB Postgres lokal (verifikasi produksi tetap GET-only).
+  - Belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Audit Integritas Kelas `oc-*`, Tambahan `.comfort-target` & QA 8 Halaman Sekunder Next.js (2027-01-02)
 
 Menjalankan pemindaian terprogram untuk seluruh kelas `oc-*` dan kelas utilitas lintas `src/` dan `app/`, ditambah audit visual 8 halaman sekunder Next.js `app/`.

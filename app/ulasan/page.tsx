@@ -32,7 +32,7 @@ export default function UlasanPage() {
   }, [load]);
 
   const average = useMemo(
-    () => (reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 5),
+    () => (reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : null),
     [reviews],
   );
 
@@ -71,8 +71,17 @@ export default function UlasanPage() {
             <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--v2-text-base)]">Kata mereka tentang in.torma</h1>
           </div>
           <div className="inline-flex items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-3.5 py-2 text-sm">
-            <Star className="size-4 text-[var(--v2-warning-fg)] [&_path]:fill-[var(--v2-warning-fg)]" aria-hidden="true" />
-            <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">{average.toFixed(1)} / 5</span>
+            <Star
+              className={`size-4 ${
+                average === null
+                  ? 'text-[var(--v2-text-faint)]'
+                  : 'text-[var(--v2-warning-fg)] [&_path]:fill-[var(--v2-warning-fg)]'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
+              {average === null ? '—' : average.toFixed(1)} / 5
+            </span>
             <span className="tabular-nums text-[var(--v2-text-faint)]">({reviews.length} ulasan)</span>
           </div>
         </div>
