@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Copy, ExternalLink } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
+import { copyText } from '../../../src/lib/clipboard';
 import { Select } from '../../../src/components/ui/Input';
 import {
   WA_TEMPLATE_LABELS,
@@ -36,9 +37,11 @@ export default function AdminTemplateWaPage() {
   const waUrl = buildWaDirectLink(phone, preview);
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(preview).catch(() => undefined);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    const result = await copyText(preview);
+    if (result.ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }
   };
 
   return (

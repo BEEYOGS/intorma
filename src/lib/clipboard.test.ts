@@ -171,6 +171,7 @@ test('tidak ada komponen yang memakai navigator.clipboard langsung', async () =>
     }
   };
   walk(path.join(root, 'src'));
+  walk(path.join(root, 'app'));
 
   assert.deepEqual(
     offenders,
@@ -216,6 +217,7 @@ test('setiap pemanggilan copyText diperiksa hasilnya', async () => {
     }
   };
   walk(path.join(root, 'src'));
+  walk(path.join(root, 'app'));
 
   assert.deepEqual(
     unchecked,

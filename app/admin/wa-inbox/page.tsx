@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Copy, RefreshCw, Send } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
+import { copyText } from '../../../src/lib/clipboard';
 import { WA_QUICK_REPLIES } from '../../../src/lib/wa-quick-replies';
 import { tanggalJam } from '../../../src/lib/format';
 
@@ -69,12 +70,10 @@ export default function AdminWaInboxPage() {
 
   const copyReply = async (id: string, text: string) => {
     setDraft(text);
-    try {
-      await navigator.clipboard.writeText(text);
+    const result = await copyText(text);
+    if (result.ok) {
       setCopiedId(id);
       window.setTimeout(() => setCopiedId(''), 1800);
-    } catch {
-      // clipboard unavailable
     }
   };
 

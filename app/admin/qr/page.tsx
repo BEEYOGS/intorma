@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Copy, Download, QrCode } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
+import { copyText } from '../../../src/lib/clipboard';
 import { Select } from '../../../src/components/ui/Input';
 
 export default function AdminQrPage() {
@@ -46,9 +47,11 @@ export default function AdminQrPage() {
   };
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(text).catch(() => undefined);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    const result = await copyText(text);
+    if (result.ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }
   };
 
   const presets = [

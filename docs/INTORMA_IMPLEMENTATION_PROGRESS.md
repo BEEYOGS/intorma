@@ -7,6 +7,25 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Migrasi 7 Pemanggilan Clipboard `app/admin/*` ke `copyText()` & Perluasan Penjaga (2027-01-02)
+
+Menutup sisa 7 pemanggilan `navigator.clipboard.writeText()` langsung pada folder Next.js `app/admin/*` agar seluruh repo (`src/` dan `app/`) memakai satu jalur aman `copyText()` dari `src/lib/clipboard.ts`.
+
+- **7 file `app/admin/*` diperbarui**: `konversi`, `qr`, `mesin`, `milestone-200`, `template-wa`, `wa-inbox`, `wa-parser` — semuanya memakai `const result = await copyText(...)` dan hanya menampilkan status tersalin saat `result.ok === true`.
+- **`src/lib/clipboard.test.ts`**: memperluas kedua tes (`tidak ada komponen yang memakai navigator.clipboard langsung` dan `setiap pemanggilan copyText diperiksa hasilnya`) agar turut memindai direktori `app/`.
+- **Verifikasi:**
+  - Uji mutasi (mengembalikan `navigator.clipboard.writeText(text)` di `app/admin/qr/page.tsx`) → **`MUTATION_EXIT=1`**, lalu dipulihkan dan `node scripts/recovery/restore-mutations.mjs --check` → bersih.
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `src/lib/clipboard.test.ts` → **8/8 lulus**.
+  - `npm run next:build` → exit `0` (**78/78 halaman statis terbangun**).
+  - **Produksi (`GET https://in-torma.vercel.app/api/health`)**: `ok: true`, `db: "postgres"`, `latencyMs: 50`, `midtrans: true (production)`, `wa: true (gowa)`, `drive: true`, **`build.commit: "abf88f9c"`** (Hub `/alat` 18 kartu sudah live!).
+- **Belum terbukti / batasan jujur:**
+  - Nomor rekening hardcoded `BCA 8171 7002 13` di `src/lib/faq-search.ts` masih menunggu konfirmasi pemilik sebelum diubah.
+  - Tidak ada perubahan pada bundle Vite SPA produksi (`src/`), sehingga `npm run build` tidak dijalankan ulang pada ronde ini.
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) belum diuji langsung terhadap perangkat WhatsApp produksi.
+
+---
+
 ## Lengkapi Hub `/alat` Menjadi 18 Alat Publik (3×6) + Verifikasi Dual Build (2027-01-02)
 
 Menambahkan 6 tautan halaman publik yang sebelumnya belum tercantum di Hub Alat Cetak (`/alat`) agar seluruh 18 alat/kalkulator pelanggan mudah dijangkau dari satu halaman di kedua runtime (Vite SPA & Next.js `app/`).

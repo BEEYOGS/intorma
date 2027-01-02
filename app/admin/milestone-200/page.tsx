@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Copy } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
+import { copyText } from '../../../src/lib/clipboard';
 import { STUDIO_EVENT_REGISTRY } from '../../../src/lib/studio-command-bus';
 import { computeNegotiationLadder } from '../../../src/lib/price-negotiation';
 import { scoreWaLead } from '../../../src/lib/lead-scoring';
@@ -67,12 +68,10 @@ export default function AdminMilestone200Page() {
   );
 
   const copyHandoff = async () => {
-    try {
-      await navigator.clipboard.writeText(handoff);
+    const result = await copyText(handoff);
+    if (result.ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // clipboard unavailable
     }
   };
 

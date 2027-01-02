@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Copy } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
+import { copyText } from '../../../src/lib/clipboard';
 import { estimateMachineCostPerHour } from '../../../src/lib/machine-cost';
 import { evaluateCustomerLtv } from '../../../src/lib/customer-ltv';
 import { scoreOrderPriority } from '../../../src/lib/order-priority';
@@ -71,12 +72,10 @@ export default function AdminMesinPage() {
   );
 
   const copyQuote = async () => {
-    try {
-      await navigator.clipboard.writeText(waQuote);
+    const result = await copyText(waQuote);
+    if (result.ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // clipboard unavailable
     }
   };
 

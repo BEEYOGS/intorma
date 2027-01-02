@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Copy } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
+import { copyText } from '../../../src/lib/clipboard';
 import { DateTimePicker } from '../../../src/components/ui/DatePicker';
 import { parseWaOrderText } from '../../../src/lib/wa-order-parser';
 import { formatSlaCountdown } from '../../../src/lib/sla-countdown';
@@ -36,12 +37,10 @@ export default function AdminWaParserPage() {
   const jsonText = useMemo(() => JSON.stringify(parsed, null, 2), [parsed]);
 
   const copyJson = async () => {
-    try {
-      await navigator.clipboard.writeText(jsonText);
+    const result = await copyText(jsonText);
+    if (result.ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // clipboard unavailable
     }
   };
 

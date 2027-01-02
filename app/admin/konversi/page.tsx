@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Copy, Download } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
+import { copyText } from '../../../src/lib/clipboard';
 import { Select } from '../../../src/components/ui/Input';
 
 type Format = 'csv' | 'tsv' | 'json';
@@ -64,9 +65,11 @@ export default function AdminKonversiPage() {
   }, [input, inputFormat, outputFormat]);
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(output).catch(() => undefined);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    const result = await copyText(output);
+    if (result.ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }
   };
 
   const handleDownload = () => {
