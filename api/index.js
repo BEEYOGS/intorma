@@ -17497,8 +17497,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "c9f41837",
-		builtAt: "2027-01-02T02:21:01.628Z",
+		commit: "926d2413",
+		builtAt: "2027-01-02T06:33:29.805Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -22209,6 +22209,39 @@ function mountWaRoutes(app) {
 	};
 	app.get("/api/cron/reminders", handleCronReminders);
 	app.post("/api/cron/reminders", handleCronReminders);
+	const adminWaSendSchema = z.object({
+		phone: z.string().min(6).max(32),
+		message: z.string().min(1).max(3500)
+	});
+	app.get("/api/admin/wa/gowa/chats", async (req, res) => {
+		if (!await checkAdminPermission(req, res, "dashboard:all")) return;
+		const rawLimit = Number(req.query.limit ?? 20);
+		const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 100) : 20;
+		const [status, list] = await Promise.all([lookupWhatsAppStatus(), fetchGowaChats(limit)]);
+		res.setHeader("cache-control", "no-store");
+		res.json({
+			status,
+			...list
+		});
+	});
+	app.post("/api/admin/wa/gowa/send", writeLimiter(), async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "dashboard:all");
+		if (!auth) return;
+		const parsed = adminWaSendSchema.safeParse(req.body ?? null);
+		if (!parsed.success) return res.status(400).json({
+			ok: false,
+			error: parsed.error.issues[0]?.message ?? "Payload tidak valid."
+		});
+		const recipient = normalizeWA(parsed.data.phone);
+		if (!recipient) return res.status(400).json({
+			ok: false,
+			error: "Nomor WhatsApp tujuan tidak valid."
+		});
+		const result = await sendWhatsAppMessage(recipient, parsed.data.message.trim());
+		await storeRepo.addAudit(auth.actor, "WA_ADMIN_SEND", recipient, `${result.provider} · ${result.ok ? "OK" : result.error ?? "FAIL"}`).catch(() => void 0);
+		res.setHeader("cache-control", "no-store");
+		res.status(result.ok ? 200 : 502).json(result);
+	});
 }
 // server/routes/customers.ts
 init_store();

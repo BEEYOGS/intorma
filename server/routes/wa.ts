@@ -4,6 +4,7 @@
  * - GET/POST /api/cron/reminders — trigger pengingat jatuh tempo & belum bayar
  */
 import express from 'express';
+import { z } from 'zod';
 import { getEnv } from '../env';
 import { storeRepo } from '../store';
 import { logger } from '../logger';
@@ -14,8 +15,10 @@ import { messageSnippet } from '../../src/lib/messages';
 import {
   cleanWaDisplayName,
   defaultFilenameForWaMedia,
+  fetchGowaChats,
   fetchGowaUserInfo,
   isPlaceholderCustomerName,
+  lookupWhatsAppStatus,
   mimeFromWaMediaType,
   normalizeWaReceiptType,
   parseWaPeerNumber,
@@ -26,7 +29,8 @@ import {
   waStatusMediaAccessToken,
 } from '../gateways/whatsapp';
 import { bloodWaNameUpdateCode } from '../lib/blood-wasm';
-import { webhookLimiter } from '../lib/rate-limit';
+import { checkAdminPermission } from '../lib/middleware';
+import { webhookLimiter, writeLimiter } from '../lib/rate-limit';
 
 export interface ParsedWaWebhookMessage {
   wa: string;
@@ -842,4 +846,45 @@ export function mountWaRoutes(app: express.Express): void {
 
   app.get('/api/cron/reminders', handleCronReminders);
   app.post('/api/cron/reminders', handleCronReminders);
+
+  // Admin GoWA live inbox & send (disamakan dengan app/api/admin/wa/gowa/* agar aktif di Vite/Express).
+  const adminWaSendSchema = z.object({
+    phone: z.string().min(6).max(32),
+    message: z.string().min(1).max(3500),
+  });
+
+  app.get('/api/admin/wa/gowa/chats', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'dashboard:all');
+    if (!auth) return;
+    const rawLimit = Number(req.query.limit ?? 20);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 100) : 20;
+    const [status, list] = await Promise.all([
+      lookupWhatsAppStatus(),
+      fetchGowaChats(limit),
+    ]);
+    res.setHeader('cache-control', 'no-store');
+    res.json({ status, ...list });
+  });
+
+  app.post('/api/admin/wa/gowa/send', writeLimiter(), async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'dashboard:all');
+    if (!auth) return;
+    const parsed = adminWaSendSchema.safeParse(req.body ?? null);
+    if (!parsed.success) {
+      return res.status(400).json({
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? 'Payload tidak valid.',
+      });
+    }
+    const recipient = normalizeWA(parsed.data.phone);
+    if (!recipient) {
+      return res.status(400).json({ ok: false, error: 'Nomor WhatsApp tujuan tidak valid.' });
+    }
+    const result = await sendWhatsAppMessage(recipient, parsed.data.message.trim());
+    await storeRepo
+      .addAudit(auth.actor, 'WA_ADMIN_SEND', recipient, `${result.provider} · ${result.ok ? 'OK' : result.error ?? 'FAIL'}`)
+      .catch(() => undefined);
+    res.setHeader('cache-control', 'no-store');
+    res.status(result.ok ? 200 : 502).json(result);
+  });
 }

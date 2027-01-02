@@ -196,6 +196,9 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin/shift': { title: `Checklist Shift — Admin ${SITE_NAME}`, description: 'Checklist buka/tutup shift harian operasional studio.', noindex: true },
   '/admin/template-wa': { title: `Template WA — Admin ${SITE_NAME}`, description: 'Template balasan cepat WhatsApp untuk tim admin dan produksi.', noindex: true },
   '/admin/wa-parser': { title: `Parser Order WA — Admin ${SITE_NAME}`, description: 'Ekstrak draft pesanan terstruktur dari pesan WhatsApp.', noindex: true },
+  '/admin/deadline': { title: `Radar Deadline — Admin ${SITE_NAME}`, description: 'Prioritas otomatis pesanan aktif berdasarkan sisa waktu menuju deadline.', noindex: true },
+  '/admin/wa-broadcast': { title: `Broadcast WA — Admin ${SITE_NAME}`, description: 'Kirim pesan WhatsApp terjadwal dan terdeduplikasi lewat GoWA.', noindex: true },
+  '/admin/wa-inbox': { title: `WA GoWA Live — Admin ${SITE_NAME}`, description: 'Inbox dan kirim pesan langsung melalui gateway WhatsApp GoWA.', noindex: true },
   '/admin/pesan': { title: `Pesan Pelanggan — Admin ${SITE_NAME}`, description: 'Kotak masuk dan percakapan pelanggan in.torma.', noindex: true },
   '/admin/notifikasi': { title: `Notifikasi — Admin ${SITE_NAME}`, description: 'Notifikasi operasional in.torma.', noindex: true },
 };

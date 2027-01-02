@@ -14,11 +14,15 @@ const SAMPLE = [
   'Catatan: Mata ayam 6 titik, ambil sore',
 ].join('\n');
 
+function toLocalDatetimeInput(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function AdminWaParserPage() {
   const [raw, setRaw] = useState(SAMPLE);
-  const [deadline, setDeadline] = useState(() =>
-    new Date(Date.now() + 24 * 3_600_000).toISOString().slice(0, 16),
-  );
+  const [deadline, setDeadline] = useState(() => toLocalDatetimeInput(Date.now() + 24 * 3_600_000));
   const [copied, setCopied] = useState(false);
 
   const parsed = useMemo(() => parseWaOrderText(raw), [raw]);

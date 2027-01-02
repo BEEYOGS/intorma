@@ -89,6 +89,9 @@ export type AdminNavKey =
   | 'shift'
   | 'template-wa'
   | 'wa-parser'
+  | 'deadline'
+  | 'wa-broadcast'
+  | 'wa-inbox'
   | 'integrations'
   | 'system';
 
@@ -464,6 +467,30 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Pertumbuhan',
     icon: BarChart3,
     keywords: ['laporan', 'omzet', 'statistik'],
+  },
+  {
+    key: 'deadline',
+    href: '/admin/deadline',
+    label: 'Radar Deadline',
+    group: 'Operasional',
+    icon: CalendarDays,
+    keywords: ['sla', 'deadline', 'telat', 'overdue', 'tenggat'],
+  },
+  {
+    key: 'wa-inbox',
+    href: '/admin/wa-inbox',
+    label: 'WA GoWA Live',
+    group: 'Operasional',
+    icon: MessagesSquare,
+    keywords: ['whatsapp', 'gowa', 'inbox', 'live', 'chat'],
+  },
+  {
+    key: 'wa-broadcast',
+    href: '/admin/wa-broadcast',
+    label: 'Broadcast WA',
+    group: 'Pertumbuhan',
+    icon: MessageSquare,
+    keywords: ['broadcast', 'wa', 'whatsapp', 'gowa', 'kirim massal'],
   },
   {
     key: 'calendar',

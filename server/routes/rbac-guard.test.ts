@@ -56,6 +56,8 @@ test('guarded endpoints menolak tanpa token', async () => {
     { method: 'GET', path: '/api/admin/integrations' },
     { method: 'GET', path: '/api/admin/pricing-audit' },
     { method: 'GET', path: '/api/admin/dashboard' },
+    { method: 'GET', path: '/api/admin/wa/gowa/chats' },
+    { method: 'POST', path: '/api/admin/wa/gowa/send', body: { phone: '081200000000', message: 'tes' } },
     { method: 'GET', path: '/api/admin/spk/engine' },
     { method: 'GET', path: '/api/admin/inventory' },
     { method: 'GET', path: '/api/admin/procurement' },

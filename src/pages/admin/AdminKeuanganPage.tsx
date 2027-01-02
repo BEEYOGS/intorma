@@ -61,7 +61,11 @@ export function AdminKeuanganPage() {
           </p>
         </div>
 
-        <section className="oc-card grid gap-5 p-5 lg:grid-cols-2">
+        <section className="oc-card space-y-4 p-5">
+          <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">
+            1. Rasio Keuangan &amp; Laba Bersih
+          </h2>
+          <div className="grid gap-5 lg:grid-cols-2">
           <div className="grid grid-cols-2 gap-3">
             <label className="text-xs text-[var(--v2-text-muted)]">
               Omzet (Rp)
@@ -134,6 +138,7 @@ export function AdminKeuanganPage() {
                 {exp.health} · Net Margin {exp.netMarginPercent}%
               </span>
             </div>
+          </div>
           </div>
         </section>
 

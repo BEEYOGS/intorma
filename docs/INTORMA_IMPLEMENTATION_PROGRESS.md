@@ -7,6 +7,36 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Porting 3 Rute Admin API-Backed Terakhir + Paritas API GoWA Express & Polish Keuangan/WA Parser (2027-01-02)
+
+Menuntaskan porting halaman admin tersisa dari Next.js `app/admin/*` ke Vite SPA (`dist/`) sekaligus menambahkan endpoint Express `/api/admin/wa/gowa/*` yang sebelumnya hanya ada di `app/api/admin/wa/gowa/*`.
+
+- **Paritas API Express (`server/routes/wa.ts` + bundle `api/index.js`):**
+  - Menambahkan `GET /api/admin/wa/gowa/chats` dan `POST /api/admin/wa/gowa/send` memakai helper yang sudah ada (`lookupWhatsAppStatus`, `fetchGowaChats`, `sendWhatsAppMessage`, `checkAdminPermission(req, res, 'dashboard:all')`, `writeLimiter()`, validasi Zod, `normalizeWA`, dan `storeRepo.addAudit`).
+  - Memperbaiki pula tombol digest WA pada `AdminAutopilotPage` yang sebelumnya memanggil `/api/admin/wa/gowa/send` (404 di Express).
+  - Menambahkan kedua endpoint ke uji akses tanpa token di `server/routes/rbac-guard.test.ts`.
+- **3 halaman admin baru di `src/pages/admin/`:**
+  - `AdminDeadlinePage.tsx` → `/admin/deadline` (`Radar Deadline`, memanggil `GET /api/admin/dashboard`; masuk `ADMIN` & `PRODUCTION`, tautan detail mengarah ke `/admin/pesanan`).
+  - `AdminWaBroadcastPage.tsx` → `/admin/wa-broadcast` (`Broadcast WA`, khusus `OWNER` sesuai izin server `dashboard:all`).
+  - `AdminWaInboxPage.tsx` → `/admin/wa-inbox` (`WA GoWA Live`, khusus `OWNER` sesuai izin server `dashboard:all`).
+  - Didaftarkan di `src/App.tsx`, `src/components/layout/admin-nav.ts`, `src/lib/workspace-session.ts`, dan `src/lib/route-meta.ts` (`noindex`).
+- **2 polish visual dari inspeksi ronde sebelumnya:**
+  - `src/pages/admin/AdminWaParserPage.tsx` & `app/admin/wa-parser/page.tsx`: memakai helper waktu lokal `toLocalDatetimeInput()` agar nilai awal `Target Tenggat Selesai` benar-benar +24 jam waktu lokal WIB (bukan UTC `.toISOString().slice(0, 16)` yang tampil ~17 jam).
+  - `src/pages/admin/AdminKeuanganPage.tsx`: menambahkan judul `1. Rasio Keuangan & Laba Bersih` agar penomoran kartu `1.`–`5.` konsisten.
+- **Verifikasi:**
+  - `node scripts/recovery/restore-mutations.mjs --check` → bersih (`tidak ada sisa mutasi.`).
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - Tes gabungan (`admin-nav-and-nullsafe`, `nav-redesign`, `route-meta`, `v2-tokens-complete`, `workspace-session`, `server/routes/rbac-guard.test.ts`, `server/routes/wa.test.ts`) → **46/46 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js` diperbarui karena perubahan `server/routes/wa.ts`).
+  - Verifikasi visual dari `dist/` (`verify-vite-ported3.mjs`, 2× DPR `1280×800`): 5/5 rute (`deadline`, `wa-broadcast`, `wa-inbox`, `keuangan`, `wa-parser`) `sw === cw = 1280`, **`ERRORS=[]`**, dan `Status SLA: Tersisa 23 jam 59 mnt`.
+  - Audit direktori `app/admin`: tersisa hanya `/admin/desain` dan `/admin/owner` yang merupakan folder khusus Next.js (di Vite terlayani melalui `/admin/studio` dan `/admin/pemilik`).
+- **Belum terbukti / batasan jujur:**
+  - Endpoint `/api/admin/wa/gowa/chats` dan `/api/admin/wa/gowa/send` belum diuji langsung terhadap perangkat GoWA produksi (hanya diuji guard `401` tanpa token di `rbac-guard.test.ts` dan mock CDP untuk tampilan UI).
+  - Verifikasi deploy produksi Vercel pasca-push (`GET /api/health` dan `build.commit`) belum dijalankan sampai deploy selesai.
+  - Halaman publik khusus Next.js (`/paket`, `/bandingkan-paket`, `/estimasi-kilat`, dll.) belum di-porting ke Vite SPA.
+
+---
+
 ## Porting 11 Halaman Alat Admin Batch 2 ke Vite SPA + Perbaikan `textarea.oc-input` (2027-01-02)
 
 Melanjutkan migrasi halaman khusus Next.js `app/admin/*` ke Vite SPA (`dist/` produksi Vercel) agar seluruh alat kalkulator dan utilitas operasional aktif tanpa 404.

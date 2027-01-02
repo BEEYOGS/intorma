@@ -243,6 +243,15 @@ const AdminTemplateWaPage = lazy(() =>
 const AdminWaParserPage = lazy(() =>
   import('./pages/admin/AdminWaParserPage').then((m) => ({ default: m.AdminWaParserPage })),
 );
+const AdminDeadlinePage = lazy(() =>
+  import('./pages/admin/AdminDeadlinePage').then((m) => ({ default: m.AdminDeadlinePage })),
+);
+const AdminWaBroadcastPage = lazy(() =>
+  import('./pages/admin/AdminWaBroadcastPage').then((m) => ({ default: m.AdminWaBroadcastPage })),
+);
+const AdminWaInboxPage = lazy(() =>
+  import('./pages/admin/AdminWaInboxPage').then((m) => ({ default: m.AdminWaInboxPage })),
+);
 
 function CreativeToolGuard({ children }: { children: React.ReactNode }) {
   const role = getEffectiveWorkspaceRole();
@@ -391,6 +400,9 @@ function RouteSwitch() {
   if (path === '/admin/shift') return <AdminShiftPage />;
   if (path === '/admin/template-wa') return <AdminTemplateWaPage />;
   if (path === '/admin/wa-parser') return <AdminWaParserPage />;
+  if (path === '/admin/deadline') return <AdminDeadlinePage />;
+  if (path === '/admin/wa-broadcast') return <AdminWaBroadcastPage />;
+  if (path === '/admin/wa-inbox') return <AdminWaInboxPage />;
   if (path === '/admin/notifikasi') return <AdminNotificationsPage />;
 
   return (
