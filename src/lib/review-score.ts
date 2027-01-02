@@ -10,10 +10,13 @@ export function summarizeRatings(ratings: number[]): {
   let sum = 0;
   let count = 0;
   for (const raw of ratings) {
-    const n = Math.round(Number(raw));
+    const val = Number(raw);
+    if (!Number.isFinite(val)) continue;
+    const n = Math.round(val);
     if (n >= 1 && n <= 5) {
+      const clamped = Math.min(5, Math.max(1, val));
       dist[n as 1 | 2 | 3 | 4 | 5] += 1;
-      sum += n;
+      sum += clamped;
       count += 1;
     }
   }

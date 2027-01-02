@@ -7,6 +7,27 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit Halaman Inti (`/katalog`, `/kalkulator`, `/order`) & Perbaikan `summarizeRatings` (2027-01-02)
+
+Menindaklanjuti audit visual halaman inti pelanggan (status produksi `GET https://in-torma.vercel.app/api/health`: `build.commit:"b4a1f05f"`, `uptimeSec:6`) dan pemindaian pembulatan helper `src/lib/`.
+
+- **Perbaikan bug pembulatan rata-rata (`src/lib/review-score.ts`):**
+  - Bug serupa dengan `review-insights.ts`: `summarizeRatings` menjumlahkan `Math.round(Number(raw))` alih-alih nilai pecahan asli ter-clamp, sehingga `[5, 4.5]` menghasilkan `5.0` bukan `4.75`.
+  - Diperbaiki agar nilai non-finite (`NaN`/`Infinity`) dilewati dan `sum += clamped` memakai nilai pecahan asli (distribusi `dist[n]` tetap per bucket 1–5).
+- **Tes regresi (`src/lib/review-score.test.ts`):**
+  - Menambah tes `summarizeRatings mempertahankan nilai pecahan dan mengabaikan NaN` (`[5, 4.5, NaN]` → `count: 2`, `average: 4.75`).
+  - Uji mutasi atomik (`sum += clamped` → `sum += n`): tes gagal (`MUTATION_EXIT=1`), lalu dipulihkan bersih.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (`review-score`, `upgrade-wave3-batch-cd`) → **8/8 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata `api/index.js` dikembalikan).
+  - Screenshot Chrome headless CDP (2× DPR) ditinjau langsung — **`ERRORS=[]`**, `scrollWidth === clientWidth`: `/katalog` (`1280×800`), `/kalkulator` (`1280×800`), `/order` (`1280×800` & `390×844`).
+- **Belum terbukti / batasan jujur:**
+  - Alur kirim pesanan nyata di `/order` tidak diuji terhadap API/DB produksi (verifikasi produksi GET-only).
+  - Belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## QA Visual Ronde 3 (`/ulasan`, `/faq`, `/download`) & Perbaikan Rata-Rata Rating Pecahan (2027-01-02)
 
 Audit visual halaman pelanggan ronde 3 menemukan dua perbaikan nyata (status produksi `GET https://in-torma.vercel.app/api/health`: `ok:true`, `db:"postgres"`, `latencyMs:2`, `build.commit:"962da9c9"`).
