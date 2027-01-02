@@ -12,6 +12,7 @@ const PUBLIC_TOOLS = [
   { href: '/preflight', title: 'Cek Resolusi File (DPI)', desc: 'Pastikan gambar tajam dan tidak pecah sebelum cetak.' },
   { href: '/panduan-desain', title: 'Panduan Desain & Bleed', desc: 'Rasio anti-gepeng, tinggi font jarak baca, & area aman.' },
   { href: '/paket', title: 'Paket Bundling UMKM', desc: 'Paket hemat buka toko, kafe, & event Singkawang.' },
+  { href: '/bandingkan-paket', title: 'Bandingkan 3 Pilihan Cetak', desc: 'Bandingkan opsi Ekonomis, Standar, & Premium secara transparan.' },
   { href: '/merch', title: 'Foto, Tote Bag & ID Card', desc: 'Estimasi harga merchandise, bingkai foto, & label roll.' },
   { href: '/nota-ncr', title: 'Nota NCR & Jersey Tim', desc: 'Hitung buku nota 1–4 ply & jersey full print sublimasi.' },
   { href: '/ukuran', title: 'Standar Ukuran & Ongkir', desc: 'Daftar ukuran kertas & estimasi ongkir Kalbar.' },
@@ -19,6 +20,11 @@ const PUBLIC_TOOLS = [
   { href: '/loyalitas', title: 'Tier Member & Simulasi DP', desc: 'Cek poin loyalitas pelanggan & pembagian DP/pelunasan.' },
   { href: '/jam-buka', title: 'Jam Buka Studio (WIB)', desc: 'Status buka live & jadwal operasional Singkawang.' },
   { href: '/penawaran', title: 'Generator Penawaran PDF', desc: 'Buat surat penawaran harga cetak resmi siap unduh.' },
+  { href: '/penawaran-cepat', title: 'Penawaran Instan Transparan', desc: 'Smart Quote dengan diskon grosir, finishing, PPN, & DP.' },
+  { href: '/promo-musiman', title: 'Promo Musiman & Cashback', desc: 'Simulasi cashback Cap Go Meh, Ramadan, & akhir tahun.' },
+  { href: '/rekomendasi', title: 'Rekomendasi Paket Pelengkap', desc: 'Saran produk pendamping terbaik untuk proyek cetak Anda.' },
+  { href: '/jadwal-ambil', title: 'Jadwal Ambil & Antar', desc: 'Cek slot pengambilan studio & kurir lokal Singkawang.' },
+  { href: '/referral', title: 'Bonus Referral & FAQ Cepat', desc: 'Simulasi bonus ajak teman 5% & pencarian FAQ cepat.' },
 ];
 
 export default function AlatPage() {

@@ -7,6 +7,24 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Lengkapi Hub `/alat` Menjadi 18 Alat Publik (3×6) + Verifikasi Dual Build (2027-01-02)
+
+Menambahkan 6 tautan halaman publik yang sebelumnya belum tercantum di Hub Alat Cetak (`/alat`) agar seluruh 18 alat/kalkulator pelanggan mudah dijangkau dari satu halaman di kedua runtime (Vite SPA & Next.js `app/`).
+
+- **`src/pages/customer/AlatPage.tsx` & `app/alat/page.tsx`**: menambahkan 6 kartu ke `PUBLIC_TOOLS` (`/bandingkan-paket`, `/penawaran-cepat`, `/promo-musiman`, `/rekomendasi`, `/jadwal-ambil`, `/referral`) sehingga total menjadi 18 kartu simetris (grid 3×6).
+- **Verifikasi:**
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm run build` (Vite `dist/` + `api/index.js`) → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+  - `npm run next:build` (Next.js 16.5.3 Turbopack) → exit `0`, **78/78 halaman statis terbangun**.
+  - Inspeksi visual `verify-vite-public9.mjs` (`1280×800`, 2× DPR): 9/9 `sw === cw = 1280`, **`ERRORS=[]`**; `pub9-alat.png` menampilkan baris awal grid 3 kolom yang rapi (`Bandingkan 3 Pilihan Cetak` terlihat sejajar).
+  - **Produksi (`GET https://in-torma.vercel.app/api/health`)**: `ok: true`, `db: "postgres"`, `midtrans: true (production)`, `wa: true (gowa)`, `drive: true`, **`build.commit: "283d7a71"`** (commit perbaikan 1.590/1.590 tes sudah live!).
+- **Belum terbukti / batasan jujur:**
+  - Tangkapan layar `pub9-alat.png` `1280×800` hanya memperlihatkan bagian atas halaman `/alat` (tidak full-page scroll untuk seluruh 18 kartu).
+  - 7 pemanggilan `navigator.clipboard.writeText()` langsung masih tersisa di folder `app/admin/*` (`konversi`, `mesin`, `milestone-200`, `qr`, `template-wa`, `wa-inbox`, `wa-parser`); versi Vite SPA produksi sudah 100% memakai `copyText()`.
+  - Nomor rekening hardcoded `BCA 8171 7002 13` di `src/lib/faq-search.ts` masih menunggu konfirmasi pemilik.
+
+---
+
 ## Perbaikan 6 Kegagalan Suite Penuh `npm test` + QA Mobile `390×844` (2027-01-02)
 
 Menjalankan suite penuh `npm test` (1.590 tes) pasca-porting 40 halaman Vite SPA menemukan 6 kegagalan nyata yang kini seluruhnya sudah diperbaiki, plus 1 polish grid KPI mobile.
