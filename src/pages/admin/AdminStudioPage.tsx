@@ -201,7 +201,8 @@ export function AdminStudioPage() {
   const designers = useMemo(() => {
     const set = new Set<string>();
     for (const order of activeOrders) {
-      if (order.workflow.designer.trim()) set.add(order.workflow.designer.trim());
+      const designer = (order.workflow?.designer ?? '').trim();
+      if (designer) set.add(designer);
     }
     return [...set].sort((a, b) => a.localeCompare(b, 'id'));
   }, [activeOrders]);
@@ -209,7 +210,7 @@ export function AdminStudioPage() {
   const workload = useMemo(() => {
     const map = new Map<string, { total: number; revisi: number; siap: number }>();
     for (const order of activeOrders) {
-      const name = order.workflow.designer.trim() || 'Belum ada PIC';
+      const name = (order.workflow?.designer ?? '').trim() || 'Belum ada PIC';
       const entry = map.get(name) ?? { total: 0, revisi: 0, siap: 0 };
       entry.total += 1;
       if (order.workflow.design_stage === 'revisi') entry.revisi += 1;
@@ -229,7 +230,7 @@ export function AdminStudioPage() {
         } else if (stageFilter !== 'semua' && stage !== stageFilter) {
           return false;
         }
-        if (designerFilter !== 'semua' && (order.workflow.designer.trim() || 'Belum ada PIC') !== designerFilter) {
+        if (designerFilter !== 'semua' && ((order.workflow?.designer ?? '').trim() || 'Belum ada PIC') !== designerFilter) {
           return false;
         }
         if (q) {
@@ -288,8 +289,8 @@ export function AdminStudioPage() {
     setBusy(order.code);
     try {
       if (to === 'siap') {
-        if (!order.workflow.designer.trim()) throw new Error('Isi nama desainer dulu di panel detail.');
-        if (!order.workflow.folder_url.trim()) throw new Error('Isi folder kerja dulu di panel detail.');
+        if (!(order.workflow?.designer ?? '').trim()) throw new Error('Isi nama desainer dulu di panel detail.');
+        if (!(order.workflow?.folder_url ?? '').trim()) throw new Error('Isi folder kerja dulu di panel detail.');
       }
       const res = await api.adminUpdateOrderDesign(order.code, { workflow: { design_stage: to } });
       showToast(`${order.code} → ${designStageLabel(to)}.`, 'success');

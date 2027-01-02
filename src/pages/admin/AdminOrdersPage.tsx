@@ -363,7 +363,7 @@ export function AdminOrdersPage() {
         if (o.workflow.design_stage !== 'verifikasi' && o.workflow.design_stage !== 'revisi') return false;
       }
       if (serviceFilter !== 'semua' && o.service_label !== serviceFilter) return false;
-      if (picFilter !== 'semua' && (o.workflow.designer.trim() || 'Belum ada PIC') !== picFilter) return false;
+      if (picFilter !== 'semua' && ((o.workflow?.designer ?? '').trim() || 'Belum ada PIC') !== picFilter) return false;
       if (orderTypeFilter !== 'all' && (o.order_type || 'ONLINE') !== orderTypeFilter) return false;
       if (fileStatusFilter !== 'all' && (o.file_status || (o.file_link ? 'link_dikirim' : 'belum_ada')) !== fileStatusFilter) return false;
       if (priorityFilter !== 'all' && (o.priority || 'normal') !== priorityFilter) return false;
@@ -428,7 +428,7 @@ export function AdminOrdersPage() {
     [orders],
   );
   const picOptions = useMemo(
-    () => [...new Set(orders.map((order) => order.workflow.designer.trim() || 'Belum ada PIC'))].sort((a, b) => a.localeCompare(b, 'id')),
+    () => [...new Set(orders.map((order) => (order.workflow?.designer ?? '').trim() || 'Belum ada PIC'))].sort((a, b) => a.localeCompare(b, 'id')),
     [orders],
   );
 

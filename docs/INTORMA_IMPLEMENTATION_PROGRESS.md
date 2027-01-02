@@ -7,6 +7,28 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaikan Crash Null-Safety `workflow.designer` & Label Sidebar Terpotong (2027-01-02)
+
+Menindaklanjuti dua temuan nyata dari audit visual & produksi (health check produksi `https://in-torma.vercel.app/api/health`: `ok:true`, `db:"postgres"`, `latencyMs:2`, `build.commit:"c6ab1c39"`).
+
+- **Perbaikan crash (`src/pages/admin/AdminOrdersPage.tsx`, `src/pages/admin/AdminStudioPage.tsx`):**
+  - Menjaga seluruh pemanggilan `order.workflow.designer.trim()` (2 lokasi di `AdminOrdersPage`, 4 lokasi di `AdminStudioPage`) dan `order.workflow.folder_url.trim()` (1 lokasi di `AdminStudioPage`) dengan `(order.workflow?.designer ?? '').trim()` / `(order.workflow?.folder_url ?? '').trim()` agar pesanan lama atau data parsial tanpa string `designer`/`folder_url` tidak menjatuhkan seluruh halaman ke ErrorBoundary.
+- **Label sidebar ringkas (`src/components/layout/admin-nav.ts`):**
+  - Memendekkan 4 label yang sebelumnya terpotong elipsis di sidebar 208px: `Lab Warna & Kalkulasi` → `Lab Warna`, `Batch Jersey & Roster` → `Batch Jersey`, `Laporan & Analitik` → `Analitik`, `Kas, Aset & Training` → `Kas & Aset`.
+- **Penjaga regresi (`src/lib/admin-nav-and-nullsafe.test.ts`):**
+  - Melarang `.workflow.designer.trim(` / `.workflow.folder_url.trim(` tanpa penjaga nullish di kedua halaman, dan membatasi seluruh label `ADMIN_NAV` maksimal 19 karakter.
+  - Uji mutasi atomik pada `AdminOrdersPage.tsx`: tes gagal (`MUTATION_EXIT=1`), lalu dipulihkan.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (6 berkas: `admin-nav-and-nullsafe`, `nav-redesign`, `admin-sidebar-badge`, `admin-sidebar-overlap`, `admin-headings`, `v2-tokens-complete`) → **12/12 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata `api/index.js` dikembalikan).
+  - Screenshot Chrome headless `1280×800` pada `/admin/pemilik` dan `/admin` (dengan order #3 tanpa `workflow.designer`) ditinjau langsung → **keduanya termuat bersih**, `scrollWidth === clientWidth`, dan **0 label sidebar terpotong**.
+- **Belum terbukti / temuan lanjutan:**
+  - Pada header `/admin` di lebar `1280px` yang memuat `+ Order Manual`, `Tabel`, dan `Papan`, tombol ikon notifikasi/pesan di pojok kanan atas tampak rapat (bisa dirapikan pada putaran berikutnya).
+  - Belum diuji terhadap data produksi nyata (`AdminStudioPage` belum di-screenshot pada putaran ini), perangkat fisik, atau browser non-Blink.
+
+---
+
 ## Penutupan Migrasi Token `--v2-*` Next.js `app/` + Verifikasi Penuh 1.575/1.575 (2027-01-02)
 
 Menuntaskan 6 berkas terakhir di direktori Next.js `app/` (**32 penggantian**) sehingga seluruh codebase `.tsx` (`src/` dan `app/`) memakai token kanonik **Studio Console (`obsidian-geist-nyx` v2)**, hanya menyisakan pengecualian cetak A4 dan gradien CSS eksplisit.

@@ -149,7 +149,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   {
     key: 'core-engine',
     href: '/admin/core-engine',
-    label: 'Lab Warna & Kalkulasi',
+    label: 'Lab Warna',
     group: 'Produksi',
     icon: Zap,
     keywords: ['core engine', 'culori', 'oklch', 'delta-e', 'gamut', 'cmyk', 'quote', 'readiness', 'upsell'],
@@ -181,7 +181,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   {
     key: 'batch',
     href: '/admin/batch',
-    label: 'Batch Jersey & Roster',
+    label: 'Batch Jersey',
     group: 'Produksi',
     icon: Shirt,
     keywords: ['jersey', 'plugjrsy', 'napung', 'nopung', 'id card', 'roster', 'csv', 'excel', 'batch'],
@@ -285,7 +285,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   {
     key: 'analytics',
     href: '/admin/analitik',
-    label: 'Laporan & Analitik',
+    label: 'Analitik',
     group: 'Pertumbuhan',
     icon: BarChart3,
     keywords: ['laporan', 'omzet', 'statistik'],
@@ -365,7 +365,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   {
     key: 'aset-training',
     href: '/admin/aset-training',
-    label: 'Kas, Aset & Training',
+    label: 'Kas & Aset',
     group: 'Operasional',
     icon: Boxes,
     keywords: ['kas', 'mesin', 'maintenance', 'reservasi', 'training'],
