@@ -11,8 +11,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/kalkulator',
     '/order',
     '/lacak',
-    '/portal',
-    '/pesan',
     '/ulasan',
     '/faq',
     '/download',

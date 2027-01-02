@@ -1,3 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+
+Sitemap: https://in-torma.vercel.app/sitemap.xml

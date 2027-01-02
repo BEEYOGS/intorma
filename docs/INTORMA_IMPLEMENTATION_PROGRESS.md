@@ -7,6 +7,27 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaiki `/sitemap.xml` Produksi Vite (`public/sitemap.xml`) & Selaraskan `robots.txt` (2027-01-02)
+
+Audit SEO menemukan `GET https://in-torma.vercel.app/sitemap.xml` sebelumnya mengembalikan `index.html` (HTML) karena `public/sitemap.xml` belum tersedia untuk runtime Vite produksi (hanya ada `app/sitemap.ts` khusus Next.js, yang bahkan sempat memuat `/portal` dan `/pesan` yang bertanda `noindex`).
+
+- **`public/sitemap.xml`**: membuat sitemap XML valid berisi **26 URL publik terindeks** (tanpa `/portal`, `/pesan`, `/favorit`, `/notifikasi`, `/masuk`, `/workspace`, atau `/admin/*`).
+- **`public/robots.txt`**: menambahkan baris `Sitemap: https://in-torma.vercel.app/sitemap.xml`.
+- **`app/sitemap.ts`**: menghapus `/portal` dan `/pesan` agar selaras dengan `route-meta.ts` (`noindex`).
+- **`src/lib/route-parity.test.ts`**: menambahkan tes penjaga yang memvalidasi setiap `<loc>` di `public/sitemap.xml` unik, ada di `src/App.tsx`, tidak bertanda `noindex`, dan dirujuk oleh `public/robots.txt`.
+- **Verifikasi:**
+  - Audit tautan & keamanan (`audit-links-and-rel.mjs`): **`DEAD_LINKS=[]`**, **`UNSAFE_BLANK=[]`**.
+  - Uji mutasi (menyisipkan `<loc>.../admin</loc>` ke `public/sitemap.xml`) → **`MUTATION_EXIT=1`**, dipulihkan dan `restore-mutations.mjs --check` → bersih.
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `route-parity.test.ts` + `route-meta.test.ts` → **11/11 lulus**.
+  - `npm run build` → exit `0`, **`DIST_SITEMAP_EXISTS=True`** (diff metadata-only `api/index.js` dikembalikan).
+  - **Produksi (`GET https://in-torma.vercel.app/api/health`)**: `ok: true`, `db: "postgres"`, `latencyMs: 76`, `midtrans: true (production)`, `wa: true (gowa)`, `drive: true`, **`build.commit: "d871599a"`**.
+- **Belum terbukti / batasan jujur:**
+  - Respons `https://in-torma.vercel.app/sitemap.xml` dan `robots.txt` pasca-push commit ini belum dicek ulang setelah rollout Vercel selesai.
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) belum diuji langsung terhadap perangkat WhatsApp produksi.
+
+---
+
 ## Penjaga Permanen Paritas Rute `app/` vs Vite `src/App.tsx` + Alias `/admin/konversi` (2027-01-02)
 
 Mencegah terulangnya kasus halaman hanya ada di `app/` sementara produksi Vercel men-deploy Vite SPA (`dist/`).
