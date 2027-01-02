@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { getRouteMeta, type RouteMeta } from './route-meta';
 
+const SITE_ORIGIN = 'https://in-torma.vercel.app';
+
 function upsertMeta(doc: Document, attr: 'name' | 'property', key: string, content: string): void {
   let el = doc.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
   if (!el) {
@@ -11,26 +13,52 @@ function upsertMeta(doc: Document, attr: 'name' | 'property', key: string, conte
   el.setAttribute('content', content);
 }
 
+function upsertCanonical(doc: Document, href: string): void {
+  let el = doc.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!el) {
+    el = doc.createElement('link');
+    el.setAttribute('rel', 'canonical');
+    doc.head.appendChild(el);
+  }
+  el.setAttribute('href', href);
+}
+
+function canonicalUrlForPath(pathname: string): string {
+  let clean = (pathname || '/').split('?')[0].split('#')[0];
+  if (!clean.startsWith('/')) clean = `/${clean}`;
+  if (clean.length > 1 && clean.endsWith('/')) clean = clean.slice(0, -1);
+  return `${SITE_ORIGIN}${clean}`;
+}
+
 /**
- * Terapkan metadata rute ke `<head>` (judul, deskripsi, OG, robots).
+ * Terapkan metadata rute ke `<head>` (judul, deskripsi, OG, Twitter, canonical, robots).
  * Dipisah dari hook agar bisa dipanggil manual saat prerender.
  */
-export function applyRouteMeta(meta: RouteMeta, doc: Document = document): void {
+export function applyRouteMeta(meta: RouteMeta, doc: Document = document, pathname?: string): void {
   doc.title = meta.title;
   upsertMeta(doc, 'name', 'description', meta.description);
   upsertMeta(doc, 'property', 'og:title', meta.title);
   upsertMeta(doc, 'property', 'og:description', meta.description);
+  upsertMeta(doc, 'name', 'twitter:title', meta.title);
+  upsertMeta(doc, 'name', 'twitter:description', meta.description);
 
   if (meta.noindex) {
     upsertMeta(doc, 'name', 'robots', 'noindex, nofollow');
+    doc.head.querySelector('link[rel="canonical"]')?.remove();
+    doc.head.querySelector('meta[property="og:url"]')?.remove();
   } else {
     doc.head.querySelector('meta[name="robots"]')?.remove();
+    if (pathname) {
+      const url = canonicalUrlForPath(pathname);
+      upsertCanonical(doc, url);
+      upsertMeta(doc, 'property', 'og:url', url);
+    }
   }
 }
 
 /** Sinkronkan metadata setiap pathname berubah. */
 export function useRouteMeta(pathname: string): void {
   useEffect(() => {
-    applyRouteMeta(getRouteMeta(pathname));
+    applyRouteMeta(getRouteMeta(pathname), document, pathname);
   }, [pathname]);
 }

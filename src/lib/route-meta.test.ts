@@ -123,3 +123,17 @@ test('setiap rute yang benar-benar dirender App.tsx punya metadata sendiri', () 
     assert.ok(meta.description.length > 20, `${route} butuh deskripsi yang berarti`);
   }
 });
+
+test('index.html memuat metadata OG, Twitter image, dan canonical URL', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  for (const needle of [
+    'property="og:site_name"',
+    'property="og:locale"',
+    'property="og:url"',
+    'property="og:image" content="https://in-torma.vercel.app/pwa-512x512.png"',
+    'name="twitter:image" content="https://in-torma.vercel.app/pwa-512x512.png"',
+    'rel="canonical" href="https://in-torma.vercel.app/"',
+  ]) {
+    assert.ok(html.includes(needle), `index.html wajib memuat ${needle}`);
+  }
+});

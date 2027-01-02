@@ -7,6 +7,26 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Lengkapi Metadata Open Graph, Twitter Card & Canonical URL Dinamis (2027-01-02)
+
+Audit `index.html` menemukan `twitter:card="summary_large_image"` tanpa `og:image`/`twitter:image`, serta ketiadaan `og:site_name`, `og:locale`, `og:url`, dan `<link rel="canonical">` pada shell produksi Vite.
+
+- **`index.html`**: menambahkan `og:site_name`, `og:locale="id_ID"`, `og:url`, `og:image` & `twitter:image` mengarah ke `https://in-torma.vercel.app/pwa-512x512.png`, menyesuaikan `twitter:card="summary"` (sesuai rasio ikon persegi 512×512), dan menambahkan `<link rel="canonical" href="https://in-torma.vercel.app/" />` (tanpa skrip inline sehingga CSP ketat tetap utuh).
+- **`src/lib/seo.ts`**: memperluas `applyRouteMeta(meta, doc, pathname?)` agar menyinkronkan `twitter:title`, `twitter:description`, `<link rel="canonical">`, dan `og:url` secara dinamis per rute terindeks — serta menghapus `canonical` dan `og:url` pada rute `noindex`.
+- **`src/lib/route-meta.test.ts`**: menambahkan tes penjaga metadata OG, Twitter image, dan canonical pada `index.html`.
+- **Verifikasi:**
+  - Uji mutasi (menghapus `og:image` di `index.html`) → **`MUTATION_EXIT=1`**, dipulihkan dan `node scripts/recovery/restore-mutations.mjs --check` → bersih.
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `route-meta.test.ts` + `route-parity.test.ts` + `server/csp.test.ts` → **17/17 lulus**.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+  - **Produksi (`GET https://in-torma.vercel.app/api/health`)**: `ok: true`, `db: "postgres"`, `latencyMs: 54`, `midtrans: true (production)`, `wa: true (gowa)`, `drive: true`, **`build.commit: "121de8fa"`**.
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi untuk commit baru ini belum dicek ulang di `/api/health`.
+  - Pratinjau tautan di platform eksternal (WhatsApp/Telegram/X) belum diuji langsung setelah deploy.
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) belum diuji langsung terhadap perangkat WhatsApp produksi.
+
+---
+
 ## Kecualikan `/sitemap.xml` & `/robots.txt` dari Fallback PWA SW + Verifikasi Live SEO (2027-01-02)
 
 Menindaklanjuti audit Service Worker PWA pasca-penambahan `public/sitemap.xml`: `navigateFallbackDenylist` di `vite.config.ts` sebelumnya hanya mengecualikan `/^\/api\//`, sehingga browser dengan SW terpasang berisiko mencegat `/sitemap.xml` dan `/robots.txt` ke `index.html`.
