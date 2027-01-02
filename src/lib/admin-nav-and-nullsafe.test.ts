@@ -38,3 +38,9 @@ test('BankLogo aman terhadap prop bank undefined/null', () => {
   const bankLogo = read('src/components/ui/BankLogo.tsx');
   assert.match(bankLogo, /String\(bank \?\? ''\)\.toLowerCase\(\)/);
 });
+
+test('AdminReviewsPage merender 5 bintang dengan dukungan setengah bintang pecahan', () => {
+  const reviews = read('src/pages/admin/AdminReviewsPage.tsx');
+  assert.doesNotMatch(reviews, /Array\.from\(\{\s*length:\s*rev\.rating\s*\}\)/);
+  assert.match(reviews, /value >= idx \+ 0\.5/);
+});

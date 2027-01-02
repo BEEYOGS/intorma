@@ -7,6 +7,30 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaikan Bintang Pecahan `AdminReviewsPage` & Migrasi Token `EVENT_TYPE_META` (2027-01-02)
+
+Menindaklanjuti dua temuan minor dari audit batch 4 tanpa mengarang data libur SKB 2027.
+
+- **Bintang pecahan 5-star (`src/pages/admin/AdminReviewsPage.tsx`):**
+  - Sebelumnya memakai `Array.from({ length: rev.rating })` sehingga rating `4.5` terpotong menjadi 4 bintang penuh.
+  - Kini merender tepat 5 bintang dengan dukungan penuh, setengah bintang (clip `w-1/2` di atas outline), bintang kosong, `aria-label` eksplisit (`Rating 4.5 dari 5`), dan angka mono `4.5` untuk rating pecahan.
+- **Migrasi token `--v2-*` (`src/lib/national-events.ts`):**
+  - Mengganti 4 alias CSS v1 di `EVENT_TYPE_META` (`--danger`, `--accent`, `--accent-soft`, `--warning`, `--danger-fg`, `--warning-fg`) ke token kanonik `--v2-danger-*`, `--v2-info-*`, dan `--v2-warning-*`.
+  - Data acara tetap `NATIONAL_EVENTS_2026` (tidak memalsukan tanggal hari besar keagamaan 2027 tanpa acuan resmi SKB 3 Menteri).
+- **Penjaga regresi (`src/lib/admin-nav-and-nullsafe.test.ts`):**
+  - Menambah tes `AdminReviewsPage merender 5 bintang dengan dukungan setengah bintang pecahan` (uji mutasi atomik gagal sesuai ekspektasi, `MUTATION_EXIT=1`).
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (`admin-nav-and-nullsafe`, `v2-tokens-complete`, `review-score`) → **9/9 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata-only `api/index.js` dikembalikan).
+  - Screenshot Chrome headless CDP (2× DPR, `1280×800`, `sw === cw`, `ERRORS=[]`): `/admin/ulasan` (`4.5` setengah bintang) dan `/admin/kalender` (badge `--v2-*` tajam).
+- **Belum terbukti / batasan jujur:**
+  - Data kalender kampanye 2027 belum tersedia karena menunggu tanggal resmi SKB 3 Menteri 2027.
+  - Halaman runtime Next.js (`app/`) belum diaudit ulang secara visual di browser pada sesi ini.
+  - Tidak ada uji tulis ke DB/API produksi (GET-only) dan belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Audit Visual 4 Rute Admin Terakhir & Suite Tes Penuh 1.583/1.583 Lulus (2027-01-02)
 
 Menuntaskan sapuan QA visual Chrome headless CDP (2× DPR, `1280×800`) untuk seluruh rute admin tersisa (`/admin/pengaturan/control-center`, `/admin/rules-spk`, `/admin/integrations`, `/admin/lapangan`) sekaligus verifikasi suite tes penuh setelah rangkaian perbaikan UI/UX, null-safety, dan kontras.

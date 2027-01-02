@@ -21,19 +21,19 @@ export const EVENT_TYPE_META: Record<
 > = {
   'libur-nasional': {
     label: 'Libur nasional',
-    className: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
+    className: 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]',
   },
   'hari-nasional': {
     label: 'Hari nasional',
-    className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)]',
+    className: 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]',
   },
   'hari-agama': {
     label: 'Hari besar agama',
-    className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)]',
+    className: 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]',
   },
   'momen-komersial': {
     label: 'Momen kampanye',
-    className: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
+    className: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
   },
 };
 

@@ -132,10 +132,41 @@ export function AdminReviewsPage() {
                     {rev.order_code && (
                       <span className="font-mono text-xs text-[var(--v2-text-muted)]">{rev.order_code}</span>
                     )}
-                    <span className="inline-flex items-center gap-0.5 text-[var(--star)]">
-                      {Array.from({ length: rev.rating }).map((_, idx) => (
-                        <Star key={idx} className="size-3 [&_path]:fill-current" />
-                      ))}
+                    <span
+                      className="inline-flex items-center gap-0.5 text-[var(--star)]"
+                      aria-label={`Rating ${Number(rev.rating).toFixed(Number.isInteger(rev.rating) ? 0 : 1)} dari 5`}
+                    >
+                      {Array.from({ length: 5 }).map((_, idx) => {
+                        const value = Number(rev.rating) || 0;
+                        const full = value >= idx + 1;
+                        const half = !full && value >= idx + 0.5;
+                        if (half) {
+                          return (
+                            <span key={idx} className="relative inline-flex size-3" aria-hidden="true">
+                              <Star className="size-3 text-[var(--v2-text-faint)] opacity-45" />
+                              <span className="absolute inset-y-0 left-0 w-1/2 overflow-hidden">
+                                <Star className="size-3 [&_path]:fill-current" />
+                              </span>
+                            </span>
+                          );
+                        }
+                        return (
+                          <Star
+                            key={idx}
+                            aria-hidden="true"
+                            className={
+                              full
+                                ? 'size-3 [&_path]:fill-current'
+                                : 'size-3 text-[var(--v2-text-faint)] opacity-45'
+                            }
+                          />
+                        );
+                      })}
+                      {!Number.isInteger(Number(rev.rating)) && (
+                        <span className="ml-1 font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
+                          {Number(rev.rating).toFixed(1)}
+                        </span>
+                      )}
                     </span>
                   </div>
                   <p className="text-sm leading-relaxed text-[var(--v2-text-muted)]">
