@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Copy, ExternalLink } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
+import { copyText } from '../../lib/clipboard';
 import { Select } from '../../components/ui/Input';
 import {
   WA_TEMPLATE_LABELS,
@@ -34,17 +35,19 @@ export function AdminTemplateWaPage() {
   const waUrl = buildWaDirectLink(phone, preview);
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(preview).catch(() => undefined);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    const result = await copyText(preview);
+    if (result.ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }
   };
 
   return (
     <AdminShell active="template-wa" title="Template WA">
       <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+        <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
           Studio Template WhatsApp
-        </h1>
+        </h2>
         <p className="text-xs text-[var(--v2-text-muted)]">
           Susun pesan resmi <strong className="text-[var(--v2-text-base)]">in.torma</strong> dengan format konsisten, salin cepat, atau buka langsung di WhatsApp.
         </p>

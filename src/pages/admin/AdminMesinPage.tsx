@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Copy } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
+import { copyText } from '../../lib/clipboard';
 import { estimateMachineCostPerHour } from '../../lib/machine-cost';
 import { evaluateCustomerLtv } from '../../lib/customer-ltv';
 import { scoreOrderPriority } from '../../lib/order-priority';
@@ -69,12 +70,10 @@ export function AdminMesinPage() {
   );
 
   const copyQuote = async () => {
-    try {
-      await navigator.clipboard.writeText(waQuote);
+    const result = await copyText(waQuote);
+    if (result.ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // clipboard unavailable
     }
   };
 
@@ -89,9 +88,9 @@ export function AdminMesinPage() {
     <AdminShell active="mesin" title="Biaya Mesin & Prioritas">
       <div className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             Biaya Mesin, Skor Prioritas &amp; Penawaran WA
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Hitung biaya operasional mesin per jam, klasifikasi LTV pelanggan, skor urgensi antrean, teks spine buku, dan quote WA.
           </p>

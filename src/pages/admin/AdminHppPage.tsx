@@ -27,9 +27,9 @@ export function AdminHppPage() {
   return (
     <AdminShell active="hpp" title="Kalkulator HPP">
       <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+        <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
           Kalkulator HPP &amp; Margin Laba
-        </h1>
+        </h2>
         <p className="text-xs text-[var(--v2-text-muted)]">
           Hitung harga pokok produksi per unit, saran harga jual, dan proyeksi laba kotor studio.
         </p>

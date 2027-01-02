@@ -70,9 +70,9 @@ export function AdminWaBroadcastPage() {
     <AdminShell active="wa-broadcast" title="Broadcast WA">
       <div className="space-y-6">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-tight text-[var(--v2-text-base)]">
             Broadcast WhatsApp GoWA (Aman)
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Normalisasi &amp; deduplikasi otomatis, batas maksimal 30 nomor per batch, dengan jeda aman 1,2 detik antar pesan.
           </p>

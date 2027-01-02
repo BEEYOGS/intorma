@@ -74,9 +74,9 @@ export function AdminGrosirPage() {
     <AdminShell active="grosir" title="Kalkulator Grosir">
       <div className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             Kalkulator Grosir &amp; Produksi
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Hitung cepat diskon kuantitas, biaya finishing, titik mata ayam spanduk, batch lanyard, dan estimasi tinta.
           </p>

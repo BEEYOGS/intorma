@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Copy } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
+import { copyText } from '../../lib/clipboard';
 import { STUDIO_EVENT_REGISTRY } from '../../lib/studio-command-bus';
 import { computeNegotiationLadder } from '../../lib/price-negotiation';
 import { scoreWaLead } from '../../lib/lead-scoring';
@@ -65,12 +66,10 @@ export function AdminMilestone200Page() {
   );
 
   const copyHandoff = async () => {
-    try {
-      await navigator.clipboard.writeText(handoff);
+    const result = await copyText(handoff);
+    if (result.ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // clipboard unavailable
     }
   };
 
@@ -81,9 +80,9 @@ export function AdminMilestone200Page() {
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-text-accent)]">
             High Engine System v3 · Milestone Wave 200
           </p>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             Wave 200 Command Hub
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Event Bus kanonik, negosiasi B2B aman, WA Lead Scoring, perawatan printhead, cashflow runway, &amp; serah terima shift.
           </p>

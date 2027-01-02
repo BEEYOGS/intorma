@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Copy, RefreshCw, Send } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
+import { copyText } from '../../lib/clipboard';
 import { AppLink } from '../../lib/router';
 import { getAdminToken } from '../../lib/api';
 import { WA_QUICK_REPLIES } from '../../lib/wa-quick-replies';
@@ -68,12 +69,10 @@ export function AdminWaInboxPage() {
 
   const copyReply = async (id: string, text: string) => {
     setDraft(text);
-    try {
-      await navigator.clipboard.writeText(text);
+    const result = await copyText(text);
+    if (result.ok) {
       setCopiedId(id);
       window.setTimeout(() => setCopiedId(''), 1800);
-    } catch {
-      // clipboard unavailable
     }
   };
 
@@ -110,9 +109,9 @@ export function AdminWaInboxPage() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--v2-text-base)]">
+            <h2 className="text-2xl font-semibold tracking-tight text-[var(--v2-text-base)]">
               Inbox &amp; Kirim WhatsApp GoWA Live
-            </h1>
+            </h2>
             <p className="font-mono text-xs tabular-nums text-[var(--v2-text-muted)]">
               Perangkat GoWA {data?.status?.device || 'belum terhubung'} ({data?.total ?? 0} total chat tersinkron).
             </p>

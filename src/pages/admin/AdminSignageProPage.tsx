@@ -89,9 +89,9 @@ export function AdminSignageProPage() {
     <AdminShell active="signage-pro" title="Signage Pro & Lembur">
       <div className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             Neon Flex, Car Wrap, Plakat, Jersey &amp; Lembur
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Estimasi cepat untuk pekerjaan khusus bernilai besar dan perhitungan lembur operator studio.
           </p>

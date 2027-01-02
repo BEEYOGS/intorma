@@ -112,9 +112,9 @@ export function AdminKertasPage() {
     <AdminShell active="kertas" title="Kalkulator Offset & Merch">
       <div className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             Kalkulator Offset, Signage &amp; Merch
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Alat hitung terpadu untuk stiker A3+, booklet/katalog, akrilik LED, mug sublimasi, cutting vinyl, dan stempel flash.
           </p>

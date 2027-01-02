@@ -41,9 +41,9 @@ export function AdminTargetPage() {
     <AdminShell active="target" title="Target BEP & Alat Studio">
       <div className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             Target Omzet (BEP), Antrean &amp; Kontras Warna
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Pantau titik impas bulanan studio, beban kapasitas antrean harian, dan keterbacaan warna desain cetak.
           </p>

@@ -53,9 +53,9 @@ export function AdminKeuanganPage() {
     <AdminShell active="keuangan" title="Kesehatan Keuangan">
       <div className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             Rasio Keuangan, Stok Habis &amp; Pembulatan Harga
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Pantau laba bersih bulanan, sisa hari stok bahan, pembulatan harga katalog, arah serat kertas, dan tanggal selesai hari kerja.
           </p>

@@ -82,9 +82,9 @@ export function AdminDeadlinePage() {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+            <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
               Radar Deadline &amp; SLA Produksi
-            </h1>
+            </h2>
             <p className="text-xs text-[var(--v2-text-muted)]">
               Prioritas otomatis pesanan aktif berdasarkan sisa waktu menuju deadline.
             </p>
@@ -131,7 +131,7 @@ export function AdminDeadlinePage() {
           </div>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="oc-card p-4">
             <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-faint)]">
               Terlambat

@@ -79,9 +79,9 @@ export function AdminShiftPage() {
     <AdminShell active="shift" title="Checklist Shift">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             Checklist Operasional Shift
-          </h1>
+          </h2>
           <p className="text-xs tabular-nums text-[var(--v2-text-muted)]">
             Progres harian tersimpan otomatis di perangkat ini ({doneCount}/{total} selesai).
           </p>

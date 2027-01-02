@@ -102,9 +102,9 @@ export function AdminEnginePage() {
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-text-accent)]">
             Pusat Kendali Otomasi &amp; Analitik (Simulasi)
           </p>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             in.torma High Engine System
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Simulasi KPI eksekutif, deteksi bottleneck multi-mesin, prediksi churn, ROP stok, anomaly guard, &amp; optimizer imposisi.
           </p>

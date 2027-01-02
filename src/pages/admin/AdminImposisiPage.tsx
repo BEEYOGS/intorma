@@ -15,7 +15,7 @@ export function AdminImposisiPage() {
   const [bannerH, setBannerH] = useState('100');
   const [bannerQty, setBannerQty] = useState('2');
 
-  const [hex, setHex] = useState('#FE500D');
+  const [hex, setHex] = useState('#FF5500');
 
   const sheet = useMemo(
     () =>
@@ -44,9 +44,9 @@ export function AdminImposisiPage() {
   return (
     <AdminShell active="imposisi" title="Imposisi & Roll">
       <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+        <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
           Imposisi Lembar, Roll &amp; CMYK
-        </h1>
+        </h2>
         <p className="text-xs text-[var(--v2-text-muted)]">
           Optimalkan tata letak stiker/kartu nama di kertas A3+, pilih lebar roll flexi paling hemat, dan cek risiko warna CMYK.
         </p>
@@ -196,7 +196,7 @@ export function AdminImposisiPage() {
           <div className="flex flex-wrap items-center gap-4">
             <input
               type="color"
-              value={color?.hex ?? '#FE500D'}
+              value={color?.hex ?? '#FF5500'}
               onChange={(e) => setHex(e.target.value)}
               className="h-11 w-16 cursor-pointer rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-1"
             />

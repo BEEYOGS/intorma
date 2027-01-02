@@ -67,9 +67,9 @@ export function AdminKasirPage() {
     <AdminShell active="kasir" title="Tutup Kasir & QC">
       <div className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             Tutup Kasir Harian, QC &amp; Stok Roll
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Rekonsiliasi laci kasir harian, checklist kelulusan QC sebelum serah terima, dan peringatan restock roll bahan.
           </p>

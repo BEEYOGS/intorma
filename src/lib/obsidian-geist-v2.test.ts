@@ -344,6 +344,7 @@ test('latar putih hanya di QR, logo bank, pratinjau unggahan, atau berkas karya/
     'src/pages/customer/DownloadPage.tsx',
     'src/pages/customer/HomeVariants.tsx',
     'src/pages/customer/NotaPage.tsx',
+    'src/pages/customer/PenawaranPage.tsx',
     'src/pages/customer/TrackPage.tsx',
     'app/admin/qr/page.tsx',
     'app/admin/sistem/page.tsx',

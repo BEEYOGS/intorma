@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Copy } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
+import { copyText } from '../../lib/clipboard';
 import { DateTimePicker } from '../../components/ui/DatePicker';
 import { parseWaOrderText } from '../../lib/wa-order-parser';
 import { formatSlaCountdown } from '../../lib/sla-countdown';
@@ -34,12 +35,10 @@ export function AdminWaParserPage() {
   const jsonText = useMemo(() => JSON.stringify(parsed, null, 2), [parsed]);
 
   const copyJson = async () => {
-    try {
-      await navigator.clipboard.writeText(jsonText);
+    const result = await copyText(jsonText);
+    if (result.ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // clipboard unavailable
     }
   };
 
@@ -47,9 +46,9 @@ export function AdminWaParserPage() {
     <AdminShell active="wa-parser" title="Parser Order WA">
       <div className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             Parser Pesanan dari Chat WhatsApp
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Tempel teks order dari WhatsApp pelanggan untuk diekstrak otomatis menjadi data terstruktur &amp; hitung mundur tenggat SLA.
           </p>

@@ -107,9 +107,9 @@ export function AdminSablonUvPage() {
     <AdminShell active="sablon-uv" title="Sablon, DTF & UV">
       <div className="space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
             Kalkulator Sablon, DTF, UV &amp; Standing Banner
-          </h1>
+          </h2>
           <p className="text-xs text-[var(--v2-text-muted)]">
             Hitung cepat biaya standing banner, sablon kaos manual, DTF meteran, UV flatbed, amplop/kop surat, serta skema DP.
           </p>

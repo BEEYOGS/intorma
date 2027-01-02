@@ -7,6 +7,31 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaikan 6 Kegagalan Suite Penuh `npm test` + QA Mobile `390×844` (2027-01-02)
+
+Menjalankan suite penuh `npm test` (1.590 tes) pasca-porting 40 halaman Vite SPA menemukan 6 kegagalan nyata yang kini seluruhnya sudah diperbaiki, plus 1 polish grid KPI mobile.
+
+- **22 halaman admin hasil porting (`src/pages/admin/Admin*.tsx`)**: menurunkan `<h1>` ganda menjadi `<h2>` karena `AdminShell` sudah memiliki satu-satunya `<h1>` per rute (`admin-headings.test.ts`).
+- **5 halaman admin clipboard**: mengganti `navigator.clipboard.writeText()` langsung ke `copyText()` dari `src/lib/clipboard.ts` (`AdminMesinPage`, `AdminMilestone200Page`, `AdminTemplateWaPage`, `AdminWaInboxPage`, `AdminWaParserPage`) dan hanya menandai tersalin saat `result.ok === true` (`clipboard.test.ts`).
+- **CSS `@layer components`**: memisahkan selektor `.oc-btn-primary, .oc-btn-contrast` menjadi blok terpisah di `src/index.css` dan `app/globals.css` tanpa mengubah tampilan tombol (`obsidian-geist-v2.test.ts`).
+- **Sampel gamut CMYK**: mengganti hex jingga v1 `#FE500D` pada `AdminImposisiPage.tsx` menjadi `#FF5500` (`obsidian-geist-v2.test.ts`).
+- **Allowlist cetak A4**: menambahkan `src/pages/customer/PenawaranPage.tsx` ke `BOLEH_PUTIH` di `src/lib/obsidian-geist-v2.test.ts` (kembaran Next.js `app/penawaran/page.tsx` sudah terdaftar untuk `print:bg-white`).
+- **Polish mobile**: mengubah grid KPI `AdminDeadlinePage.tsx` menjadi `grid-cols-2 gap-3 lg:grid-cols-4` agar kedua kartu pesanan tampil di atas lipatan layar `390×844`.
+- **Verifikasi:**
+  - `node scripts/recovery/restore-mutations.mjs --check` → bersih.
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - Suite penuh `npm test` → **1.590/1.590 lulus (0 gagal, 67,3 s)**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata-only `api/index.js` dikembalikan).
+  - QA mobile `390×844` (2× DPR, `verify-vite-mobile.mjs`): **12/12 rute `OVERFLOW=[]`, `ERRORS=[]`**, dan `mob-deadline.png` diverifikasi ulang.
+  - Smoke check produksi GET-only (`https://in-torma.vercel.app`): `/api/health` → `ok: true`, `db: "postgres"`, `latencyMs: 5`, **`build.commit: "53eb70a1"`**, 22/22 rute baru mengembalikan `HTTP 200` (`index.html` SPA).
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi untuk commit perbaikan ini belum diverifikasi ulang di `/api/health`.
+  - `HTTP 200` pada smoke check produksi hanya memastikan shell `index.html` Vite dilayani; verifikasi render client-side dilakukan lewat Chrome headless lokal terhadap `dist/`.
+  - `src/lib/faq-search.ts` masih memuat nomor rekening hardcoded `BCA 8171 7002 13` (menunggu konfirmasi pemilik).
+  - Pengujian GoWA live (`/api/admin/wa/gowa/chats` & `/send`) terhadap perangkat WhatsApp produksi belum dijalankan.
+
+---
+
 ## Porting 9 Halaman Publik Terakhir ke Vite SPA (Paritas Publik 100%) + Tautan Footer (2027-01-02)
 
 Menuntaskan porting seluruh halaman publik tersisa dari `app/*` ke Vite SPA (`dist/` produksi Vercel) sehingga tidak ada lagi rute publik khusus Next.js yang 404 di produksi (`UNPORTED_PUBLIC_COUNT=0`).

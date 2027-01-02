@@ -41,9 +41,9 @@ export function AdminKalkulatorTeknisPage() {
   return (
     <AdminShell active="kalkulator-teknis" title="Kalkulator Teknis">
       <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+        <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
           Kalkulator Teknis Pra-Cetak
-        </h1>
+        </h2>
         <p className="text-xs text-[var(--v2-text-muted)]">
           Hitung dimensi piksel optimal @DPI, kanvas total termasuk bleed/bangsi, luas m², dan estimasi berat bahan.
         </p>
