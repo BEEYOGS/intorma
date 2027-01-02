@@ -20,6 +20,13 @@ interface OpsExtData {
 
 type ExtTab = 'kas' | 'aset' | 'reservasi' | 'training';
 
+const ACCOUNT_TYPE_LABEL: Record<string, string> = {
+  cash: 'Kas tunai',
+  petty_cash: 'Kas kecil',
+  bank: 'Rekening bank',
+  gateway: 'Saldo gateway bayar',
+};
+
 export function AdminOpsExtPage() {
   const { navigate } = useApp();
   const [data, setData] = useState<OpsExtData | null>(null);
@@ -252,7 +259,7 @@ export function AdminOpsExtPage() {
             <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-xs lg:col-span-2">
               <h3 className="font-semibold">Saldo Akun Kas &amp; Riwayat Tutup Kas</h3>
               {(data?.accountBalances ?? []).map((a) => (
-                <div key={a.id} className="flex justify-between border-t border-[var(--v2-border-base)] pt-2 font-mono"><span>{a.code} — {a.name} ({a.account_type})</span><span>{rupiah(a.currentBalance)}</span></div>
+                <div key={a.id} className="flex justify-between border-t border-[var(--v2-border-base)] pt-2 font-mono"><span>{a.code} — {a.name} ({ACCOUNT_TYPE_LABEL[a.account_type] ?? a.account_type})</span><span>{rupiah(a.currentBalance)}</span></div>
               ))}
               {(data?.cashClosings ?? []).slice(0, 6).map((c) => (
                 <div key={c.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2 font-mono text-[var(--v2-text-muted)]">

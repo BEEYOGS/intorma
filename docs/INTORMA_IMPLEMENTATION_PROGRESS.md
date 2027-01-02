@@ -7,6 +7,27 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit Visual Admin Batch 4 (6 Halaman) & Label Bahasa Indonesia `AdminOpsExtPage` (2027-01-02)
+
+Melanjutkan QA visual Chrome headless CDP (2× DPR, `1280×800`) untuk `/admin/kalender`, `/admin/ulasan`, `/admin/notifikasi`, `/admin/pesan`, `/admin/absen`, dan `/admin/aset-training`.
+
+- **Perbaikan label enum (`src/pages/admin/AdminOpsExtPage.tsx`):**
+  - Menambah `ACCOUNT_TYPE_LABEL` (`cash` → `Kas tunai`, `petty_cash` → `Kas kecil`, `bank` → `Rekening bank`, `gateway` → `Saldo gateway bayar`) sehingga daftar `Saldo Akun Kas & Riwayat Tutup Kas` tidak menampilkan enum mentah `(cash)`.
+- **Temuan audit (dicatat jujur, belum diubah di ronde ini):**
+  - `/admin/kalender` menampilkan data kalender statis tahun `2026` (`28 momen 2026`, `Januari 2026`) saat jam sistem `2027-01-02`.
+  - `/admin/ulasan` merender rata-rata pecahan `4.8 / 5.0` dengan benar, namun ikon bintang baris `4.5` masih menampilkan 4 bintang penuh.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (`v2-tokens-complete`, `admin-v2-tokens`, `admin-nav-and-nullsafe`) → **8/8 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata-only `api/index.js` dikembalikan).
+  - Screenshot Chrome headless CDP (2× DPR, `1280×800`, `sw === cw`, `ERRORS=[]`): `/admin/kalender`, `/admin/ulasan`, `/admin/notifikasi`, `/admin/pesan`, `/admin/absen`, `/admin/aset-training`.
+  - `GET https://in-torma.vercel.app/api/health` → `ok: true`, `db: "postgres"`, `build.commit: "b46f262c"` (sebelum deploy `da87d05` selesai).
+- **Belum terbukti / batasan jujur:**
+  - Halaman alat produksi (`/admin/stiker`, `/admin/batch`, `/admin/gambar`, `/admin/qr`, `/admin/fisika`, `/admin/tools`, `/admin/core-engine`, `/admin/konversi-data`) dan halaman runtime Next.js (`app/`) belum diaudit visual di sesi ini.
+  - Tidak ada mutasi/uji tulis ke DB/API produksi (GET-only) dan belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Audit Visual Admin Batch 3 (6 Halaman) & Perbaikan Kontras Gelap-di-Gelap (2027-01-02)
 
 Melanjutkan QA visual Chrome headless CDP (2× DPR, `1280×800`) untuk `/admin/penagihan`, `/admin/pengaturan`, `/admin/insiden`, `/admin/sistem`, `/admin/vendor`, dan `/admin/promo`.
