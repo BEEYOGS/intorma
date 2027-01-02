@@ -50,10 +50,10 @@ const RISK_LABEL: Record<string, string> = {
 };
 
 const RISK_BADGE: Record<string, string> = {
-  low: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)]',
-  medium: 'border-[var(--info)]/35 bg-[var(--info)]/10 text-[var(--info-fg)]',
-  high: 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
-  critical: 'border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
+  low: 'border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
+  medium: 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]',
+  high: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+  critical: 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]',
 };
 
 const VERSION_STATUS_LABEL: Record<string, string> = {
@@ -65,11 +65,11 @@ const VERSION_STATUS_LABEL: Record<string, string> = {
 };
 
 const VERSION_BADGE: Record<string, string> = {
-  draft: 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
-  pending_approval: 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
-  published: 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success-fg)]',
-  superseded: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)]',
-  rolled_back: 'border-[var(--info)]/40 bg-[var(--info)]/10 text-[var(--info-fg)]',
+  draft: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+  pending_approval: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+  published: 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
+  superseded: 'border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
+  rolled_back: 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]',
 };
 
 const DOMAIN_SHORT: Record<ConfigDomain, string> = {
@@ -383,7 +383,7 @@ export function AdminControlCenterPage() {
             type="button"
             disabled={busyKey === 'export'}
             onClick={() => void exportConfig()}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] disabled:opacity-60"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs font-medium text-[var(--v2-text-base)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-60"
           >
             <Download className="size-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">Ekspor</span>
@@ -391,7 +391,7 @@ export function AdminControlCenterPage() {
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)]"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs font-medium text-[var(--v2-text-base)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-02)]"
           >
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span className="hidden sm:inline">Segarkan</span>
@@ -401,30 +401,30 @@ export function AdminControlCenterPage() {
     >
       <div className="space-y-5">
         {/* Executive Header & Summary Band */}
-        <section className="relative overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] ">
+        <section className="relative overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] ">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/80 to-transparent"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--v2-text-accent)]/80 to-transparent"
           />
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_at_top_left,rgba(255,255,255,0.06),transparent_65%)]"
           />
-          <div className="relative flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] p-5 sm:p-6">
+          <div className="relative flex flex-wrap items-start justify-between gap-4 border-b border-[var(--v2-border-base)] p-5 sm:p-6">
             <div>
-              <p className="inline-flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                <ShieldCheck className="size-3.5 text-[var(--accent)]" aria-hidden="true" />
+              <p className="inline-flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--v2-text-muted)]">
+                <ShieldCheck className="size-3.5 text-[var(--v2-text-accent)]" aria-hidden="true" />
                 Kendali Kebijakan Bisnis
               </p>
-              <h2 className="mt-1.5 font-display text-2xl font-medium tracking-[-0.03em] text-[var(--text-primary)] sm:text-3xl">
+              <h2 className="mt-1.5 font-display text-2xl font-medium tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-3xl">
                 Pusat Kebijakan &amp; UMK
               </h2>
-              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[var(--v2-text-muted)]">
                 Ubah aturan operasional tanpa menyentuh kode. Setiap perubahan tersimpan sebagai versi baru dengan riwayat pemulihan aman.
               </p>
             </div>
             {data && (
-              <span className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 font-mono text-[11px] text-[var(--text-muted)]">
+              <span className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-3 py-2 font-mono text-[11px] text-[var(--v2-text-muted)]">
                 Sinkronisasi #{data.cacheEpoch}
               </span>
             )}
@@ -438,11 +438,11 @@ export function AdminControlCenterPage() {
                 setOnlyDrafts(false);
                 setSelectedDomain('all');
               }}
-              className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--border-strong)]"
+              className="cursor-pointer rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4 text-left transition-colors hover:border-[var(--v2-border-strong)]"
             >
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Total Kebijakan</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">Total Kebijakan</p>
               <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums">{stats.totalDefs}</p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Tersebar di {stats.domainCount} kategori</p>
+              <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">Tersebar di {stats.domainCount} kategori</p>
             </button>
 
             <button
@@ -451,20 +451,20 @@ export function AdminControlCenterPage() {
                 setMainTab('policies');
                 setOnlyDrafts(true);
               }}
-              className={`cursor-pointer rounded-lg border p-4 text-left transition-colors hover:border-[var(--border-strong)] ${
+              className={`cursor-pointer rounded-lg border p-4 text-left transition-colors hover:border-[var(--v2-border-strong)] ${
                 stats.draftCount > 0
-                  ? 'border-[var(--warning)]/40 bg-[var(--warning)]/[0.06]'
-                  : 'border-[var(--border)] bg-[var(--surface)] '
+                  ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-fg)]/[0.06]'
+                  : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] '
               }`}
             >
-              <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                 Draf Tertunda
-                <Clock3 className={`size-3.5 ${stats.draftCount > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-muted)]'}`} aria-hidden="true" />
+                <Clock3 className={`size-3.5 ${stats.draftCount > 0 ? 'text-[var(--v2-warning-fg)]' : 'text-[var(--v2-text-muted)]'}`} aria-hidden="true" />
               </p>
-              <p className={`mt-1.5 font-display text-2xl font-semibold tabular-nums ${stats.draftCount > 0 ? 'text-[var(--warning-fg)]' : ''}`}>
+              <p className={`mt-1.5 font-display text-2xl font-semibold tabular-nums ${stats.draftCount > 0 ? 'text-[var(--v2-warning-fg)]' : ''}`}>
                 {stats.draftCount}
               </p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+              <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                 {stats.draftCount > 0 ? 'Klik untuk meninjau & publikasi' : 'Semua perubahan sudah aktif'}
               </p>
             </button>
@@ -476,37 +476,37 @@ export function AdminControlCenterPage() {
                 setOnlyDrafts(false);
                 setSelectedDomain('security');
               }}
-              className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--border-strong)]"
+              className="cursor-pointer rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4 text-left transition-colors hover:border-[var(--v2-border-strong)]"
             >
-              <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                 Dikunci Sistem
-                <Lock className="size-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                <Lock className="size-3.5 text-[var(--v2-text-muted)]" aria-hidden="true" />
               </p>
               <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums">{stats.lockedCount}</p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Keamanan &amp; kepatuhan wajib</p>
+              <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">Keamanan &amp; kepatuhan wajib</p>
             </button>
 
             <button
               type="button"
               onClick={() => setMainTab('umk')}
-              className={`cursor-pointer rounded-lg border p-4 text-left transition-colors hover:border-[var(--border-strong)] ${
+              className={`cursor-pointer rounded-lg border p-4 text-left transition-colors hover:border-[var(--v2-border-strong)] ${
                 stats.unverifiedUmk > 0
-                  ? 'border-[var(--warning)]/40 bg-[var(--warning)]/[0.06]'
-                  : 'border-[var(--border)] bg-[var(--surface)] '
+                  ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-fg)]/[0.06]'
+                  : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] '
               }`}
             >
-              <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                 UMK Perlu Cek SK
                 {stats.unverifiedUmk > 0 ? (
-                  <AlertTriangle className="size-3.5 text-[var(--warning)]" aria-hidden="true" />
+                  <AlertTriangle className="size-3.5 text-[var(--v2-warning-fg)]" aria-hidden="true" />
                 ) : (
-                  <CheckCircle2 className="size-3.5 text-[var(--success)]" aria-hidden="true" />
+                  <CheckCircle2 className="size-3.5 text-[var(--v2-success-fg)]" aria-hidden="true" />
                 )}
               </p>
-              <p className={`mt-1.5 font-display text-2xl font-semibold tabular-nums ${stats.unverifiedUmk > 0 ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>
+              <p className={`mt-1.5 font-display text-2xl font-semibold tabular-nums ${stats.unverifiedUmk > 0 ? 'text-[var(--v2-warning-fg)]' : 'text-[var(--v2-success-fg)]'}`}>
                 {stats.unverifiedUmk}
               </p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Dari {stats.totalUmk} aturan upah wilayah</p>
+              <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">Dari {stats.totalUmk} aturan upah wilayah</p>
             </button>
           </div>
         </section>
@@ -515,7 +515,7 @@ export function AdminControlCenterPage() {
         <div
           role="tablist"
           aria-label="Bagian Pusat Kebijakan"
-          className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1.5"
+          className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-1.5"
         >
           {(
             [
@@ -533,18 +533,18 @@ export function AdminControlCenterPage() {
               onClick={() => setMainTab(item.id)}
               className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3.5 text-xs font-medium transition-colors ${
                 mainTab === item.id
-                  ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--v2-elevation-raised)]'
-                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)] shadow-[var(--v2-elevation-raised)]'
+                  : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]'
               }`}
             >
               <span>{item.label}</span>
               <span
                 className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
                   mainTab === item.id
-                    ? 'bg-black/15 text-[var(--on-accent)]'
+                    ? 'bg-black/15 text-[var(--v2-text-inverse)]'
                     : 'warn' in item && item.warn
-                      ? 'bg-[var(--warning)]/15 text-[var(--warning-fg)]'
-                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+                      ? 'bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                      : 'bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]'
                 }`}
               >
                 {item.badge}
@@ -554,13 +554,13 @@ export function AdminControlCenterPage() {
         </div>
 
         {notice && (
-          <p role="status" className="flex items-center gap-2 rounded-lg border border-[var(--success)]/40 bg-[var(--success)]/10 px-4 py-3 text-xs text-[var(--success-fg)]">
+          <p role="status" className="flex items-center gap-2 rounded-lg border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-4 py-3 text-xs text-[var(--v2-success-fg)]">
             <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
             <span>{notice}</span>
           </p>
         )}
         {error && (
-          <p role="alert" className="flex items-center gap-2 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-4 py-3 text-xs text-[var(--danger-fg)]">
+          <p role="alert" className="flex items-center gap-2 rounded-lg border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-4 py-3 text-xs text-[var(--v2-danger-fg)]">
             <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </p>
@@ -571,8 +571,8 @@ export function AdminControlCenterPage() {
           <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)]">
             {/* Category Sidebar (Desktop) */}
             <aside className="hidden lg:block">
-              <div className="sticky top-20 space-y-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5">
-                <p className="px-2.5 pb-1 pt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+              <div className="sticky top-20 space-y-1 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-2.5">
+                <p className="px-2.5 pb-1 pt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-text-muted)]">
                   Kategori
                 </p>
                 <button
@@ -583,8 +583,8 @@ export function AdminControlCenterPage() {
                   }}
                   className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
                     selectedDomain === 'all' && !onlyDrafts
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
+                      ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                      : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]'
                   }`}
                 >
                   <span>Semua kategori</span>
@@ -600,25 +600,25 @@ export function AdminControlCenterPage() {
                     }}
                     className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
                       selectedDomain === d.domain
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
+                        ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                        : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]'
                     }`}
                   >
                     <span className="truncate">{DOMAIN_SHORT[d.domain]}</span>
                     <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] tabular-nums">
-                      {d.drafts > 0 && <span className="size-1.5 rounded-full bg-[var(--warning)]" title={`${d.drafts} draf`} />}
+                      {d.drafts > 0 && <span className="size-1.5 rounded-full bg-[var(--v2-warning-fg)]" title={`${d.drafts} draf`} />}
                       <span className="opacity-70">{d.count}</span>
                     </span>
                   </button>
                 ))}
-                <div className="border-t border-[var(--border)] pt-2">
+                <div className="border-t border-[var(--v2-border-base)] pt-2">
                   <button
                     type="button"
                     onClick={() => setOnlyDrafts((v) => !v)}
                     className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
                       onlyDrafts
-                        ? 'bg-[var(--warning)]/15 text-[var(--warning-fg)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
+                        ? 'bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                        : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]'
                     }`}
                   >
                     <span>Hanya ada draf</span>
@@ -632,13 +632,13 @@ export function AdminControlCenterPage() {
             <div className="min-w-0 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-0 flex-1 sm:max-w-sm">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-muted)]" aria-hidden="true" />
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Cari nama atau keterangan kebijakan…"
                     aria-label="Cari kebijakan"
-                    className="min-h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] pl-9 pr-3 text-xs focus:border-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
+                    className="min-h-10 w-full rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] pl-9 pr-3 text-xs focus:border-[var(--v2-border-focus)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]/40"
                   />
                 </div>
                 <div className="w-full sm:w-48 lg:hidden">
@@ -655,7 +655,7 @@ export function AdminControlCenterPage() {
                     ))}
                   </Select>
                 </div>
-                <p className="ml-auto font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                <p className="ml-auto font-mono text-[11px] text-[var(--v2-text-muted)] tabular-nums">
                   {filteredDefs.length} / {stats.totalDefs} kebijakan
                 </p>
               </div>
@@ -663,11 +663,11 @@ export function AdminControlCenterPage() {
               {loading && !data ? (
                 <div className="space-y-2">
                   {[0, 1, 2, 3].map((i) => (
-                    <div key={i} className="h-24 animate-pulse rounded-lg border border-[var(--border)] bg-[var(--bg)]" />
+                    <div key={i} className="h-24 animate-pulse rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]" />
                   ))}
                 </div>
               ) : filteredDefs.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--bg)] p-10 text-center text-xs text-[var(--text-muted)]">
+                <div className="rounded-lg border border-dashed border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-10 text-center text-xs text-[var(--v2-text-muted)]">
                   Tidak ada kebijakan yang cocok dengan filter saat ini.
                 </div>
               ) : (
@@ -685,20 +685,20 @@ export function AdminControlCenterPage() {
                         key={def.key}
                         className={`overflow-hidden rounded-lg border transition-colors ${
                           isOpen
-                            ? 'border-[var(--accent)]/50 bg-[var(--surface)] '
+                            ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-01)] '
                             : hasDraft
-                              ? 'border-[var(--warning)]/40 bg-[var(--bg)] '
-                              : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)]'
+                              ? 'border-[var(--v2-warning-border)] bg-[var(--v2-bg-base)] '
+                              : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] hover:border-[var(--v2-border-strong)]'
                         }`}
                       >
                         <div className="flex flex-wrap items-center gap-3 p-4">
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-sm font-semibold text-[var(--text-primary)]">{def.label}</h3>
+                              <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">{def.label}</h3>
                               <span
                                 className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium ${
                                   def.lockedGuardrail
-                                    ? 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                                    ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-base)]'
                                     : RISK_BADGE[def.riskLevel] ?? RISK_BADGE.low
                                 }`}
                               >
@@ -708,34 +708,34 @@ export function AdminControlCenterPage() {
                               <span
                                 className={`rounded-md border px-1.5 py-0.5 font-mono text-[10px] ${
                                   isCustom
-                                    ? 'border-[var(--accent)]/35 bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                                    : 'border-[var(--border)] text-[var(--text-muted)]'
+                                    ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                                    : 'border-[var(--v2-border-base)] text-[var(--v2-text-muted)]'
                                 }`}
                               >
                                 {isCustom ? `Kustom v${eff.versionNumber}` : 'Bawaan'}
                               </span>
                               {hasDraft && (
-                                <span className="inline-flex items-center gap-1 rounded-md border border-[var(--warning)]/45 bg-[var(--warning)]/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--warning-fg)]">
-                                  <span className="size-1.5 rounded-full bg-[var(--warning)]" aria-hidden="true" />
+                                <span className="inline-flex items-center gap-1 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">
+                                  <span className="size-1.5 rounded-full bg-[var(--v2-warning-fg)]" aria-hidden="true" />
                                   Ada draf
                                 </span>
                               )}
                             </div>
-                            <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{def.description}</p>
+                            <p className="mt-1 text-xs leading-relaxed text-[var(--v2-text-muted)]">{def.description}</p>
                           </div>
 
                           <div className="flex shrink-0 items-center gap-3">
                             <div className="text-right">
-                              <p className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                              <p className="font-mono text-sm font-semibold tabular-nums text-[var(--v2-text-base)]">
                                 {formatEffectiveValue(def, eff?.value ?? def.defaultValue)}
                               </p>
-                              <p className="font-mono text-[10px] text-[var(--text-muted)]">{DOMAIN_SHORT[def.domain]}</p>
+                              <p className="font-mono text-[10px] text-[var(--v2-text-muted)]">{DOMAIN_SHORT[def.domain]}</p>
                             </div>
                             <button
                               type="button"
                               aria-expanded={isOpen}
                               onClick={() => setExpandedKey(isOpen ? null : def.key)}
-                              className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+                              className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-3 text-xs font-medium text-[var(--v2-text-base)] transition-colors hover:border-[var(--v2-border-strong)]"
                             >
                               {def.lockedGuardrail ? 'Detail' : isOpen ? 'Tutup' : hasDraft ? 'Tinjau' : 'Ubah'}
                               {isOpen ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
@@ -744,24 +744,24 @@ export function AdminControlCenterPage() {
                         </div>
 
                         {isOpen && (
-                          <div className="space-y-4 border-t border-[var(--border)] bg-[var(--bg-subtle)]/70 p-4">
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                          <div className="space-y-4 border-t border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]/70 p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--v2-text-muted)]">
                               <span>
-                                Kunci sistem: <code className="font-mono text-[var(--text-secondary)]">{def.key}</code>
+                                Kunci sistem: <code className="font-mono text-[var(--v2-text-muted)]">{def.key}</code>
                               </span>
                               <span>
-                                Kategori: <strong className="font-medium text-[var(--text-secondary)]">{CONFIG_DOMAIN_LABELS[def.domain]}</strong>
+                                Kategori: <strong className="font-medium text-[var(--v2-text-muted)]">{CONFIG_DOMAIN_LABELS[def.domain]}</strong>
                               </span>
                             </div>
 
                             {def.lockedGuardrail ? (
-                              <p className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs text-[var(--text-secondary)]">
-                                <Lock className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+                              <p className="flex items-center gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3 text-xs text-[var(--v2-text-muted)]">
+                                <Lock className="size-4 shrink-0 text-[var(--v2-text-muted)]" aria-hidden="true" />
                                 Aturan keamanan &amp; kepatuhan wajib ini dikunci oleh sistem agar tidak bisa dinonaktifkan tanpa sengaja.
                               </p>
                             ) : (
                               <div className="grid gap-2.5 sm:grid-cols-2">
-                                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                                   Nilai baru{def.unit ? ` (${def.unit})` : ''}
                                   {def.valueType === 'boolean' ? (
                                     <Select
@@ -778,27 +778,27 @@ export function AdminControlCenterPage() {
                                       step={def.valueType === 'decimal' ? 'any' : def.valueType === 'integer' ? '1' : undefined}
                                       value={f.value}
                                       onChange={(e) => setDraftValues((p) => ({ ...p, [def.key]: { ...f, value: e.target.value } }))}
-                                      className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                                      className="min-h-10 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 font-mono text-xs text-[var(--v2-text-base)]"
                                     />
                                   )}
                                 </label>
-                                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                                   Alasan perubahan
                                   <input
                                     placeholder="Contoh: penyesuaian jam sibuk akhir tahun"
                                     value={f.reason}
                                     onChange={(e) => setDraftValues((p) => ({ ...p, [def.key]: { ...f, reason: e.target.value } }))}
-                                    className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)]"
+                                    className="min-h-10 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]"
                                   />
                                 </label>
                                 {def.riskLevel === 'critical' && (
-                                  <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)] sm:col-span-2">
+                                  <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)] sm:col-span-2">
                                     Nomor / URL dokumen pendukung (wajib untuk kebijakan kritis)
                                     <input
                                       placeholder="Mis. SK internal atau tautan regulasi resmi"
                                       value={f.source}
                                       onChange={(e) => setDraftValues((p) => ({ ...p, [def.key]: { ...f, source: e.target.value } }))}
-                                      className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)]"
+                                      className="min-h-10 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]"
                                     />
                                   </label>
                                 )}
@@ -807,14 +807,14 @@ export function AdminControlCenterPage() {
                                     type="button"
                                     disabled={busyKey === def.key}
                                     onClick={() => void saveDraft(def)}
-                                    className="min-h-10 cursor-pointer rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60"
+                                    className="min-h-10 cursor-pointer rounded-lg bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-60"
                                   >
                                     {busyKey === def.key ? 'Menyimpan…' : 'Simpan Draf'}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setExpandedKey(null)}
-                                    className="min-h-10 cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs font-medium text-[var(--text-secondary)]"
+                                    className="min-h-10 cursor-pointer rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs font-medium text-[var(--v2-text-muted)]"
                                   >
                                     Tutup
                                   </button>
@@ -823,25 +823,25 @@ export function AdminControlCenterPage() {
                             )}
 
                             {versions.length > 0 && (
-                              <div className="space-y-2 border-t border-[var(--border)] pt-3">
-                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                              <div className="space-y-2 border-t border-[var(--v2-border-base)] pt-3">
+                                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                                   Riwayat Versi ({versions.length})
                                 </p>
                                 <div className="space-y-1.5">
                                   {versions.slice(0, 5).map((ver) => (
                                     <div
                                       key={ver.id}
-                                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs"
+                                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 py-2 text-xs"
                                     >
                                       <div className="flex flex-wrap items-center gap-2">
                                         <span className="font-mono font-semibold">v{ver.version_number}</span>
                                         <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${VERSION_BADGE[ver.status] ?? VERSION_BADGE.superseded}`}>
                                           {VERSION_STATUS_LABEL[ver.status] ?? ver.status}
                                         </span>
-                                        <span className="font-mono text-[var(--text-primary)]">
+                                        <span className="font-mono text-[var(--v2-text-base)]">
                                           {formatEffectiveValue(def, ver.value_json)}
                                         </span>
-                                        <span className="text-[11px] text-[var(--text-muted)]">
+                                        <span className="text-[11px] text-[var(--v2-text-muted)]">
                                           · {tanggalJam(ver.effective_from)}
                                         </span>
                                       </div>
@@ -851,7 +851,7 @@ export function AdminControlCenterPage() {
                                             type="button"
                                             disabled={busyKey === ver.id}
                                             onClick={() => void publish(ver.id, def.label)}
-                                            className="min-h-8 cursor-pointer rounded-md bg-[var(--accent)] px-3 text-[11px] font-semibold text-[var(--on-accent)] disabled:opacity-60"
+                                            className="min-h-8 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-3 text-[11px] font-semibold text-[var(--v2-text-inverse)] disabled:opacity-60"
                                           >
                                             {busyKey === ver.id ? 'Memproses…' : 'Publikasikan'}
                                           </button>
@@ -862,13 +862,13 @@ export function AdminControlCenterPage() {
                                               value={rollbackReasons[ver.id] ?? ''}
                                               onChange={(e) => setRollbackReasons((p) => ({ ...p, [ver.id]: e.target.value }))}
                                               placeholder="Alasan pulihkan (opsional)"
-                                              className="min-h-8 w-40 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2 text-[11px]"
+                                              className="min-h-8 w-40 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-2 text-[11px]"
                                             />
                                             <button
                                               type="button"
                                               disabled={busyKey === ver.id}
                                               onClick={() => void rollback(ver.id, def.label)}
-                                              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-[var(--border-strong)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-hover)] disabled:opacity-60"
+                                              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-[var(--v2-border-strong)] px-2.5 text-[11px] font-medium hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-60"
                                             >
                                               <RotateCcw className="size-3" aria-hidden="true" />
                                               Pulihkan
@@ -897,14 +897,14 @@ export function AdminControlCenterPage() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               {stats.unverifiedUmk > 0 ? (
-                <p className="flex items-center gap-2 rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-2.5 text-xs text-[var(--warning-fg)]">
+                <p className="flex items-center gap-2 rounded-lg border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-4 py-2.5 text-xs text-[var(--v2-warning-fg)]">
                   <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
                   <span>
                     <strong>{stats.unverifiedUmk} wilayah</strong> masih berstatus draf — cocokkan nominal dengan SK Gubernur asli sebelum memverifikasi.
                   </span>
                 </p>
               ) : (
-                <p className="flex items-center gap-2 text-xs text-[var(--success-fg)]">
+                <p className="flex items-center gap-2 text-xs text-[var(--v2-success-fg)]">
                   <CheckCircle2 className="size-4" aria-hidden="true" />
                   Seluruh acuan UMK telah terverifikasi SK resmi.
                 </p>
@@ -918,7 +918,7 @@ export function AdminControlCenterPage() {
                     setShowUmkForm(true);
                   }
                 }}
-                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]"
+                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)]"
               >
                 <Plus className="size-3.5" aria-hidden="true" />
                 {showUmkForm && !umkId ? 'Tutup Form' : 'Tambah Aturan UMK'}
@@ -928,28 +928,28 @@ export function AdminControlCenterPage() {
             {showUmkForm && (
               <form
                 onSubmit={saveUmk}
-                className="grid gap-3 rounded-lg border border-[var(--accent)]/40 bg-[var(--surface)] p-5 sm:grid-cols-2 lg:grid-cols-4"
+                className="grid gap-3 rounded-lg border border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-01)] p-5 sm:grid-cols-2 lg:grid-cols-4"
               >
                 <h3 className="text-sm font-semibold sm:col-span-2 lg:col-span-4">
                   {umkId ? `Perbarui & Verifikasi SK — ${umkRegName}` : 'Tambah Aturan UMK / UMP Daerah'}
                 </h3>
-                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                   Kode provinsi
-                  <input required value={umkProvCode} onChange={(e) => setUmkProvCode(e.target.value)} className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                  <input required value={umkProvCode} onChange={(e) => setUmkProvCode(e.target.value)} className="min-h-10 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 font-mono text-xs text-[var(--v2-text-base)]" />
                 </label>
-                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                   Nama provinsi
-                  <input required value={umkProvName} onChange={(e) => setUmkProvName(e.target.value)} className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)]" />
+                  <input required value={umkProvName} onChange={(e) => setUmkProvName(e.target.value)} className="min-h-10 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]" />
                 </label>
-                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                   Kode kota/kabupaten
-                  <input required value={umkRegCode} onChange={(e) => setUmkRegCode(e.target.value)} className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                  <input required value={umkRegCode} onChange={(e) => setUmkRegCode(e.target.value)} className="min-h-10 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 font-mono text-xs text-[var(--v2-text-base)]" />
                 </label>
-                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                   Nama kota/kabupaten
-                  <input required value={umkRegName} onChange={(e) => setUmkRegName(e.target.value)} className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)]" />
+                  <input required value={umkRegName} onChange={(e) => setUmkRegName(e.target.value)} className="min-h-10 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]" />
                 </label>
-                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                   Jenis upah minimum
                   <Select aria-label="Jenis upah minimum" value={umkType} onChange={(e) => setUmkType(e.target.value as typeof umkType)}>
                     <option value="UMK">UMK (Kabupaten/Kota)</option>
@@ -958,15 +958,15 @@ export function AdminControlCenterPage() {
                     <option value="UMSK">UMSK (Sektoral Kab/Kota)</option>
                   </Select>
                 </label>
-                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                   Nominal (Rp)
-                  <input required type="number" min={0} value={umkAmount} onChange={(e) => setUmkAmount(e.target.value)} className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                  <input required type="number" min={0} value={umkAmount} onChange={(e) => setUmkAmount(e.target.value)} className="min-h-10 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 font-mono text-xs text-[var(--v2-text-base)]" />
                 </label>
-                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                   Berlaku mulai
                   <DatePicker aria-label="Berlaku mulai" value={umkValidFrom} clearable={false} onChange={setUmkValidFrom} />
                 </label>
-                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                   Status verifikasi
                   <Select aria-label="Status verifikasi SK" value={umkStatus} onChange={(e) => setUmkStatus(e.target.value as typeof umkStatus)}>
                     <option value="draft">Draf (perlu verifikasi SK)</option>
@@ -974,19 +974,19 @@ export function AdminControlCenterPage() {
                     <option value="superseded">Digantikan</option>
                   </Select>
                 </label>
-                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)] sm:col-span-2">
+                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)] sm:col-span-2">
                   Nomor SK Gubernur (wajib saat terverifikasi)
-                  <input value={umkDecree} onChange={(e) => setUmkDecree(e.target.value)} placeholder="Contoh: Keputusan Gubernur Kalbar No. ..." className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)]" />
+                  <input value={umkDecree} onChange={(e) => setUmkDecree(e.target.value)} placeholder="Contoh: Keputusan Gubernur Kalbar No. ..." className="min-h-10 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]" />
                 </label>
-                <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)] sm:col-span-2">
+                <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)] sm:col-span-2">
                   URL dokumen sumber resmi (wajib saat terverifikasi)
-                  <input value={umkSourceUrl} onChange={(e) => setUmkSourceUrl(e.target.value)} placeholder="https://..." className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)]" />
+                  <input value={umkSourceUrl} onChange={(e) => setUmkSourceUrl(e.target.value)} placeholder="https://..." className="min-h-10 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]" />
                 </label>
                 <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
                   <button
                     type="submit"
                     disabled={busyKey === 'umk-save'}
-                    className="min-h-10 cursor-pointer rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60"
+                    className="min-h-10 cursor-pointer rounded-lg bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-60"
                   >
                     {busyKey === 'umk-save' ? 'Menyimpan…' : umkId ? 'Simpan Perubahan' : 'Simpan Aturan UMK'}
                   </button>
@@ -996,7 +996,7 @@ export function AdminControlCenterPage() {
                       setShowUmkForm(false);
                       setUmkId('');
                     }}
-                    className="min-h-10 cursor-pointer rounded-lg border border-[var(--border)] px-3 text-xs font-medium text-[var(--text-secondary)]"
+                    className="min-h-10 cursor-pointer rounded-lg border border-[var(--v2-border-base)] px-3 text-xs font-medium text-[var(--v2-text-muted)]"
                   >
                     Batal
                   </button>
@@ -1010,30 +1010,30 @@ export function AdminControlCenterPage() {
                 return (
                   <article
                     key={r.id}
-                    className="flex flex-col justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 transition-colors hover:border-[var(--border-strong)]"
+                    className="flex flex-col justify-between gap-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 transition-colors hover:border-[var(--v2-border-strong)]"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{r.regency_name}</h3>
-                          <p className="text-[11px] text-[var(--text-muted)]">
+                          <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">{r.regency_name}</h3>
+                          <p className="text-[11px] text-[var(--v2-text-muted)]">
                             {r.province_name} · <span className="font-mono">{r.minimum_type}</span>
                           </p>
                         </div>
                         <span
                           className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium ${
                             verified
-                              ? 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success-fg)]'
-                              : 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]'
+                              ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                              : 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
                           }`}
                         >
                           {verified ? 'Terverifikasi SK' : 'Perlu cek SK'}
                         </span>
                       </div>
-                      <p className="font-display text-2xl font-semibold tracking-tight tabular-nums text-[var(--accent)]">
+                      <p className="font-display text-2xl font-semibold tracking-tight tabular-nums text-[var(--v2-text-accent)]">
                         {rupiah(r.amount)}
                       </p>
-                      <p className="text-[11px] text-[var(--text-muted)]">
+                      <p className="text-[11px] text-[var(--v2-text-muted)]">
                         Berlaku sejak {r.valid_from}
                         {r.decree_number ? ` · SK: ${r.decree_number}` : ''}
                       </p>
@@ -1041,7 +1041,7 @@ export function AdminControlCenterPage() {
                     <button
                       type="button"
                       onClick={() => openUmkEdit(r)}
-                      className="min-h-9 w-full cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+                      className="min-h-9 w-full cursor-pointer rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-xs font-medium text-[var(--v2-text-base)] transition-colors hover:border-[var(--v2-border-strong)]"
                     >
                       {verified ? 'Edit Aturan' : 'Verifikasi SK'}
                     </button>
@@ -1054,9 +1054,9 @@ export function AdminControlCenterPage() {
 
         {/* TAB 3: RIWAYAT AUDIT */}
         {mainTab === 'audit' && (
-          <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] ">
+          <div className="overflow-x-auto rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] ">
             <table className="w-full min-w-[680px] text-left text-xs">
-              <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              <thead className="border-b border-[var(--v2-border-base)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                 <tr>
                   <th className="px-4 py-3">Waktu</th>
                   <th className="px-4 py-3">Aksi</th>
@@ -1065,27 +1065,27 @@ export function AdminControlCenterPage() {
                   <th className="px-4 py-3">Alasan / Catatan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border)]">
+              <tbody className="divide-y divide-[var(--v2-border-base)]">
                 {(data?.auditLogs ?? []).length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-[var(--text-muted)]">
+                    <td colSpan={5} className="px-4 py-8 text-center text-[var(--v2-text-muted)]">
                       Belum ada riwayat perubahan kebijakan tercatat.
                     </td>
                   </tr>
                 ) : (
                   (data?.auditLogs ?? []).slice(0, 80).map((log) => (
-                    <tr key={log.id} className="hover:bg-[var(--surface-hover)]/40">
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[var(--text-muted)]">
+                    <tr key={log.id} className="hover:bg-[var(--v2-bg-layer-02)]/40">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-[var(--v2-text-muted)]">
                         {tanggalJam(log.created_at)}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded border border-[var(--border)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px]">
+                        <span className="rounded border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-1.5 py-0.5 font-mono text-[10px]">
                           {log.action}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-[var(--text-primary)]">{log.config_key}</td>
-                      <td className="px-4 py-3 text-[var(--text-secondary)]">{log.actor}</td>
-                      <td className="px-4 py-3 text-[var(--text-secondary)]">{log.reason || '—'}</td>
+                      <td className="px-4 py-3 font-mono text-[11px] text-[var(--v2-text-base)]">{log.config_key}</td>
+                      <td className="px-4 py-3 text-[var(--v2-text-muted)]">{log.actor}</td>
+                      <td className="px-4 py-3 text-[var(--v2-text-muted)]">{log.reason || '—'}</td>
                     </tr>
                   ))
                 )}
@@ -1100,13 +1100,13 @@ export function AdminControlCenterPage() {
             {(data?.unsupportedCapabilities ?? []).map((cap) => (
               <article
                 key={cap.id}
-                className="rounded-lg border border-dashed border-[var(--border-strong)]/60 bg-[var(--bg)] p-5 text-xs"
+                className="rounded-lg border border-dashed border-[var(--v2-border-strong)]/60 bg-[var(--v2-bg-base)] p-5 text-xs"
               >
-                <span className="inline-block rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--warning-fg)]">
+                <span className="inline-block rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">
                   Perlu pengembangan
                 </span>
-                <h3 className="mt-2.5 text-sm font-semibold text-[var(--text-primary)]">{cap.title}</h3>
-                <p className="mt-1 leading-relaxed text-[var(--text-secondary)]">{cap.reason}</p>
+                <h3 className="mt-2.5 text-sm font-semibold text-[var(--v2-text-base)]">{cap.title}</h3>
+                <p className="mt-1 leading-relaxed text-[var(--v2-text-muted)]">{cap.reason}</p>
               </article>
             ))}
           </div>

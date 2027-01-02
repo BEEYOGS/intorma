@@ -333,9 +333,9 @@ export function AdminBatchGeneratorPage() {
               )}
             </div>
 
-            <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
+            <div className="overflow-x-auto rounded-lg border border-[var(--v2-border-base)]">
               <table className="w-full min-w-[720px] border-collapse text-left text-xs">
-                <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                <thead className="border-b border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">
                   <tr>
                     <th className="px-3 py-2">#</th>
                     <th className="px-3 py-2">Napung</th>
@@ -346,10 +346,10 @@ export function AdminBatchGeneratorPage() {
                     <th className="px-3 py-2">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border)]">
+                <tbody className="divide-y divide-[var(--v2-border-base)]">
                   {evaluated.map((row, idx) => (
                     <tr key={row.id}>
-                      <td className="px-3 py-2 font-mono text-[var(--text-muted)]">{idx + 1}</td>
+                      <td className="px-3 py-2 font-mono text-[var(--v2-text-muted)]">{idx + 1}</td>
                       <td className="px-3 py-2">
                         <Input
                           value={row.name}
@@ -358,7 +358,7 @@ export function AdminBatchGeneratorPage() {
                           aria-label={`Nama punggung baris ${idx + 1}`}
                         />
                         {row.warnings.length > 0 && (
-                          <p className="mt-1 text-[10px] text-[var(--danger-fg)]">{row.warnings.join(' · ')}</p>
+                          <p className="mt-1 text-[10px] text-[var(--v2-danger-fg)]">{row.warnings.join(' · ')}</p>
                         )}
                       </td>
                       <td className="px-3 py-2 w-24">
@@ -382,7 +382,7 @@ export function AdminBatchGeneratorPage() {
                           ))}
                         </Select>
                       </td>
-                      <td className="px-3 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
+                      <td className="px-3 py-2 font-mono text-[11px] text-[var(--v2-text-muted)]">
                         {row.adjustedPressSize}
                       </td>
                       <td className="px-3 py-2">
@@ -398,7 +398,7 @@ export function AdminBatchGeneratorPage() {
                           type="button"
                           onClick={() => setRows((prev) => prev.filter((r) => r.id !== row.id))}
                           aria-label={`Hapus baris ${idx + 1}`}
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--danger)] cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-[var(--v2-text-muted)] hover:text-[var(--v2-danger-fg)] cursor-pointer"
                         >
                           <Trash2 className="size-4" />
                         </button>
@@ -435,7 +435,7 @@ export function AdminBatchGeneratorPage() {
 
             {rosterHeaders.length > 0 ? (
               <>
-                <div className="grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4 sm:grid-cols-4">
+                <div className="grid gap-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-4 sm:grid-cols-4">
                   {[
                     { label: 'Kolom Nama', value: nameCol, set: setNameCol },
                     { label: 'Kolom Jabatan/Kelas', value: roleCol, set: setRoleCol },
@@ -443,7 +443,7 @@ export function AdminBatchGeneratorPage() {
                     { label: 'Kolom Catatan', value: noteCol, set: setNoteCol },
                   ].map((map) => (
                     <label key={map.label} className="space-y-1 text-xs">
-                      <span className="font-medium text-[var(--text-secondary)]">{map.label}</span>
+                      <span className="font-medium text-[var(--v2-text-muted)]">{map.label}</span>
                       <Select value={String(map.value)} onChange={(e) => map.set(Number(e.target.value))}>
                         {rosterHeaders.map((header, idx) => (
                           <option key={`${header}-${idx}`} value={idx}>
@@ -455,9 +455,9 @@ export function AdminBatchGeneratorPage() {
                   ))}
                 </div>
 
-                <div className="overflow-x-auto rounded-lg border border-[var(--border)]">
+                <div className="overflow-x-auto rounded-lg border border-[var(--v2-border-base)]">
                   <table className="w-full min-w-[600px] border-collapse text-left text-xs">
-                    <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                    <thead className="border-b border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">
                       <tr>
                         <th className="px-3 py-2">#</th>
                         <th className="px-3 py-2">Nama</th>
@@ -466,10 +466,10 @@ export function AdminBatchGeneratorPage() {
                         <th className="px-3 py-2">Catatan</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[var(--border)]">
+                    <tbody className="divide-y divide-[var(--v2-border-base)]">
                       {rosterData.slice(0, 50).map((row, idx) => (
                         <tr key={idx}>
-                          <td className="px-3 py-2 font-mono text-[var(--text-muted)]">{idx + 1}</td>
+                          <td className="px-3 py-2 font-mono text-[var(--v2-text-muted)]">{idx + 1}</td>
                           <td className="px-3 py-2 font-medium">{row[nameCol] ?? ''}</td>
                           <td className="px-3 py-2">{row[roleCol] ?? ''}</td>
                           <td className="px-3 py-2 font-mono">{row[codeCol] ?? ''}</td>
@@ -479,12 +479,12 @@ export function AdminBatchGeneratorPage() {
                     </tbody>
                   </table>
                 </div>
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-xs text-[var(--v2-text-muted)]">
                   Menampilkan {Math.min(50, rosterData.length)} dari {rosterData.length} baris. File unduhan berisi seluruh baris siap cetak ID Card / Stiker Nama.
                 </p>
               </>
             ) : (
-              <p className="rounded-lg border border-dashed border-[var(--border)] p-6 text-center text-sm text-[var(--text-muted)]">
+              <p className="rounded-lg border border-dashed border-[var(--v2-border-base)] p-6 text-center text-sm text-[var(--v2-text-muted)]">
                 Unggah berkas CSV atau Excel berisi roster siswa/karyawan untuk memetakan kolom secara otomatis tanpa ketik ulang.
               </p>
             )}

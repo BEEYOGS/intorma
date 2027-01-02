@@ -93,12 +93,12 @@ test('garis aksen tab aktif di bottom nav pelanggan DIHAPUS', () => {
 
 test('garis aksen tab aktif di bottom nav ADMIN DIHAPUS (kedua tab)', () => {
   assert.ok(
-    !/absolute top-0 h-\[2px\] w-7 bg-\[var\(--accent\)\]/.test(adminShell),
+    !/absolute top-0 h-\[2px\] w-7 bg-\[var\(--(?:accent|v2-bg-accent)\)\]/.test(adminShell),
     'garis 2px di tab aktif admin tidak boleh kembali',
   );
-  /* Latar lembut pengganti untuk tab terpilih. */
-  assert.match(adminShell, /bg-\[var\(--accent-soft\)\]/);
-  assert.match(adminShell, /text-\[var\(--accent-on-soft\)\]/);
+  /* Latar lembut pengganti untuk tab terpilih (token v2 kanonik). */
+  assert.match(adminShell, /bg-\[var\(--v2-bg-layer-02\)\]/);
+  assert.match(adminShell, /text-\[var\(--v2-text-base\)\]/);
 });
 
 test('bottom nav pelanggan tetap punya 5 tab dan target sentuh >= 44px', () => {

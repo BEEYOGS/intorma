@@ -83,9 +83,9 @@ export function AdminPromosPage() {
     <AdminShell active="promos" title="Kode Promo">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Create Promo Form */}
-        <section className="lg:col-span-5 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Buat Promo Baru</h2>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
+        <section className="lg:col-span-5 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-5">
+          <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">Buat Promo Baru</h2>
+          <p className="mt-1 text-xs text-[var(--v2-text-muted)]">
             Kode langsung valid pada kalkulator dan halaman pemesanan pelanggan.
           </p>
 
@@ -184,15 +184,15 @@ export function AdminPromosPage() {
                 {promos.map((p) => (
                   <article
                     key={p.id}
-                    className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3"
+                    className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 space-y-3"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-mono text-sm font-semibold text-[var(--text-primary)]">
+                        <p className="font-mono text-sm font-semibold text-[var(--v2-text-base)]">
                           {p.code}
                         </p>
                         {p.description && (
-                          <p className="mt-0.5 text-xs text-[var(--text-muted)]">{p.description}</p>
+                          <p className="mt-0.5 text-xs text-[var(--v2-text-muted)]">{p.description}</p>
                         )}
                       </div>
                       <button
@@ -200,36 +200,36 @@ export function AdminPromosPage() {
                         onClick={() => handleToggle(p)}
                         className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
                           p.active
-                            ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]'
-                            : 'border-[var(--border)] text-[var(--text-muted)]'
+                            ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                            : 'border-[var(--v2-border-base)] text-[var(--v2-text-muted)]'
                         }`}
                       >
                         {p.active ? 'Aktif' : 'Nonaktif'}
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 border-t border-[var(--border)] pt-2.5 text-xs">
+                    <div className="grid grid-cols-3 gap-2 border-t border-[var(--v2-border-base)] pt-2.5 text-xs">
                       <div>
-                        <p className="text-[10px] text-[var(--text-muted)]">Potongan</p>
-                        <p className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+                        <p className="text-[10px] text-[var(--v2-text-muted)]">Potongan</p>
+                        <p className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
                           {p.type === 'percent' ? `${p.value}%` : rupiah(p.value)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-[var(--text-muted)]">Min Order</p>
-                        <p className="font-mono tabular-nums text-[var(--text-secondary)]">
+                        <p className="text-[10px] text-[var(--v2-text-muted)]">Min Order</p>
+                        <p className="font-mono tabular-nums text-[var(--v2-text-muted)]">
                           {rupiah(p.min_order)}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[10px] text-[var(--text-muted)]">Dipakai</p>
-                        <p className="font-mono tabular-nums text-[var(--text-secondary)]">
+                        <p className="text-[10px] text-[var(--v2-text-muted)]">Dipakai</p>
+                        <p className="font-mono tabular-nums text-[var(--v2-text-muted)]">
                           {p.used_count}x
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-[11px] text-[var(--text-muted)]">
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--v2-border-base)] text-[11px] text-[var(--v2-text-muted)]">
                       <span>
                         {p.max_discount ? `Maks diskon ${rupiah(p.max_discount)}` : 'Tanpa batas diskon'}
                       </span>
@@ -237,7 +237,7 @@ export function AdminPromosPage() {
                         type="button"
                         onClick={() => setDeleteTarget(p)}
                         aria-label={`Hapus ${p.code}`}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--danger-fg)] hover:bg-[var(--danger)]/10 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--v2-danger-fg)] hover:bg-[var(--v2-danger-bg)] cursor-pointer"
                       >
                         <Trash2 className="size-3.5" />
                         <span>Hapus</span>
@@ -248,10 +248,10 @@ export function AdminPromosPage() {
               </div>
 
               {/* Desktop Table (>= md) */}
-              <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+              <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[var(--border)] text-[11px] font-medium text-[var(--text-muted)]">
+                    <tr className="border-b border-[var(--v2-border-base)] text-[11px] font-medium text-[var(--v2-text-muted)]">
                       <th className="py-3 px-4 whitespace-nowrap">Kode</th>
                       <th className="py-3 px-4 whitespace-nowrap">Potongan</th>
                       <th className="py-3 px-4 whitespace-nowrap">Syarat</th>
@@ -260,27 +260,27 @@ export function AdminPromosPage() {
                       <th className="py-3 px-4 whitespace-nowrap text-right">Hapus</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--border)] text-sm">
+                  <tbody className="divide-y divide-[var(--v2-border-base)] text-sm">
                     {promos.map((p) => (
                       <tr key={p.id} className="transition-colors hover:bg-[var(--v2-row-hover)]">
                         <td className="py-3 px-4">
-                          <p className="font-mono font-semibold text-[var(--text-primary)]">
+                          <p className="font-mono font-semibold text-[var(--v2-text-base)]">
                             {p.code}
                           </p>
-                          <p className="text-xs text-[var(--text-muted)]">{p.description}</p>
+                          <p className="text-xs text-[var(--v2-text-muted)]">{p.description}</p>
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--text-primary)]">
+                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--v2-text-base)]">
                           {p.type === 'percent' ? `${p.value}%` : rupiah(p.value)}
                           {p.max_discount ? (
-                            <span className="block text-[11px] text-[var(--text-muted)]">
+                            <span className="block text-[11px] text-[var(--v2-text-muted)]">
                               maks {rupiah(p.max_discount)}
                             </span>
                           ) : null}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--v2-text-muted)]">
                           Min {rupiah(p.min_order)}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--text-secondary)]">
+                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--v2-text-muted)]">
                           {p.used_count}x
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
@@ -289,8 +289,8 @@ export function AdminPromosPage() {
                             onClick={() => handleToggle(p)}
                             className={`text-xs font-medium cursor-pointer ${
                               p.active
-                                ? 'text-[var(--success-fg)]'
-                                : 'text-[var(--text-muted)]'
+                                ? 'text-[var(--v2-success-fg)]'
+                                : 'text-[var(--v2-text-muted)]'
                             }`}
                           >
                             {p.active ? 'Aktif' : 'Nonaktif'}
@@ -301,7 +301,7 @@ export function AdminPromosPage() {
                             type="button"
                             onClick={() => setDeleteTarget(p)}
                             aria-label={`Hapus ${p.code}`}
-                            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--danger)]/10 hover:text-[var(--danger-fg)] cursor-pointer"
+                            className="rounded-md p-1.5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-danger-bg)] hover:text-[var(--v2-danger-fg)] cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
                           </button>

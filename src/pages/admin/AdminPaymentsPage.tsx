@@ -166,7 +166,7 @@ export function AdminPaymentsPage() {
                   <p className="font-mono text-[10px] uppercase tracking-wider text-[#d4af37]">
                     Rekening Penerima Aktif
                   </p>
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--success-fg)]">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--v2-success-fg)]">
                     <ShieldCheck aria-hidden="true" className="size-3" />
                     Aktif
                   </span>
@@ -184,7 +184,7 @@ export function AdminPaymentsPage() {
               >
                 {copiedAcc ? (
                   <>
-                    <Check className="size-3.5 text-[var(--success-fg)]" />
+                    <Check className="size-3.5 text-[var(--v2-success-fg)]" />
                     <span>Disalin</span>
                   </>
                 ) : (
@@ -205,29 +205,29 @@ export function AdminPaymentsPage() {
         )}
 
         {/* KPI Strip */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)]">
-          <div className="bg-[var(--bg)] p-4">
-            <p className="text-xs text-[var(--text-muted)]">Menunggu Verifikasi</p>
-            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--warning-fg)]">
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-border-base)]">
+          <div className="bg-[var(--v2-bg-base)] p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Menunggu Verifikasi</p>
+            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--v2-warning-fg)]">
               {pendingReview.length}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-4">
-            <p className="text-xs text-[var(--text-muted)]">Total Belum Lunas ({unpaidOrders.length})</p>
-            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+          <div className="bg-[var(--v2-bg-base)] p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Total Belum Lunas ({unpaidOrders.length})</p>
+            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--v2-text-base)]">
               {rupiah(totalUnpaidAmount)}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-4">
-            <p className="text-xs text-[var(--text-muted)]">Total Terkonfirmasi Lunas ({paidOrders.length})</p>
-            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--success-fg)]">
+          <div className="bg-[var(--v2-bg-base)] p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Total Terkonfirmasi Lunas ({paidOrders.length})</p>
+            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--v2-success-fg)]">
               {rupiah(totalPaidAmount)}
             </p>
           </div>
         </section>
 
         {/* Tab Bar */}
-        <div className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] p-1 w-full sm:w-fit overflow-x-auto">
+        <div className="flex items-center gap-1 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-1 w-full sm:w-fit overflow-x-auto">
           {(
             [
               { id: 'review', label: `Verifikasi (${pendingReview.length})` },
@@ -277,7 +277,7 @@ export function AdminPaymentsPage() {
             description="Konfirmasi transfer yang dikirim pelanggan dari halaman Lacak Pesanan akan muncul di sini."
           />
         ) : (
-          <div className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+          <div className="divide-y divide-[var(--v2-border-base)] rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]">
             {displayed.map((order) => {
               const parsed = parsePaymentProofNote(order.payment_proof_note);
               return (
@@ -295,26 +295,26 @@ export function AdminPaymentsPage() {
                       </AppLink>
                       <StatusBadge status={order.status} compact />
                       {order.payment_status === 'pending_review' && (
-                        <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-[var(--warning-fg)]">
+                        <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-[var(--v2-warning-fg)]">
                           <Clock className="size-3.5 shrink-0" />
                           <span>Menunggu Verifikasi</span>
                         </span>
                       )}
                       {order.payment_status === 'rejected' && (
-                        <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-[var(--danger-fg)]">
+                        <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-[var(--v2-danger-fg)]">
                           <AlertCircle className="size-3.5 shrink-0" />
                           <span>Ditolak</span>
                         </span>
                       )}
                     </div>
 
-                    <p className="text-sm text-[var(--text-primary)]">
+                    <p className="text-sm text-[var(--v2-text-base)]">
                       <strong className="font-medium">{order.name}</strong> ·{' '}
-                      <span className="text-[var(--text-secondary)]">{order.service_label}</span>
+                      <span className="text-[var(--v2-text-muted)]">{order.service_label}</span>
                     </p>
 
                     {order.payment_proof_note && (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-[var(--text-secondary)]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-[var(--v2-text-muted)]">
                         {parsed.isStructured ? (
                           <span>
                             {[
@@ -328,11 +328,11 @@ export function AdminPaymentsPage() {
                           </span>
                         ) : (
                           <span>
-                            Bukti: <strong className="font-medium text-[var(--text-primary)]">{order.payment_proof_note}</strong>
+                            Bukti: <strong className="font-medium text-[var(--v2-text-base)]">{order.payment_proof_note}</strong>
                           </span>
                         )}
                         {order.payment_proof_at && (
-                          <span className="text-[var(--text-muted)]">
+                          <span className="text-[var(--v2-text-muted)]">
                             {tanggalJam(order.payment_proof_at)}
                           </span>
                         )}
@@ -342,10 +342,10 @@ export function AdminPaymentsPage() {
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <div className="text-left lg:text-right mr-2">
-                      <p className="font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]">
+                      <p className="font-mono text-base font-semibold tabular-nums text-[var(--v2-text-base)]">
                         {rupiah(order.price)}
                       </p>
-                      <p className="text-[11px] text-[var(--text-muted)]">
+                      <p className="text-[11px] text-[var(--v2-text-muted)]">
                         {order.paid ? 'Sudah lunas' : 'Menunggu pelunasan'}
                       </p>
                     </div>

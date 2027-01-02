@@ -85,53 +85,53 @@ export function AdminAnalyticsPage() {
       ) : (
         <div className="space-y-8">
           {/* Metric Strip */}
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-4">
-            <div className="bg-[var(--bg)] p-5">
-              <p className="text-xs text-[var(--text-muted)]">Pendapatan Lunas</p>
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-border-base)] lg:grid-cols-4">
+            <div className="bg-[var(--v2-bg-base)] p-5">
+              <p className="text-xs text-[var(--v2-text-muted)]">Pendapatan Lunas</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
                 <AnimatedRupiah value={metrics.revenue} />
               </p>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">{metrics.paidCount} transaksi lunas</p>
+              <p className="mt-1 text-xs text-[var(--v2-text-muted)]">{metrics.paidCount} transaksi lunas</p>
             </div>
-            <div className="bg-[var(--bg)] p-5">
-              <p className="text-xs text-[var(--text-muted)]">Piutang Berjalan</p>
-              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--warning-fg)]">
+            <div className="bg-[var(--v2-bg-base)] p-5">
+              <p className="text-xs text-[var(--v2-text-muted)]">Piutang Berjalan</p>
+              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-warning-fg)]">
                 <AnimatedRupiah value={metrics.unpaidAmount} />
               </p>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">{metrics.unpaidCount} belum dibayar</p>
+              <p className="mt-1 text-xs text-[var(--v2-text-muted)]">{metrics.unpaidCount} belum dibayar</p>
             </div>
-            <div className="bg-[var(--bg)] p-5">
-              <p className="text-xs text-[var(--text-muted)]">Rata-rata Nilai Pesanan</p>
+            <div className="bg-[var(--v2-bg-base)] p-5">
+              <p className="text-xs text-[var(--v2-text-muted)]">Rata-rata Nilai Pesanan</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
                 <AnimatedRupiah value={metrics.avgPrice} />
               </p>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">Dari {metrics.total} pesanan</p>
+              <p className="mt-1 text-xs text-[var(--v2-text-muted)]">Dari {metrics.total} pesanan</p>
             </div>
-            <div className="bg-[var(--bg)] p-5">
-              <p className="text-xs text-[var(--text-muted)]">Tingkat Penyelesaian</p>
+            <div className="bg-[var(--v2-bg-base)] p-5">
+              <p className="text-xs text-[var(--v2-text-muted)]">Tingkat Penyelesaian</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
                 <AnimatedNumber value={metrics.completionRate} suffix="%" />
               </p>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">{metrics.doneCount} pesanan selesai</p>
+              <p className="mt-1 text-xs text-[var(--v2-text-muted)]">{metrics.doneCount} pesanan selesai</p>
             </div>
           </div>
 
           {/* Revenue Trend Chart */}
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-4">
+          <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <h2 className="font-display text-base font-semibold">Tren Pendapatan Harian</h2>
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-xs text-[var(--v2-text-muted)]">
                   Berdasarkan tanggal masuk pesanan yang berstatus lunas.
                 </p>
               </div>
-              <div className="inline-flex items-center font-mono text-xs tabular-nums text-[var(--text-secondary)] shrink-0">
+              <div className="inline-flex items-center font-mono text-xs tabular-nums text-[var(--v2-text-muted)] shrink-0">
                 {hoverIdx != null && daily[hoverIdx] ? (
                   <span>
-                    {daily[hoverIdx].label}: <strong className="text-[var(--text-primary)]">{rupiah(daily[hoverIdx].revenue)}</strong> ({daily[hoverIdx].orders} order)
+                    {daily[hoverIdx].label}: <strong className="text-[var(--v2-text-base)]">{rupiah(daily[hoverIdx].revenue)}</strong> ({daily[hoverIdx].orders} order)
                   </span>
                 ) : (
-                  <span className="text-[var(--text-muted)]">Arahkan kursor ke batang grafik</span>
+                  <span className="text-[var(--v2-text-muted)]">Arahkan kursor ke batang grafik</span>
                 )}
               </div>
             </div>
@@ -159,7 +159,7 @@ export function AdminAnalyticsPage() {
                 );
               })}
             </div>
-            <div className="flex justify-between font-mono text-[11px] text-[var(--text-muted)] border-t border-[var(--border)] pt-2">
+            <div className="flex justify-between font-mono text-[11px] text-[var(--v2-text-muted)] border-t border-[var(--v2-border-base)] pt-2">
               <span>{daily[0]?.label}</span>
               <span>{daily[daily.length - 1]?.label}</span>
             </div>
@@ -167,18 +167,18 @@ export function AdminAnalyticsPage() {
 
           {/* Service Performance & Status Breakdown */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6">
+            <div className="lg:col-span-8 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-6">
               <h2 className="font-display text-base font-semibold mb-4">Performa Layanan</h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[var(--border)] text-xs text-[var(--text-muted)]">
+                    <tr className="border-b border-[var(--v2-border-base)] text-xs text-[var(--v2-text-muted)]">
                       <th className="py-2 pr-4">Layanan</th>
                       <th className="py-2 px-4 text-right">Pesanan</th>
                       <th className="py-2 pl-4 text-right">Pendapatan Lunas</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--border)]">
+                  <tbody className="divide-y divide-[var(--v2-border-base)]">
                     {services.map((s) => (
                       <tr key={s.serviceId}>
                         <td className="py-3 pr-4 font-medium">{s.serviceName}</td>
@@ -193,7 +193,7 @@ export function AdminAnalyticsPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-4 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-4">
+            <div className="lg:col-span-4 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-6 space-y-4">
               <h2 className="font-display text-base font-semibold">Distribusi Status</h2>
               <div className="space-y-3">
                 {STATUSES.map((st) => {
@@ -205,11 +205,11 @@ export function AdminAnalyticsPage() {
                     <div key={st} className="space-y-1.5">
                       <div className="flex justify-between text-xs">
                         <span>{STATUS_META[st].label}</span>
-                        <span className="font-mono tabular-nums text-[var(--text-muted)]">
+                        <span className="font-mono tabular-nums text-[var(--v2-text-muted)]">
                           {count} ({pct}%)
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-xs bg-[var(--border)] overflow-hidden">
+                      <div className="h-1.5 w-full rounded-xs bg-[var(--v2-border-base)] overflow-hidden">
                         <div
                           className="h-full rounded-xs"
                           style={{

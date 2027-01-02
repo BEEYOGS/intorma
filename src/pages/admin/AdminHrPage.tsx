@@ -403,14 +403,14 @@ export function AdminHrPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <UsersRound className="size-5 text-[var(--accent)]" aria-hidden="true" />
+              <UsersRound className="size-5 text-[var(--v2-text-accent)]" aria-hidden="true" />
               HR, Absensi &amp; Payroll
             </h2>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
+            <p className="mt-1 text-xs text-[var(--v2-text-muted)]">
               Kelola data karyawan, riwayat kehadiran permanen, lembur terverifikasi, cuti, dan penggajian bulanan.
             </p>
           </div>
-          <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs">
+          <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] px-3 text-xs">
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Muat Ulang
           </button>
         </div>
@@ -425,8 +425,8 @@ export function AdminHrPage() {
               onClick={() => setTab(t.id)}
               className={`min-h-10 cursor-pointer rounded-md border px-3 text-xs font-medium ${
                 tab === t.id
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                  : 'border-[var(--border)] text-[var(--text-secondary)]'
+                  ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                  : 'border-[var(--v2-border-base)] text-[var(--v2-text-muted)]'
               }`}
             >
               {t.label}
@@ -434,8 +434,8 @@ export function AdminHrPage() {
           ))}
         </div>
 
-        {notice && <p role="status" className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)]">{notice}</p>}
-        {error && <p role="alert" className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-xs text-[var(--danger-fg)]">{error}</p>}
+        {notice && <p role="status" className="rounded-md border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] p-3 text-xs text-[var(--v2-success-fg)]">{notice}</p>}
+        {error && <p role="alert" className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] p-3 text-xs text-[var(--v2-danger-fg)]">{error}</p>}
 
         {tab === 'karyawan' && (
           <div className="space-y-4">
@@ -461,10 +461,10 @@ export function AdminHrPage() {
                   },
                 );
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:grid-cols-5"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2 lg:grid-cols-5"
             >
-              <input required value={code} onChange={(e) => setCode(e.target.value)} placeholder="Kode (EMP-01)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama lengkap" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input required value={code} onChange={(e) => setCode(e.target.value)} placeholder="Kode (EMP-01)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama lengkap" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
               <Select aria-label="Jenis hubungan" value={empType} onChange={(e) => setEmpType(e.target.value as typeof empType)}>
                 <option value="PKWTT">Tetap (PKWTT)</option>
                 <option value="PKWT">Kontrak (PKWT)</option>
@@ -488,16 +488,16 @@ export function AdminHrPage() {
                   value={formatIdInput(salary)}
                   onChange={(e) => setSalary(digitsOnly(e.target.value))}
                   placeholder="Gaji pokok"
-                  className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-xs tabular-nums"
+                  className="min-h-11 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] pl-9 pr-3 font-mono text-xs tabular-nums"
                 />
               </div>
-              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] sm:col-span-2 lg:col-span-5">
+              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] sm:col-span-2 lg:col-span-5">
                 Tambah Karyawan
               </button>
             </form>
-            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+            <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-xs">
               {(data?.employees ?? []).map((emp) => (
-                <div key={emp.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
+                <div key={emp.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2 first:border-t-0 first:pt-0">
                   <span><strong>{emp.employee_code}</strong> · {emp.full_name} ({EMP_TYPE_LABEL[emp.employment_type] ?? emp.employment_type}/{emp.job_grade} · {emp.regency_code})</span>
                   <div className="flex flex-wrap items-center gap-2">
                     <input
@@ -505,7 +505,7 @@ export function AdminHrPage() {
                       onChange={(e) => setLinkDrafts((prev) => ({ ...prev, [emp.id]: e.target.value }))}
                       placeholder="username login (absen mandiri)"
                       aria-label={`Username login untuk ${emp.full_name}`}
-                      className="min-h-9 w-44 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 font-mono text-[11px]"
+                      className="min-h-9 w-44 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 font-mono text-[11px]"
                     />
                     <button
                       type="button"
@@ -517,7 +517,7 @@ export function AdminHrPage() {
                           `Tautan akun untuk ${emp.full_name} diperbarui.`,
                         )
                       }
-                      className="min-h-9 cursor-pointer rounded-md border border-[var(--border-strong)] px-2.5 text-[11px] font-medium"
+                      className="min-h-9 cursor-pointer rounded-md border border-[var(--v2-border-strong)] px-2.5 text-[11px] font-medium"
                     >
                       Tautkan
                     </button>
@@ -525,13 +525,13 @@ export function AdminHrPage() {
                   </div>
                 </div>
               ))}
-              {(data?.employees.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada data karyawan.</p>}
+              {(data?.employees.length ?? 0) === 0 && <p className="text-[var(--v2-text-muted)]">Belum ada data karyawan.</p>}
             </div>
 
-            <div className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+            <div className="space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
               <div>
                 <p className="text-sm font-semibold">Revisi Gaji Karyawan</p>
-                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                <p className="mt-1 text-[11px] text-[var(--v2-text-muted)]">
                   Revisi berlaku pada preview payroll periode yang tanggal acuannya (tanggal 28) sudah melewati tanggal efektif.
                   Data master karyawan tidak diubah otomatis.
                 </p>
@@ -592,7 +592,7 @@ export function AdminHrPage() {
                       value={formatIdInput(srBasic)}
                       onChange={(e) => setSrBasic(digitsOnly(e.target.value))}
                       placeholder="Gaji pokok (Rp)"
-                      className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-xs tabular-nums text-[var(--v2-text-base)]"
+                      className="min-h-11 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] pl-9 pr-3 font-mono text-xs tabular-nums text-[var(--v2-text-base)]"
                     />
                   </div>
                 </label>
@@ -607,7 +607,7 @@ export function AdminHrPage() {
                       value={formatIdInput(srFixed)}
                       onChange={(e) => setSrFixed(digitsOnly(e.target.value))}
                       placeholder="Tunjangan tetap (Rp)"
-                      className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-xs tabular-nums text-[var(--v2-text-base)]"
+                      className="min-h-11 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] pl-9 pr-3 font-mono text-xs tabular-nums text-[var(--v2-text-base)]"
                     />
                   </div>
                 </label>
@@ -622,7 +622,7 @@ export function AdminHrPage() {
                       value={formatIdInput(srNonFixed)}
                       onChange={(e) => setSrNonFixed(digitsOnly(e.target.value))}
                       placeholder="Tunjangan tidak tetap (Rp)"
-                      className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-xs tabular-nums text-[var(--v2-text-base)]"
+                      className="min-h-11 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] pl-9 pr-3 font-mono text-xs tabular-nums text-[var(--v2-text-base)]"
                     />
                   </div>
                 </label>
@@ -632,12 +632,12 @@ export function AdminHrPage() {
                   value={srReason}
                   onChange={(e) => setSrReason(e.target.value)}
                   placeholder="Alasan revisi (opsional)"
-                  className="min-h-11 self-end rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs lg:col-span-2"
+                  className="min-h-11 self-end rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs lg:col-span-2"
                 />
                 <button
                   type="submit"
                   disabled={!srEmpId || !srBasic}
-                  className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50 self-end"
+                  className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-50 self-end"
                 >
                   Simpan Revisi Gaji
                 </button>
@@ -645,16 +645,16 @@ export function AdminHrPage() {
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold">Daftar Revisi Gaji</p>
-                  <span className="text-[11px] text-[var(--text-muted)]">{salaryRevisions.length} baris</span>
+                  <span className="text-[11px] text-[var(--v2-text-muted)]">{salaryRevisions.length} baris</span>
                 </div>
                 {salaryRevisions.map((r) => (
                   <div
                     key={r.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-2.5 text-xs"
                   >
                     <div className="min-w-0">
                       <p className="font-medium">{empName(r.employee_id)} · Efektif {r.effective_date}</p>
-                      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                      <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                         Gaji pokok {rupiah(r.basic_salary)} · Tunjangan tetap {rupiah(r.fixed_allowances)} · Tunjangan tidak tetap {rupiah(r.non_fixed_allowances)}
                         {r.reason ? ` · ${r.reason}` : ''}
                       </p>
@@ -670,14 +670,14 @@ export function AdminHrPage() {
                           `Revisi gaji efektif ${r.effective_date} dihapus.`,
                         )
                       }
-                      className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--danger)]/40 px-3 text-[11px] font-semibold text-[var(--danger-fg)]"
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--v2-danger-border)] px-3 text-[11px] font-semibold text-[var(--v2-danger-fg)]"
                     >
                       Hapus
                     </button>
                   </div>
                 ))}
                 {salaryRevisions.length === 0 && (
-                  <p className="text-[11px] text-[var(--text-muted)]">Belum ada revisi gaji. Preview payroll memakai gaji master karyawan.</p>
+                  <p className="text-[11px] text-[var(--v2-text-muted)]">Belum ada revisi gaji. Preview payroll memakai gaji master karyawan.</p>
                 )}
               </div>
             </div>
@@ -688,28 +688,28 @@ export function AdminHrPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <form
               onSubmit={saveSchedule}
-              className="grid gap-2.5 rounded-lg border border-[var(--accent)]/35 bg-[var(--bg)] p-4 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-5"
+              className="grid gap-2.5 rounded-lg border border-[var(--v2-border-focus)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-5"
             >
               <p className="text-sm font-semibold sm:col-span-2 lg:col-span-5">
                 Pengaturan Jam Masuk, Istirahat &amp; Pulang (Khusus Owner)
               </p>
-              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                 Jam masuk (WIB)
                 <TimePicker aria-label="Jam masuk (WIB)" value={schedStart} onChange={setSchedStart} />
               </label>
-              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                 Jam pulang (WIB)
                 <TimePicker aria-label="Jam pulang (WIB)" value={schedEnd} onChange={setSchedEnd} />
               </label>
-              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                 Istirahat (menit)
-                <input required type="number" min={0} max={240} value={schedBreak} onChange={(e) => setSchedBreak(e.target.value)} className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                <input required type="number" min={0} max={240} value={schedBreak} onChange={(e) => setSchedBreak(e.target.value)} className="min-h-10 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 font-mono text-xs text-[var(--v2-text-base)]" />
               </label>
-              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                 Toleransi telat (mnt)
-                <input required type="number" min={0} max={60} value={schedTol} onChange={(e) => setSchedTol(e.target.value)} className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                <input required type="number" min={0} max={60} value={schedTol} onChange={(e) => setSchedTol(e.target.value)} className="min-h-10 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 font-mono text-xs text-[var(--v2-text-base)]" />
               </label>
-              <button disabled={savingSched} type="submit" className="min-h-10 self-end cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60">
+              <button disabled={savingSched} type="submit" className="min-h-10 self-end cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-60">
                 {savingSched ? 'Menyimpan…' : 'Simpan & Aktifkan'}
               </button>
             </form>
@@ -728,11 +728,11 @@ export function AdminHrPage() {
                   `Jadwal khusus ${empName(wsEmpId)} disimpan.`,
                 );
               }}
-              className="grid gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-6"
+              className="grid gap-2.5 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-6"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-6">
                 <p className="text-sm font-semibold">Jadwal Kerja Khusus per Karyawan</p>
-                <span className="text-[11px] text-[var(--text-muted)]">
+                <span className="text-[11px] text-[var(--v2-text-muted)]">
                   {wsEmpId && wsOverrideFor(wsEmpId)
                     ? `Jadwal khusus aktif: ${wsOverrideFor(wsEmpId)!.shift_start_time}–${wsOverrideFor(wsEmpId)!.shift_end_time} WIB`
                     : 'Belum ada jadwal khusus — memakai jadwal global'}
@@ -750,24 +750,24 @@ export function AdminHrPage() {
                   <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>
                 ))}
               </Select>
-              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                 Jam masuk (WIB)
                 <TimePicker aria-label="Jam masuk jadwal khusus" value={wsStart} onChange={setWsStart} />
               </label>
-              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                 Jam pulang (WIB)
                 <TimePicker aria-label="Jam pulang jadwal khusus" value={wsEnd} onChange={setWsEnd} />
               </label>
-              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                 Istirahat (menit)
-                <input required aria-label="Istirahat jadwal khusus" type="number" min={0} max={240} value={wsBreak} onChange={(e) => setWsBreak(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                <input required aria-label="Istirahat jadwal khusus" type="number" min={0} max={240} value={wsBreak} onChange={(e) => setWsBreak(e.target.value)} className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 font-mono text-xs text-[var(--v2-text-base)]" />
               </label>
-              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                 Toleransi telat (mnt)
-                <input required aria-label="Toleransi telat jadwal khusus" type="number" min={0} max={60} value={wsTol} onChange={(e) => setWsTol(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                <input required aria-label="Toleransi telat jadwal khusus" type="number" min={0} max={60} value={wsTol} onChange={(e) => setWsTol(e.target.value)} className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 font-mono text-xs text-[var(--v2-text-base)]" />
               </label>
               <div className="flex flex-wrap items-end gap-2">
-                <button disabled={!wsEmpId} type="submit" className="inline-flex min-h-11 cursor-pointer items-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">
+                <button disabled={!wsEmpId} type="submit" className="inline-flex min-h-11 cursor-pointer items-center rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-50">
                   Simpan Jadwal Khusus
                 </button>
                 <button
@@ -782,7 +782,7 @@ export function AdminHrPage() {
                       () => fillWsFromEmployee(wsEmpId),
                     )
                   }
-                  className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50"
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--v2-border-strong)] px-4 text-xs font-semibold disabled:opacity-50"
                 >
                   Pakai Jadwal Global
                 </button>
@@ -799,9 +799,9 @@ export function AdminHrPage() {
                   () => setAttNote(''),
                 );
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4"
             >
-              <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Clock className="size-4 text-[var(--accent)]" aria-hidden="true" /> Catat Event Absensi</h3>
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Clock className="size-4 text-[var(--v2-text-accent)]" aria-hidden="true" /> Catat Event Absensi</h3>
               <Select aria-label="Karyawan absensi" value={attEmpId} onChange={(e) => setAttEmpId(e.target.value)}>
                 {(data?.employees ?? []).map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
               </Select>
@@ -811,8 +811,8 @@ export function AdminHrPage() {
                 <option value="break_end">Selesai istirahat</option>
                 <option value="clock_out">Pulang kerja</option>
               </Select>
-              <input value={attNote} onChange={(e) => setAttNote(e.target.value)} placeholder="Catatan (opsional)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <button disabled={!attEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">
+              <input value={attNote} onChange={(e) => setAttNote(e.target.value)} placeholder="Catatan (opsional)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <button disabled={!attEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-50">
                 Catat Kehadiran
               </button>
             </form>
@@ -827,27 +827,27 @@ export function AdminHrPage() {
                   () => setAdjReason(''),
                 );
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4"
             >
               <h3 className="text-sm font-semibold">Ajukan Koreksi Kehadiran</h3>
               <DateTimePicker aria-label="Waktu koreksi absensi" value={adjTime} onChange={setAdjTime} />
-              <input required minLength={5} value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Alasan koreksi (min 5 karakter)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <button disabled={!attEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50">
+              <input required minLength={5} value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Alasan koreksi (min 5 karakter)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <button disabled={!attEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--v2-border-strong)] px-4 text-xs font-semibold disabled:opacity-50">
                 Ajukan Koreksi
               </button>
             </form>
-            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs lg:col-span-2">
+            <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-xs lg:col-span-2">
               <h3 className="font-semibold">Riwayat Event &amp; Koreksi</h3>
               {(data?.attendanceEvents ?? []).slice(0, 15).map((ev) => (
-                <div key={ev.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 font-mono">
+                <div key={ev.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2 font-mono">
                   <span>{empName(ev.employee_id)} · {ATT_EVENT_LABEL[ev.event_type] ?? ev.event_type}</span>
-                  <span className="text-[var(--text-muted)]">{tanggalJam(ev.event_at)}</span>
+                  <span className="text-[var(--v2-text-muted)]">{tanggalJam(ev.event_at)}</span>
                 </div>
               ))}
               {(data?.attendanceAdjustments ?? []).slice(0, 10).map((adj) => (
-                <div key={adj.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
-                  <span className="min-w-0 text-[var(--text-secondary)]">
-                    Koreksi <strong className="text-[var(--text-primary)]">{empName(adj.employee_id)}</strong> · {ATT_EVENT_LABEL[adj.event_type] ?? adj.event_type} @{' '}
+                <div key={adj.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2">
+                  <span className="min-w-0 text-[var(--v2-text-muted)]">
+                    Koreksi <strong className="text-[var(--v2-text-base)]">{empName(adj.employee_id)}</strong> · {ATT_EVENT_LABEL[adj.event_type] ?? adj.event_type} @{' '}
                     <span className="font-mono">{tanggalJam(adj.adjusted_event_at)}</span> — {adj.reason}
                   </span>
                   {adj.status === 'pending' ? (
@@ -862,7 +862,7 @@ export function AdminHrPage() {
                             'Koreksi absensi disetujui dan dicatat sebagai event baru.',
                           )
                         }
-                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--success)]/40 px-3 text-[11px] font-semibold text-[var(--success-fg)]"
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--v2-success-border)] px-3 text-[11px] font-semibold text-[var(--v2-success-fg)]"
                       >
                         Setujui
                       </button>
@@ -876,7 +876,7 @@ export function AdminHrPage() {
                             'Koreksi absensi ditolak.',
                           )
                         }
-                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--danger)]/40 px-3 text-[11px] font-semibold text-[var(--danger-fg)]"
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--v2-danger-border)] px-3 text-[11px] font-semibold text-[var(--v2-danger-fg)]"
                       >
                         Tolak
                       </button>
@@ -885,7 +885,7 @@ export function AdminHrPage() {
                     <span
                       className={
                         'shrink-0 font-mono text-[10px] ' +
-                        (adj.status === 'approved' ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]')
+                        (adj.status === 'approved' ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-danger-fg)]')
                       }
                     >
                       {adj.status}
@@ -910,53 +910,53 @@ export function AdminHrPage() {
                   () => setOtReason(''),
                 );
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:grid-cols-4"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2 lg:grid-cols-4"
             >
               <Select aria-label="Karyawan lembur" value={otEmpId} onChange={(e) => setOtEmpId(e.target.value)}>
                 {(data?.employees ?? []).map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
               </Select>
               <DatePicker aria-label="Tanggal lembur" value={otDate} clearable={false} onChange={setOtDate} />
-              <input type="number" step="0.5" min="0.5" max="16" value={otHours} onChange={(e) => setOtHours(e.target.value)} placeholder="Jam" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input type="number" step="0.5" min="0.5" max="16" value={otHours} onChange={(e) => setOtHours(e.target.value)} placeholder="Jam" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
               <label className="flex min-h-11 items-center gap-2 text-xs">
                 <input type="checkbox" checked={otConsented} onChange={(e) => setOtConsented(e.target.checked)} />
                 Persetujuan tertulis pekerja
               </label>
-              <input required minLength={3} value={otReason} onChange={(e) => setOtReason(e.target.value)} placeholder="Alasan / SPK lembur" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2 lg:col-span-3" />
-              <button disabled={!otEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">
+              <input required minLength={3} value={otReason} onChange={(e) => setOtReason(e.target.value)} placeholder="Alasan / SPK lembur" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs sm:col-span-2 lg:col-span-3" />
+              <button disabled={!otEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-50">
                 Ajukan Lembur
               </button>
             </form>
-            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+            <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-xs">
               {(data?.overtimeRequests ?? []).map((ot) => (
-                <div key={ot.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
-                  <span><strong>{empName(ot.employee_id)}</strong> · {ot.work_date} · {ot.hours} jam · {ot.reason} <span className="font-mono text-[var(--text-muted)]">({ot.status})</span></span>
+                <div key={ot.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2 first:border-t-0 first:pt-0">
+                  <span><strong>{empName(ot.employee_id)}</strong> · {ot.work_date} · {ot.hours} jam · {ot.reason} <span className="font-mono text-[var(--v2-text-muted)]">({ot.status})</span></span>
                   {ot.status === 'PENDING' && (
                     <div className="flex gap-2">
-                      <button type="button" onClick={() => void send(`/api/admin/ops/hr/overtime/${encodeURIComponent(ot.id)}`, 'PATCH', { decision: 'APPROVED_AND_VERIFIED' }, 'Lembur disetujui & diverifikasi.')} className="min-h-9 cursor-pointer rounded border border-[var(--success)]/40 px-2.5 text-[11px] text-[var(--success-fg)]">Setujui</button>
-                      <button type="button" onClick={() => void send(`/api/admin/ops/hr/overtime/${encodeURIComponent(ot.id)}`, 'PATCH', { decision: 'REJECTED' }, 'Lembur ditolak.')} className="min-h-9 cursor-pointer rounded border border-[var(--danger)]/40 px-2.5 text-[11px] text-[var(--danger-fg)]">Tolak</button>
+                      <button type="button" onClick={() => void send(`/api/admin/ops/hr/overtime/${encodeURIComponent(ot.id)}`, 'PATCH', { decision: 'APPROVED_AND_VERIFIED' }, 'Lembur disetujui & diverifikasi.')} className="min-h-9 cursor-pointer rounded border border-[var(--v2-success-border)] px-2.5 text-[11px] text-[var(--v2-success-fg)]">Setujui</button>
+                      <button type="button" onClick={() => void send(`/api/admin/ops/hr/overtime/${encodeURIComponent(ot.id)}`, 'PATCH', { decision: 'REJECTED' }, 'Lembur ditolak.')} className="min-h-9 cursor-pointer rounded border border-[var(--v2-danger-border)] px-2.5 text-[11px] text-[var(--v2-danger-fg)]">Tolak</button>
                     </div>
                   )}
                 </div>
               ))}
-              {(data?.overtimeRequests?.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada pengajuan lembur.</p>}
+              {(data?.overtimeRequests?.length ?? 0) === 0 && <p className="text-[var(--v2-text-muted)]">Belum ada pengajuan lembur.</p>}
             </div>
           </div>
         )}
 
         {tab === 'cuti' && (
           <div className="space-y-4">
-            <div className="grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+            <div className="grid gap-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-xs">
               <h3 className="text-sm font-semibold">Saldo Cuti Tahunan {new Date().getFullYear()}</h3>
               <div className="flex flex-wrap gap-2">
                 {(data?.leaveBalances ?? []).map((b) => (
-                  <div key={b.employeeId} className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5">
+                  <div key={b.employeeId} className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 py-1.5">
                     <strong>{empName(b.employeeId)}</strong> · sisa{' '}
                     <span className="font-mono font-semibold">{b.remainingDays}</span> hari
-                    <span className="text-[var(--text-muted)]"> (jatah {b.entitlementDays} + carryover {b.carryoverDays}, terpakai {b.usedDays})</span>
+                    <span className="text-[var(--v2-text-muted)]"> (jatah {b.entitlementDays} + carryover {b.carryoverDays}, terpakai {b.usedDays})</span>
                   </div>
                 ))}
                 {(data?.leaveBalances?.length ?? 0) === 0 && (
-                  <p className="text-[var(--text-muted)]">Belum ada data saldo cuti karyawan.</p>
+                  <p className="text-[var(--v2-text-muted)]">Belum ada data saldo cuti karyawan.</p>
                 )}
               </div>
               <form
@@ -976,16 +976,16 @@ export function AdminHrPage() {
                     () => setLvBalanceNote(''),
                   );
                 }}
-                className="grid gap-2 border-t border-[var(--border)] pt-3 sm:grid-cols-2 lg:grid-cols-6"
+                className="grid gap-2 border-t border-[var(--v2-border-base)] pt-3 sm:grid-cols-2 lg:grid-cols-6"
               >
                 <Select aria-label="Karyawan saldo cuti" value={lvBalanceEmpId} onChange={(e) => setLvBalanceEmpId(e.target.value)}>
                   {(data?.employees ?? []).map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
                 </Select>
-                <input type="number" min={2000} max={2100} aria-label="Tahun saldo cuti" value={lvBalanceYear} onChange={(e) => setLvBalanceYear(e.target.value)} placeholder="Tahun" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs" />
-                <input type="number" min={0} max={365} aria-label="Jatah cuti tahunan" value={lvEntitlement} onChange={(e) => setLvEntitlement(e.target.value)} placeholder="Jatah hari" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs" />
-                <input type="number" min={0} max={365} aria-label="Carryover cuti" value={lvCarryover} onChange={(e) => setLvCarryover(e.target.value)} placeholder="Carryover" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs" />
-                <input value={lvBalanceNote} onChange={(e) => setLvBalanceNote(e.target.value)} placeholder="Catatan saldo (opsional)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-                <button disabled={!lvBalanceEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50">
+                <input type="number" min={2000} max={2100} aria-label="Tahun saldo cuti" value={lvBalanceYear} onChange={(e) => setLvBalanceYear(e.target.value)} placeholder="Tahun" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 font-mono text-xs" />
+                <input type="number" min={0} max={365} aria-label="Jatah cuti tahunan" value={lvEntitlement} onChange={(e) => setLvEntitlement(e.target.value)} placeholder="Jatah hari" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 font-mono text-xs" />
+                <input type="number" min={0} max={365} aria-label="Carryover cuti" value={lvCarryover} onChange={(e) => setLvCarryover(e.target.value)} placeholder="Carryover" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 font-mono text-xs" />
+                <input value={lvBalanceNote} onChange={(e) => setLvBalanceNote(e.target.value)} placeholder="Catatan saldo (opsional)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+                <button disabled={!lvBalanceEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--v2-border-strong)] px-4 text-xs font-semibold disabled:opacity-50">
                   Simpan Saldo
                 </button>
               </form>
@@ -1001,7 +1001,7 @@ export function AdminHrPage() {
                   () => setLvReason(''),
                 );
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:grid-cols-5"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2 lg:grid-cols-5"
             >
               <Select aria-label="Karyawan cuti" value={lvEmpId} onChange={(e) => setLvEmpId(e.target.value)}>
                 {(data?.employees ?? []).map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
@@ -1014,17 +1014,17 @@ export function AdminHrPage() {
               </Select>
               <DatePicker aria-label="Tanggal mulai cuti" value={lvStart} clearable={false} onChange={setLvStart} />
               <DatePicker aria-label="Tanggal selesai cuti" value={lvEnd} clearable={false} onChange={setLvEnd} />
-              <input type="number" min={1} max={90} value={lvDays} onChange={(e) => setLvDays(e.target.value)} placeholder="Hari" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input value={lvReason} onChange={(e) => setLvReason(e.target.value)} placeholder="Alasan cuti" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2 lg:col-span-4" />
-              <button disabled={!lvEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">
+              <input type="number" min={1} max={90} value={lvDays} onChange={(e) => setLvDays(e.target.value)} placeholder="Hari" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <input value={lvReason} onChange={(e) => setLvReason(e.target.value)} placeholder="Alasan cuti" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs sm:col-span-2 lg:col-span-4" />
+              <button disabled={!lvEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-50">
                 Ajukan Cuti
               </button>
             </form>
-            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+            <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-xs">
               {(data?.leaveRequests ?? []).map((lv) => (
-                <div key={lv.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
-                  <span className="min-w-0 text-[var(--text-secondary)]">
-                    <strong className="text-[var(--text-primary)]">{empName(lv.employee_id)}</strong> · {LEAVE_TYPE_LABEL[lv.leave_type] ?? lv.leave_type} · {lv.start_date} s/d {lv.end_date} ({lv.days} hari)
+                <div key={lv.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2 first:border-t-0 first:pt-0">
+                  <span className="min-w-0 text-[var(--v2-text-muted)]">
+                    <strong className="text-[var(--v2-text-base)]">{empName(lv.employee_id)}</strong> · {LEAVE_TYPE_LABEL[lv.leave_type] ?? lv.leave_type} · {lv.start_date} s/d {lv.end_date} ({lv.days} hari)
                   </span>
                   {lv.status === 'pending' ? (
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -1033,7 +1033,7 @@ export function AdminHrPage() {
                         onChange={(e) => setLvDecisionNotes((prev) => ({ ...prev, [lv.id]: e.target.value }))}
                         placeholder="Catatan keputusan (opsional)"
                         aria-label={`Catatan keputusan cuti ${empName(lv.employee_id)}`}
-                        className="min-h-11 w-48 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px]"
+                        className="min-h-11 w-48 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 text-[11px]"
                       />
                       <button
                         type="button"
@@ -1045,7 +1045,7 @@ export function AdminHrPage() {
                             `Cuti ${empName(lv.employee_id)} disetujui.`,
                           )
                         }
-                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--success)]/40 px-3 text-[11px] font-semibold text-[var(--success-fg)]"
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--v2-success-border)] px-3 text-[11px] font-semibold text-[var(--v2-success-fg)]"
                       >
                         Setujui
                       </button>
@@ -1059,7 +1059,7 @@ export function AdminHrPage() {
                             `Cuti ${empName(lv.employee_id)} ditolak.`,
                           )
                         }
-                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--danger)]/40 px-3 text-[11px] font-semibold text-[var(--danger-fg)]"
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--v2-danger-border)] px-3 text-[11px] font-semibold text-[var(--v2-danger-fg)]"
                       >
                         Tolak
                       </button>
@@ -1068,7 +1068,7 @@ export function AdminHrPage() {
                     <span
                       className={
                         'shrink-0 font-mono text-[10px] ' +
-                        (lv.status === 'approved' ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]')
+                        (lv.status === 'approved' ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-danger-fg)]')
                       }
                     >
                       {lv.status}{lv.decision_note ? ` · ${lv.decision_note}` : ''}
@@ -1076,25 +1076,25 @@ export function AdminHrPage() {
                   )}
                 </div>
               ))}
-              {(data?.leaveRequests?.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada pengajuan cuti.</p>}
+              {(data?.leaveRequests?.length ?? 0) === 0 && <p className="text-[var(--v2-text-muted)]">Belum ada pengajuan cuti.</p>}
             </div>
           </div>
         )}
 
         {tab === 'payroll' && (
-          <div className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+          <div className="space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
             <div className="flex flex-wrap gap-2">
               <MonthPicker aria-label="Periode payroll" value={periodKey} onChange={setPeriodKey} />
-              <button type="button" onClick={() => void send('/api/admin/ops/payroll/preview', 'POST', { periodKey }, `Preview payroll ${periodKey} diperbarui.`)} className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">
+              <button type="button" onClick={() => void send('/api/admin/ops/payroll/preview', 'POST', { periodKey }, `Preview payroll ${periodKey} diperbarui.`)} className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)]">
                 Hitung Preview
               </button>
-              <button type="button" onClick={() => void send(`/api/admin/ops/payroll/periods/${encodeURIComponent(periodKey)}/status`, 'POST', { targetStatus: 'LOCKED' }, `Periode ${periodKey} dikunci.`)} className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-[var(--border-strong)] px-3 text-xs">
+              <button type="button" onClick={() => void send(`/api/admin/ops/payroll/periods/${encodeURIComponent(periodKey)}/status`, 'POST', { targetStatus: 'LOCKED' }, `Periode ${periodKey} dikunci.`)} className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-[var(--v2-border-strong)] px-3 text-xs">
                 <Lock className="size-3.5" aria-hidden="true" /> Kunci Periode
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
-              <input value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} placeholder="Alasan reopen periode terkunci (opsional audit)" className="min-h-11 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <button type="button" onClick={() => void send(`/api/admin/ops/payroll/periods/${encodeURIComponent(periodKey)}/status`, 'POST', { targetStatus: 'REOPENED_WITH_APPROVAL', reason: reopenReason }, `Periode ${periodKey} dibuka ulang dengan persetujuan.`, () => setReopenReason(''))} className="min-h-11 cursor-pointer rounded-md border border-[var(--warning)]/40 px-3 text-xs text-[var(--warning-fg)]">
+              <input value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} placeholder="Alasan reopen periode terkunci (opsional audit)" className="min-h-11 flex-1 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <button type="button" onClick={() => void send(`/api/admin/ops/payroll/periods/${encodeURIComponent(periodKey)}/status`, 'POST', { targetStatus: 'REOPENED_WITH_APPROVAL', reason: reopenReason }, `Periode ${periodKey} dibuka ulang dengan persetujuan.`, () => setReopenReason(''))} className="min-h-11 cursor-pointer rounded-md border border-[var(--v2-warning-border)] px-3 text-xs text-[var(--v2-warning-fg)]">
                 Reopen Beralasan
               </button>
             </div>
@@ -1119,11 +1119,11 @@ export function AdminHrPage() {
                   },
                 );
               }}
-              className="grid gap-2.5 border-t border-[var(--border)] pt-3 sm:grid-cols-2 lg:grid-cols-5"
+              className="grid gap-2.5 border-t border-[var(--v2-border-base)] pt-3 sm:grid-cols-2 lg:grid-cols-5"
             >
               <div className="sm:col-span-2 lg:col-span-5">
                 <p className="text-sm font-semibold">Penyesuaian Payroll per Karyawan</p>
-                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                <p className="mt-1 text-[11px] text-[var(--v2-text-muted)]">
                   Periode {periodKey}: bonus, komisi, pendapatan lain, potongan BPJS/pajak/kasbon, dan beban pemberi kerja.
                   Simpan ulang kombinasi karyawan + jenis yang sama untuk mengubah nominal.
                 </p>
@@ -1148,7 +1148,7 @@ export function AdminHrPage() {
                   value={formatIdInput(paAmount)}
                   onChange={(e) => setPaAmount(digitsOnly(e.target.value))}
                   placeholder="Nominal (Rp)"
-                  className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-xs tabular-nums"
+                  className="min-h-11 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] pl-9 pr-3 font-mono text-xs tabular-nums"
                 />
               </div>
               <input
@@ -1157,12 +1157,12 @@ export function AdminHrPage() {
                 value={paNote}
                 onChange={(e) => setPaNote(e.target.value)}
                 placeholder="Catatan (opsional)"
-                className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
+                className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs"
               />
               <button
                 type="submit"
                 disabled={!paEmpId || !paAmount}
-                className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50"
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-50"
               >
                 Simpan Penyesuaian
               </button>
@@ -1171,18 +1171,18 @@ export function AdminHrPage() {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold">Daftar Penyesuaian Periode {periodKey}</p>
-                <span className="text-[11px] text-[var(--text-muted)]">{periodAdjustments.length} baris</span>
+                <span className="text-[11px] text-[var(--v2-text-muted)]">{periodAdjustments.length} baris</span>
               </div>
               {periodAdjustments.map((a) => (
                 <div
                   key={a.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-2.5 text-xs"
                 >
                   <div className="min-w-0">
                     <p className="font-medium">
                       {empName(a.employee_id)} · {PAYROLL_ADJUSTMENT_LABEL[a.kind] ?? a.kind}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                    <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                       {a.note ? `${a.note} · ` : ''}Diperbarui {a.updated_by || 'admin'}
                     </p>
                   </div>
@@ -1198,7 +1198,7 @@ export function AdminHrPage() {
                           `Penyesuaian ${PAYROLL_ADJUSTMENT_LABEL[a.kind] ?? a.kind} dihapus.`,
                         )
                       }
-                      className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--danger)]/40 px-3 text-[11px] font-semibold text-[var(--danger-fg)]"
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--v2-danger-border)] px-3 text-[11px] font-semibold text-[var(--v2-danger-fg)]"
                     >
                       Hapus
                     </button>
@@ -1206,17 +1206,17 @@ export function AdminHrPage() {
                 </div>
               ))}
               {periodAdjustments.length === 0 && (
-                <p className="text-[11px] text-[var(--text-muted)]">Belum ada penyesuaian untuk periode {periodKey}.</p>
+                <p className="text-[11px] text-[var(--v2-text-muted)]">Belum ada penyesuaian untuk periode {periodKey}.</p>
               )}
             </div>
 
             {(data?.payrollPeriods ?? []).map((p) => (
-              <div key={p.period_key} className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 text-xs">
+              <div key={p.period_key} className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-3 text-xs">
                 <div className="flex flex-wrap justify-between gap-2 font-mono">
                   <span>{p.period_key} · {p.status}</span>
-                  <span className="text-[var(--accent)]">THP {rupiah(p.total_take_home)}</span>
+                  <span className="text-[var(--v2-text-accent)]">THP {rupiah(p.total_take_home)}</span>
                 </div>
-                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                <p className="mt-1 text-[11px] text-[var(--v2-text-muted)]">
                   Bruto {rupiah(p.total_gross ?? 0)} · Potongan {rupiah(p.total_deductions ?? 0)} · Beban {rupiah(p.total_employer_cost ?? 0)} · Update: {tanggalJam(p.updated_at)}
                 </p>
                 {(p.snapshot_json?.rows?.length ?? 0) > 0 && (
@@ -1226,7 +1226,7 @@ export function AdminHrPage() {
                     </summary>
                     <ul className="mt-1 space-y-1 text-[11px]">
                       {p.snapshot_json.rows!.map((r) => (
-                        <li key={r.employeeId} className="border-t border-[var(--border)] pt-1">
+                        <li key={r.employeeId} className="border-t border-[var(--v2-border-base)] pt-1">
                           <div className="flex flex-wrap justify-between gap-2">
                             <span>{r.employeeCode} · {r.fullName}</span>
                             <span className="font-mono">
@@ -1234,7 +1234,7 @@ export function AdminHrPage() {
                             </span>
                           </div>
                           {r.attendanceSummary && (
-                            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                            <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                               Kehadiran: hadir {r.attendanceSummary.presentDays} hari · telat {r.attendanceSummary.lateDays} hari ({r.attendanceSummary.lateMinutes} mnt) · pulang awal {r.attendanceSummary.earlyLeaveDays} hari ({r.attendanceSummary.earlyLeaveMinutes} mnt) · kerja bersih {Math.floor(r.attendanceSummary.netWorkMinutes / 60)}j {r.attendanceSummary.netWorkMinutes % 60}m
                               {r.attendanceSummary.missingClockOutDays > 0 ? ` · ${r.attendanceSummary.missingClockOutDays} hari belum absen pulang` : ''}
                             </p>
@@ -1245,7 +1245,7 @@ export function AdminHrPage() {
                   </details>
                 )}
                 {(p.snapshot_json?.anomalies?.length ?? 0) > 0 && (
-                  <ul className="mt-2 list-disc pl-5 text-[11px] text-[var(--warning-fg)]">
+                  <ul className="mt-2 list-disc pl-5 text-[11px] text-[var(--v2-warning-fg)]">
                     {p.snapshot_json.anomalies?.map((a, i) => <li key={i}>{a}</li>)}
                   </ul>
                 )}

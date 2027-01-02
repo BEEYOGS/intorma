@@ -86,22 +86,22 @@ export function AdminReviewsPage() {
   return (
     <AdminShell active="reviews" title="Ulasan Pelanggan">
       <div className="space-y-6">
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)]">
-          <div className="bg-[var(--bg)] p-4">
-            <p className="text-xs text-[var(--text-muted)]">Total Ulasan</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-border-base)]">
+          <div className="bg-[var(--v2-bg-base)] p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Total Ulasan</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-text-base)]">
               {reviews.length}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-4">
-            <p className="text-xs text-[var(--text-muted)]">Tampil di Beranda</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--success-fg)]">
+          <div className="bg-[var(--v2-bg-base)] p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Tampil di Beranda</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-success-fg)]">
               {approvedCount}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-4">
-            <p className="text-xs text-[var(--text-muted)]">Rata-rata Rating</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+          <div className="bg-[var(--v2-bg-base)] p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Rata-rata Rating</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-text-base)]">
               {avgRating} / 5.0
             </p>
           </div>
@@ -117,7 +117,7 @@ export function AdminReviewsPage() {
             description="Pelanggan dapat menulis ulasan setelah pesanan selesai dari halaman Lacak."
           />
         ) : (
-          <div className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+          <div className="divide-y divide-[var(--v2-border-base)] rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]">
             {reviews.map((rev) => (
               <article
                 key={rev.id}
@@ -125,12 +125,12 @@ export function AdminReviewsPage() {
               >
                 <div className="space-y-2 max-w-2xl">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-medium text-sm text-[var(--text-primary)]">
+                    <span className="font-medium text-sm text-[var(--v2-text-base)]">
                       {rev.name}
                     </span>
-                    <span className="text-xs text-[var(--text-muted)]">{rev.role}</span>
+                    <span className="text-xs text-[var(--v2-text-muted)]">{rev.role}</span>
                     {rev.order_code && (
-                      <span className="font-mono text-xs text-[var(--text-muted)]">{rev.order_code}</span>
+                      <span className="font-mono text-xs text-[var(--v2-text-muted)]">{rev.order_code}</span>
                     )}
                     <span className="inline-flex items-center gap-0.5 text-[var(--star)]">
                       {Array.from({ length: rev.rating }).map((_, idx) => (
@@ -138,10 +138,10 @@ export function AdminReviewsPage() {
                       ))}
                     </span>
                   </div>
-                  <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                  <p className="text-sm leading-relaxed text-[var(--v2-text-muted)]">
                     “{rev.comment}”
                   </p>
-                  <p className="text-[11px] text-[var(--text-muted)]">{tanggal(rev.created_at)}</p>
+                  <p className="text-[11px] text-[var(--v2-text-muted)]">{tanggal(rev.created_at)}</p>
 
                   {rev.reply && replyTarget !== rev.id && (
                     <div className="space-y-1 rounded-[6px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] p-3.5">
@@ -163,7 +163,7 @@ export function AdminReviewsPage() {
                         Balasan studio untuk {rev.name}
                       </label>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--v2-text-muted)]">
                           Template
                         </span>
                         {REPLY_TEMPLATES.map((template) => (
@@ -188,7 +188,7 @@ export function AdminReviewsPage() {
                         className="min-h-20 text-sm"
                       />
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                        <span className="font-mono text-[10px] text-[var(--v2-text-muted)] tabular-nums">
                           {replyDraft.length}/1000 · kosongkan untuk menghapus balasan
                         </span>
                         <div className="flex items-center gap-2">
@@ -220,8 +220,8 @@ export function AdminReviewsPage() {
                     <span
                       className={`text-xs font-medium ${
                         rev.approved
-                          ? 'text-[var(--success-fg)]'
-                          : 'text-[var(--text-muted)]'
+                          ? 'text-[var(--v2-success-fg)]'
+                          : 'text-[var(--v2-text-muted)]'
                       }`}
                     >
                       {rev.approved ? 'Tampil' : 'Disembunyikan'}

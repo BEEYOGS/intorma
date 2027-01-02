@@ -60,12 +60,12 @@ test('sidebar admin: grup bisa dilipat, anak menjorok dengan garis konektor, gru
   assert.match(shell, /ADMIN_NAV_GROUP_META\[group\]/);
   assert.match(shell, /style=\{\{ backgroundColor: meta\.soft, color: meta\.color \}\}/);
   /* Garis konektor vertikal + penanda titik pada anak yang aktif. */
-  assert.match(shell, /absolute bottom-1 left-0 top-1 w-px bg-\[var\(--border\)\]/);
-  assert.match(shell, /absolute -left-4 top-1\/2 size-2 -translate-x-1\/2 -translate-y-1\/2 rounded-full bg-\[var\(--accent\)\]/);
+  assert.match(shell, /absolute bottom-1 left-0 top-1 w-px bg-\[var\(--v2-border-base\)\]/);
+  assert.match(shell, /absolute -left-4 top-1\/2 size-2 -translate-x-1\/2 -translate-y-1\/2 rounded-full bg-\[var\(--v2-bg-accent\)\]/);
   /* Item utama aktif memakai surface obsidian v2 berlapis + hairline tegas (tanpa balok putih menyilaukan). */
   assert.match(shell, /border-\[var\(--v2-border-strong\)\] bg-\[var\(--v2-bg-layer-02\)\] font-semibold text-\[var\(--v2-text-base\)\]/);
   /* Avatar peran punya titik status biru (live dot). */
-  assert.match(shell, /bg-\[var\(--info\)\]/);
+  assert.match(shell, /bg-\[var\(--v2-info-fg\)\]/);
   /* Chevron berputar mengikuti status buka/lipat. */
   assert.match(shell, /expanded \? 'rotate-180' : ''/);
 });
@@ -84,8 +84,8 @@ test('drawer pelanggan: Beranda pill utama + dua grup lipat dengan konektor, sem
   assert.match(header, /aria-expanded=\{expanded\}/);
   assert.match(header, /aria-controls=\{panelId\}/);
   assert.match(header, /hidden=\{!expanded\}/);
-  assert.match(header, /absolute bottom-2 left-0 top-2 w-px bg-\[var\(--border\)\]/);
-  assert.match(header, /bg-\[var\(--text-primary\)\] font-semibold text-\[var\(--bg\)\]/);
+  assert.match(header, /absolute bottom-2 left-0 top-2 w-px bg-\[var\(--v2-border-base\)\]/);
+  assert.match(header, /bg-\[var\(--v2-text-base\)\] font-semibold text-\[var\(--v2-bg-base\)\]/);
   assert.match(header, /aria-current=\{location\.pathname === '\/' \? 'page' : undefined\}/);
   /* Grup yang memuat halaman aktif otomatis terbuka lewat activeMobileSection. */
   assert.match(header, /section\.links\.some\(\(link\) => isMobileLinkActive\(location\.pathname, link\.href\)\)/);

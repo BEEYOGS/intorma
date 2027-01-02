@@ -42,7 +42,7 @@ test('AdminHrPage punya form, daftar, dan tombol hapus penyesuaian payroll per p
   const saveBtn = page.slice(page.indexOf('Simpan Penyesuaian') - 500, page.indexOf('Simpan Penyesuaian'));
   assert.match(
     saveBtn,
-    /inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-\[var\(--accent\)\]/,
+    /inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-\[var\(--v2-bg-button-contrast\)\]/,
     'tombol simpan penyesuaian minimal 44px',
   );
   const deleteCall = page.slice(page.indexOf('`/api/admin/ops/payroll/adjustments/${encodeURIComponent(a.id)}`'));
@@ -51,7 +51,7 @@ test('AdminHrPage punya form, daftar, dan tombol hapus penyesuaian payroll per p
   const deleteBtn = deleteCall.slice(0, deleteCall.indexOf('Hapus'));
   assert.match(
     deleteBtn,
-    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--danger\)\]\/40/,
+    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--v2-danger-border\)\]/,
     'tombol hapus penyesuaian minimal 44px',
   );
   assert.match(page, /Bruto \{rupiah\(p\.total_gross \?\? 0\)\}/);

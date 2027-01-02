@@ -130,7 +130,7 @@ export function AdminVendorsPage() {
         <ErrorState title="Gagal memuat vendor" description={error} onRetry={() => void load()} />
       ) : (
         <div className="space-y-5">
-          <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5">
+          <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:p-5">
             <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--v2-text-accent)]">
               <Store aria-hidden="true" className="size-3.5" />
               Direktori pemasok
@@ -138,7 +138,7 @@ export function AdminVendorsPage() {
             <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="text-xl font-semibold tracking-tight">Bahan, kontak, dan toko online dalam satu kartu.</h2>
-                <p className="mt-1 max-w-2xl text-sm text-[var(--text-secondary)]">
+                <p className="mt-1 max-w-2xl text-sm text-[var(--v2-text-muted)]">
                   Cek siapa yang paling tepat time, bahan apa yang biasa dipasok, lalu kirim daftar restock lewat WhatsApp.
                 </p>
               </div>
@@ -147,33 +147,33 @@ export function AdminVendorsPage() {
               </a>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-              <div className="rounded-lg border border-[var(--border)] p-3">
-                <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Vendor aktif</p>
+              <div className="rounded-lg border border-[var(--v2-border-base)] p-3">
+                <p className="font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">Vendor aktif</p>
                 <p className="mt-1 font-mono text-lg font-semibold">{summary.active_suppliers}/{summary.suppliers}</p>
               </div>
-              <div className="rounded-lg border border-[var(--border)] p-3">
-                <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">PO berjalan</p>
+              <div className="rounded-lg border border-[var(--v2-border-base)] p-3">
+                <p className="font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">PO berjalan</p>
                 <p className="mt-1 font-mono text-lg font-semibold">{summary.open_orders}</p>
-                <p className="text-[10px] text-[var(--text-muted)]">{rupiah(summary.open_value)}</p>
+                <p className="text-[10px] text-[var(--v2-text-muted)]">{rupiah(summary.open_value)}</p>
               </div>
-              <div className="rounded-lg border border-[var(--border)] p-3">
-                <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Tepat waktu</p>
-                <p className={cx('mt-1 font-mono text-lg font-semibold', (summary.on_time_percent ?? 0) >= 80 ? 'text-[var(--success-fg)]' : '')}>
+              <div className="rounded-lg border border-[var(--v2-border-base)] p-3">
+                <p className="font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">Tepat waktu</p>
+                <p className={cx('mt-1 font-mono text-lg font-semibold', (summary.on_time_percent ?? 0) >= 80 ? 'text-[var(--v2-success-fg)]' : '')}>
                   {summary.on_time_percent == null ? '—' : summary.on_time_percent + '%'}
                 </p>
-                <p className="text-[10px] text-[var(--text-muted)]">{summary.overdue_orders} terlambat</p>
+                <p className="text-[10px] text-[var(--v2-text-muted)]">{summary.overdue_orders} terlambat</p>
               </div>
-              <div className="rounded-lg border border-[var(--border)] p-3">
-                <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Bahan perlu restock</p>
-                <p className={cx('mt-1 font-mono text-lg font-semibold', restock.length > 0 ? 'text-[var(--warning-fg)]' : '')}>{restock.length}</p>
-                <p className="text-[10px] text-[var(--text-muted)]">dari {inventory.length} item stok</p>
+              <div className="rounded-lg border border-[var(--v2-border-base)] p-3">
+                <p className="font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">Bahan perlu restock</p>
+                <p className={cx('mt-1 font-mono text-lg font-semibold', restock.length > 0 ? 'text-[var(--v2-warning-fg)]' : '')}>{restock.length}</p>
+                <p className="text-[10px] text-[var(--v2-text-muted)]">dari {inventory.length} item stok</p>
               </div>
             </div>
           </section>
 
           {restock.length > 0 && (
-            <section className="rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/5 p-3.5">
-              <p className="flex items-center gap-2 text-xs font-semibold text-[var(--warning-fg)]">
+            <section className="rounded-lg border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] p-3.5">
+              <p className="flex items-center gap-2 text-xs font-semibold text-[var(--v2-warning-fg)]">
                 <AlertTriangle className="size-3.5" /> Stok menipis
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -188,7 +188,7 @@ export function AdminVendorsPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1 sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-muted)]" />
               <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari vendor, bahan, kontak…" className="pl-8" aria-label="Cari vendor" />
             </div>
             <Select value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="w-36" aria-label="Status vendor">
@@ -196,7 +196,7 @@ export function AdminVendorsPage() {
               <option value="semua">Semua vendor</option>
               <option value="nonaktif">Nonaktif</option>
             </Select>
-            <span className="ml-auto font-mono text-[10px] text-[var(--text-muted)]">{rows.length} vendor</span>
+            <span className="ml-auto font-mono text-[10px] text-[var(--v2-text-muted)]">{rows.length} vendor</span>
           </div>
 
           {rows.length === 0 ? (
@@ -209,9 +209,9 @@ export function AdminVendorsPage() {
                 const tokens = materialTokens(supplier.materials);
                 const related = restock.filter((item) => tokens.some((token) => item.item.name.toLowerCase().includes(token))).slice(0, 4);
                 return (
-                  <article key={supplier.id} className={cx('rounded-lg border bg-[var(--bg)] p-4', supplier.active ? 'border-[var(--border)]' : 'border-dashed border-[var(--border)] opacity-70')}>
+                  <article key={supplier.id} className={cx('rounded-lg border bg-[var(--v2-bg-base)] p-4', supplier.active ? 'border-[var(--v2-border-base)]' : 'border-dashed border-[var(--v2-border-base)] opacity-70')}>
                     <div className="flex items-start gap-3">
-                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-cool)] font-mono text-[11px] font-semibold text-[var(--on-accent)]">
+                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--v2-bg-layer-03)] font-mono text-[11px] font-semibold text-[var(--v2-text-inverse)]">
                         {supplierInitials(supplier.name)}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -219,7 +219,7 @@ export function AdminVendorsPage() {
                           <h2 className="truncate text-sm font-semibold">{supplier.name}</h2>
                           {!supplier.active && <span className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--v2-text-muted)]">NONAKTIF</span>}
                         </div>
-                        <p className="truncate text-xs text-[var(--text-muted)]">{supplier.contact_name || 'Tanpa kontak'} · lead {supplier.lead_days} hari</p>
+                        <p className="truncate text-xs text-[var(--v2-text-muted)]">{supplier.contact_name || 'Tanpa kontak'} · lead {supplier.lead_days} hari</p>
                       </div>
                       <div className="flex shrink-0 gap-1">
                         <a href={waHref(supplier.wa, stockMessage(supplier, related.map((item) => ({ name: item.item.name, quantity: item.suggested_quantity, unit: item.item.unit }))))} target="_blank" rel="noreferrer" className="inline-flex size-8 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-success-border)] text-[var(--v2-success-fg)] hover:bg-[var(--v2-success-bg)]" title="Chat WhatsApp">
@@ -236,27 +236,27 @@ export function AdminVendorsPage() {
                     <div className="mt-2.5 flex flex-wrap gap-1">
                       {tokens.length > 0 ? tokens.slice(0, 6).map((token) => (
                         <span key={token} className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--v2-text-muted)]">{token}</span>
-                      )) : <span className="text-[11px] text-[var(--text-muted)]">Bahan belum dicatat.</span>}
+                      )) : <span className="text-[11px] text-[var(--v2-text-muted)]">Bahan belum dicatat.</span>}
                     </div>
 
-                    <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--border)] pt-2.5 text-center">
+                    <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--v2-border-base)] pt-2.5 text-center">
                       <div>
-                        <dt className="font-mono text-[9px] uppercase text-[var(--text-muted)]">Tepat waktu</dt>
+                        <dt className="font-mono text-[9px] uppercase text-[var(--v2-text-muted)]">Tepat waktu</dt>
                         <dd className="font-mono text-xs font-semibold">{entry.on_time_percent == null ? '—' : entry.on_time_percent + '%'}</dd>
                       </div>
                       <div>
-                        <dt className="font-mono text-[9px] uppercase text-[var(--text-muted)]">Lead aktual</dt>
+                        <dt className="font-mono text-[9px] uppercase text-[var(--v2-text-muted)]">Lead aktual</dt>
                         <dd className="font-mono text-xs font-semibold">{entry.avg_lead_days == null ? '—' : entry.avg_lead_days + ' hr'}</dd>
                       </div>
                       <div>
-                        <dt className="font-mono text-[9px] uppercase text-[var(--text-muted)]">Nilai diterima</dt>
+                        <dt className="font-mono text-[9px] uppercase text-[var(--v2-text-muted)]">Nilai diterima</dt>
                         <dd className="font-mono text-xs font-semibold">{rupiah(entry.received_value)}</dd>
                       </div>
                     </dl>
 
                     {openOrders.length > 0 && (
                       <div className="mt-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2.5 py-1.5">
-                        <p className="flex items-center gap-1 font-mono text-[9px] uppercase text-[var(--text-muted)]"><Truck className="size-3" /> PO berjalan</p>
+                        <p className="flex items-center gap-1 font-mono text-[9px] uppercase text-[var(--v2-text-muted)]"><Truck className="size-3" /> PO berjalan</p>
                         {openOrders.slice(0, 2).map((order) => (
                           <p key={order.id} className="mt-0.5 truncate text-[11px]">{order.code} · {order.lines.length} bahan · {order.expected_at ? 'ETA ' + order.expected_at : 'tanpa ETA'}</p>
                         ))}
@@ -267,7 +267,7 @@ export function AdminVendorsPage() {
                       <Button size="sm" variant="secondary" onClick={() => void copyForVendor(supplier)}>
                         <Boxes className="size-3.5" /> Salin daftar restock
                       </Button>
-                      {related.length > 0 && <span className="self-center text-[10px] text-[var(--warning-fg)]">{related.length} bahan cocok</span>}
+                      {related.length > 0 && <span className="self-center text-[10px] text-[var(--v2-warning-fg)]">{related.length} bahan cocok</span>}
                     </div>
                   </article>
                 );

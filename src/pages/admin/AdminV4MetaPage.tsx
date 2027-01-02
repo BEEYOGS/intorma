@@ -240,17 +240,17 @@ export function AdminV4MetaPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <Layers3 className="size-5 text-[var(--accent)]" aria-hidden="true" />
+              <Layers3 className="size-5 text-[var(--v2-text-accent)]" aria-hidden="true" />
               Multi-SPK, Kolom Kustom &amp; Aturan Otomasi
             </h2>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
+            <p className="mt-1 text-xs text-[var(--v2-text-muted)]">
               Pecah satu pesanan ke beberapa SPK mesin, tambah kolom data tambahan, dan atur otomasi terkendali.
             </p>
           </div>
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] px-3 text-xs"
           >
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             Muat Ulang
@@ -258,17 +258,17 @@ export function AdminV4MetaPage() {
         </div>
 
         {notice && (
-          <p role="status" className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)]">
+          <p role="status" className="rounded-md border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] p-3 text-xs text-[var(--v2-success-fg)]">
             {notice}
           </p>
         )}
         {error && (
-          <p role="alert" className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-xs text-[var(--danger-fg)]">
+          <p role="alert" className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] p-3 text-xs text-[var(--v2-danger-fg)]">
             {error}
           </p>
         )}
         {(data?.ruleConflicts?.length ?? 0) > 0 && (
-          <div role="alert" className="rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-xs text-[var(--warning-fg)]">
+          <div role="alert" className="rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] p-3 text-xs text-[var(--v2-warning-fg)]">
             <p className="flex items-center gap-1.5 font-semibold">
               <ShieldAlert className="size-4" aria-hidden="true" />
               Terdeteksi {data?.ruleConflicts.length} potensi konflik rule:
@@ -282,65 +282,65 @@ export function AdminV4MetaPage() {
         )}
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+          <section className="space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
             <h3 className="text-sm font-semibold">Order Items (Multi-Item)</h3>
             <form onSubmit={addItem} className="grid gap-2 sm:grid-cols-2">
-              <input required value={itemOrderCode} onChange={(e) => setItemOrderCode(e.target.value)} placeholder="Kode order (INT-2026-...)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input required value={itemProduct} onChange={(e) => setItemProduct(e.target.value)} placeholder="Nama item produk" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input value={itemMaterial} onChange={(e) => setItemMaterial(e.target.value)} placeholder="Bahan (Flexi 340g)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input required value={itemOrderCode} onChange={(e) => setItemOrderCode(e.target.value)} placeholder="Kode order (INT-2026-...)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <input required value={itemProduct} onChange={(e) => setItemProduct(e.target.value)} placeholder="Nama item produk" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <input value={itemMaterial} onChange={(e) => setItemMaterial(e.target.value)} placeholder="Bahan (Flexi 340g)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
               <div className="grid grid-cols-2 gap-2">
-                <input type="number" min={1} value={itemQty} onChange={(e) => setItemQty(e.target.value)} placeholder="Qty" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-                <input type="number" min={0} value={itemUnitPrice} onChange={(e) => setItemUnitPrice(e.target.value)} placeholder="Harga" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+                <input type="number" min={1} value={itemQty} onChange={(e) => setItemQty(e.target.value)} placeholder="Qty" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+                <input type="number" min={0} value={itemUnitPrice} onChange={(e) => setItemUnitPrice(e.target.value)} placeholder="Harga" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
               </div>
-              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] sm:col-span-2">
+              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] sm:col-span-2">
                 Tambah Item Order
               </button>
             </form>
             <div className="space-y-1.5 text-xs">
               {(data?.orderItems ?? []).slice(0, 12).map((it) => (
-                <div key={it.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2">
+                <div key={it.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2">
                   <span><strong className="font-mono">{it.order_code}</strong> · {it.product_name} ×{it.qty}</span>
-                  <span className="font-mono text-[var(--accent)]">{rupiah(it.line_total)}</span>
+                  <span className="font-mono text-[var(--v2-text-accent)]">{rupiah(it.line_total)}</span>
                 </div>
               ))}
-              {(data?.orderItems?.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada order item multi-baris.</p>}
+              {(data?.orderItems?.length ?? 0) === 0 && <p className="text-[var(--v2-text-muted)]">Belum ada order item multi-baris.</p>}
             </div>
           </section>
 
-          <section className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+          <section className="space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
             <h3 className="text-sm font-semibold">Work Orders (Multi-SPK)</h3>
             <form onSubmit={addWorkOrder} className="grid gap-2 sm:grid-cols-2">
-              <input required value={woOrderCode} onChange={(e) => setWoOrderCode(e.target.value)} placeholder="Kode order" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input required value={woMachine} onChange={(e) => setWoMachine(e.target.value)} placeholder="Kode mesin (UV-1)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input value={woOperator} onChange={(e) => setWoOperator(e.target.value)} placeholder="Operator" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input value={woProofRef} onChange={(e) => setWoProofRef(e.target.value)} placeholder="Ref Proof (v1)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input required value={woOrderCode} onChange={(e) => setWoOrderCode(e.target.value)} placeholder="Kode order" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <input required value={woMachine} onChange={(e) => setWoMachine(e.target.value)} placeholder="Kode mesin (UV-1)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <input value={woOperator} onChange={(e) => setWoOperator(e.target.value)} placeholder="Operator" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <input value={woProofRef} onChange={(e) => setWoProofRef(e.target.value)} placeholder="Ref Proof (v1)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
               <Select aria-label="Item order opsional" value={woItemId} onChange={(e) => setWoItemId(e.target.value)}>
                 <option value="">Tanpa tautan item spesifik</option>
                 {(data?.orderItems ?? []).map((it) => (
                   <option key={it.id} value={it.id}>{it.order_code} — {it.product_name}</option>
                 ))}
               </Select>
-              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">
+              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)]">
                 Buat SPK
               </button>
             </form>
             <div className="space-y-1.5 text-xs">
               {(data?.workOrders ?? []).slice(0, 12).map((wo) => (
-                <div key={wo.id} className="border-t border-[var(--border)] pt-2">
+                <div key={wo.id} className="border-t border-[var(--v2-border-base)] pt-2">
                   <div className="flex flex-wrap justify-between gap-2 font-mono">
                     <strong>{wo.spk_number}</strong>
-                    <span className="text-[var(--text-muted)]">{wo.status} · {wo.machine_code}</span>
+                    <span className="text-[var(--v2-text-muted)]">{wo.status} · {wo.machine_code}</span>
                   </div>
-                  <p className="text-[11px] text-[var(--text-muted)]">
+                  <p className="text-[11px] text-[var(--v2-text-muted)]">
                     Order {wo.order_code} · Operator: {wo.assigned_operator || '-'} · {tanggalJam(wo.created_at)}
                   </p>
                 </div>
               ))}
-              {(data?.workOrders?.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada SPK terpisah.</p>}
+              {(data?.workOrders?.length ?? 0) === 0 && <p className="text-[var(--v2-text-muted)]">Belum ada SPK terpisah.</p>}
             </div>
           </section>
 
-          <section className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+          <section className="space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
             <h3 className="text-sm font-semibold">Kolom Data Tambahan</h3>
             <form onSubmit={addCustomField} className="grid gap-2 sm:grid-cols-2">
               <Select aria-label="Entity" value={cfEntity} onChange={(e) => setCfEntity(e.target.value as typeof cfEntity)}>
@@ -360,32 +360,32 @@ export function AdminV4MetaPage() {
                 <option value="select">Pilihan tunggal</option>
                 <option value="multi_select">Pilihan ganda</option>
               </Select>
-              <input required value={cfKey} onChange={(e) => setCfKey(e.target.value)} placeholder="field_key (lokasi_pasang)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
-              <input required value={cfLabel} onChange={(e) => setCfLabel(e.target.value)} placeholder="Label tampilan" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input required value={cfKey} onChange={(e) => setCfKey(e.target.value)} placeholder="field_key (lokasi_pasang)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs font-mono" />
+              <input required value={cfLabel} onChange={(e) => setCfLabel(e.target.value)} placeholder="Label tampilan" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
               <label className="flex min-h-11 items-center gap-2 text-xs">
                 <input type="checkbox" checked={cfRequired} onChange={(e) => setCfRequired(e.target.checked)} />
                 Wajib diisi
               </label>
-              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">
+              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)]">
                 Simpan Field
               </button>
             </form>
             <div className="space-y-1.5 text-xs">
               {(data?.customFields ?? []).map((cf) => (
-                <div key={cf.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2">
+                <div key={cf.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2">
                   <span><strong className="font-mono">{cf.entity}.{cf.field_key}</strong> — {cf.label}</span>
-                  <span className="font-mono text-[var(--text-muted)]">{cf.field_type}{cf.required ? ' · wajib' : ''}</span>
+                  <span className="font-mono text-[var(--v2-text-muted)]">{cf.field_type}{cf.required ? ' · wajib' : ''}</span>
                 </div>
               ))}
-              {(data?.customFields?.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada custom field.</p>}
+              {(data?.customFields?.length ?? 0) === 0 && <p className="text-[var(--v2-text-muted)]">Belum ada custom field.</p>}
             </div>
           </section>
 
-          <section className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+          <section className="space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
             <h3 className="text-sm font-semibold">Aturan Otomasi Terkendali</h3>
             <form onSubmit={addRule} className="grid gap-2 sm:grid-cols-2">
-              <input required value={ruleName} onChange={(e) => setRuleName(e.target.value)} placeholder="Nama rule" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input required value={ruleTrigger} onChange={(e) => setRuleTrigger(e.target.value)} placeholder="Pemicu (mis. invoice.overdue_check)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
+              <input required value={ruleName} onChange={(e) => setRuleName(e.target.value)} placeholder="Nama rule" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <input required value={ruleTrigger} onChange={(e) => setRuleTrigger(e.target.value)} placeholder="Pemicu (mis. invoice.overdue_check)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs font-mono" />
               <Select
                 aria-label="Domain rule"
                 value={ruleDomain}
@@ -403,28 +403,28 @@ export function AdminV4MetaPage() {
               <Select aria-label="Operator" value={ruleOp} onChange={(e) => setRuleOp(e.target.value as RuleOperator)}>
                 {ALLOWED_OPERATORS.map((op) => <option key={op} value={op}>{op}</option>)}
               </Select>
-              <input required value={ruleValue} onChange={(e) => setRuleValue(e.target.value)} placeholder="Nilai kondisi" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
+              <input required value={ruleValue} onChange={(e) => setRuleValue(e.target.value)} placeholder="Nilai kondisi" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs font-mono" />
               <Select aria-label="Aksi" value={ruleAction} onChange={(e) => setRuleAction(e.target.value as RuleActionType)}>
                 {ALLOWED_ACTIONS.map((a) => <option key={a} value={a}>{ACTION_LABEL[a]}</option>)}
               </Select>
-              <input type="number" min={1} value={rulePriority} onChange={(e) => setRulePriority(e.target.value)} placeholder="Prioritas" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] sm:col-span-2">
+              <input type="number" min={1} value={rulePriority} onChange={(e) => setRulePriority(e.target.value)} placeholder="Prioritas" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] sm:col-span-2">
                 Simpan Aturan
               </button>
             </form>
             <div className="space-y-1.5 text-xs">
               {(data?.rules ?? []).map((r) => (
-                <div key={r.id} className="border-t border-[var(--border)] pt-2">
+                <div key={r.id} className="border-t border-[var(--v2-border-base)] pt-2">
                   <div className="flex flex-wrap justify-between gap-2">
                     <strong>{r.name}</strong>
-                    <span className="font-mono text-[10px] text-[var(--text-muted)]">{r.domain} · P{r.priority} · {r.enabled ? 'aktif' : 'nonaktif'}</span>
+                    <span className="font-mono text-[10px] text-[var(--v2-text-muted)]">{r.domain} · P{r.priority} · {r.enabled ? 'aktif' : 'nonaktif'}</span>
                   </div>
-                  <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                  <p className="font-mono text-[11px] text-[var(--v2-text-muted)]">
                     {r.trigger} → {r.actions.map((a) => a.type).join(', ')}
                   </p>
                 </div>
               ))}
-              {(data?.rules?.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada business rule tersimpan.</p>}
+              {(data?.rules?.length ?? 0) === 0 && <p className="text-[var(--v2-text-muted)]">Belum ada business rule tersimpan.</p>}
             </div>
           </section>
         </div>

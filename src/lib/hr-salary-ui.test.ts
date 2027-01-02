@@ -31,7 +31,7 @@ test('AdminHrPage punya form, daftar, dan tombol hapus revisi gaji', () => {
   const saveBlock = page.slice(saveIdx - 500, saveIdx);
   assert.match(
     saveBlock,
-    /inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-\[var\(--accent\)\]/,
+    /inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-\[var\(--v2-bg-button-contrast\)\]/,
     'tombol simpan revisi gaji minimal 44px',
   );
   const deleteCallIdx = page.indexOf('`/api/admin/ops/hr/salary-revisions/${encodeURIComponent(r.id)}`');
@@ -45,7 +45,7 @@ test('AdminHrPage punya form, daftar, dan tombol hapus revisi gaji', () => {
   assert.match(deleteBlock, /Hapus/, 'tombol hapus revisi gaji berlabel Hapus');
   assert.match(
     deleteBlock,
-    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--danger\)\]\/40/,
+    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--v2-danger-border\)\]/,
     'tombol hapus revisi gaji minimal 44px',
   );
 });

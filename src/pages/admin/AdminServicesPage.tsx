@@ -229,28 +229,28 @@ export function AdminServicesPage() {
     >
       <div className="space-y-6">
         {/* Summary Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)]">
-          <div className="bg-[var(--bg)] p-4">
-            <p className="text-xs text-[var(--text-muted)]">Total Layanan</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-border-base)]">
+          <div className="bg-[var(--v2-bg-base)] p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Total Layanan</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-text-base)]">
               {services.length}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-4">
-            <p className="text-xs text-[var(--text-muted)]">Aktif di Katalog</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--success-fg)]">
+          <div className="bg-[var(--v2-bg-base)] p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Aktif di Katalog</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-success-fg)]">
               {activeCount}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-4">
-            <p className="text-xs text-[var(--text-muted)]">Kategori Desain</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+          <div className="bg-[var(--v2-bg-base)] p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Kategori Desain</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-text-base)]">
               {services.filter((s) => s.category === 'design').length}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-4">
-            <p className="text-xs text-[var(--text-muted)]">Kategori Cetak</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+          <div className="bg-[var(--v2-bg-base)] p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Kategori Cetak</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--v2-text-base)]">
               {services.filter((s) => s.category === 'print').length}
             </p>
           </div>
@@ -258,17 +258,17 @@ export function AdminServicesPage() {
 
         {/* Audit konfigurasi harga — temuan dihitung server dari data terbaru. */}
         {pricingAudit && pricingAudit.warnings.length > 0 && (
-          <section className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/5 p-4">
+          <section className="rounded-lg border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] p-4">
             <div className="flex items-start gap-2">
               <AlertTriangle
                 aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]"
+                className="mt-0.5 size-4 shrink-0 text-[var(--v2-warning-fg)]"
               />
               <div>
-                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                <p className="text-sm font-semibold text-[var(--v2-text-base)]">
                   Audit harga: {pricingAudit.warnings.length} temuan pada {pricingAudit.checked} layanan
                 </p>
-                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                <p className="mt-0.5 text-xs text-[var(--v2-text-muted)]">
                   {pricingAudit.errors > 0
                     ? `${pricingAudit.errors} konfigurasi perlu diperbaiki agar harga di katalog dan invoice konsisten.`
                     : 'Tidak ada konfigurasi yang memblokir; periksa catatan harga sebelum publikasi.'}
@@ -281,7 +281,7 @@ export function AdminServicesPage() {
                   <button
                     type="button"
                     onClick={() => setSimulatorServiceId(warning.service_id)}
-                    className="flex w-full flex-wrap items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-left text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] cursor-pointer"
+                    className="flex w-full flex-wrap items-center gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 py-2 text-left text-xs text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] cursor-pointer"
                   >
                     <span
                       className={`shrink-0 rounded-[4px] border-[0.5px] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide ${
@@ -292,14 +292,14 @@ export function AdminServicesPage() {
                     >
                       {warning.level === 'error' ? 'Error' : 'Catatan'}
                     </span>
-                    <span className="font-medium text-[var(--text-primary)]">{warning.service_name}</span>
+                    <span className="font-medium text-[var(--v2-text-base)]">{warning.service_name}</span>
                     <span className="min-w-0">{warning.message}</span>
                   </button>
                 </li>
               ))}
             </ul>
             {pricingAudit.warnings.length > 6 && (
-              <p className="mt-2 text-[11px] text-[var(--text-muted)]">
+              <p className="mt-2 text-[11px] text-[var(--v2-text-muted)]">
                 +{pricingAudit.warnings.length - 6} temuan lain — buka simulator per layanan untuk memeriksa detailnya.
               </p>
             )}
@@ -308,7 +308,7 @@ export function AdminServicesPage() {
 
         {/* Search & Filter Toolbar */}
         <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] p-1 w-fit max-w-full overflow-x-auto">
+          <div className="flex items-center gap-1 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-1 w-fit max-w-full overflow-x-auto">
             {(
               [
                 { id: 'all', label: 'Semua' },
@@ -333,13 +333,13 @@ export function AdminServicesPage() {
           </div>
 
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--text-muted)]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--v2-text-muted)]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama atau slug layanan..."
-              className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="h-9 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] pl-8 pr-3 text-xs text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-muted)] focus:border-[var(--v2-border-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
             />
           </div>
         </section>
@@ -363,19 +363,19 @@ export function AdminServicesPage() {
               {filtered.map((svc) => (
                 <article
                   key={svc.id}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3"
+                  className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                        <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">
                           {svc.name}
                         </h3>
-                        <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                        <span className="font-mono text-[11px] text-[var(--v2-text-muted)]">
                           · {categoryLabel(svc.category)}
                         </span>
                       </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)] truncate">
+                      <p className="mt-0.5 font-mono text-[11px] text-[var(--v2-text-muted)] truncate">
                         {svc.id} · {pricingModeLabel(svc.pricing_model)}
                       </p>
                     </div>
@@ -384,8 +384,8 @@ export function AdminServicesPage() {
                       onClick={() => handleToggleActive(svc)}
                       className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
                         svc.active
-                          ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]'
-                          : 'border-[var(--border)] text-[var(--text-muted)]'
+                          ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                          : 'border-[var(--v2-border-base)] text-[var(--v2-text-muted)]'
                       }`}
                     >
                       {svc.active ? 'Aktif' : 'Nonaktif'}
@@ -393,47 +393,47 @@ export function AdminServicesPage() {
                   </div>
 
                   {svc.blurb && (
-                    <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
+                    <p className="text-xs text-[var(--v2-text-muted)] line-clamp-2">
                       {svc.blurb}
                     </p>
                   )}
 
-                  <div className="grid grid-cols-2 gap-2 border-t border-[var(--border)] pt-2.5 text-xs">
+                  <div className="grid grid-cols-2 gap-2 border-t border-[var(--v2-border-base)] pt-2.5 text-xs">
                     <div>
-                      <p className="text-[10px] text-[var(--text-muted)]">Tarif Dasar</p>
-                      <p className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+                      <p className="text-[10px] text-[var(--v2-text-muted)]">Tarif Dasar</p>
+                      <p className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
                         {priceLabel(svc)}
                       </p>
                       {svc.min_price > 0 && (
-                        <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
+                        <p className="font-mono text-[10px] text-[var(--v2-text-muted)] tabular-nums">
                           Min {rupiah(svc.min_price)}
                         </p>
                       )}
                     </div>
                     <div className="text-right">
-                      <p className="text-[10px] text-[var(--text-muted)]">Estimasi &amp; Opsi</p>
-                      <p className="font-mono font-medium tabular-nums text-[var(--text-secondary)]">
+                      <p className="text-[10px] text-[var(--v2-text-muted)]">Estimasi &amp; Opsi</p>
+                      <p className="font-mono font-medium tabular-nums text-[var(--v2-text-muted)]">
                         {svc.days} hari
                       </p>
                       {svc.option_groups.length > 0 ? (
                         <button
                           type="button"
                           onClick={() => setInspectService(svc)}
-                          className="mt-0.5 text-[11px] font-medium text-[var(--accent)] underline underline-offset-4 cursor-pointer"
+                          className="mt-0.5 text-[11px] font-medium text-[var(--v2-text-accent)] underline underline-offset-4 cursor-pointer"
                         >
                           {svc.option_groups.length} grup opsi
                         </button>
                       ) : (
-                        <span className="text-[11px] text-[var(--text-muted)]">Standar</span>
+                        <span className="text-[11px] text-[var(--v2-text-muted)]">Standar</span>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--v2-border-base)]">
                     <button
                       type="button"
                       onClick={() => openEdit(svc)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] px-2.5 py-1.5 text-xs font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer"
                     >
                       <Pencil className="size-3.5" />
                       <span>Edit</span>
@@ -442,7 +442,7 @@ export function AdminServicesPage() {
                       type="button"
                       onClick={() => setDeleteTarget(svc)}
                       aria-label={`Hapus ${svc.name}`}
-                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--danger-fg)] hover:bg-[var(--danger)]/10 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md border border-[var(--v2-border-base)] px-2.5 py-1.5 text-xs font-medium text-[var(--v2-danger-fg)] hover:bg-[var(--v2-danger-bg)] cursor-pointer"
                     >
                       <Trash2 className="size-3.5" />
                       <span>Hapus</span>
@@ -453,10 +453,10 @@ export function AdminServicesPage() {
             </div>
 
             {/* Desktop Table (>= md) */}
-            <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+            <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[var(--border)] text-[11px] font-medium text-[var(--text-muted)]">
+                  <tr className="border-b border-[var(--v2-border-base)] text-[11px] font-medium text-[var(--v2-text-muted)]">
                     <th className="py-3 px-4 whitespace-nowrap">Layanan</th>
                     <th className="py-3 px-4 whitespace-nowrap">Kategori &amp; Model</th>
                     <th className="py-3 px-4 whitespace-nowrap">Tarif</th>
@@ -466,34 +466,34 @@ export function AdminServicesPage() {
                     <th className="py-3 px-4 whitespace-nowrap text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border)] text-sm">
+                <tbody className="divide-y divide-[var(--v2-border-base)] text-sm">
                   {filtered.map((svc) => (
                     <tr
                       key={svc.id}
-                      className="hover:bg-[var(--surface-hover)] transition-colors"
+                      className="hover:bg-[var(--v2-bg-layer-02)] transition-colors"
                     >
                       <td className="py-3 px-4 max-w-xs">
-                        <p className="font-medium text-[var(--text-primary)]">{svc.name}</p>
-                        <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">{svc.id}</p>
-                        <p className="mt-1 text-xs text-[var(--text-secondary)] line-clamp-1">{svc.blurb}</p>
+                        <p className="font-medium text-[var(--v2-text-base)]">{svc.name}</p>
+                        <p className="mt-0.5 font-mono text-[11px] text-[var(--v2-text-muted)]">{svc.id}</p>
+                        <p className="mt-1 text-xs text-[var(--v2-text-muted)] line-clamp-1">{svc.blurb}</p>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-xs">
-                        <p className="font-medium text-[var(--text-primary)]">
+                        <p className="font-medium text-[var(--v2-text-base)]">
                           {categoryLabel(svc.category)}
                         </p>
-                        <p className="text-[var(--text-muted)]">{pricingModeLabel(svc.pricing_model)}</p>
+                        <p className="text-[var(--v2-text-muted)]">{pricingModeLabel(svc.pricing_model)}</p>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <p className="font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
+                        <p className="font-mono text-xs font-medium tabular-nums text-[var(--v2-text-base)]">
                           {priceLabel(svc)}
                         </p>
                         {svc.min_price > 0 && (
-                          <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+                          <p className="font-mono text-[11px] text-[var(--v2-text-muted)] tabular-nums">
                             Min {rupiah(svc.min_price)}
                           </p>
                         )}
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs text-[var(--v2-text-muted)] tabular-nums">
                         {svc.days} hari
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
@@ -501,12 +501,12 @@ export function AdminServicesPage() {
                           <button
                             type="button"
                             onClick={() => setInspectService(svc)}
-                            className="text-xs font-medium text-[var(--text-secondary)] underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--text-primary)] cursor-pointer"
+                            className="text-xs font-medium text-[var(--v2-text-muted)] underline decoration-[var(--v2-border-strong)] underline-offset-4 hover:text-[var(--v2-text-base)] cursor-pointer"
                           >
                             {svc.option_groups.length} grup opsi
                           </button>
                         ) : (
-                          <span className="text-xs text-[var(--text-muted)]">Standar</span>
+                          <span className="text-xs text-[var(--v2-text-muted)]">Standar</span>
                         )}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
@@ -515,8 +515,8 @@ export function AdminServicesPage() {
                           onClick={() => handleToggleActive(svc)}
                           className={`inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer ${
                             svc.active
-                              ? 'text-[var(--success-fg)]'
-                              : 'text-[var(--text-muted)]'
+                              ? 'text-[var(--v2-success-fg)]'
+                              : 'text-[var(--v2-text-muted)]'
                           }`}
                         >
                           {svc.active ? 'Aktif' : 'Nonaktif'}
@@ -528,7 +528,7 @@ export function AdminServicesPage() {
                             type="button"
                             onClick={() => openEdit(svc)}
                             aria-label={`Edit ${svc.name}`}
-                            className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                            className="rounded-md p-1.5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer"
                           >
                             <Pencil className="size-3.5" />
                           </button>
@@ -536,7 +536,7 @@ export function AdminServicesPage() {
                             type="button"
                             onClick={() => setDeleteTarget(svc)}
                             aria-label={`Hapus ${svc.name}`}
-                            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--danger)]/10 hover:text-[var(--danger-fg)] cursor-pointer"
+                            className="rounded-md p-1.5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-danger-bg)] hover:text-[var(--v2-danger-fg)] cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -561,20 +561,20 @@ export function AdminServicesPage() {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-[var(--v2-elevation-floating)]">
-            <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-6 shadow-[var(--v2-elevation-floating)]">
+            <div className="flex items-center justify-between gap-4 border-b border-[var(--v2-border-base)] pb-4">
               <div>
-                <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                <h2 className="text-base font-semibold text-[var(--v2-text-base)]">
                   {editingService ? `Edit: ${editingService.name}` : 'Tambah Layanan Baru'}
                 </h2>
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-xs text-[var(--v2-text-muted)]">
                   Perubahan langsung diterapkan ke katalog dan kalkulator harga.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="rounded-md p-1.5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -693,7 +693,7 @@ export function AdminServicesPage() {
               </FormField>
 
               <div className="flex flex-wrap items-center gap-6 pt-1">
-                <label className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-sm text-[var(--v2-text-muted)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={form.requires_file}
@@ -701,7 +701,7 @@ export function AdminServicesPage() {
                   />
                   Wajib lampirkan tautan file siap cetak
                 </label>
-                <label className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-sm text-[var(--v2-text-muted)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={form.active}
@@ -711,7 +711,7 @@ export function AdminServicesPage() {
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
+              <div className="flex items-center justify-end gap-2 border-t border-[var(--v2-border-base)] pt-4">
                 <Button variant="secondary" size="md" comfort-target type="button" onClick={() => setModalOpen(false)}>
                   Batal
                 </Button>
@@ -734,20 +734,20 @@ export function AdminServicesPage() {
             if (e.target === e.currentTarget) setInspectService(null);
           }}
         >
-          <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-[var(--v2-elevation-floating)]">
-            <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
+          <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-6 shadow-[var(--v2-elevation-floating)]">
+            <div className="flex items-center justify-between gap-4 border-b border-[var(--v2-border-base)] pb-4">
               <div>
-                <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                <h2 className="text-base font-semibold text-[var(--v2-text-base)]">
                   Opsi Varian — {inspectService.name}
                 </h2>
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-xs text-[var(--v2-text-muted)]">
                   Konfigurasi grup opsi yang dihitung otomatis di kalkulator dan form order.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setInspectService(null)}
-                className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="rounded-md p-1.5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -756,26 +756,26 @@ export function AdminServicesPage() {
               {inspectService.option_groups.map((grp) => (
                 <div
                   key={grp.code}
-                  className="rounded-md border border-[var(--border)] p-4"
+                  className="rounded-md border border-[var(--v2-border-base)] p-4"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-medium text-[var(--text-primary)]">
+                    <h3 className="text-sm font-medium text-[var(--v2-text-base)]">
                       {grp.label}
                     </h3>
-                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                    <span className="font-mono text-[11px] text-[var(--v2-text-muted)]">
                       {grp.select_type === 'single' ? 'Pilih satu' : 'Multi pilih'}
                     </span>
                   </div>
-                  <div className="mt-2.5 divide-y divide-[var(--border)] text-xs">
+                  <div className="mt-2.5 divide-y divide-[var(--v2-border-base)] text-xs">
                     {grp.options.map((opt) => (
                       <div key={opt.code} className="flex items-center justify-between py-2">
-                        <span className="text-[var(--text-secondary)]">
+                        <span className="text-[var(--v2-text-muted)]">
                           {opt.label}
                           {opt.is_default && (
-                            <span className="ml-2 text-[11px] text-[var(--text-muted)]">(Default)</span>
+                            <span className="ml-2 text-[11px] text-[var(--v2-text-muted)]">(Default)</span>
                           )}
                         </span>
-                        <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                        <span className="font-mono tabular-nums text-[var(--v2-text-base)]">
                           {opt.price_delta === 0
                             ? 'Termasuk'
                             : `+${rupiah(opt.price_delta)}/${opt.delta_basis === 'unit' ? 'unit' : 'order'}`}

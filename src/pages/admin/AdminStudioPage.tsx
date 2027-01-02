@@ -60,12 +60,12 @@ const NEXT_STAGE: Partial<Record<DesignStage, { to: DesignStage; label: string }
 
 function StageBadge({ stage }: { stage: DesignStage }) {
   const tone: Record<DesignStage, string> = {
-    brief: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-    desain: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)] ',
-    verifikasi: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
-    revisi: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
-    siap: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
-    tidak_wajib: 'border-[var(--border)] bg-transparent text-[var(--text-muted)]',
+    brief: 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
+    desain: 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] ',
+    verifikasi: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+    revisi: 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]',
+    siap: 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
+    tidak_wajib: 'border-[var(--v2-border-base)] bg-transparent text-[var(--v2-text-muted)]',
   };
   return (
     <span className={`inline-flex items-center gap-1 rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-semibold ${tone[stage]}`}>
@@ -88,25 +88,25 @@ function MetricCard({
 }) {
   const toneClass =
     tone === 'danger'
-      ? 'text-[var(--danger-fg)]'
+      ? 'text-[var(--v2-danger-fg)]'
       : tone === 'warn'
-        ? 'text-[var(--warning-fg)]'
+        ? 'text-[var(--v2-warning-fg)]'
         : tone === 'ok'
-          ? 'text-[var(--success-fg)]'
-          : 'text-[var(--text-primary)]';
+          ? 'text-[var(--v2-success-fg)]'
+          : 'text-[var(--v2-text-base)]';
   return (
-    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3.5">
-      <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">{label}</p>
+    <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3.5">
+      <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">{label}</p>
       <p className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${toneClass}`}>{value}</p>
-      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{hint}</p>
+      <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">{hint}</p>
     </div>
   );
 }
 
 const RISK_TONE: Record<SpkTingkatRisiko, string> = {
-  kritis: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
-  waspada: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
-  aman: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
+  kritis: 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]',
+  waspada: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+  aman: 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
 };
 
 const RISK_LABEL: Record<SpkTingkatRisiko, string> = {
@@ -138,15 +138,15 @@ function SmartStat({
 }) {
   const toneClass =
     tone === 'danger'
-      ? 'text-[var(--danger-fg)]'
+      ? 'text-[var(--v2-danger-fg)]'
       : tone === 'warn'
-        ? 'text-[var(--warning-fg)]'
+        ? 'text-[var(--v2-warning-fg)]'
         : tone === 'ok'
-          ? 'text-[var(--success-fg)]'
-          : 'text-[var(--text-primary)]';
+          ? 'text-[var(--v2-success-fg)]'
+          : 'text-[var(--v2-text-base)]';
   return (
-    <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2">
-      <dt className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">{label}</dt>
+    <div className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-2.5 py-2">
+      <dt className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">{label}</dt>
       <dd className={`mt-0.5 font-mono text-lg font-semibold tabular-nums ${toneClass}`}>{value}</dd>
     </div>
   );
@@ -370,23 +370,23 @@ export function AdminStudioPage() {
 
         <section
           aria-labelledby="spk-cerdas-title"
-          className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3.5"
+          className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3.5"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-2.5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)] ">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] ">
                 <Sparkles aria-hidden="true" className="size-4" />
               </span>
               <div className="min-w-0">
                 <h2 id="spk-cerdas-title" className="text-sm font-semibold">SPK Cerdas</h2>
-                <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                   Triage risiko dari tenggat, tahap desain, proof, pembayaran, QC, dan beban desainer.
                 </p>
               </div>
             </div>
-            <p className="font-mono text-[10px] leading-relaxed text-[var(--text-muted)]">
+            <p className="font-mono text-[10px] leading-relaxed text-[var(--v2-text-muted)]">
               Risiko rata-rata{' '}
-              <span className="font-semibold text-[var(--text-primary)]">{analisis.ringkasan.risikoRataRata}</span>/100
+              <span className="font-semibold text-[var(--v2-text-base)]">{analisis.ringkasan.risikoRataRata}</span>/100
               {analisis.ringkasan.menungguPembayaran > 0
                 ? ` · Bayar tertunda ${analisis.ringkasan.menungguPembayaran}`
                 : ''}
@@ -407,7 +407,7 @@ export function AdminStudioPage() {
 
           {analisis.items.length > 0 ? (
             <div className="mt-3">
-              <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+              <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">
                 Prioritas penanganan
               </p>
               <ol className="mt-1.5 grid gap-1.5">
@@ -419,15 +419,15 @@ export function AdminStudioPage() {
                       <button
                         type="button"
                         onClick={() => setSelected(item.orderCode)}
-                        className="flex min-h-11 w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--surface-hover)] cursor-pointer"
+                        className="flex min-h-11 w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--v2-bg-layer-02)] cursor-pointer"
                       >
                         <RiskPill tingkat={item.tingkat} risiko={item.risiko} />
                         <span className="font-mono text-[11px] font-semibold">{order.code}</span>
-                        <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-secondary)]">
+                        <span className="min-w-0 flex-1 truncate text-xs text-[var(--v2-text-muted)]">
                           {order.name} · {order.service_label}
                         </span>
-                        <span className="text-[11px] text-[var(--text-muted)]">{item.alasanUtama}</span>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent)]">
+                        <span className="text-[11px] text-[var(--v2-text-muted)]">{item.alasanUtama}</span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--v2-text-accent)]">
                           {item.aksi.label}
                           <ArrowRight aria-hidden="true" className="size-3" />
                         </span>
@@ -438,17 +438,17 @@ export function AdminStudioPage() {
               </ol>
             </div>
           ) : (
-            <p className="mt-3 rounded-md border border-dashed border-[var(--border)] px-3 py-2 text-xs text-[var(--text-muted)]">
+            <p className="mt-3 rounded-md border border-dashed border-[var(--v2-border-base)] px-3 py-2 text-xs text-[var(--v2-text-muted)]">
               Tidak ada SPK aktif untuk dianalisis.
             </p>
           )}
         </section>
 
         {alerts.length > 0 && (
-          <section className="rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/5 p-3.5">
+          <section className="rounded-lg border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] p-3.5">
             <div className="flex items-center gap-2">
-              <AlertTriangle aria-hidden="true" className="size-4 text-[var(--warning-fg)]" />
-              <h2 className="text-sm font-semibold text-[var(--warning-fg)]">Peringatan sebelum produksi</h2>
+              <AlertTriangle aria-hidden="true" className="size-4 text-[var(--v2-warning-fg)]" />
+              <h2 className="text-sm font-semibold text-[var(--v2-warning-fg)]">Peringatan sebelum produksi</h2>
               <span className="rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--v2-warning-fg)]">{alerts.length}</span>
             </div>
             <ul className="mt-2 grid gap-1 sm:grid-cols-2">
@@ -457,7 +457,7 @@ export function AdminStudioPage() {
                   <button
                     type="button"
                     onClick={() => setSelected(alert.orderCode)}
-                    className="w-full text-left text-xs text-[var(--warning-fg)] underline-offset-2 hover:underline"
+                    className="w-full text-left text-xs text-[var(--v2-warning-fg)] underline-offset-2 hover:underline"
                   >
                     {alert.message}
                   </button>
@@ -467,10 +467,10 @@ export function AdminStudioPage() {
           </section>
         )}
 
-        <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] p-3">
+        <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]">
+          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--v2-border-base)] p-3">
             <div className="relative min-w-0 flex-1 sm:max-w-xs">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-muted)]" />
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -511,11 +511,11 @@ export function AdminStudioPage() {
               className="w-full sm:w-36"
               aria-label="Urutkan SPK"
             />
-            <span className="ml-auto font-mono text-[11px] text-[var(--text-muted)]">{filtered.length} SPK</span>
+            <span className="ml-auto font-mono text-[11px] text-[var(--v2-text-muted)]">{filtered.length} SPK</span>
           </div>
 
           {workload.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 border-b border-[var(--border)] px-3 py-2">
+            <div className="flex flex-wrap gap-1.5 border-b border-[var(--v2-border-base)] px-3 py-2">
               {workload.map(([name, stat]) => (
                 <button
                   key={name}
@@ -529,7 +529,7 @@ export function AdminStudioPage() {
                 >
                   <UsersRound aria-hidden="true" className="size-3" />
                   {name} · {stat.total}
-                  {stat.revisi > 0 && <span className="text-[var(--danger-fg)]">· {stat.revisi} revisi</span>}
+                  {stat.revisi > 0 && <span className="text-[var(--v2-danger-fg)]">· {stat.revisi} revisi</span>}
                 </button>
               ))}
             </div>
@@ -556,7 +556,7 @@ export function AdminStudioPage() {
                     ? insight.saranDesainer
                     : null;
                 return (
-                  <article key={order.code} className="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+                  <article key={order.code} className="min-w-0 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -576,7 +576,7 @@ export function AdminStudioPage() {
                           )}
                         </div>
                         <h3 className="mt-1.5 truncate text-sm font-semibold">{order.name}</h3>
-                        <p className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+                        <p className="truncate font-mono text-[10px] text-[var(--v2-text-muted)]">
                           {order.workflow.spk_no} · {order.code} · {order.service_label}
                         </p>
                       </div>
@@ -584,24 +584,24 @@ export function AdminStudioPage() {
                     </div>
 
                     <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
-                      <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Desainer</dt><dd className="truncate text-right">{order.workflow.designer || '—'}</dd></div>
-                      <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Deadline</dt><dd className="text-right">{order.deadline_at ? tanggal(order.deadline_at) : '—'}</dd></div>
-                      <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Diperbarui</dt><dd className="text-right">{tanggalJam(order.workflow.updated_at)}</dd></div>
-                      <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Lapangan</dt><dd className="text-right">{order.workflow.field.enabled ? order.workflow.field.status : '—'}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-[var(--v2-text-muted)]">Desainer</dt><dd className="truncate text-right">{order.workflow.designer || '—'}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-[var(--v2-text-muted)]">Deadline</dt><dd className="text-right">{order.deadline_at ? tanggal(order.deadline_at) : '—'}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-[var(--v2-text-muted)]">Diperbarui</dt><dd className="text-right">{tanggalJam(order.workflow.updated_at)}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-[var(--v2-text-muted)]">Lapangan</dt><dd className="text-right">{order.workflow.field.enabled ? order.workflow.field.status : '—'}</dd></div>
                     </dl>
 
                     {order.workflow.design_note && (
-                      <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                      <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
                         {order.workflow.design_note}
                       </p>
                     )}
                     {insight && (
-                      <div className="mt-2.5 space-y-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2">
-                        <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                          <BrainCircuit aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[var(--accent)]" />
+                      <div className="mt-2.5 space-y-1 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-2">
+                        <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
+                          <BrainCircuit aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[var(--v2-text-accent)]" />
                           <span>
                             {!smartDirect && (
-                              <span className="font-medium text-[var(--text-primary)]">
+                              <span className="font-medium text-[var(--v2-text-base)]">
                                 Saran: {insight.aksi.label}.{' '}
                               </span>
                             )}
@@ -609,19 +609,19 @@ export function AdminStudioPage() {
                           </span>
                         </p>
                         {insight.faktor.length > 1 && (
-                          <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">
+                          <p className="text-[10px] leading-relaxed text-[var(--v2-text-muted)]">
                             Pemicu: {insight.faktor.slice(0, 3).map((faktor) => faktor.label).join(' · ')}
                           </p>
                         )}
                       </div>
                     )}
                     {mesin && (
-                      <div className="mt-2 min-w-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2">
+                      <div className="mt-2 min-w-0 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-2">
                         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                          <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                          <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">
                             Tahap SPK
                           </span>
-                          <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                          <span className="font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
                             {mesin.progres}%
                           </span>
                         </div>
@@ -644,8 +644,8 @@ export function AdminStudioPage() {
                         <p
                           className={`mt-1 text-[10px] leading-relaxed ${
                             mesin.blocker.length > 0
-                              ? 'text-[var(--warning-fg)]'
-                              : 'text-[var(--success-fg)]'
+                              ? 'text-[var(--v2-warning-fg)]'
+                              : 'text-[var(--v2-success-fg)]'
                           }`}
                         >
                           {mesin.blocker.length > 0
@@ -655,13 +655,13 @@ export function AdminStudioPage() {
                       </div>
                     )}
                     {blocker && order.workflow.design_stage === 'verifikasi' && (
-                      <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-[var(--warning-fg)]">
+                      <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-[var(--v2-warning-fg)]">
                         <AlertTriangle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
                         {blocker}
                       </p>
                     )}
 
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] pt-2.5">
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--v2-border-base)] pt-2.5">
                       {insight && smartDirect && (
                         <Button
                           size="sm"
@@ -691,19 +691,19 @@ export function AdminStudioPage() {
                       <button
                         type="button"
                         onClick={() => setSelected(order.code)}
-                        className="rounded-md border border-[var(--border)] px-2 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                        className="rounded-md border border-[var(--v2-border-base)] px-2 py-1.5 text-xs font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer"
                       >
                         Detail
                       </button>
                       {folder && (
-                        <a href={folder} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]" aria-label={`Buka folder ${order.code}`}>
+                        <a href={folder} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--v2-text-accent)] hover:bg-[var(--v2-bg-layer-02)]" aria-label={`Buka folder ${order.code}`}>
                           <FolderOpen aria-hidden="true" className="size-3.5" />
                         </a>
                       )}
-                      <button type="button" onClick={() => void copySpk(order)} className="rounded-md px-2 py-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer" aria-label={`Salin SPK ${order.code}`}>
+                      <button type="button" onClick={() => void copySpk(order)} className="rounded-md px-2 py-1.5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer" aria-label={`Salin SPK ${order.code}`}>
                         <ClipboardCopy aria-hidden="true" className="size-3.5" />
                       </button>
-                      <button type="button" onClick={() => downloadSpk(order)} className="rounded-md px-2 py-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer" aria-label={`Unduh SPK ${order.code}`}>
+                      <button type="button" onClick={() => downloadSpk(order)} className="rounded-md px-2 py-1.5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer" aria-label={`Unduh SPK ${order.code}`}>
                         <Download aria-hidden="true" className="size-3.5" />
                       </button>
                     </div>
@@ -714,50 +714,50 @@ export function AdminStudioPage() {
           )}
         </section>
 
-        <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+        <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
           Alur: brief → desain → verifikasi → siap. Revisi bisa dibuka dari panel detail dengan alasan wajib.
           Pesanan tidak bisa ditutup sebelum desain siap dan QC lolos.{' '}
-          <AppLink href="/admin" className="text-[var(--accent)] hover:underline">Buka daftar pesanan</AppLink>
+          <AppLink href="/admin" className="text-[var(--v2-text-accent)] hover:underline">Buka daftar pesanan</AppLink>
         </p>
       </div>
 
       {selectedOrder && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/35" onClick={() => setSelected(null)}>
           <aside
-            className="h-full w-full max-w-2xl overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] shadow-[var(--v2-elevation-floating)]"
+            className="h-full w-full max-w-2xl overflow-y-auto border-l border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] shadow-[var(--v2-elevation-floating)]"
             onClick={(event) => event.stopPropagation()}
             aria-label={`Detail SPK ${selectedOrder.code}`}
           >
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg)]/95 px-4 py-3 backdrop-blur">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]/95 px-4 py-3 backdrop-blur">
               <div className="min-w-0">
-                <p className="font-mono text-[10px] text-[var(--text-muted)]">{selectedOrder.workflow.spk_no}</p>
+                <p className="font-mono text-[10px] text-[var(--v2-text-muted)]">{selectedOrder.workflow.spk_no}</p>
                 <h2 className="truncate text-sm font-semibold">{selectedOrder.name} · {selectedOrder.code}</h2>
               </div>
-              <button type="button" onClick={() => setSelected(null)} className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer" aria-label="Tutup detail SPK">
+              <button type="button" onClick={() => setSelected(null)} className="rounded-md p-1.5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer" aria-label="Tutup detail SPK">
                 <X aria-hidden="true" className="size-4" />
               </button>
             </div>
             <div className="space-y-4 p-4">
-              <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+              <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <StageBadge stage={selectedOrder.workflow.design_stage} />
-                  <span className="font-mono text-[10px] text-[var(--text-muted)]">{selectedOrder.service_label}</span>
+                  <span className="font-mono text-[10px] text-[var(--v2-text-muted)]">{selectedOrder.service_label}</span>
                   <span className="ml-auto font-mono text-xs font-semibold">{rupiah(selectedOrder.price)}</span>
                 </div>
-                <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">
+                <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[var(--v2-text-muted)]">
                   {selectedOrder.brief || 'Tanpa brief tambahan.'}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {selectedOrder.workflow.folder_url && (
-                    <a href={folderHref(selectedOrder.workflow.folder_url) ?? '#'} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]">
+                    <a href={folderHref(selectedOrder.workflow.folder_url) ?? '#'} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[var(--v2-border-base)] px-2 py-1 text-[11px] font-medium text-[var(--v2-text-accent)] hover:bg-[var(--v2-bg-layer-02)]">
                       <ExternalLink aria-hidden="true" className="size-3" />
                       Folder kerja
                     </a>
                   )}
-                  <a href={`https://wa.me/${selectedOrder.wa.replace(/\D/g, '').replace(/^0/, '62')}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]">
+                  <a href={`https://wa.me/${selectedOrder.wa.replace(/\D/g, '').replace(/^0/, '62')}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[var(--v2-border-base)] px-2 py-1 text-[11px] font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]">
                     WhatsApp pelanggan
                   </a>
-                  <AppLink href="/admin" className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]">
+                  <AppLink href="/admin" className="inline-flex items-center gap-1 rounded-md border border-[var(--v2-border-base)] px-2 py-1 text-[11px] font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]">
                     Buka pesanan
                   </AppLink>
                 </div>
@@ -766,10 +766,10 @@ export function AdminStudioPage() {
               {selectedInsight && (
                 <section
                   aria-labelledby="spk-insight-title"
-                  className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3.5 space-y-2.5"
+                  className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3.5 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <BrainCircuit aria-hidden="true" className="size-4 text-[var(--accent)]" />
+                    <BrainCircuit aria-hidden="true" className="size-4 text-[var(--v2-text-accent)]" />
                     <h3 id="spk-insight-title" className="text-sm font-semibold">
                       Analisis SPK Cerdas
                     </h3>
@@ -777,8 +777,8 @@ export function AdminStudioPage() {
                       <RiskPill tingkat={selectedInsight.tingkat} risiko={selectedInsight.risiko} />
                     </span>
                   </div>
-                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                    <span className="font-medium text-[var(--text-primary)]">
+                  <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">
+                    <span className="font-medium text-[var(--v2-text-base)]">
                       {selectedInsight.aksi.label}
                     </span>{' '}
                     — {selectedInsight.aksi.alasan}
@@ -805,7 +805,7 @@ export function AdminStudioPage() {
                   )}
                   {selectedInsight.faktor.length > 0 && (
                     <div>
-                      <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                      <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">
                         Faktor risiko
                       </p>
                       <ul className="mt-1 space-y-1">
@@ -814,8 +814,8 @@ export function AdminStudioPage() {
                             key={faktor.kode}
                             className="flex items-start justify-between gap-2 text-[11px] leading-relaxed"
                           >
-                            <span className="text-[var(--text-secondary)]">{faktor.label}</span>
-                            <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                            <span className="text-[var(--v2-text-muted)]">{faktor.label}</span>
+                            <span className="shrink-0 font-mono text-[10px] text-[var(--v2-text-muted)]">
                               +{faktor.bobot}
                             </span>
                           </li>
@@ -824,7 +824,7 @@ export function AdminStudioPage() {
                     </div>
                   )}
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                    <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">
                       Checklist SPK
                     </p>
                     <ul className="mt-1 grid gap-1 sm:grid-cols-2">
@@ -836,25 +836,25 @@ export function AdminStudioPage() {
                           {langkah.selesai ? (
                             <CheckCircle2
                               aria-hidden="true"
-                              className="mt-0.5 size-3.5 shrink-0 text-[var(--success-fg)]"
+                              className="mt-0.5 size-3.5 shrink-0 text-[var(--v2-success-fg)]"
                             />
                           ) : (
                             <AlertTriangle
                               aria-hidden="true"
                               className={`mt-0.5 size-3.5 shrink-0 ${
                                 langkah.wajib
-                                  ? 'text-[var(--warning-fg)]'
-                                  : 'text-[var(--text-muted)]'
+                                  ? 'text-[var(--v2-warning-fg)]'
+                                  : 'text-[var(--v2-text-muted)]'
                               }`}
                             />
                           )}
                           <span
                             className={
                               langkah.selesai
-                                ? 'text-[var(--text-secondary)]'
+                                ? 'text-[var(--v2-text-muted)]'
                                 : langkah.wajib
-                                  ? 'text-[var(--warning-fg)]'
-                                  : 'text-[var(--text-muted)]'
+                                  ? 'text-[var(--v2-warning-fg)]'
+                                  : 'text-[var(--v2-text-muted)]'
                             }
                           >
                             {langkah.label}
@@ -865,7 +865,7 @@ export function AdminStudioPage() {
                     </ul>
                   </div>
                   {selectedInsight.kurang.length > 0 && (
-                    <p className="text-[11px] leading-relaxed text-[var(--warning-fg)]">
+                    <p className="text-[11px] leading-relaxed text-[var(--v2-warning-fg)]">
                       Kurang: {selectedInsight.kurang.join(', ')}
                     </p>
                   )}
@@ -875,14 +875,14 @@ export function AdminStudioPage() {
               {selectedMesin && (
                 <section
                   aria-labelledby="spk-engine-title"
-                  className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 space-y-2.5"
+                  className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3.5 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <ShieldCheck aria-hidden="true" className="size-4 text-[var(--accent)]" />
+                    <ShieldCheck aria-hidden="true" className="size-4 text-[var(--v2-text-accent)]" />
                     <h3 id="spk-engine-title" className="text-sm font-semibold">
                       Mesin SPK
                     </h3>
-                    <span className="ml-auto font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                    <span className="ml-auto font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
                       {selectedMesin.progres}% - {SPK_STAGE_LABEL[selectedMesin.tahap]}
                     </span>
                   </div>
@@ -900,7 +900,7 @@ export function AdminStudioPage() {
                     />
                   </div>
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                    <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">
                       Gerbang SPK
                     </p>
                     <ul className="mt-1 grid gap-1 sm:grid-cols-2">
@@ -909,19 +909,19 @@ export function AdminStudioPage() {
                           {gate.lolos ? (
                             <CheckCircle2
                               aria-hidden="true"
-                              className="mt-0.5 size-3.5 shrink-0 text-[var(--success-fg)]"
+                              className="mt-0.5 size-3.5 shrink-0 text-[var(--v2-success-fg)]"
                             />
                           ) : (
                             <AlertTriangle
                               aria-hidden="true"
-                              className="mt-0.5 size-3.5 shrink-0 text-[var(--warning-fg)]"
+                              className="mt-0.5 size-3.5 shrink-0 text-[var(--v2-warning-fg)]"
                             />
                           )}
                           <span
                             className={
                               gate.lolos
-                                ? 'text-[var(--text-secondary)]'
-                                : 'text-[var(--warning-fg)]'
+                                ? 'text-[var(--v2-text-muted)]'
+                                : 'text-[var(--v2-warning-fg)]'
                             }
                           >
                             <span className="font-medium">{gate.label}:</span> {gate.pesan}
@@ -931,12 +931,12 @@ export function AdminStudioPage() {
                     </ul>
                   </div>
                   {selectedMesin.transisiSah.length > 0 && (
-                    <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                    <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
                       Transisi sah: {selectedMesin.transisiSah.map((stage) => SPK_STAGE_LABEL[stage]).join(', ')}
                     </p>
                   )}
                   {selectedMesin.peringatan.length > 0 && (
-                    <p className="text-[11px] leading-relaxed text-[var(--warning-fg)]">
+                    <p className="text-[11px] leading-relaxed text-[var(--v2-warning-fg)]">
                       Peringatan: {selectedMesin.peringatan.join(' ')}
                     </p>
                   )}
@@ -951,13 +951,13 @@ export function AdminStudioPage() {
               />
 
               {selectedOrder.workflow.design_stage === 'siap' && (
-                <p className="flex items-center gap-1.5 rounded-md border border-[var(--success)]/30 bg-[var(--success)]/5 px-3 py-2 text-xs text-[var(--success)]">
+                <p className="flex items-center gap-1.5 rounded-md border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-3 py-2 text-xs text-[var(--v2-success-fg)]">
                   <CheckCircle2 aria-hidden="true" className="size-3.5" />
                   Desain terverifikasi dan siap masuk produksi.
                 </p>
               )}
               {selectedOrder.workflow.verified_at && (
-                <p className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+                <p className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--v2-text-muted)]">
                   <ShieldCheck aria-hidden="true" className="size-3" />
                   Diverifikasi {selectedOrder.workflow.verified_by || 'admin'} · {tanggalJam(selectedOrder.workflow.verified_at)}
                 </p>

@@ -19,12 +19,12 @@ test('AdminHrPage menampilkan saldo cuti & aksi Setujui/Tolak cuti pending', () 
   assert.match(page, /decision: 'REJECTED'/);
   assert.match(
     page,
-    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--success\)\]\/40/,
+    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--v2-success-border\)\]/,
     'tombol Setujui minimal 44px',
   );
   assert.match(
     page,
-    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--danger\)\]\/40/,
+    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--v2-danger-border\)\]/,
     'tombol Tolak minimal 44px',
   );
 });

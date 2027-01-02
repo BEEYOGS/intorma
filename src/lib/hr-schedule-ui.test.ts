@@ -21,12 +21,12 @@ test('AdminHrPage punya form jadwal khusus karyawan + tombol kembali ke jadwal g
   assert.match(page, /'DELETE',\s*\n\s*undefined/, 'tombol reset memanggil DELETE tanpa body');
   assert.match(
     page,
-    /inline-flex min-h-11 cursor-pointer items-center rounded-md bg-\[var\(--accent\)\] px-4 text-xs font-semibold text-\[var\(--on-accent\)\] disabled:opacity-50/,
+    /inline-flex min-h-11 cursor-pointer items-center rounded-md bg-\[var\(--v2-bg-button-contrast\)\] px-4 text-xs font-semibold text-\[var\(--v2-text-inverse\)\] disabled:opacity-50/,
     'tombol simpan jadwal khusus minimal 44px',
   );
   assert.match(
     page,
-    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--border-strong\)\] px-4 text-xs font-semibold disabled:opacity-50/,
+    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--v2-border-strong\)\] px-4 text-xs font-semibold disabled:opacity-50/,
     'tombol reset jadwal global minimal 44px',
   );
   assert.match(page, /wsOverrideFor\(wsEmpId\)/);

@@ -5,7 +5,7 @@ export function AdminInboxPage() {
   return (
     <AdminShell active="messages" title="Pesan pelanggan">
       <div className="space-y-5">
-        <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
+        <p className="max-w-2xl text-sm leading-relaxed text-[var(--v2-text-muted)]">
           Semua percakapan dari pesanan terkumpul di sini. Pilih salah satu untuk membalas di
           halaman pesanan.
         </p>

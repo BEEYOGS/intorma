@@ -610,7 +610,7 @@ export function AdminStickerToolPage() {
 
       {mengekspor && (
         <div role="status" aria-live="polite" className="space-y-1.5">
-          <p className="text-[11px] text-[var(--text-muted)]">
+          <p className="text-[11px] text-[var(--v2-text-muted)]">
             {modeEkspor === 'svg' ? 'Membuat SVG' : 'Membuat PDF'}{' '}
             {progresEkspor && progresEkspor.currentPage > 0
               ? `halaman ${progresEkspor.currentPage} dari ${progresEkspor.totalPages}`
@@ -625,13 +625,13 @@ export function AdminStickerToolPage() {
         </div>
       )}
 
-      <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-        <strong className="text-[var(--text-secondary)]">PDF vektor:</strong> huruf diubah
+      <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
+        <strong className="text-[var(--v2-text-muted)]">PDF vektor:</strong> huruf diubah
         menjadi kurva dengan metrik Geist, lengkap dengan canvas, warna, dan garis tepi.
         Tidak ada font hidup yang diminta CorelDRAW/Illustrator.
       </p>
-      <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-        <strong className="text-[var(--text-secondary)]">SVG outline:</strong> setiap huruf
+      <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
+        <strong className="text-[var(--v2-text-muted)]">SVG outline:</strong> setiap huruf
         menjadi path. Satu berkas per lembar; lebih dari satu lembar dikemas dalam ZIP.
         Teks tidak bisa diedit ulang sebagai teks.
       </p>
@@ -641,14 +641,14 @@ export function AdminStickerToolPage() {
   return (
     <AdminShell active="stiker" title="Alat Stiker">
       <div className="space-y-4">
-        <div className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+        <div className="flex items-start gap-2.5 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3.5">
           <ShieldCheck
             aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-[var(--success-fg)]"
+            className="mt-0.5 size-4 shrink-0 text-[var(--v2-success-fg)]"
           />
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">
             Semua nama diproses di browser ini dan{' '}
-            <strong className="text-[var(--text-primary)]">tidak dikirim ke server</strong>.
+            <strong className="text-[var(--v2-text-base)]">tidak dikirim ke server</strong>.
             PDF &amp; SVG mengekspor huruf sebagai kurva berbasis metrik Geist, jadi
             CorelDRAW/Illustrator tidak menanyakan jenis font.
           </p>
@@ -657,7 +657,7 @@ export function AdminStickerToolPage() {
         {/* Navigasi layar untuk ponsel/tablet kecil */}
         <nav
           aria-label="Layar alat stiker"
-          className="grid grid-cols-4 gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-1 lg:hidden"
+          className="grid grid-cols-4 gap-1 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-1 lg:hidden"
         >
           {TAB_MOBILE.map((tab) => {
             const Ikon = tab.ikon;
@@ -668,10 +668,10 @@ export function AdminStickerToolPage() {
                 type="button"
                 aria-pressed={aktif}
                 onClick={() => pilihTabMobile(tab.id)}
-                className={`inline-flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                className={`inline-flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
                   aktif
-                    ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--v2-border-base)]'
+                    : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                 }`}
               >
                 <Ikon aria-hidden="true" className="size-4" />
@@ -690,7 +690,7 @@ export function AdminStickerToolPage() {
             <div
               role="tablist"
               aria-label="Panel pengaturan stiker"
-              className="hidden grid-cols-3 gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-1 lg:grid"
+              className="hidden grid-cols-3 gap-1 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-1 lg:grid"
             >
               {TAB_DESKTOP.map((tab) => {
                 const Ikon = tab.ikon;
@@ -705,10 +705,10 @@ export function AdminStickerToolPage() {
                       setTabSidebar(tab.id);
                       setLayarMobile('pratinjau');
                     }}
-                    className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                    className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
                       aktif
-                        ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        ? 'bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--v2-border-base)]'
+                        : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                     }`}
                   >
                     <Ikon aria-hidden="true" className="size-3.5" />

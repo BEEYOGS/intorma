@@ -104,15 +104,15 @@ export function AdminIncidentsPage() {
               <Activity className="size-5 text-[var(--v2-text-accent)]" aria-hidden="true" />
               Kesehatan Sistem &amp; Insiden
             </h2>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">Data pribadi dan kredensial otomatis disamarkan sebelum disimpan.</p>
+            <p className="mt-1 text-xs text-[var(--v2-text-muted)]">Data pribadi dan kredensial otomatis disamarkan sebelum disimpan.</p>
           </div>
-          <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs">
+          <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] px-3 text-xs">
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Muat Ulang
           </button>
         </div>
-        {notice && <p role="status" className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)]">{notice}</p>}
-        {error && <p role="alert" className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-xs text-[var(--danger-fg)]">{error}</p>}
-        <form onSubmit={reportIssue} className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-3">
+        {notice && <p role="status" className="rounded-md border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] p-3 text-xs text-[var(--v2-success-fg)]">{notice}</p>}
+        {error && <p role="alert" className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] p-3 text-xs text-[var(--v2-danger-fg)]">{error}</p>}
+        <form onSubmit={reportIssue} className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-3">
           <input value={moduleName} onChange={(e) => setModuleName(e.target.value)} placeholder="Modul" className="min-h-11 rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]" />
           <Select aria-label="Severity" value={severity} onChange={(e) => setSeverity(e.target.value)}>
             <option value="P0">P0 — Critical</option>
@@ -125,13 +125,13 @@ export function AdminIncidentsPage() {
         </form>
         <div className="space-y-2">
           {incidents.length === 0 ? (
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 text-center text-xs text-[var(--text-muted)]">Belum ada insiden terbuka.</div>
+            <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-6 text-center text-xs text-[var(--v2-text-muted)]">Belum ada insiden terbuka.</div>
           ) : incidents.map((inc) => (
-            <div key={inc.id} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+            <div key={inc.id} className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-xs">
               <p><strong className="font-mono text-[var(--v2-text-accent)]">[{inc.severity}]</strong> {inc.title} <span className="font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">· {STATUS_LABEL[inc.status] ?? inc.status} · {tanggalJam(inc.updated_at)}</span></p>
-              <p className="text-[var(--text-secondary)]">{inc.summary}</p>
+              <p className="text-[var(--v2-text-muted)]">{inc.summary}</p>
               {inc.status !== 'closed' && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2">
+                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--v2-border-base)] pt-2">
                   <input
                     value={statusNotes[inc.id] ?? ''}
                     onChange={(e) => setStatusNotes((prev) => ({ ...prev, [inc.id]: e.target.value }))}
@@ -144,7 +144,7 @@ export function AdminIncidentsPage() {
                       type="button"
                       disabled={inc.status === st}
                       onClick={() => void updateIncident(inc.id, st)}
-                      className="min-h-9 cursor-pointer rounded border border-[var(--border-strong)] px-2.5 text-[11px] disabled:opacity-40"
+                      className="min-h-9 cursor-pointer rounded border border-[var(--v2-border-strong)] px-2.5 text-[11px] disabled:opacity-40"
                     >
                       {STATUS_LABEL[st]}
                     </button>

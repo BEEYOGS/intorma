@@ -85,7 +85,7 @@ function NavGroupHeader({
       onClick={onToggle}
       aria-expanded={expanded}
       aria-controls={panelId}
-      className="relative flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--v2-sidebar-hover)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+      className="relative flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left text-sm font-semibold text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-sidebar-hover)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
     >
       <span
         aria-hidden="true"
@@ -96,11 +96,11 @@ function NavGroupHeader({
       </span>
       <span className="min-w-0 flex-1 truncate">{group}</span>
       {!expanded && containsActive ? (
-        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]" />
+        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[var(--v2-bg-accent)]" />
       ) : null}
       <ChevronDown
         aria-hidden="true"
-        className={`size-4 shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${
+        className={`size-4 shrink-0 text-[var(--v2-text-muted)] transition-transform duration-200 ${
           expanded ? 'rotate-180' : ''
         }`}
       />
@@ -134,7 +134,7 @@ function AdminNavGroupSection({
   const panelId = `admin-nav-group-${group.toLowerCase()}`;
   const expanded = !collapsed;
   return (
-    <div className={`space-y-1 ${showDivider ? 'border-t border-[var(--border)] pt-2' : ''}`}>
+    <div className={`space-y-1 ${showDivider ? 'border-t border-[var(--v2-border-base)] pt-2' : ''}`}>
       <NavGroupHeader
         group={group}
         expanded={expanded}
@@ -145,7 +145,7 @@ function AdminNavGroupSection({
       <div id={panelId} hidden={!expanded} className="relative ml-5 space-y-1 pl-4">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-1 left-0 top-1 w-px bg-[var(--border)]"
+          className="pointer-events-none absolute bottom-1 left-0 top-1 w-px bg-[var(--v2-border-base)]"
         />
         {items.map((item) => {
           const Icon = item.icon;
@@ -158,14 +158,14 @@ function AdminNavGroupSection({
               aria-current={isActive ? 'page' : undefined}
               className={`relative flex items-center gap-2.5 rounded-md px-3 py-2 text-[13px] transition-colors whitespace-nowrap before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] ${
                 isActive
-                  ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent-on-soft)]'
-                  : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--v2-bg-layer-02)] font-semibold text-[var(--v2-text-base)]'
+                  : 'font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)]'
               }`}
             >
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute -left-4 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--bg-subtle)]"
+                  className="absolute -left-4 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--v2-bg-accent)] ring-2 ring-[var(--v2-bg-deep)]"
                 />
               )}
               <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -284,7 +284,7 @@ export function AdminShell({
         <AppLink
           href="/workspace"
           onClick={() => setSidebarOpen(false)}
-          className="relative inline-flex size-8 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)] before:absolute before:-inset-1.5 before:content-[''] hover:opacity-90"
+          className="relative inline-flex size-8 items-center justify-center rounded-full bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)] shadow-[var(--v2-elevation-button-contrast)] before:absolute before:-inset-1.5 before:content-[''] hover:opacity-90"
           title={`Ganti workspace (sekarang: ${ROLE_LABELS[workspaceRole]})`}
           aria-label={`Ganti workspace, sekarang ${ROLE_LABELS[workspaceRole]} — ${ROLE_DESCRIPTIONS[workspaceRole]}`}
         >
@@ -297,7 +297,7 @@ export function AdminShell({
           {/* Titik status biru seperti avatar kanal dengan live dot di YouTube. */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-[var(--bg-subtle)] bg-[var(--info)]"
+            className="pointer-events-none absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-[var(--v2-bg-deep)] bg-[var(--v2-info-fg)]"
           />
         </AppLink>
       </div>
@@ -310,11 +310,11 @@ export function AdminShell({
             setPaletteOpen(true);
           }}
           aria-label="Cari halaman atau alat admin"
-          className="relative flex w-full items-center gap-2.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 py-2 text-left text-[13px] text-[var(--text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--text-primary)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+          className="relative flex w-full items-center gap-2.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 py-2 text-left text-[13px] text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
           <Search aria-hidden="true" className="size-4 shrink-0" />
           <span className="min-w-0 flex-1 truncate">Cari…</span>
-          <kbd className="hidden shrink-0 rounded-sm border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] leading-none sm:inline-block">
+          <kbd className="hidden shrink-0 rounded-sm border border-[var(--v2-border-base)] px-1.5 py-0.5 font-mono text-[10px] leading-none sm:inline-block">
             Ctrl K
           </kbd>
         </button>
@@ -366,10 +366,10 @@ export function AdminShell({
         </nav>
       </div>
 
-      <div className="space-y-1 border-t border-[var(--border)] p-2">
+      <div className="space-y-1 border-t border-[var(--v2-border-base)] p-2">
         <AppLink
           href="/"
-          className="relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--text-primary)] before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+          className="relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)] before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
           <ExternalLink aria-hidden="true" className="size-4" />
           <span>Lihat Toko</span>
@@ -377,7 +377,7 @@ export function AdminShell({
         <button
           type="button"
           onClick={handleLogout}
-          className="relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-[var(--danger-fg)] transition-colors hover:bg-[var(--danger)]/10 cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+          className="relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-[var(--v2-danger-fg)] transition-colors hover:bg-[var(--v2-danger-bg)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
           <LogOut aria-hidden="true" className="size-4" />
           <span>Keluar</span>
@@ -416,7 +416,7 @@ export function AdminShell({
         href="/workspace"
         title={`Ganti workspace (${ROLE_LABELS[workspaceRole]})`}
         aria-label={`Ganti workspace, sekarang ${ROLE_LABELS[workspaceRole]}`}
-        className="relative mt-1 inline-flex size-6 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-[var(--on-accent)] hover:opacity-90"
+        className="relative mt-1 inline-flex size-6 items-center justify-center rounded-full bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)] hover:opacity-90"
       >
         {(() => {
           const RoleIcon = ROLE_ICONS[workspaceRole];
@@ -424,7 +424,7 @@ export function AdminShell({
         })()}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-[#080808] bg-[var(--info)]"
+          className="pointer-events-none absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-[#080808] bg-[var(--v2-info-fg)]"
         />
       </AppLink>
       <button
@@ -481,7 +481,7 @@ export function AdminShell({
   );
 
   return (
-    <div className="flex min-h-dvh bg-[#080808] text-[var(--text-primary)] md:gap-2 md:p-2">
+    <div className="flex min-h-dvh bg-[#080808] text-[var(--v2-text-base)] md:gap-2 md:p-2">
       {/* Desktop Sidebar — datar di atas kanvas #080808, tanpa bingkai berat */}
       <aside className="sticky top-0 hidden h-dvh w-[208px] shrink-0 overflow-hidden bg-[#080808] transition-[width] duration-150 ease-[var(--ease-out-console)] data-[collapsed=true]:w-10 md:top-2 md:h-[calc(100dvh-1rem)] lg:block" data-collapsed={sidebarCollapsed ? 'true' : 'false'}>
         {sidebarCollapsed ? railContent : navContent}
@@ -499,7 +499,7 @@ export function AdminShell({
               type="button"
               onClick={() => setSidebarOpen(false)}
               aria-label="Tutup menu admin"
-              className="comfort-target absolute right-3 top-3 z-10 inline-flex size-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] before:absolute before:-inset-2 before:content-['']"
+              className="comfort-target absolute right-3 top-3 z-10 inline-flex size-7 items-center justify-center rounded-md text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] before:absolute before:-inset-2 before:content-['']"
             >
               <X className="size-7" />
             </button>
@@ -516,7 +516,7 @@ export function AdminShell({
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Buka navigasi admin"
-              className="comfort-target relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-primary)] before:absolute before:-inset-1 before:content-[''] lg:hidden"
+              className="comfort-target relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--v2-border-base)] text-[var(--v2-text-base)] before:absolute before:-inset-1 before:content-[''] lg:hidden"
             >
               <Menu className="size-5" />
             </button>
@@ -534,9 +534,9 @@ export function AdminShell({
               )}
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-[var(--text-muted)] hidden sm:inline">Admin</span>
-              <span className="text-[var(--text-muted)] hidden sm:inline">/</span>
-              <h1 className="font-semibold truncate text-[var(--text-primary)]">{title}</h1>
+              <span className="text-[var(--v2-text-muted)] hidden sm:inline">Admin</span>
+              <span className="text-[var(--v2-text-muted)] hidden sm:inline">/</span>
+              <h1 className="font-semibold truncate text-[var(--v2-text-base)]">{title}</h1>
             </div>
           </div>
 
@@ -545,9 +545,9 @@ export function AdminShell({
               <AppLink
                 href="/admin/core-engine"
                 aria-label="Buka Core Engine"
-                className="comfort-target relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--text-primary)] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
+                className="comfort-target relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs font-medium text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
               >
-                <Zap aria-hidden="true" className="size-3.5 shrink-0 text-[var(--accent)]" />
+                <Zap aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-accent)]" />
                 <span className="hidden 2xl:inline">Core Engine</span>
               </AppLink>
             )}
@@ -561,7 +561,7 @@ export function AdminShell({
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Cari halaman atau alat admin"
-              className="comfort-target relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--v2-border-base)] text-[var(--text-primary)] hover:bg-[var(--v2-sidebar-hover)] before:absolute before:-inset-1 before:content-[''] sm:hidden cursor-pointer"
+              className="comfort-target relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--v2-border-base)] text-[var(--v2-text-base)] hover:bg-[var(--v2-sidebar-hover)] before:absolute before:-inset-1 before:content-[''] sm:hidden cursor-pointer"
             >
               <Search aria-hidden="true" className="size-4" />
             </button>
@@ -569,11 +569,11 @@ export function AdminShell({
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Cari perintah admin (Ctrl K)"
-              className="relative hidden h-8 cursor-pointer items-center gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-button-neutral-hover)] hover:text-[var(--text-primary)] before:absolute before:inset-x-0 before:inset-y-[-6px] before:content-[''] sm:inline-flex"
+              className="relative hidden h-8 cursor-pointer items-center gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-button-neutral-hover)] hover:text-[var(--v2-text-base)] before:absolute before:inset-x-0 before:inset-y-[-6px] before:content-[''] sm:inline-flex"
             >
               <Search aria-hidden="true" className="size-3.5" />
               <span className="hidden md:inline">Cari</span>
-              <kbd className="rounded border border-[var(--border)] px-1 py-0.5 font-mono text-[10px] leading-none">
+              <kbd className="rounded border border-[var(--v2-border-base)] px-1 py-0.5 font-mono text-[10px] leading-none">
                 Ctrl K
               </kbd>
             </button>

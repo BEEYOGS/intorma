@@ -27,12 +27,12 @@ function GatewayStatusRow({
   return (
     <div className="flex items-start justify-between gap-3 py-2.5 text-xs">
       <div className="min-w-0">
-        <p className="font-medium text-[var(--text-primary)]">{label}</p>
-        <p className="mt-0.5 text-[var(--text-muted)] truncate">{detail}</p>
+        <p className="font-medium text-[var(--v2-text-base)]">{label}</p>
+        <p className="mt-0.5 text-[var(--v2-text-muted)] truncate">{detail}</p>
       </div>
       <span
         className={`shrink-0 font-mono text-[11px] font-medium ${
-          ok ? 'text-[var(--success-fg)]' : 'text-[var(--text-muted)]'
+          ok ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-text-muted)]'
         }`}
       >
         {badge}
@@ -76,15 +76,15 @@ function AdminPasswordCard({ envManaged }: { envManaged: boolean }) {
   };
 
   return (
-    <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
-      <h2 className="text-sm font-semibold text-[var(--text-primary)]">Kata Sandi Admin</h2>
-      <p className="mt-1 text-xs text-[var(--text-muted)]">
+    <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-5">
+      <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">Kata Sandi Admin</h2>
+      <p className="mt-1 text-xs text-[var(--v2-text-muted)]">
         Minimal 8 karakter. Sesi yang sedang terbuka tetap aktif sampai Anda keluar sendiri.
       </p>
       {envManaged ? (
         <p
           role="status"
-          className="mt-3 rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-xs text-[var(--warning)]"
+          className="mt-3 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] p-3 text-xs text-[var(--v2-warning-fg)]"
         >
           Password aktif berasal dari variabel <code>ADMIN_PASSWORD</code> di hosting, jadi tidak
           bisa diubah dari sini. Ubah di dashboard hosting lalu deploy ulang, atau hapus variabel
@@ -123,7 +123,7 @@ function AdminPasswordCard({ envManaged }: { envManaged: boolean }) {
             />
           </FormField>
           {error && (
-            <p role="alert" className="text-xs text-[var(--danger-fg)] sm:col-span-3">
+            <p role="alert" className="text-xs text-[var(--v2-danger-fg)] sm:col-span-3">
               {error}
             </p>
           )}
@@ -208,25 +208,25 @@ function AdminUserRolesCard() {
   const roleOptions = ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC', 'FIELD_TEAM'] as const;
 
   return (
-    <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+    <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-5">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--v2-border-base)] pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">User & Role Admin</h2>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">Akses OWNER. Role menentukan workspace dan izin server-side.</p>
+          <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">User & Role Admin</h2>
+          <p className="mt-1 text-xs text-[var(--v2-text-muted)]">Akses OWNER. Role menentukan workspace dan izin server-side.</p>
         </div>
         <Button type="button" variant="secondary" size="sm" onClick={() => void load()} disabled={loading}>
           Muat Ulang
         </Button>
       </div>
       {forbidden ? (
-        <p role="status" className="mt-4 rounded-md border border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">
+        <p role="status" className="mt-4 rounded-md border border-[var(--v2-border-base)] p-3 text-xs text-[var(--v2-text-muted)]">
           Hanya OWNER yang dapat mengelola akun dan role admin.
         </p>
       ) : (
       <>
-      <div className="mt-4 rounded-md border border-[var(--border)] p-3">
-        <p className="text-xs font-medium text-[var(--text-primary)]">Tambah akun divisi</p>
-        <p className="mt-1 text-[11px] text-[var(--text-muted)]">Hanya mode database. Password diisi pemilik, tidak disimpan di repo.</p>
+      <div className="mt-4 rounded-md border border-[var(--v2-border-base)] p-3">
+        <p className="text-xs font-medium text-[var(--v2-text-base)]">Tambah akun divisi</p>
+        <p className="mt-1 text-[11px] text-[var(--v2-text-muted)]">Hanya mode database. Password diisi pemilik, tidak disimpan di repo.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <Input aria-label="Label akun" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Label (mis. Desainer)" />
           <Input aria-label="Username" value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="Username" />
@@ -247,21 +247,21 @@ function AdminUserRolesCard() {
       </div>
 
       {loading ? (
-        <p className="py-4 text-xs text-[var(--text-muted)]">Memuat akun admin...</p>
+        <p className="py-4 text-xs text-[var(--v2-text-muted)]">Memuat akun admin...</p>
       ) : error ? (
-        <p className="py-4 text-xs text-[var(--danger-fg)]">{error}</p>
+        <p className="py-4 text-xs text-[var(--v2-danger-fg)]">{error}</p>
       ) : users.length === 0 ? (
-        <p className="py-4 text-xs text-[var(--text-muted)]">Belum ada akun admin di database (mode lokal/single-admin).</p>
+        <p className="py-4 text-xs text-[var(--v2-text-muted)]">Belum ada akun admin di database (mode lokal/single-admin).</p>
       ) : (
         <div className="mt-3 space-y-3">
           {users.map((user) => (
-            <div key={user.username} className="rounded-md border border-[var(--border)] p-3">
+            <div key={user.username} className="rounded-md border border-[var(--v2-border-base)] p-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-medium text-[var(--text-primary)]">{user.label || user.username}</p>
-                  <p className="text-xs text-[var(--text-muted)]">@{user.username}{user.active ? '' : ' · nonaktif'}</p>
+                  <p className="text-sm font-medium text-[var(--v2-text-base)]">{user.label || user.username}</p>
+                  <p className="text-xs text-[var(--v2-text-muted)]">@{user.username}{user.active ? '' : ' · nonaktif'}</p>
                 </div>
-                {savingUser === user.username ? <span className="text-[11px] text-[var(--text-muted)]">Menyimpan...</span> : null}
+                {savingUser === user.username ? <span className="text-[11px] text-[var(--v2-text-muted)]">Menyimpan...</span> : null}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {roleOptions.map((role) => {
@@ -357,8 +357,8 @@ export function AdminSettingsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-12 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] p-4">
             <div>
-              <p className="text-sm font-semibold text-[var(--text-primary)]">Owner Control Center (Blueprint v4)</p>
-              <p className="text-xs text-[var(--text-secondary)]">Kelola DP minimum, kuota revisi, kapasitas harian, SLA, kebijakan payroll, dan master UMK berversi dengan audit &amp; rollback.</p>
+              <p className="text-sm font-semibold text-[var(--v2-text-base)]">Owner Control Center (Blueprint v4)</p>
+              <p className="text-xs text-[var(--v2-text-muted)]">Kelola DP minimum, kuota revisi, kapasitas harian, SLA, kebijakan payroll, dan master UMK berversi dengan audit &amp; rollback.</p>
             </div>
             <a
               href="/admin/pengaturan/control-center"
@@ -370,13 +370,13 @@ export function AdminSettingsPage() {
           {/* Payment & WhatsApp Settings */}
           <form
             onSubmit={handleSave}
-            className="lg:col-span-7 space-y-6 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6"
+            className="lg:col-span-7 space-y-6 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-6"
           >
             <div>
-              <h2 className="text-base font-semibold text-[var(--text-primary)]">
+              <h2 className="text-base font-semibold text-[var(--v2-text-base)]">
                 Rekening Transfer &amp; WhatsApp Studio
               </h2>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
+              <p className="mt-1 text-xs text-[var(--v2-text-muted)]">
                 Informasi ini otomatis ditampilkan di halaman Lacak Pesanan, Nota A4, dan Footer.
               </p>
             </div>
@@ -419,7 +419,7 @@ export function AdminSettingsPage() {
               />
             </FormField>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[var(--border)] pt-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[var(--v2-border-base)] pt-5">
               <FormField id="set-wa-num" label="Nomor WhatsApp (Format 628...)">
                 <Input
                   id="set-wa-num"
@@ -438,9 +438,9 @@ export function AdminSettingsPage() {
               </FormField>
             </div>
 
-            <div className="space-y-3 border-t border-[var(--border)] pt-5">
-              <h3 className="text-xs font-medium text-[var(--text-muted)]">Preferensi Operasional</h3>
-              <label className="flex items-center gap-2.5 text-sm text-[var(--text-secondary)] cursor-pointer">
+            <div className="space-y-3 border-t border-[var(--v2-border-base)] pt-5">
+              <h3 className="text-xs font-medium text-[var(--v2-text-muted)]">Preferensi Operasional</h3>
+              <label className="flex items-center gap-2.5 text-sm text-[var(--v2-text-muted)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.enabled}
@@ -448,7 +448,7 @@ export function AdminSettingsPage() {
                 />
                 Tampilkan instruksi transfer otomatis kepada pelanggan
               </label>
-              <label className="flex items-center gap-2.5 text-sm text-[var(--text-secondary)] cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm text-[var(--v2-text-muted)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.reminderEnabled}
@@ -456,7 +456,7 @@ export function AdminSettingsPage() {
                 />
                 Aktifkan pengingat deadline pesanan
               </label>
-              <label className="flex items-center gap-2.5 text-sm text-[var(--text-secondary)] cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm text-[var(--v2-text-muted)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.reorderEnabled}
@@ -466,7 +466,7 @@ export function AdminSettingsPage() {
               </label>
             </div>
 
-            <div className="flex justify-end border-t border-[var(--border)] pt-4">
+            <div className="flex justify-end border-t border-[var(--v2-border-base)] pt-4">
               <Button type="submit" loading={saving}>
                 <Save className="size-3.5" />
                 Simpan Pengaturan
@@ -478,12 +478,12 @@ export function AdminSettingsPage() {
           <div className="lg:col-span-5 space-y-6">
             <section
               data-testid="gateway-diagnostics"
-              className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5"
+              className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-5"
             >
-              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--v2-border-base)] pb-3">
                 <div className="flex items-center gap-2">
                   <ServerCog aria-hidden="true" className="size-4 text-[var(--v2-text-accent)]" />
-                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                  <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">
                     Status API, Database &amp; Gateway
                   </h2>
                 </div>
@@ -499,7 +499,7 @@ export function AdminSettingsPage() {
               </div>
 
               {integrations ? (
-                <div className="mt-2 divide-y divide-[var(--border)]">
+                <div className="mt-2 divide-y divide-[var(--v2-border-base)]">
                   <GatewayStatusRow
                     label="Database"
                     detail={
@@ -585,7 +585,7 @@ export function AdminSettingsPage() {
                   />
                 </div>
               ) : (
-                <p className="py-4 text-xs text-[var(--text-muted)]">Memeriksa konfigurasi gateway...</p>
+                <p className="py-4 text-xs text-[var(--v2-text-muted)]">Memeriksa konfigurasi gateway...</p>
               )}
             </section>
 
@@ -598,30 +598,30 @@ export function AdminSettingsPage() {
             <PushNotifications context="admin" />
 
             {/* Audit Log */}
-            <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
-              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-5">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--v2-border-base)] pb-3">
+                <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">
                   Log Aktivitas Terbaru
                 </h2>
-                <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">{audits.length} entri</span>
+                <span className="font-mono text-xs tabular-nums text-[var(--v2-text-muted)]">{audits.length} entri</span>
               </div>
 
-              <div className="mt-3 max-h-[380px] overflow-y-auto divide-y divide-[var(--border)]">
+              <div className="mt-3 max-h-[380px] overflow-y-auto divide-y divide-[var(--v2-border-base)]">
                 {audits.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-[var(--text-muted)]">Belum ada catatan audit.</p>
+                  <p className="py-6 text-center text-xs text-[var(--v2-text-muted)]">Belum ada catatan audit.</p>
                 ) : (
                   audits.map((entry) => (
                     <div key={entry.id} className="py-3 text-xs space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-medium text-[var(--text-primary)]">
+                        <span className="font-mono font-medium text-[var(--v2-text-base)]">
                           {entry.action}
                         </span>
-                        <span className="text-[11px] text-[var(--text-muted)]">
+                        <span className="text-[11px] text-[var(--v2-text-muted)]">
                           {tanggalJam(entry.created_at)}
                         </span>
                       </div>
-                      <p className="text-[var(--text-secondary)]">
-                        <span className="font-mono text-[var(--text-muted)]">{entry.target}</span> - {maskPhonesInText(entry.detail)}
+                      <p className="text-[var(--v2-text-muted)]">
+                        <span className="font-mono text-[var(--v2-text-muted)]">{entry.target}</span> - {maskPhonesInText(entry.detail)}
                       </p>
                     </div>
                   ))

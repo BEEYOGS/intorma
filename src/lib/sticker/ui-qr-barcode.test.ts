@@ -39,8 +39,8 @@ test('kontrol memakai token tema in.torma, bukan warna hex lepas', () => {
   const hex: string[] = halaman.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [];
   const diLuarSvg = hex.filter((h) => !['#ffffff', '#000000', '#d1d5db'].includes(h.toLowerCase()));
   assert.deepEqual(diLuarSvg, [], `hex tak terduga: ${diLuarSvg.join(', ')}`);
-  assert.ok(halaman.includes('var(--accent)'), 'tombol aktif memakai token aksen');
-  assert.ok(halaman.includes('var(--text-secondary)'), 'teks memakai token');
+  assert.ok(halaman.includes('var(--v2-border-focus)'), 'tombol aktif memakai token fokus/aksen v2');
+  assert.ok(halaman.includes('var(--v2-text-muted)'), 'teks memakai token v2');
 });
 
 test('tombol mode punya aria-pressed dan target sentuh minimal 44px', () => {

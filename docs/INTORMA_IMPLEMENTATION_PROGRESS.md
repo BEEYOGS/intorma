@@ -7,6 +7,60 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Sesi 25 Gelombang: Migrasi Penuh Token `--v2-*` Admin & Layout (2027-01-02)
+
+Menghapus seluruh alias CSS v1 (`--bg`, `--bg-subtle`, `--surface*`, `--border*`, `--text-primary/secondary/muted`, `--accent*`, `--on-accent`, `--success/warning/danger/info*`, `--gradient-*`, `--shadow-*`) dari **seluruh** `src/pages/admin/*.tsx` dan `src/components/layout/*.tsx` menjadi token kanonik **Studio Console (`obsidian-geist-nyx` v2)** — total **2.301 penggantian pada 34 berkas** + **26 perbaikan kontras AAA**.
+
+- **Batch 1 (Gelombang 1–5, 136 penggantian):**
+  - G1: `AdminShell.tsx` (42), `CommandPalette.tsx` (10), `Header.tsx` (3)
+  - G2: `AdminDataConvertPage.tsx` (9), `AdminInboxPage.tsx` (1), `AdminNotificationsPage.tsx` (1)
+  - G3: `AdminIncidentsPage.tsx` (18)
+  - G4: `AdminQrBarcodePage.tsx` (30)
+  - G5: `AdminBatchGeneratorPage.tsx` (22)
+- **Batch 2 (Gelombang 6–10, 131 penggantian):**
+  - G6: `AdminStickerToolPage.tsx` (26)
+  - G7: `AdminReceivablesPage.tsx` (30)
+  - G8: `AdminReviewsPage.tsx` (23)
+  - G9: `AdminPaymentsPage.tsx` (27)
+  - G10: `AdminPhysicsPage.tsx` (25)
+- **Batch 3 (Gelombang 11–15, 194 penggantian):**
+  - G11: `AdminAnalyticsPage.tsx` (32)
+  - G12: `AdminDesignToolsPage.tsx` (34)
+  - G13: `AdminPromosPage.tsx` (40)
+  - G14: `AdminVendorsPage.tsx` (34)
+  - G15: `AdminFieldPage.tsx` (54)
+- **Batch 4 (Gelombang 16–20, 283 penggantian):**
+  - G16: `AdminSystemPage.tsx` (42)
+  - G17: `AdminInventoryPage.tsx` (62)
+  - G18: `AdminImageToolPage.tsx` (48)
+  - G19: `AdminV4MetaPage.tsx` (72)
+  - G20: `AdminSettingsPage.tsx` (59)
+- **Batch 5 (Gelombang 21–25, 1.557 penggantian):**
+  - G21: `AdminAbsenPage.tsx` (93), `AdminCoreEnginePage.tsx` (84)
+  - G22: `AdminOpsExtPage.tsx` (107), `AdminServicesPage.tsx` (111)
+  - G23: `AdminOrdersPage.tsx` (119), `AdminStudioPage.tsx` (156)
+  - G24: `AdminHrPage.tsx` (192), `AdminProcurementPage.tsx` (199)
+  - G25: `AdminControlCenterPage.tsx` (271), `AdminCustomersPage.tsx` (225)
+- **Perbaikan kontras (ditemukan saat audit suite tes):**
+  - 26 baris yang memasangkan `bg-[var(--v2-bg-accent)]` (`#3b5cf6`) dengan `text-[var(--v2-text-inverse)]` (`#161616`, ~3.8:1) diperbaiki ke `bg-[var(--v2-bg-button-contrast)]` (`#dbdbdb`, **12.7:1 AAA**): `AdminAbsenPage` (2), `AdminControlCenterPage` (5), `AdminCoreEnginePage` (1), `AdminHrPage` (9), `AdminOpsExtPage` (5), `AdminV4MetaPage` (4).
+  - Seluruh sisa pemakaian `bg-[var(--v2-bg-accent)]` hanyalah progress bar, titik indikator aktif, atau badge berteks putih (`Header.tsx`, 4.98:1 AA).
+- **Penjaga regresi:**
+  - Tes baru `src/lib/admin-v2-tokens.test.ts` mengunci 0 alias CSS v1 dan 0 pasangan kontras rendah `--v2-bg-accent` + `--v2-text-inverse` di seluruh `src/pages/admin/*.tsx` & `src/components/layout/*.tsx`.
+  - 10 penjaga lama diselaraskan ke token `--v2-*` kanonik: `ui-nav-scrollbar`, `nav-redesign`, `customer-followup-ui`, `customer-intel-ui`, `hr-adjustment-ui`, `hr-leave-ui`, `hr-payroll-ui`, `hr-salary-ui`, `hr-schedule-ui`, `sticker/ui-qr-barcode`.
+  - Uji mutasi atomik pada `AdminIncidentsPage.tsx` (`var(--v2-border-base)` → `var(--border)`): tes gagal (`MUTATION_EXIT=1`), lalu dipulihkan.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Full `npm test` sebelum perbaikan 10 assertion lama → **1.562/1.572 lulus** (seluruh 10 gagal adalah assertion nama token v1 lama).
+  - Setelah pembaruan 10 penjaga + `admin-v2-tokens.test.ts` + perbaikan 26 kontras: seluruh 14 berkas penjaga terkait lulus 100%, `MUTATION_EXIT=1`, `npm run lint` exit `0`, `npm run build` exit `0` (`api/index.js` dikembalikan karena hanya metadata timestamp).
+  - Screenshot Chrome headless `1280×800` `/workspace` & `/admin/pemilik` ditinjau langsung (`scrollWidth === clientWidth`).
+- **Belum terbukti / batasan jujur:**
+  - `npm test` penuh (1.572+ tes) belum dijalankan ulang sekali lagi setelah perbaikan 10 assertion (yang dijalankan ulang adalah seluruh 14 berkas penjaga yang terdampak).
+  - Migrasi alias v1 pada `src/components/ui/*.tsx` dan halaman pelanggan lama (`OrderPage`, `CalculatorPage`, `TrackPage`) berada di luar cakupan 25 gelombang admin/layout ini.
+  - `/admin` (`AdminOrdersPage`) masih gagal di harness mock lokal karena bentuk mock `order` belum lengkap.
+  - Belum diuji di server produksi, browser non-Blink, atau perangkat fisik.
+
+---
+
 ## Polish `/workspace` & Ruang Pemilik (`/admin/pemilik`) (2027-01-02)
 
 Lanjutan audit visual alur masuk admin setelah perombakan `/admin/login` (`a0d4ec6`).

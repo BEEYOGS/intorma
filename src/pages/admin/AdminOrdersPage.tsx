@@ -108,7 +108,7 @@ function ChecklistMini({ tasks }: { tasks?: ProductionTask[] }) {
     <p
       title={`${progress.done} dari ${progress.total} tahap produksi selesai`}
       className={`inline-flex items-center gap-1 font-mono text-[10px] tabular-nums ${
-        progress.complete ? 'text-[var(--success-fg)]' : 'text-[var(--text-muted)]'
+        progress.complete ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-text-muted)]'
       }`}
     >
       <ListChecks aria-hidden="true" className="size-3" />
@@ -774,26 +774,26 @@ export function AdminOrdersPage() {
         <div className="space-y-6">
           {/* Operational KPIs */}
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)] sm:grid-cols-4">
-            <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
-              <p className="text-xs text-[var(--text-muted)]">Total Pesanan</p>
+            <div className="bg-[var(--v2-bg-base)] p-3.5 sm:p-4 min-w-0">
+              <p className="text-xs text-[var(--v2-text-muted)]">Total Pesanan</p>
               <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums">
                 <AnimatedNumber value={metrics.total} />
               </p>
             </div>
-            <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
-              <p className="text-xs text-[var(--text-muted)]">Menunggu Konfirmasi</p>
-              <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--warning-fg)]">
+            <div className="bg-[var(--v2-bg-base)] p-3.5 sm:p-4 min-w-0">
+              <p className="text-xs text-[var(--v2-text-muted)]">Menunggu Konfirmasi</p>
+              <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--v2-warning-fg)]">
                 <AnimatedNumber value={metrics.waitingCount} />
               </p>
             </div>
-            <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
-              <p className="text-xs text-[var(--text-muted)]">Sedang Dikerjakan</p>
-              <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--accent)]">
+            <div className="bg-[var(--v2-bg-base)] p-3.5 sm:p-4 min-w-0">
+              <p className="text-xs text-[var(--v2-text-muted)]">Sedang Dikerjakan</p>
+              <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--v2-text-accent)]">
                 <AnimatedNumber value={metrics.activeCount} />
               </p>
             </div>
-            <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
-              <p className="text-xs text-[var(--text-muted)]">Omzet Lunas</p>
+            <div className="bg-[var(--v2-bg-base)] p-3.5 sm:p-4 min-w-0">
+              <p className="text-xs text-[var(--v2-text-muted)]">Omzet Lunas</p>
               <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate">
                 <AnimatedRupiah value={metrics.revenue} />
               </p>
@@ -801,17 +801,17 @@ export function AdminOrdersPage() {
           </div>
 
           {/* Bottleneck Produksi & Laporan Harian WA */}
-          <div className="flex flex-col gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2.5 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
-              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                 Beban antrean
               </span>
-              <span className="font-medium text-[var(--text-primary)]">
+              <span className="font-medium text-[var(--v2-text-base)]">
                 {bottleneck.totalActive} aktif
                 {bottleneck.bottleneckStage ? ` · terpadat: ${bottleneck.bottleneckStage}` : ''}
               </span>
               {bottleneck.revisionRatioPercent > 0 && (
-                <span className="font-mono text-[11px] text-[var(--warning-fg)]">
+                <span className="font-mono text-[11px] text-[var(--v2-warning-fg)]">
                   revisi {bottleneck.revisionRatioPercent}%
                 </span>
               )}
@@ -829,17 +829,17 @@ export function AdminOrdersPage() {
 
           {/* Pita fokus: membantu studio memprioritaskan pesanan yang mepet tenggat. */}
           {deadlineWatch.total > 0 && (
-            <div className="detail-rise flex flex-col gap-3 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="detail-rise flex flex-col gap-3 rounded-lg border border-[var(--v2-warning-border)] bg-[var(--v2-warning-fg)]/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
-                <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--warning)]/15 text-[var(--warning)]">
+                <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]">
                   <AlertTriangle aria-hidden="true" className="size-4" />
                 </span>
                 <div>
                   <p className="flex items-center gap-1.5 text-sm font-semibold">
-                    <span className="live-dot text-[var(--warning)]" aria-hidden="true" />
+                    <span className="live-dot text-[var(--v2-warning-fg)]" aria-hidden="true" />
                     Ada yang perlu ditengok
                   </p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                     {deadlineWatch.overdue > 0 && `${deadlineWatch.overdue} pesanan melewati tenggat`}
                     {deadlineWatch.overdue > 0 && deadlineWatch.soon > 0 && ' dan '}
                     {deadlineWatch.soon > 0 && `${deadlineWatch.soon} mendekati batas`}.
@@ -852,7 +852,7 @@ export function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={() => setFilter('overdue')}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--danger)]/30 bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/10 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-bg-base)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--v2-danger-fg)] transition-colors hover:bg-[var(--v2-danger-bg)] cursor-pointer"
                   >
                     Terlambat · {deadlineWatch.overdue}
                   </button>
@@ -861,7 +861,7 @@ export function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={() => setFilter('soon')}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--warning)]/30 bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--warning)] transition-colors hover:bg-[var(--warning)]/10 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-bg-base)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--v2-warning-fg)] transition-colors hover:bg-[var(--v2-warning-bg)] cursor-pointer"
                   >
                     Segera · {deadlineWatch.soon}
                   </button>
@@ -912,12 +912,12 @@ export function AdminOrdersPage() {
                   style={{ width: `${checklistWatch.percent}%` }}
                 />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
-                <p className="font-mono text-[11px] text-[var(--text-muted)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2.5">
+                <p className="font-mono text-[11px] text-[var(--v2-text-muted)]">
                   Desain: {designStats.verifikasi} cek · {designStats.revisi} revisi · {designStats.siap} siap
                   {designStats.belumAdaDesainer > 0 && ` · ${designStats.belumAdaDesainer} tanpa PIC`}
                 </p>
-                <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                <p className="font-mono text-[11px] text-[var(--v2-text-muted)]">
                   QC: {qcStats.passed} lolos · {qcStats.rework} rework · {qcStats.pending} belum
                   {qcStats.checked > 0 && ` · ${qcStats.passRate}% pass`}
                 </p>
@@ -925,14 +925,14 @@ export function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={() => setFilter('qc')}
-                    className="rounded-md border border-[var(--danger)]/30 bg-[var(--bg)] px-2 py-1 font-mono text-[10px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/10 cursor-pointer"
+                    className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-bg-base)] px-2 py-1 font-mono text-[10px] font-semibold text-[var(--v2-danger-fg)] transition-colors hover:bg-[var(--v2-danger-bg)] cursor-pointer"
                   >
                     Tinjau {qcStats.rework} rework
                   </button>
                 )}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                <p className="font-mono text-[11px] text-[var(--v2-text-muted)]">
                   {checklistWatch.doneTasks} tahap selesai dari {checklistWatch.totalTasks}
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -940,7 +940,7 @@ export function AdminOrdersPage() {
                     <button
                       type="button"
                       onClick={() => setFilter('checklist')}
-                      className="rounded-md border border-[var(--border)] px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                      className="rounded-md border border-[var(--v2-border-base)] px-2 py-1 font-mono text-[10px] font-medium text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] cursor-pointer"
                     >
                       Lengkapi checklist
                     </button>
@@ -1079,7 +1079,7 @@ export function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={clearDateFilter}
-                    className="col-span-2 inline-flex min-h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-[var(--border)] px-2 py-1.5 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] sm:col-span-1"
+                    className="col-span-2 inline-flex min-h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-[var(--v2-border-base)] px-2 py-1.5 text-[11px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] sm:col-span-1"
                     title="Hapus filter tanggal"
                   >
                     <X className="size-3 shrink-0" />
@@ -1088,7 +1088,7 @@ export function AdminOrdersPage() {
                 )}
               </div>
               <div className="relative w-full min-w-0 sm:max-w-sm">
-                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)]" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[var(--v2-text-muted)]" />
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -1579,18 +1579,18 @@ export function AdminOrdersPage() {
                             <button
                               type="button"
                               onClick={() => openEditor(o)}
-                              className="font-mono text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                              className="font-mono text-xs font-semibold text-[var(--v2-text-accent)] hover:underline cursor-pointer"
                             >
                               {o.code}
                             </button>
-                            <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                            <span className="font-mono text-xs tabular-nums text-[var(--v2-text-muted)]">
                               {o.price != null ? rupiah(o.price) : '-'}
                             </span>
                           </div>
                           {(o.priority === 'urgent' || sla) && (
                             <div className="flex flex-wrap items-center gap-1.5">
                               {o.priority === 'urgent' && (
-                                <span className="inline-flex items-center rounded-full bg-[var(--danger)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--on-accent)]">
+                                <span className="inline-flex items-center rounded-full bg-[var(--v2-danger-fg)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--v2-text-inverse)]">
                                   Urgent
                                 </span>
                               )}
@@ -1599,10 +1599,10 @@ export function AdminOrdersPage() {
                                   title={o.deadline_at ? `Tenggat ${tanggalJam(o.deadline_at)}` : undefined}
                                   className={`font-mono text-[10px] ${
                                     sla.tone === 'overdue'
-                                      ? 'text-[var(--danger-fg)]'
+                                      ? 'text-[var(--v2-danger-fg)]'
                                       : sla.tone === 'soon'
-                                        ? 'text-[var(--warning-fg)]'
-                                        : 'text-[var(--text-muted)]'
+                                        ? 'text-[var(--v2-warning-fg)]'
+                                        : 'text-[var(--v2-text-muted)]'
                                   }`}
                                 >
                                   {sla.label}
@@ -1617,10 +1617,10 @@ export function AdminOrdersPage() {
                             <WorkflowOrderBadge workflow={o.workflow} status={o.status} />
  <p className="text-sm font-semibold">{o.service_label}</p>
                             <ChecklistMini tasks={o.production_tasks} />
-                            <p className="text-xs text-[var(--text-muted)]">{o.name}</p>
+                            <p className="text-xs text-[var(--v2-text-muted)]">{o.name}</p>
                           </div>
-                          <div className="flex items-center justify-between border-t border-[var(--border)] pt-2">
-                            <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                          <div className="flex items-center justify-between border-t border-[var(--v2-border-base)] pt-2">
+                            <span className="font-mono text-[11px] text-[var(--v2-text-muted)]">
                               {o.paid ? 'Lunas' : 'Belum bayar'}
                             </span>
                             <div className="flex gap-1">
@@ -1633,7 +1633,7 @@ export function AdminOrdersPage() {
                                       colStatus === 'menunggu' ? 'dikerjakan' : 'selesai',
                                     )
                                   }
-                                  className="rounded-md border border-[var(--border)] px-2 py-0.5 text-[11px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
+                                  className="rounded-md border border-[var(--v2-border-base)] px-2 py-0.5 text-[11px] font-medium hover:bg-[var(--v2-bg-layer-02)] cursor-pointer transition-colors"
                                 >
                                   {colStatus === 'menunggu' ? 'Kerjakan' : 'Selesai'}
                                 </button>
@@ -1644,7 +1644,7 @@ export function AdminOrdersPage() {
                         );
                       })}
                       {colOrders.length === 0 && (
-                        <p className="py-6 text-center text-xs text-[var(--text-muted)]">Kosong</p>
+                        <p className="py-6 text-center text-xs text-[var(--v2-text-muted)]">Kosong</p>
                       )}
                     </div>
                   </div>
@@ -1663,14 +1663,14 @@ export function AdminOrdersPage() {
           aria-labelledby="drawer-create-order-title"
           onClick={(e) => { if (e.target === e.currentTarget) setShowCreate(false); }}
         >
-          <div className="w-full max-w-2xl overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] p-5 sm:p-6 shadow-[var(--v2-elevation-floating)] animate-fade-in-up">
+          <div className="w-full max-w-2xl overflow-y-auto border-l border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-5 sm:p-6 shadow-[var(--v2-elevation-floating)] animate-fade-in-up">
             <div className="mb-5 flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">Order Manual / Offline</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--v2-text-accent)]">Order Manual / Offline</p>
                 <h2 id="drawer-create-order-title" className="text-lg font-semibold tracking-tight">Buat Pesanan Baru</h2>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">Untuk order WhatsApp / datang ke toko. Tetap masuk ke alur tracking yang sama.</p>
+                <p className="mt-1 text-xs text-[var(--v2-text-muted)]">Untuk order WhatsApp / datang ke toko. Tetap masuk ke alur tracking yang sama.</p>
               </div>
-              <button type="button" onClick={() => setShowCreate(false)} aria-label="Tutup drawer buat order" className="comfort-target rounded-md p-2 size-5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer">
+              <button type="button" onClick={() => setShowCreate(false)} aria-label="Tutup drawer buat order" className="comfort-target rounded-md p-2 size-5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer">
                 <X className="size-5" />
               </button>
             </div>
@@ -1733,7 +1733,7 @@ export function AdminOrdersPage() {
                 </FormField>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
+              <div className="flex items-center justify-end gap-2 border-t border-[var(--v2-border-base)] pt-4">
                 <Button type="button" variant="secondary" size="md" comfort-target onClick={() => setShowCreate(false)}>Batal</Button>
                 <Button type="submit" size="md" loading={creating}>
                   <Check className="size-4" />
@@ -1756,9 +1756,9 @@ export function AdminOrdersPage() {
             if (e.target === e.currentTarget) setActiveOrder(null);
           }}
         >
-          <div className="h-full w-full max-w-lg overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] shadow-[var(--v2-elevation-floating)]">
+          <div className="h-full w-full max-w-lg overflow-y-auto border-l border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] shadow-[var(--v2-elevation-floating)]">
             {/* Ringkasan + aksi utama selalu terlihat tanpa menggulir */}
-            <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--bg)]/95 px-4 py-3.5 backdrop-blur sm:px-6">
+            <div className="sticky top-0 z-10 border-b border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]/95 px-4 py-3.5 backdrop-blur sm:px-6">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1767,10 +1767,10 @@ export function AdminOrdersPage() {
                     </h2>
                     <StatusBadge status={activeOrder.status} compact />
                   </div>
-                  <p className="mt-0.5 truncate text-sm text-[var(--text-secondary)]">
+                  <p className="mt-0.5 truncate text-sm text-[var(--v2-text-muted)]">
                     {activeOrder.service_label} · {activeOrder.name}
                   </p>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[var(--text-muted)]">
+                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[var(--v2-text-muted)]">
                     <span>{activeOrder.price != null ? rupiah(activeOrder.price) : 'Harga belum diisi'}</span>
                     <span>{activeOrder.paid ? 'Sudah dibayar' : 'Belum dibayar'}</span>
                     <span>Masuk {tanggal(activeOrder.created_at)}</span>
@@ -1780,7 +1780,7 @@ export function AdminOrdersPage() {
                   type="button"
                   onClick={() => setActiveOrder(null)}
                   aria-label="Tutup drawer pesanan aktif"
-                  className="comfort-target rounded-md p-2 size-5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="comfort-target rounded-md p-2 size-5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer"
                 >
                   <X className="size-5" />
                 </button>
@@ -1797,14 +1797,14 @@ export function AdminOrdersPage() {
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="comfort-target inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs font-medium transition-colors hover:bg-[var(--surface-hover)]"
+                  className="comfort-target inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 py-2 text-xs font-medium transition-colors hover:bg-[var(--v2-bg-layer-02)]"
                 >
                   <span>Chat WA</span>
                   <ExternalLink className="size-4" />
                 </a>
                 <AppLink
                   href={`/nota/${activeOrder.code}`}
-                  className="comfort-target inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs font-medium transition-colors hover:bg-[var(--surface-hover)]"
+                  className="comfort-target inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 py-2 text-xs font-medium transition-colors hover:bg-[var(--v2-bg-layer-02)]"
                 >
                   <Receipt className="size-4" />
                   <span>Nota</span>
@@ -1815,23 +1815,23 @@ export function AdminOrdersPage() {
             <div key={activeOrder.code} className="space-y-5 p-4 pb-10 sm:p-6">
               {/* Permintaan pembatalan dari pelanggan */}
               {activeOrder.cancel_requested_at && (
-                <div className="rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/[0.08] p-4 space-y-3">
+                <div className="rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-fg)]/[0.08] p-4 space-y-3">
                   <div className="flex items-start gap-2.5">
-                    <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" />
+                    <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-warning-fg)]" />
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[var(--warning-fg)]">
+                      <p className="text-sm font-semibold text-[var(--v2-warning-fg)]">
                         Pelanggan meminta pembatalan
                       </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-[var(--warning-fg)]">
+                      <p className="mt-0.5 font-mono text-[11px] text-[var(--v2-warning-fg)]">
                         Diajukan {tanggalJam(activeOrder.cancel_requested_at)}
                       </p>
                     </div>
                   </div>
-                  <p className="whitespace-pre-line rounded-md border border-[var(--warning)]/25 bg-[var(--bg)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="whitespace-pre-line rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-bg-base)] p-3 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                     {activeOrder.cancel_reason || 'Tanpa alasan tertulis.'}
                   </p>
                   {activeOrder.paid && (
-                    <p className="text-[11px] leading-relaxed text-[var(--warning-fg)]">
+                    <p className="text-[11px] leading-relaxed text-[var(--v2-warning-fg)]">
                       Pesanan sudah lunas. Siapkan pengembalian dana atau kredit produksi sebelum menyetujui pembatalan.
                     </p>
                   )}
@@ -1865,13 +1865,13 @@ export function AdminOrdersPage() {
               {/* Hal yang paling sering diubah: status, harga, tenggat, pembayaran */}
               <section
                 aria-labelledby="atur-pesanan-title"
-                className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]"
+                className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]"
               >
-                <div className="border-b border-[var(--border)] px-4 py-3">
+                <div className="border-b border-[var(--v2-border-base)] px-4 py-3">
                   <h3 id="atur-pesanan-title" className="text-sm font-semibold">
                     Atur pesanan
                   </h3>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                     Status, harga, tenggat, dan pembayaran. Perubahan tersimpan saat menekan Simpan.
                   </p>
                 </div>
@@ -1895,12 +1895,12 @@ export function AdminOrdersPage() {
                         ))}
                       </Select>
                       {editStatus === 'selesai' && workflowCompletionBlocker(activeOrder.workflow) && (
-                        <p className="text-xs leading-relaxed text-[var(--warning-fg)]">
+                        <p className="text-xs leading-relaxed text-[var(--v2-warning-fg)]">
                           {workflowCompletionBlocker(activeOrder.workflow)}
                         </p>
                       )}
                       {editStatus === 'selesai' && qcCompletionBlocker(activeOrder.qc) && (
-                        <p className="text-xs leading-relaxed text-[var(--warning-fg)]">
+                        <p className="text-xs leading-relaxed text-[var(--v2-warning-fg)]">
                           {qcCompletionBlocker(activeOrder.qc)}
                         </p>
                       )}
@@ -1935,7 +1935,7 @@ export function AdminOrdersPage() {
                       />
                     </FormField>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                      <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">
                         Atur cepat
                       </span>
                       {[
@@ -1947,7 +1947,7 @@ export function AdminOrdersPage() {
                           key={preset.label}
                           type="button"
                           onClick={() => setEditDeadline(shiftDeadlineInput(editDeadline, preset.days))}
-                          className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                          className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2 py-1 font-mono text-[10px] font-medium text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] cursor-pointer"
                         >
                           {preset.label}
                         </button>
@@ -1956,24 +1956,24 @@ export function AdminOrdersPage() {
                         <button
                           type="button"
                           onClick={() => setEditDeadline('')}
-                          className="rounded-md px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--danger-fg)] cursor-pointer"
+                          className="rounded-md px-2 py-1 font-mono text-[10px] font-medium text-[var(--v2-text-muted)] transition-colors hover:text-[var(--v2-danger-fg)] cursor-pointer"
                         >
                           Kosongkan
                         </button>
                       )}
                     </div>
-                    <p className="font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">
+                    <p className="font-mono text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
                       {editDeadlineIso
                         ? `Tenggat aktif: ${tanggalJam(editDeadlineIso)}${editDeadlineInfo ? ` · ${editDeadlineInfo.label}` : ''}`
                         : 'Tanpa tenggat: pesanan tidak masuk hitungan pita fokus.'}
                     </p>
                   </div>
 
-                  <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3.5">
+                  <div className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3.5">
                     <label className="flex items-center justify-between gap-3 cursor-pointer">
                       <div>
                         <p className="text-sm font-medium">Pembayaran sudah lunas?</p>
-                        <p className="text-xs text-[var(--text-muted)]">
+                        <p className="text-xs text-[var(--v2-text-muted)]">
                           {activeOrder.payment_proof_note
                             ? `Bukti: ${activeOrder.payment_proof_note}`
                             : 'Centang hanya jika uangnya sudah benar-benar masuk.'}
@@ -1983,16 +1983,16 @@ export function AdminOrdersPage() {
                         type="checkbox"
                         checked={editPaid}
                         onChange={(e) => setEditPaid(e.target.checked)}
-                        className="size-4 accent-[var(--accent)]"
+                        className="size-4 accent-[var(--v2-bg-accent)]"
                       />
                     </label>
                   </div>
 
-                  <details className="rounded-md border border-[var(--border)] bg-[var(--bg)]">
-                    <summary className="comfort-target cursor-pointer px-3.5 py-2.5 text-xs font-medium text-[var(--text-secondary)]">
+                  <details className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]">
+                    <summary className="comfort-target cursor-pointer px-3.5 py-2.5 text-xs font-medium text-[var(--v2-text-muted)]">
                       Detail lainnya (opsional)
                     </summary>
-                    <div className="space-y-4 border-t border-[var(--border)] p-3.5">
+                    <div className="space-y-4 border-t border-[var(--v2-border-base)] p-3.5">
                       <div className="grid gap-3 sm:grid-cols-2">
                         <FormField id="edit-order-type" label="Pesanan masuk dari">
                           <Select
@@ -2066,7 +2066,7 @@ export function AdminOrdersPage() {
                     </div>
                   </details>
 
-                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--v2-border-base)] pt-3">
                     <Button type="button" variant="secondary" onClick={() => setActiveOrder(null)}>
                       Tutup
                     </Button>
@@ -2176,12 +2176,12 @@ export function AdminOrdersPage() {
                   if (entries.length === 0) return null;
                   return (
                     <div className="space-y-2">
-                      <p className="text-xs font-medium text-[var(--text-muted)]">Riwayat order</p>
+                      <p className="text-xs font-medium text-[var(--v2-text-muted)]">Riwayat order</p>
                       <ul className="space-y-1">
                         {entries.map((e) => (
                           <li key={e.id} className="flex items-start justify-between gap-3 text-xs">
-                            <span className="text-[var(--text-secondary)]">{e.action} · {e.actor}</span>
-                            <span className="font-mono text-[var(--text-muted)]">{tanggal(e.created_at)}</span>
+                            <span className="text-[var(--v2-text-muted)]">{e.action} · {e.actor}</span>
+                            <span className="font-mono text-[var(--v2-text-muted)]">{tanggal(e.created_at)}</span>
                           </li>
                         ))}
                       </ul>

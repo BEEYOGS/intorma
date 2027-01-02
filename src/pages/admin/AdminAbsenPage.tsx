@@ -67,19 +67,19 @@ const EVENT_LABEL: Record<EventType, string> = {
 const STATUS_META = {
   belum_masuk: {
     label: 'Belum absen masuk',
-    tone: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+    tone: 'border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
   },
   sudah_masuk: {
     label: 'Sedang bekerja',
-    tone: 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success-fg)]',
+    tone: 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
   },
   istirahat: {
     label: 'Sedang istirahat',
-    tone: 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
+    tone: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
   },
   sudah_pulang: {
     label: 'Selesai shift hari ini',
-    tone: 'border-[var(--info)]/40 bg-[var(--info)]/10 text-[var(--info-fg)]',
+    tone: 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]',
   },
 } as const;
 
@@ -243,7 +243,7 @@ export function AdminAbsenPage() {
         <button
           type="button"
           onClick={() => void load()}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs font-medium hover:border-[var(--border-strong)]"
+          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs font-medium hover:border-[var(--v2-border-strong)]"
         >
           <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           <span className="hidden sm:inline">Segarkan</span>
@@ -251,24 +251,24 @@ export function AdminAbsenPage() {
       }
     >
       <div className="mx-auto max-w-2xl space-y-5">
-        <section className="relative overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 sm:p-6">
+        <section className="relative overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-5 sm:p-6">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/80 to-transparent"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--v2-text-accent)]/80 to-transparent"
           />
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                <Clock3 className="size-3.5 text-[var(--accent)]" aria-hidden="true" />
+              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--v2-text-muted)]">
+                <Clock3 className="size-3.5 text-[var(--v2-text-accent)]" aria-hidden="true" />
                 Absensi Mandiri · {data?.todayDateWib ?? new Date().toISOString().slice(0, 10)}
               </p>
               <p className="mt-2 font-display text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
                 {formatWibClock(now)}
               </p>
-              <p className="mt-1.5 text-xs text-[var(--text-muted)]">
-                Jadwal: <strong className="font-mono text-[var(--text-secondary)]">{schedule.shiftStartTime}–{schedule.shiftEndTime} WIB</strong>
-                {' · '}Istirahat <strong className="font-mono text-[var(--text-secondary)]">{schedule.breakDurationMinutes} mnt</strong>
-                {' · '}Batas telat <strong className="font-mono text-[var(--text-secondary)]">{formatCutoffWib(schedule.shiftStartTime, schedule.lateToleranceMinutes)}</strong>
+              <p className="mt-1.5 text-xs text-[var(--v2-text-muted)]">
+                Jadwal: <strong className="font-mono text-[var(--v2-text-muted)]">{schedule.shiftStartTime}–{schedule.shiftEndTime} WIB</strong>
+                {' · '}Istirahat <strong className="font-mono text-[var(--v2-text-muted)]">{schedule.breakDurationMinutes} mnt</strong>
+                {' · '}Batas telat <strong className="font-mono text-[var(--v2-text-muted)]">{formatCutoffWib(schedule.shiftStartTime, schedule.lateToleranceMinutes)}</strong>
               </p>
             </div>
             <span className={`inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium ${statusMeta.tone}`}>
@@ -277,31 +277,31 @@ export function AdminAbsenPage() {
           </div>
 
           {notice && (
-            <p role="status" className="mt-4 flex items-center gap-2 rounded-lg border border-[var(--success)]/40 bg-[var(--success)]/10 px-3.5 py-2.5 text-xs text-[var(--success-fg)]">
+            <p role="status" className="mt-4 flex items-center gap-2 rounded-lg border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-3.5 py-2.5 text-xs text-[var(--v2-success-fg)]">
               <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
               {notice}
             </p>
           )}
           {error && (
-            <p role="alert" className="mt-4 flex items-center gap-2 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-xs text-[var(--danger-fg)]">
+            <p role="alert" className="mt-4 flex items-center gap-2 rounded-lg border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--v2-danger-fg)]">
               <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
               {error}
             </p>
           )}
 
           {loading && !data ? (
-            <div className="mt-5 h-24 animate-pulse rounded-lg bg-[var(--bg-subtle)]" />
+            <div className="mt-5 h-24 animate-pulse rounded-lg bg-[var(--v2-bg-deep)]" />
           ) : !data?.linked || !data.employee ? (
-            <div className="mt-5 space-y-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 text-xs">
-              <p className="font-semibold text-[var(--text-primary)]">
+            <div className="mt-5 space-y-3 rounded-lg border border-dashed border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] p-4 text-xs">
+              <p className="font-semibold text-[var(--v2-text-base)]">
                 Akun login ini belum ditautkan ke data karyawan.
               </p>
-              <p className="leading-relaxed text-[var(--text-secondary)]">
+              <p className="leading-relaxed text-[var(--v2-text-muted)]">
                 Minta Owner menautkan username akun Anda pada menu <strong>HR &amp; Payroll → Karyawan</strong> agar Anda bisa langsung absen masuk, istirahat, dan pulang dari halaman ini.
               </p>
               <AppLink
                 href="/admin/hr"
-                className="inline-flex min-h-9 items-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] px-3 font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
+                className="inline-flex min-h-9 items-center rounded-lg border border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] px-3 font-medium text-[var(--v2-text-base)] hover:bg-[var(--v2-bg-layer-02)]"
               >
                 Buka HR &amp; Payroll →
               </AppLink>
@@ -309,24 +309,24 @@ export function AdminAbsenPage() {
           ) : (
             <div className="mt-5 space-y-4">
               <div className="grid gap-2.5 sm:grid-cols-2">
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-xs">
-                  <p className="font-semibold text-[var(--text-primary)]">
-                    {data.employee.full_name} <span className="font-mono font-normal text-[var(--text-muted)]">· {data.employee.employee_code}</span>
+                <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-4 py-3 text-xs">
+                  <p className="font-semibold text-[var(--v2-text-base)]">
+                    {data.employee.full_name} <span className="font-mono font-normal text-[var(--v2-text-muted)]">· {data.employee.employee_code}</span>
                   </p>
-                  <p className="mt-0.5 text-[var(--text-muted)]">
+                  <p className="mt-0.5 text-[var(--v2-text-muted)]">
                     {data.employee.position_title || 'Staf'} · {data.employee.department || 'Operasional'}
                   </p>
                 </div>
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-xs">
+                <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-4 py-3 text-xs">
                   <p className="flex justify-between gap-2">
-                    <span className="text-[var(--text-muted)]">Istirahat hari ini</span>
-                    <strong className={`font-mono ${summary.breakOverMinutes > 0 ? 'text-[var(--warning-fg)]' : 'text-[var(--text-primary)]'}`}>
+                    <span className="text-[var(--v2-text-muted)]">Istirahat hari ini</span>
+                    <strong className={`font-mono ${summary.breakOverMinutes > 0 ? 'text-[var(--v2-warning-fg)]' : 'text-[var(--v2-text-base)]'}`}>
                       {summary.actualBreakMinutes} / {schedule.breakDurationMinutes} mnt
                     </strong>
                   </p>
                   <p className="mt-1 flex justify-between gap-2">
-                    <span className="text-[var(--text-muted)]">Durasi kerja bersih</span>
-                    <strong className="font-mono text-[var(--text-primary)]">{formatDuration(summary.netWorkMinutes)}</strong>
+                    <span className="text-[var(--v2-text-muted)]">Durasi kerja bersih</span>
+                    <strong className="font-mono text-[var(--v2-text-base)]">{formatDuration(summary.netWorkMinutes)}</strong>
                   </p>
                 </div>
               </div>
@@ -336,7 +336,7 @@ export function AdminAbsenPage() {
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Catatan singkat (opsional, mis. tunda istirahat karena kejar SPK / kendala)"
                 maxLength={200}
-                className="min-h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs focus:border-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
+                className="min-h-11 w-full rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3.5 text-xs focus:border-[var(--v2-border-focus)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]/40"
               />
 
               {status === 'sudah_masuk' ? (
@@ -345,7 +345,7 @@ export function AdminAbsenPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void clock('break_start')}
-                    className="min-h-14 cursor-pointer rounded-lg border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-5 text-sm font-semibold text-[var(--warning-fg)] transition-opacity disabled:opacity-60"
+                    className="min-h-14 cursor-pointer rounded-lg border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-5 text-sm font-semibold text-[var(--v2-warning-fg)] transition-opacity disabled:opacity-60"
                   >
                     {busy ? 'Menyimpan…' : 'Mulai Istirahat'}
                   </button>
@@ -353,7 +353,7 @@ export function AdminAbsenPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void clock('clock_out')}
-                    className="min-h-14 cursor-pointer rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-60"
+                    className="min-h-14 cursor-pointer rounded-lg border border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] px-5 text-sm font-semibold text-[var(--v2-text-base)] hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-60"
                   >
                     {busy ? 'Menyimpan…' : 'Absen Pulang Kerja'}
                   </button>
@@ -364,7 +364,7 @@ export function AdminAbsenPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void clock('break_end')}
-                    className="min-h-14 cursor-pointer rounded-lg bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--on-accent)] disabled:opacity-60"
+                    className="min-h-14 cursor-pointer rounded-lg bg-[var(--v2-bg-button-contrast)] px-5 text-sm font-semibold text-[var(--v2-text-inverse)] disabled:opacity-60"
                   >
                     {busy ? 'Menyimpan…' : 'Selesai Istirahat'}
                   </button>
@@ -372,7 +372,7 @@ export function AdminAbsenPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void clock('clock_out')}
-                    className="min-h-14 cursor-pointer rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-60"
+                    className="min-h-14 cursor-pointer rounded-lg border border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] px-5 text-sm font-semibold text-[var(--v2-text-base)] hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-60"
                   >
                     {busy ? 'Menyimpan…' : 'Absen Pulang Kerja'}
                   </button>
@@ -382,20 +382,20 @@ export function AdminAbsenPage() {
                   type="button"
                   disabled={busy}
                   onClick={() => void clock('clock_in')}
-                  className="min-h-14 w-full cursor-pointer rounded-lg bg-[var(--accent)] px-6 text-sm font-semibold text-[var(--on-accent)] transition-opacity disabled:opacity-60"
+                  className="min-h-14 w-full cursor-pointer rounded-lg bg-[var(--v2-bg-button-contrast)] px-6 text-sm font-semibold text-[var(--v2-text-inverse)] transition-opacity disabled:opacity-60"
                 >
                   {busy ? 'Menyimpan…' : 'Absen Masuk Kerja'}
                 </button>
               ) : (
                 <div
                   role="status"
-                  className="flex min-h-14 items-center justify-center gap-2 rounded-lg border border-[var(--info)]/40 bg-[var(--info)]/10 px-5 text-center text-sm font-semibold text-[var(--info-fg)]"
+                  className="flex min-h-14 items-center justify-center gap-2 rounded-lg border border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] px-5 text-center text-sm font-semibold text-[var(--v2-info-fg)]"
                 >
                   <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
                   Absensi hari ini selesai — absen masuk hanya sekali per hari kerja.
                 </div>
               )}
-              <p className="text-center text-[11px] text-[var(--text-muted)]">
+              <p className="text-center text-[11px] text-[var(--v2-text-muted)]">
                 Istirahat bersifat fleksibel — tetap bisa absen pulang bila istirahat dilewati atau menyesuaikan kendala lapangan.
               </p>
             </div>
@@ -403,18 +403,18 @@ export function AdminAbsenPage() {
         </section>
 
         {data?.linked && (
-          <section className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] ">
+          <section className="overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] ">
             <button
               type="button"
               aria-expanded={showAdj}
               onClick={() => setShowAdj((v) => !v)}
-              className="flex w-full cursor-pointer items-center justify-between px-5 py-4 text-left text-xs font-semibold text-[var(--text-primary)]"
+              className="flex w-full cursor-pointer items-center justify-between px-5 py-4 text-left text-xs font-semibold text-[var(--v2-text-base)]"
             >
               <span>Lupa absen atau kendala? Ajukan koreksi kehadiran</span>
-              {showAdj ? <ChevronUp className="size-4 text-[var(--text-muted)]" aria-hidden="true" /> : <ChevronDown className="size-4 text-[var(--text-muted)]" aria-hidden="true" />}
+              {showAdj ? <ChevronUp className="size-4 text-[var(--v2-text-muted)]" aria-hidden="true" /> : <ChevronDown className="size-4 text-[var(--v2-text-muted)]" aria-hidden="true" />}
             </button>
             {showAdj && (
-              <form onSubmit={submitAdjustment} className="grid gap-2.5 border-t border-[var(--border)] p-5 sm:grid-cols-2">
+              <form onSubmit={submitAdjustment} className="grid gap-2.5 border-t border-[var(--v2-border-base)] p-5 sm:grid-cols-2">
                 <Select aria-label="Jenis koreksi" value={adjType} onChange={(e) => setAdjType(e.target.value as EventType)}>
                   <option value="clock_in">Masuk kerja</option>
                   <option value="break_start">Mulai istirahat</option>
@@ -432,12 +432,12 @@ export function AdminAbsenPage() {
                   value={adjReason}
                   onChange={(e) => setAdjReason(e.target.value)}
                   placeholder="Alasan koreksi (min 5 karakter)"
-                  className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2"
+                  className="min-h-10 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs sm:col-span-2"
                 />
                 <button
                   type="submit"
                   disabled={busy}
-                  className="min-h-10 cursor-pointer rounded-lg border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-60 sm:col-span-2"
+                  className="min-h-10 cursor-pointer rounded-lg border border-[var(--v2-border-strong)] px-4 text-xs font-semibold disabled:opacity-60 sm:col-span-2"
                 >
                   Kirim Pengajuan Koreksi
                 </button>
@@ -447,28 +447,28 @@ export function AdminAbsenPage() {
         )}
 
         {data?.linked && (
-          <section className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 text-xs">
+          <section className="space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-5 text-xs">
             <h2 className="text-sm font-semibold">Riwayat Kehadiran Saya</h2>
             {(data.events ?? []).length === 0 ? (
-              <p className="text-[var(--text-muted)]">Belum ada catatan kehadiran.</p>
+              <p className="text-[var(--v2-text-muted)]">Belum ada catatan kehadiran.</p>
             ) : (
-              <div className="divide-y divide-[var(--border)]">
+              <div className="divide-y divide-[var(--v2-border-base)]">
                 {data.events.slice(0, 20).map((ev) => (
                   <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                     <div>
-                      <span className="font-medium text-[var(--text-primary)]">{EVENT_LABEL[ev.event_type] ?? ev.event_type}</span>
-                      {ev.note && <span className="text-[var(--text-muted)]"> — {ev.note}</span>}
+                      <span className="font-medium text-[var(--v2-text-base)]">{EVENT_LABEL[ev.event_type] ?? ev.event_type}</span>
+                      {ev.note && <span className="text-[var(--v2-text-muted)]"> — {ev.note}</span>}
                     </div>
-                    <span className="font-mono text-[11px] text-[var(--text-muted)]">{tanggalJam(ev.event_at)}</span>
+                    <span className="font-mono text-[11px] text-[var(--v2-text-muted)]">{tanggalJam(ev.event_at)}</span>
                   </div>
                 ))}
               </div>
             )}
             {(data.adjustments ?? []).length > 0 && (
-              <div className="space-y-1.5 border-t border-[var(--border)] pt-3">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Pengajuan Koreksi</p>
+              <div className="space-y-1.5 border-t border-[var(--v2-border-base)] pt-3">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--v2-text-muted)]">Pengajuan Koreksi</p>
                 {data.adjustments.slice(0, 10).map((adj) => (
-                  <div key={adj.id} className="flex flex-wrap justify-between gap-2 text-[var(--warning-fg)]">
+                  <div key={adj.id} className="flex flex-wrap justify-between gap-2 text-[var(--v2-warning-fg)]">
                     <span>{EVENT_LABEL[adj.event_type] ?? adj.event_type} · {adj.reason}</span>
                     <span className="font-mono text-[10px]">{adj.status}</span>
                   </div>

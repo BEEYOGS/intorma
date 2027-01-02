@@ -68,10 +68,10 @@ const CATEGORY_LABELS = Object.fromEntries(
 ) as Record<string, string>;
 
 const PO_STATUS_CLASS: Record<PurchaseOrderStatus, string> = {
-  draft: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-  dipesan: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)] ',
-  diterima: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
-  dibatalkan: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
+  draft: 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
+  dipesan: 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] ',
+  diterima: 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
+  dibatalkan: 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]',
 };
 
 function formatQtyUnit(value: number, unit: string) {
@@ -138,18 +138,18 @@ function DialogFrame({
       aria-label={title}
     >
       <div
-        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-lg border border-[var(--border)] bg-[var(--bg)] shadow-[var(--v2-elevation-floating)] sm:rounded-lg ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] shadow-[var(--v2-elevation-floating)] sm:rounded-lg ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[var(--border)] bg-[var(--bg)] px-5 py-4">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-5 py-4">
           <div className="min-w-0">
-            {eyebrow && <p className="font-mono text-xs text-[var(--text-muted)]">{eyebrow}</p>}
-            <h2 className="mt-0.5 truncate font-display text-lg font-semibold text-[var(--text-primary)]">{title}</h2>
+            {eyebrow && <p className="font-mono text-xs text-[var(--v2-text-muted)]">{eyebrow}</p>}
+            <h2 className="mt-0.5 truncate font-display text-lg font-semibold text-[var(--v2-text-base)]">{title}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={`Tutup ${title}`}
-            className="shrink-0 rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="shrink-0 rounded-md p-1.5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer"
           >
             <X className="size-4" />
           </button>
@@ -319,8 +319,8 @@ function PurchaseOrderDialog({
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-[var(--text-primary)]">Bahan yang dipesan</p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Harga satuan dipakai untuk nilai PO, bukan mengubah harga jual.</p>
+              <p className="text-xs font-medium text-[var(--v2-text-base)]">Bahan yang dipesan</p>
+              <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">Harga satuan dipakai untuk nilai PO, bukan mengubah harga jual.</p>
             </div>
             <Button
               variant="secondary"
@@ -336,7 +336,7 @@ function PurchaseOrderDialog({
               const item = activeItems.find((entry) => entry.id === line.item_id);
               const amount = (Number(line.quantity) || 0) * (Number(line.unit_cost) || 0);
               return (
-                <div key={index} className="grid gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 sm:grid-cols-[minmax(0,1fr)_92px_118px_32px] sm:items-start">
+                <div key={index} className="grid gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3 sm:grid-cols-[minmax(0,1fr)_92px_118px_32px] sm:items-start">
                   <Select
                     value={line.item_id}
                     onValueChange={(value) => selectItem(index, value)}
@@ -371,12 +371,12 @@ function PurchaseOrderDialog({
                     type="button"
                     onClick={() => setLines((prev) => (prev.length === 1 ? prev.map((entry, i) => (i === 0 ? { item_id: '', quantity: '1', unit_cost: '' } : entry)) : prev.filter((_, i) => i !== index)))}
                     aria-label={`Hapus baris ${index + 1}`}
-                    className="comfort-target flex size-9 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--danger)]/10 hover:text-[var(--danger-fg)] cursor-pointer"
+                    className="comfort-target flex size-9 items-center justify-center rounded-md text-[var(--v2-text-muted)] hover:bg-[var(--v2-danger-bg)] hover:text-[var(--v2-danger-fg)] cursor-pointer"
                   >
                     <X className="size-4" />
                   </button>
                   {line.item_id && (
-                    <p className="text-[11px] text-[var(--text-muted)] sm:col-span-4 sm:text-right">
+                    <p className="text-[11px] text-[var(--v2-text-muted)] sm:col-span-4 sm:text-right">
                       Subtotal {rupiah(amount)}{item ? ` · stok saat ini ${formatQtyUnit(item.quantity, item.unit)}` : ''}
                     </p>
                   )}
@@ -386,16 +386,16 @@ function PurchaseOrderDialog({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3">
-          <span className="text-xs text-[var(--text-secondary)]">Total nilai PO</span>
-          <span className="font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(total)}</span>
+        <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-4 py-3">
+          <span className="text-xs text-[var(--v2-text-muted)]">Total nilai PO</span>
+          <span className="font-mono text-base font-semibold tabular-nums text-[var(--v2-text-base)]">{rupiah(total)}</span>
         </div>
 
         {error && (
-          <p role="alert" className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-3 py-2 text-xs text-[var(--danger)]">{error}</p>
+          <p role="alert" className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2 text-xs text-[var(--v2-danger-fg)]">{error}</p>
         )}
 
-        <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
+        <div className="flex justify-end gap-2 border-t border-[var(--v2-border-base)] pt-4">
           <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
           <Button type="submit" loading={saving}>{order ? 'Simpan perubahan' : 'Simpan sebagai draft'}</Button>
         </div>
@@ -517,8 +517,8 @@ function SupplierDialog({
         <FormField id="supplier-notes" label="Catatan">
           <Textarea id="supplier-notes" value={form.notes} onChange={(event) => update('notes', event.target.value)} placeholder="Kondisi pembayaran, jam kirim, dll." maxLength={300} className="min-h-20" />
         </FormField>
-        {error && <p role="alert" className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-3 py-2 text-xs text-[var(--danger)]">{error}</p>}
-        <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
+        {error && <p role="alert" className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2 text-xs text-[var(--v2-danger-fg)]">{error}</p>}
+        <div className="flex justify-end gap-2 border-t border-[var(--v2-border-base)] pt-4">
           <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
           <Button type="submit" loading={saving}>Simpan pemasok</Button>
         </div>
@@ -561,39 +561,39 @@ function PurchaseOrderDetail({
                 Diterima sebagian
               </span>
             )}
-            <span className="text-xs text-[var(--text-muted)]">Dibuat {tanggal(order.created_at)} oleh {order.created_by}</span>
+            <span className="text-xs text-[var(--v2-text-muted)]">Dibuat {tanggal(order.created_at)} oleh {order.created_by}</span>
           </div>
 
-          <div className="grid gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <p className="text-[var(--text-muted)]">Pemasok</p>
-              <p className="mt-1 font-medium text-[var(--text-primary)]">{order.supplier_name}</p>
-              {supplier?.contact_name && <p className="mt-0.5 text-[var(--text-muted)]">{supplier.contact_name}</p>}
-              {supplier?.wa && <a href={waHref(supplier.wa, `Halo ${supplier.name}, kami ingin menanyakan pesanan ${order.code}.`)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[var(--accent)] hover:underline">{supplier.wa}</a>}
+              <p className="text-[var(--v2-text-muted)]">Pemasok</p>
+              <p className="mt-1 font-medium text-[var(--v2-text-base)]">{order.supplier_name}</p>
+              {supplier?.contact_name && <p className="mt-0.5 text-[var(--v2-text-muted)]">{supplier.contact_name}</p>}
+              {supplier?.wa && <a href={waHref(supplier.wa, `Halo ${supplier.name}, kami ingin menanyakan pesanan ${order.code}.`)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[var(--v2-text-accent)] hover:underline">{supplier.wa}</a>}
             </div>
             <div>
-              <p className="text-[var(--text-muted)]">Perkiraan tiba</p>
-              <p className="mt-1 font-medium text-[var(--text-primary)]">{tanggal(order.expected_at)}</p>
-              {supplier && <p className="mt-0.5 text-[var(--text-muted)]">Lead time {supplier.lead_days} hari</p>}
+              <p className="text-[var(--v2-text-muted)]">Perkiraan tiba</p>
+              <p className="mt-1 font-medium text-[var(--v2-text-base)]">{tanggal(order.expected_at)}</p>
+              {supplier && <p className="mt-0.5 text-[var(--v2-text-muted)]">Lead time {supplier.lead_days} hari</p>}
             </div>
             <div>
-              <p className="text-[var(--text-muted)]">Nilai PO</p>
-              <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</p>
-              {order.received_at && <p className="mt-0.5 text-[var(--text-muted)]">Diterima {tanggal(order.received_at)}</p>}
+              <p className="text-[var(--v2-text-muted)]">Nilai PO</p>
+              <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-[var(--v2-text-base)]">{rupiah(order.total)}</p>
+              {order.received_at && <p className="mt-0.5 text-[var(--v2-text-muted)]">Diterima {tanggal(order.received_at)}</p>}
             </div>
             <div>
-              <p className="text-[var(--text-muted)]">Progres penerimaan</p>
-              <p className="mt-1 text-[var(--text-primary)]"><span className="font-mono font-semibold tabular-nums">{progress.lines_complete}</span> / {progress.lines_total} baris selesai</p>
+              <p className="text-[var(--v2-text-muted)]">Progres penerimaan</p>
+              <p className="mt-1 text-[var(--v2-text-base)]"><span className="font-mono font-semibold tabular-nums">{progress.lines_complete}</span> / {progress.lines_total} baris selesai</p>
               <div className="mt-2 h-1.5 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]">
                 <div className="h-full rounded-[2px] bg-[var(--v2-success-fg)] transition-[width]" style={{ width: `${progress.percent}%` }} />
               </div>
-              <p className="mt-1 text-[var(--text-muted)]">{rupiah(calculateReceivedPurchaseOrderTotal(order.lines))} sudah masuk stok</p>
+              <p className="mt-1 text-[var(--v2-text-muted)]">{rupiah(calculateReceivedPurchaseOrderTotal(order.lines))} sudah masuk stok</p>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-md border border-[var(--border)]">
+          <div className="overflow-x-auto rounded-md border border-[var(--v2-border-base)]">
             <table className="w-full min-w-[560px] text-xs">
-              <thead className="bg-[var(--bg-subtle)] text-left text-[var(--text-muted)]">
+              <thead className="bg-[var(--v2-bg-deep)] text-left text-[var(--v2-text-muted)]">
                 <tr>
                   <th className="px-3 py-2.5 font-medium">Bahan</th>
                   <th className="px-3 py-2.5 text-right font-medium">Dipesan</th>
@@ -603,55 +603,55 @@ function PurchaseOrderDetail({
                   <th className="px-3 py-2.5 text-right font-medium">Subtotal</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border)]">
+              <tbody className="divide-y divide-[var(--v2-border-base)]">
                 {order.lines.map((line) => {
                   const remaining = remainingPurchaseOrderQuantity(line);
                   return (
                     <tr key={line.item_id}>
-                      <td className="px-3 py-2.5 text-[var(--text-primary)]">{line.item_name}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{formatQtyUnit(line.quantity, line.unit)}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{formatQtyUnit(line.received_quantity, line.unit)}</td>
-                      <td className={`px-3 py-2.5 text-right tabular-nums ${remaining > 0 ? 'font-medium text-[var(--warning-fg)]' : 'text-[var(--text-muted)]'}`}>{formatQtyUnit(remaining, line.unit)}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{rupiah(line.unit_cost)}</td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-primary)]">{rupiah(Math.round(line.quantity * line.unit_cost))}</td>
+                      <td className="px-3 py-2.5 text-[var(--v2-text-base)]">{line.item_name}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--v2-text-muted)]">{formatQtyUnit(line.quantity, line.unit)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--v2-text-muted)]">{formatQtyUnit(line.received_quantity, line.unit)}</td>
+                      <td className={`px-3 py-2.5 text-right tabular-nums ${remaining > 0 ? 'font-medium text-[var(--v2-warning-fg)]' : 'text-[var(--v2-text-muted)]'}`}>{formatQtyUnit(remaining, line.unit)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--v2-text-muted)]">{rupiah(line.unit_cost)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--v2-text-base)]">{rupiah(Math.round(line.quantity * line.unit_cost))}</td>
                     </tr>
                   );
                 })}
               </tbody>
-              <tfoot className="border-t border-[var(--border)] bg-[var(--bg-subtle)]">
+              <tfoot className="border-t border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]">
                 <tr>
-                  <td colSpan={5} className="px-3 py-2.5 text-right font-medium text-[var(--text-secondary)]">Total</td>
-                  <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</td>
+                  <td colSpan={5} className="px-3 py-2.5 text-right font-medium text-[var(--v2-text-muted)]">Total</td>
+                  <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">{rupiah(order.total)}</td>
                 </tr>
               </tfoot>
             </table>
           </div>
 
           {order.note && (
-            <div className="rounded-md border border-[var(--border)] p-3 text-xs">
-              <p className="text-[var(--text-muted)]">Catatan</p>
-              <p className="mt-1 whitespace-pre-wrap text-[var(--text-secondary)]">{order.note}</p>
+            <div className="rounded-md border border-[var(--v2-border-base)] p-3 text-xs">
+              <p className="text-[var(--v2-text-muted)]">Catatan</p>
+              <p className="mt-1 whitespace-pre-wrap text-[var(--v2-text-muted)]">{order.note}</p>
             </div>
           )}
 
           {order.status === 'diterima' ? (
-            <div className="flex items-start gap-2.5 rounded-md border border-[var(--success)]/30 bg-[var(--success)]/5 p-3 text-xs text-[var(--success)]">
+            <div className="flex items-start gap-2.5 rounded-md border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] p-3 text-xs text-[var(--v2-success-fg)]">
               <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
               <p>Semua barang sudah diterima dan stok untuk {order.lines.length} bahan bertambah otomatis.</p>
             </div>
           ) : progress.partial && (order.status === 'draft' || order.status === 'dipesan') ? (
-            <div className="flex items-start gap-2.5 rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/5 p-3 text-xs text-[var(--warning)]">
+            <div className="flex items-start gap-2.5 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] p-3 text-xs text-[var(--v2-warning-fg)]">
               <Truck className="mt-0.5 size-4 shrink-0" />
               <p>Sebagian barang sudah masuk stok. Terima sisa barang saat sudah tiba; status PO berubah menjadi diterima setelah semua baris lengkap.</p>
             </div>
           ) : order.status === 'dibatalkan' && progress.received > 0 ? (
-            <div className="flex items-start gap-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-secondary)]">
+            <div className="flex items-start gap-2.5 rounded-md border border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] p-3 text-xs text-[var(--v2-text-muted)]">
               <CircleAlert className="mt-0.5 size-4 shrink-0" />
               <p>PO dibatalkan, tetapi barang yang sudah tercatat diterima tetap masuk stok dan tidak dikurangi otomatis.</p>
             </div>
           ) : null}
 
-          <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] pt-4">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--v2-border-base)] pt-4">
             {order.status === 'draft' && (
               <>
                 <Button variant="secondary" onClick={() => onEdit(order)} disabled={busy}><Pencil className="size-4" />Ubah draft</Button>
@@ -753,17 +753,17 @@ function ReceivePurchaseOrderDialog({
     >
       {order && (
         <form onSubmit={(event) => void submit(event)} noValidate className="space-y-4">
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">
             Isi jumlah yang benar-benar tiba. Boleh diterima bertahap; stok hanya bertambah sesuai jumlah yang dicatat di sini dan tidak mengirim WhatsApp otomatis.
           </p>
 
-          <div className="divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)]">
+          <div className="divide-y divide-[var(--v2-border-base)] overflow-hidden rounded-md border border-[var(--v2-border-base)]">
             {remainingLines.map(({ line, remaining }) => (
               <div key={line.item_id} className="grid items-center gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-[var(--text-primary)]">{line.item_name}</p>
-                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                    Dipesan {formatQtyUnit(line.quantity, line.unit)} · diterima {formatQtyUnit(line.received_quantity, line.unit)} · sisa <span className="font-medium text-[var(--warning-fg)]">{formatQtyUnit(remaining, line.unit)}</span>
+                  <p className="truncate text-sm font-medium text-[var(--v2-text-base)]">{line.item_name}</p>
+                  <p className="mt-0.5 text-xs text-[var(--v2-text-muted)]">
+                    Dipesan {formatQtyUnit(line.quantity, line.unit)} · diterima {formatQtyUnit(line.received_quantity, line.unit)} · sisa <span className="font-medium text-[var(--v2-warning-fg)]">{formatQtyUnit(remaining, line.unit)}</span>
                   </p>
                 </div>
                 <Input
@@ -781,32 +781,32 @@ function ReceivePurchaseOrderDialog({
               </div>
             ))}
             {remainingLines.length === 0 && (
-              <p className="p-4 text-sm text-[var(--text-muted)]">Semua barang pada PO ini sudah diterima.</p>
+              <p className="p-4 text-sm text-[var(--v2-text-muted)]">Semua barang pada PO ini sudah diterima.</p>
             )}
           </div>
 
-          <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-xs">
+          <div className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3 text-xs">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[var(--text-secondary)]">Progres setelah penerimaan ini</span>
-              <span className="font-medium text-[var(--text-primary)]">{projected.lines_complete} / {projected.lines_total} baris · {projected.percent}%</span>
+              <span className="text-[var(--v2-text-muted)]">Progres setelah penerimaan ini</span>
+              <span className="font-medium text-[var(--v2-text-base)]">{projected.lines_complete} / {projected.lines_total} baris · {projected.percent}%</span>
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]">
               <div className="h-full rounded-[2px] bg-[var(--v2-success-fg)] transition-[width]" style={{ width: `${projected.percent}%` }} />
             </div>
-            <div className="mt-2 flex items-center justify-between gap-3 text-[var(--text-muted)]">
+            <div className="mt-2 flex items-center justify-between gap-3 text-[var(--v2-text-muted)]">
               <span>Tambahan nilai stok</span>
-              <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(additionValue)}</span>
+              <span className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">{rupiah(additionValue)}</span>
             </div>
           </div>
 
           {error && (
-            <div role="alert" className="flex items-start gap-2.5 rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 p-3 text-xs text-[var(--danger)]">
+            <div role="alert" className="flex items-start gap-2.5 rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] p-3 text-xs text-[var(--v2-danger-fg)]">
               <CircleAlert className="mt-0.5 size-4 shrink-0" />
               <p>{error}</p>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--v2-border-base)] pt-4">
             <Button type="button" variant="secondary" size="sm" onClick={fillAll} disabled={busy || remainingLines.length === 0}>Terima semua sisa</Button>
             <div className="flex gap-2">
               <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Batal</Button>
@@ -1053,26 +1053,26 @@ export function AdminProcurementPage() {
       }
     >
       <div className="space-y-6">
-        <section className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-4">
-          <div className="min-w-0 bg-[var(--bg)] p-3.5 sm:p-4">
-            <p className="text-xs text-[var(--text-muted)]">PO berjalan</p>
-            <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] sm:text-2xl">{openOrders.length}</p>
+        <section className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-border-base)] lg:grid-cols-4">
+          <div className="min-w-0 bg-[var(--v2-bg-base)] p-3.5 sm:p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">PO berjalan</p>
+            <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--v2-text-base)] sm:text-2xl">{openOrders.length}</p>
           </div>
-          <div className="min-w-0 bg-[var(--bg)] p-3.5 sm:p-4">
-            <p className="text-xs text-[var(--text-muted)]">Nilai PO berjalan</p>
-            <p className="mt-1 truncate font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)] sm:text-2xl">{rupiah(openValue)}</p>
+          <div className="min-w-0 bg-[var(--v2-bg-base)] p-3.5 sm:p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Nilai PO berjalan</p>
+            <p className="mt-1 truncate font-mono text-lg font-semibold tabular-nums text-[var(--v2-text-base)] sm:text-2xl">{rupiah(openValue)}</p>
           </div>
-          <div className="min-w-0 bg-[var(--bg)] p-3.5 sm:p-4">
-            <p className="text-xs text-[var(--text-muted)]">Bahan perlu restok</p>
-            <p className={`mt-1 font-mono text-xl font-semibold tabular-nums sm:text-2xl ${restockPlan.length ? 'text-[var(--warning-fg)]' : 'text-[var(--text-primary)]'}`}>{restockPlan.length}</p>
+          <div className="min-w-0 bg-[var(--v2-bg-base)] p-3.5 sm:p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Bahan perlu restok</p>
+            <p className={`mt-1 font-mono text-xl font-semibold tabular-nums sm:text-2xl ${restockPlan.length ? 'text-[var(--v2-warning-fg)]' : 'text-[var(--v2-text-base)]'}`}>{restockPlan.length}</p>
           </div>
-          <div className="min-w-0 bg-[var(--bg)] p-3.5 sm:p-4">
-            <p className="text-xs text-[var(--text-muted)]">Pemasok aktif</p>
-            <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] sm:text-2xl">{activeSuppliers.length}</p>
+          <div className="min-w-0 bg-[var(--v2-bg-base)] p-3.5 sm:p-4">
+            <p className="text-xs text-[var(--v2-text-muted)]">Pemasok aktif</p>
+            <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--v2-text-base)] sm:text-2xl">{activeSuppliers.length}</p>
           </div>
         </section>
 
-        <div role="tablist" aria-label="Bagian pengadaan" className="flex gap-1 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-1">
+        <div role="tablist" aria-label="Bagian pengadaan" className="flex gap-1 overflow-x-auto rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-1">
           {tabs.map((entry) => (
             <button
               key={entry.key}
@@ -1080,10 +1080,10 @@ export function AdminProcurementPage() {
               role="tab"
               aria-selected={tab === entry.key}
               onClick={() => setTab(entry.key)}
-              className={`comfort-target shrink-0 rounded-md px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${tab === entry.key ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+              className={`comfort-target shrink-0 rounded-md px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${tab === entry.key ? 'bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--v2-border-base)]' : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'}`}
             >
               {entry.label}
-              <span className="ml-1.5 font-mono text-[11px] text-[var(--text-muted)]">{entry.count}</span>
+              <span className="ml-1.5 font-mono text-[11px] text-[var(--v2-text-muted)]">{entry.count}</span>
             </button>
           ))}
         </div>
@@ -1094,7 +1094,7 @@ export function AdminProcurementPage() {
           <section className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative w-full sm:max-w-sm">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-muted)]" />
                 <Input value={orderQuery} onChange={(event) => setOrderQuery(event.target.value)} placeholder="Cari kode, pemasok, atau bahan..." className="h-9 pl-8 text-xs" />
               </div>
               <Select
@@ -1123,29 +1123,29 @@ export function AdminProcurementPage() {
               <>
                 <div className="space-y-3 md:hidden">
                   {filteredOrders.map((order) => (
-                    <button key={order.id} type="button" onClick={() => setSelectedOrder(order)} className="w-full cursor-pointer space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-left transition-colors hover:border-[var(--border-strong)]">
+                    <button key={order.id} type="button" onClick={() => setSelectedOrder(order)} className="w-full cursor-pointer space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-left transition-colors hover:border-[var(--v2-border-strong)]">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="font-mono text-xs text-[var(--text-muted)]">{order.code}</p>
-                          <p className="mt-0.5 truncate text-sm font-medium text-[var(--text-primary)]">{order.supplier_name}</p>
+                          <p className="font-mono text-xs text-[var(--v2-text-muted)]">{order.code}</p>
+                          <p className="mt-0.5 truncate text-sm font-medium text-[var(--v2-text-base)]">{order.supplier_name}</p>
                         </div>
                         <span className={`shrink-0 rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-medium ${PO_STATUS_CLASS[order.status]}`}>{purchaseOrderStatusLabel(order.status)}</span>
                       </div>
-                      <div className="flex items-end justify-between gap-3 border-t border-[var(--border)] pt-2.5">
+                      <div className="flex items-end justify-between gap-3 border-t border-[var(--v2-border-base)] pt-2.5">
                         <div>
-                          <p className="text-[11px] text-[var(--text-muted)]">{order.lines.length} bahan · tiba {tanggal(order.expected_at)}</p>
-                          {orderReceiptHint(order) && <p className="mt-0.5 text-[11px] font-medium text-[var(--warning-fg)]">{orderReceiptHint(order)}</p>}
-                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Dibuat {tanggal(order.created_at)}</p>
+                          <p className="text-[11px] text-[var(--v2-text-muted)]">{order.lines.length} bahan · tiba {tanggal(order.expected_at)}</p>
+                          {orderReceiptHint(order) && <p className="mt-0.5 text-[11px] font-medium text-[var(--v2-warning-fg)]">{orderReceiptHint(order)}</p>}
+                          <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">Dibuat {tanggal(order.created_at)}</p>
                         </div>
-                        <p className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</p>
+                        <p className="font-mono text-sm font-semibold tabular-nums text-[var(--v2-text-base)]">{rupiah(order.total)}</p>
                       </div>
                     </button>
                   ))}
                 </div>
 
-                <div className="hidden overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] md:block">
+                <div className="hidden overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] md:block">
                   <table className="w-full text-sm">
-                    <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-left text-xs text-[var(--text-muted)]">
+                    <thead className="border-b border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-left text-xs text-[var(--v2-text-muted)]">
                       <tr>
                         <th className="px-4 py-3 font-medium">PO / Pemasok</th>
                         <th className="px-4 py-3 font-medium">Status</th>
@@ -1154,20 +1154,20 @@ export function AdminProcurementPage() {
                         <th className="px-4 py-3 text-right font-medium">Total</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[var(--border)]">
+                    <tbody className="divide-y divide-[var(--v2-border-base)]">
                       {filteredOrders.map((order) => (
-                        <tr key={order.id} onClick={() => setSelectedOrder(order)} tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedOrder(order); } }} className="cursor-pointer transition-colors hover:bg-[var(--surface-hover)]">
+                        <tr key={order.id} onClick={() => setSelectedOrder(order)} tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedOrder(order); } }} className="cursor-pointer transition-colors hover:bg-[var(--v2-bg-layer-02)]">
                           <td className="px-4 py-3">
-                            <p className="font-mono text-xs text-[var(--text-muted)]">{order.code}</p>
-                            <p className="mt-0.5 font-medium text-[var(--text-primary)]">{order.supplier_name}</p>
+                            <p className="font-mono text-xs text-[var(--v2-text-muted)]">{order.code}</p>
+                            <p className="mt-0.5 font-medium text-[var(--v2-text-base)]">{order.supplier_name}</p>
                           </td>
                           <td className="px-4 py-3"><span className={`inline-flex rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-medium ${PO_STATUS_CLASS[order.status]}`}>{purchaseOrderStatusLabel(order.status)}</span></td>
-                          <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">
+                          <td className="px-4 py-3 text-xs text-[var(--v2-text-muted)]">
                             {order.lines.length} bahan
-                            {orderReceiptHint(order) && <p className="mt-0.5 text-[11px] font-medium text-[var(--warning-fg)]">{orderReceiptHint(order)}</p>}
+                            {orderReceiptHint(order) && <p className="mt-0.5 text-[11px] font-medium text-[var(--v2-warning-fg)]">{orderReceiptHint(order)}</p>}
                           </td>
-                          <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{tanggal(order.expected_at)}</td>
-                          <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</td>
+                          <td className="px-4 py-3 text-xs text-[var(--v2-text-muted)]">{tanggal(order.expected_at)}</td>
+                          <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[var(--v2-text-base)]">{rupiah(order.total)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1180,9 +1180,9 @@ export function AdminProcurementPage() {
 
         {tab === 'restock' && (
           <section className="space-y-4">
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-xs text-[var(--text-secondary)]">
+            <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-4 text-xs text-[var(--v2-text-muted)]">
               <div className="flex items-start gap-2.5">
-                <CircleAlert className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" />
+                <CircleAlert className="mt-0.5 size-4 shrink-0 text-[var(--v2-warning-fg)]" />
                 <p>Rencana restok otomatis menyorot bahan aktif dengan stok di bawah minimum. Target pengisian adalah dua kali batas minimum, dikurangi stok saat ini dan sisa barang yang belum diterima pada PO draft/dipesan.</p>
               </div>
             </div>
@@ -1194,22 +1194,22 @@ export function AdminProcurementPage() {
                 {restockPlan.map((entry) => {
                   const estimated = Math.round((latestCosts[entry.item.id] ?? 0) * entry.suggested_quantity);
                   return (
-                    <div key={entry.item.id} className="flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div key={entry.item.id} className="flex flex-col gap-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex min-w-0 items-start gap-3">
-                        <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md ${entry.urgency === 'kritis' ? 'bg-[var(--danger)]/10 text-[var(--danger)]' : 'bg-[var(--warning)]/10 text-[var(--warning)]'}`}>
+                        <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md ${entry.urgency === 'kritis' ? 'bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]' : 'bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'}`}>
                           <Boxes className="size-4" />
                         </span>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-medium text-[var(--text-primary)]">{entry.item.name}</p>
+                            <p className="text-sm font-medium text-[var(--v2-text-base)]">{entry.item.name}</p>
                             <span className={`rounded-[4px] border-[0.5px] px-1.5 py-0.5 font-mono text-[10px] font-medium ${entry.urgency === 'kritis' ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]' : 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'}`}>{entry.urgency === 'kritis' ? 'Kritis' : 'Menipis'}</span>
                           </div>
-                          <p className="mt-1 text-xs text-[var(--text-secondary)]">Stok {formatQtyUnit(entry.item.quantity, entry.item.unit)} · minimum {formatQtyUnit(entry.item.minimum_quantity, entry.item.unit)}{entry.incoming_quantity > 0 ? ` · ${formatQty(entry.incoming_quantity)} ${entry.item.unit} dalam PO` : ''}</p>
-                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{CATEGORY_LABELS[entry.item.category] ?? entry.item.category} · target {formatQtyUnit(entry.target_quantity, entry.item.unit)}{estimated > 0 ? ` · estimasi ${rupiah(estimated)}` : ''}</p>
+                          <p className="mt-1 text-xs text-[var(--v2-text-muted)]">Stok {formatQtyUnit(entry.item.quantity, entry.item.unit)} · minimum {formatQtyUnit(entry.item.minimum_quantity, entry.item.unit)}{entry.incoming_quantity > 0 ? ` · ${formatQty(entry.incoming_quantity)} ${entry.item.unit} dalam PO` : ''}</p>
+                          <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">{CATEGORY_LABELS[entry.item.category] ?? entry.item.category} · target {formatQtyUnit(entry.target_quantity, entry.item.unit)}{estimated > 0 ? ` · estimasi ${rupiah(estimated)}` : ''}</p>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3 sm:border-0 sm:pt-0">
-                        <p className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">+{formatQty(entry.suggested_quantity)} {entry.item.unit}</p>
+                      <div className="flex items-center justify-between gap-3 border-t border-[var(--v2-border-base)] pt-3 sm:border-0 sm:pt-0">
+                        <p className="font-mono text-sm font-semibold tabular-nums text-[var(--v2-text-base)]">+{formatQty(entry.suggested_quantity)} {entry.item.unit}</p>
                         <Button size="sm" variant="secondary" onClick={() => openNewOrderFromRestock(entry)}><ShoppingCart className="size-3.5" />Buat PO</Button>
                       </div>
                     </div>
@@ -1224,7 +1224,7 @@ export function AdminProcurementPage() {
           <section className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative w-full sm:max-w-sm">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-muted)]" />
                 <Input value={supplierQuery} onChange={(event) => setSupplierQuery(event.target.value)} placeholder="Cari pemasok atau kontak..." className="h-9 pl-8 text-xs" />
               </div>
               <Select value={supplierFilter} onValueChange={(value) => setSupplierFilter(value as SupplierFilter)} options={[{ value: 'aktif', label: 'Pemasok aktif' }, { value: 'arsip', label: 'Diarsipkan' }, { value: 'semua', label: 'Semua pemasok' }]} className="w-full sm:w-40" aria-label="Filter pemasok" />
@@ -1238,34 +1238,34 @@ export function AdminProcurementPage() {
                   const supplierOrders = orders.filter((order) => order.supplier_id === supplier.id && (order.status === 'draft' || order.status === 'dipesan'));
                   const performance = performanceById.get(supplier.id);
                   return (
-                    <article key={supplier.id} className={`flex flex-col rounded-lg border bg-[var(--bg)] p-4 ${supplier.active ? 'border-[var(--border)]' : 'border-dashed border-[var(--border)] opacity-75'}`}>
+                    <article key={supplier.id} className={`flex flex-col rounded-lg border bg-[var(--v2-bg-base)] p-4 ${supplier.active ? 'border-[var(--v2-border-base)]' : 'border-dashed border-[var(--v2-border-base)] opacity-75'}`}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-xs font-semibold text-[var(--text-primary)]">{supplierInitials(supplier.name)}</span>
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] font-mono text-xs font-semibold text-[var(--v2-text-base)]">{supplierInitials(supplier.name)}</span>
                           <div className="min-w-0">
-                            <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">{supplier.name}</h3>
-                            <p className="truncate text-xs text-[var(--text-muted)]">{supplier.contact_name || 'Tanpa nama kontak'}</p>
+                            <h3 className="truncate text-sm font-semibold text-[var(--v2-text-base)]">{supplier.name}</h3>
+                            <p className="truncate text-xs text-[var(--v2-text-muted)]">{supplier.contact_name || 'Tanpa nama kontak'}</p>
                           </div>
                         </div>
                         <span className={`shrink-0 rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-medium ${supplier.active ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]' : 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]'}`}>{supplier.active ? 'Aktif' : 'Arsip'}</span>
                       </div>
                       <dl className="mt-4 flex-1 space-y-1.5 text-xs">
-                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">WhatsApp</dt><dd className="truncate text-right text-[var(--text-secondary)]">{supplier.wa || '-'}</dd></div>
-                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Bahan</dt><dd className="truncate text-right text-[var(--text-secondary)]">{supplier.materials || '-'}</dd></div>
-                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Lead time</dt><dd className="text-right text-[var(--text-secondary)]">{supplier.lead_days} hari</dd></div>
-                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">PO berjalan</dt><dd className="text-right text-[var(--text-secondary)]">{supplierOrders.length}</dd></div>
-                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Tepat waktu</dt><dd className="text-right text-[var(--text-secondary)]">{performance?.on_time_percent != null ? `${performance.on_time_percent}% (${performance.on_time_orders}/${performance.scheduled_orders})` : '-'}</dd></div>
-                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Lead time aktual</dt><dd className="text-right text-[var(--text-secondary)]">{performance?.avg_lead_days != null ? `${performance.avg_lead_days} hari` : '-'}</dd></div>
-                        {performance && performance.overdue_orders > 0 && <div className="flex justify-between gap-3"><dt className="text-[var(--warning-fg)]">Terlambat</dt><dd className="text-right font-medium text-[var(--warning-fg)]">{performance.overdue_orders} PO</dd></div>}
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--v2-text-muted)]">WhatsApp</dt><dd className="truncate text-right text-[var(--v2-text-muted)]">{supplier.wa || '-'}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--v2-text-muted)]">Bahan</dt><dd className="truncate text-right text-[var(--v2-text-muted)]">{supplier.materials || '-'}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--v2-text-muted)]">Lead time</dt><dd className="text-right text-[var(--v2-text-muted)]">{supplier.lead_days} hari</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--v2-text-muted)]">PO berjalan</dt><dd className="text-right text-[var(--v2-text-muted)]">{supplierOrders.length}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--v2-text-muted)]">Tepat waktu</dt><dd className="text-right text-[var(--v2-text-muted)]">{performance?.on_time_percent != null ? `${performance.on_time_percent}% (${performance.on_time_orders}/${performance.scheduled_orders})` : '-'}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--v2-text-muted)]">Lead time aktual</dt><dd className="text-right text-[var(--v2-text-muted)]">{performance?.avg_lead_days != null ? `${performance.avg_lead_days} hari` : '-'}</dd></div>
+                        {performance && performance.overdue_orders > 0 && <div className="flex justify-between gap-3"><dt className="text-[var(--v2-warning-fg)]">Terlambat</dt><dd className="text-right font-medium text-[var(--v2-warning-fg)]">{performance.overdue_orders} PO</dd></div>}
                       </dl>
-                      {supplier.address && <p className="mt-2 line-clamp-2 text-[11px] text-[var(--text-muted)]">{supplier.address}</p>}
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                      {supplier.address && <p className="mt-2 line-clamp-2 text-[11px] text-[var(--v2-text-muted)]">{supplier.address}</p>}
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--v2-border-base)] pt-3">
                         <div className="flex gap-1">
-                          {supplier.wa && <a href={waHref(supplier.wa, `Halo ${supplier.contact_name || supplier.name},`)} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]">Chat</a>}
-                          {supplier.shop_url && <a href={supplier.shop_url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]">Toko</a>}
-                          <button type="button" onClick={() => openEditSupplier(supplier)} className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer">Ubah</button>
+                          {supplier.wa && <a href={waHref(supplier.wa, `Halo ${supplier.contact_name || supplier.name},`)} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--v2-text-accent)] hover:bg-[var(--v2-bg-layer-02)]">Chat</a>}
+                          {supplier.shop_url && <a href={supplier.shop_url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--v2-text-accent)] hover:bg-[var(--v2-bg-layer-02)]">Toko</a>}
+                          <button type="button" onClick={() => openEditSupplier(supplier)} className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer">Ubah</button>
                         </div>
-                        <button type="button" onClick={() => void toggleSupplierActive(supplier)} disabled={busy} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-50 cursor-pointer">
+                        <button type="button" onClick={() => void toggleSupplierActive(supplier)} disabled={busy} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] disabled:opacity-50 cursor-pointer">
                           {supplier.active ? <Archive className="size-3.5" /> : <ArchiveRestore className="size-3.5" />}
                           {supplier.active ? 'Arsipkan' : 'Aktifkan'}
                         </button>

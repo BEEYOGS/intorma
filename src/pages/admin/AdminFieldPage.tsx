@@ -28,12 +28,12 @@ import { useAdminData } from './useAdminData';
 type RangeFilter = 'semua' | 'hari-ini' | 'minggu-ini' | 'lewat';
 
 const STATUS_TONE: Record<FieldStatus, string> = {
-  belum: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-  dijadwalkan: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)] ',
-  berangkat: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)] ',
-  dikerjakan: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
-  selesai: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
-  batal: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
+  belum: 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
+  dijadwalkan: 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] ',
+  berangkat: 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] ',
+  dikerjakan: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+  selesai: 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
+  batal: 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]',
 };
 
 const cx = (...values: Array<string | false | null | undefined>) => values.filter(Boolean).join(' ');
@@ -235,10 +235,10 @@ export function AdminFieldPage() {
             { label: 'Selesai', value: metrics.selesai, hint: 'Sudah serah terima' },
             { label: 'Lewat jadwal', value: metrics.overdue, hint: 'Perlu reschedule' },
           ].map((item) => (
-            <div key={item.label} className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3.5">
-              <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">{item.label}</p>
-              <p className={cx('mt-1 font-mono text-2xl font-semibold tabular-nums', item.label === 'Lewat jadwal' && item.value > 0 && 'text-[var(--danger-fg)]')}>{item.value}</p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{item.hint}</p>
+            <div key={item.label} className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3.5">
+              <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">{item.label}</p>
+              <p className={cx('mt-1 font-mono text-2xl font-semibold tabular-nums', item.label === 'Lewat jadwal' && item.value > 0 && 'text-[var(--v2-danger-fg)]')}>{item.value}</p>
+              <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">{item.hint}</p>
             </div>
           ))}
         </div>
@@ -340,10 +340,10 @@ export function AdminFieldPage() {
           )}
         </section>
 
-        <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] p-3">
+        <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]">
+          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--v2-border-base)] p-3">
             <div className="relative min-w-0 flex-1 sm:max-w-xs">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-muted)]" />
               <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari kode, kru, alamat…" className="pl-8" aria-label="Cari tugas lapangan" />
             </div>
             <div className="flex flex-wrap gap-1" role="group" aria-label="Filter status lapangan">
@@ -384,15 +384,15 @@ export function AdminFieldPage() {
                   className={cx(
                     'rounded-md px-2 py-1.5 text-[10px] font-medium',
                     range === value
-                      ? 'bg-[var(--surface-hover)] text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
+                      ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                      : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]',
                   )}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            <span className="font-mono text-[11px] text-[var(--text-muted)]">{filtered.length} tugas</span>
+            <span className="font-mono text-[11px] text-[var(--v2-text-muted)]">{filtered.length} tugas</span>
           </div>
 
           {loading && !data ? (
@@ -405,13 +405,13 @@ export function AdminFieldPage() {
               description="Aktifkan 'Butuh tim lapangan' di panel SPK pesanan untuk membuat jadwal instalasi."
             />
           ) : (
-            <div className="divide-y divide-[var(--border)]">
+            <div className="divide-y divide-[var(--v2-border-base)]">
               {groups.map(([key, list]) => (
                 <section key={key} className="p-3">
-                  <h2 className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[var(--text-secondary)]">
+                  <h2 className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[var(--v2-text-muted)]">
                     <CalendarDays aria-hidden="true" className="size-3.5" />
                     {groupLabel(key)}
-                    <span className="font-normal text-[var(--text-muted)]">· {list.length}</span>
+                    <span className="font-normal text-[var(--v2-text-muted)]">· {list.length}</span>
                   </h2>
                   <div className="mt-2.5 grid gap-2.5 lg:grid-cols-2">
                     {list.map((order) => {
@@ -422,7 +422,7 @@ export function AdminFieldPage() {
                         field.status !== 'selesai' &&
                         new Date(field.scheduled_at).getTime() < Date.now();
                       return (
-                        <article key={order.code} className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+                        <article key={order.code} className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3.5">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <span className={cx('inline-flex items-center gap-1 rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-semibold', STATUS_TONE[field.status])}>
@@ -430,24 +430,24 @@ export function AdminFieldPage() {
                                 {fieldStatusLabel(field.status)}
                               </span>
                               <h3 className="mt-1.5 truncate text-sm font-semibold">{order.name}</h3>
-                              <p className="truncate font-mono text-[10px] text-[var(--text-muted)]">{order.code} · {order.service_label}</p>
+                              <p className="truncate font-mono text-[10px] text-[var(--v2-text-muted)]">{order.code} · {order.service_label}</p>
                             </div>
-                            <p className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                            <p className="shrink-0 font-mono text-[10px] text-[var(--v2-text-muted)]">
                               {field.scheduled_at ? tanggalJam(field.scheduled_at) : 'Tanpa jadwal'}
                             </p>
                           </div>
 
                           <div className="mt-2.5 space-y-1 text-[11px]">
-                            <p className="flex items-start gap-1.5 text-[var(--text-secondary)]">
-                              <MapPin aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-[var(--text-muted)]" />
+                            <p className="flex items-start gap-1.5 text-[var(--v2-text-muted)]">
+                              <MapPin aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-[var(--v2-text-muted)]" />
                               <span className="line-clamp-2">{field.address || 'Alamat belum diisi'}</span>
                             </p>
-                            <p className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                            <p className="flex items-center gap-1.5 text-[var(--v2-text-muted)]">
                               <UserRound aria-hidden="true" className="size-3 shrink-0" />
                               {field.crew || 'Kru belum ditentukan'}
                             </p>
                             {field.contact_name && (
-                              <p className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                              <p className="flex items-center gap-1.5 text-[var(--v2-text-muted)]">
                                 <Phone aria-hidden="true" className="size-3 shrink-0" />
                                 {field.contact_name}
                               </p>
@@ -455,19 +455,19 @@ export function AdminFieldPage() {
                           </div>
 
                           {overdue && (
-                            <p className="mt-2 inline-flex items-center gap-1 rounded-md bg-[var(--danger)]/10 px-2 py-1 text-[10px] font-medium text-[var(--danger)]">
+                            <p className="mt-2 inline-flex items-center gap-1 rounded-md bg-[var(--v2-danger-bg)] px-2 py-1 text-[10px] font-medium text-[var(--v2-danger-fg)]">
                               <AlertTriangle aria-hidden="true" className="size-3" />
                               Sudah lewat jadwal
                             </p>
                           )}
                           {field.status === 'selesai' && (
-                            <p className="mt-2 inline-flex items-center gap-1 text-[10px] text-[var(--success-fg)]">
+                            <p className="mt-2 inline-flex items-center gap-1 text-[10px] text-[var(--v2-success-fg)]">
                               <CheckCircle2 aria-hidden="true" className="size-3" />
                               Diterima {field.signature || '-'} · {field.completed_at ? tanggalJam(field.completed_at) : '-'}
                             </p>
                           )}
 
-                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] pt-2.5">
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--v2-border-base)] pt-2.5">
                             {next && (
                               <Button size="sm" loading={busy === order.code} disabled={busy !== null} onClick={() => void updateStatus(order, next.to)}>
                                 {next.to === 'berangkat' ? <Navigation aria-hidden="true" className="size-3.5" /> : next.to === 'selesai' ? <Signature aria-hidden="true" className="size-3.5" /> : <Clock3 aria-hidden="true" className="size-3.5" />}
@@ -475,13 +475,13 @@ export function AdminFieldPage() {
                               </Button>
                             )}
                             {field.contact_name && (
-                              <a href={waHref(order.wa, 'Halo ' + order.name + ', tim ' + (field.crew || 'instalasi') + ' menuju lokasi.')} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]">
+                              <a href={waHref(order.wa, 'Halo ' + order.name + ', tim ' + (field.crew || 'instalasi') + ' menuju lokasi.')} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-[11px] font-medium text-[var(--v2-text-accent)] hover:bg-[var(--v2-bg-layer-02)]">
                                 Chat klien
                               </a>
                             )}
-                            {field.before_url && <a href={field.before_url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]">Foto awal</a>}
-                            {field.after_url && <a href={field.after_url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]">Foto akhir</a>}
-                            <AppLink href="/admin" className="ml-auto text-[11px] font-medium text-[var(--accent)] hover:underline">Pesanan</AppLink>
+                            {field.before_url && <a href={field.before_url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-[11px] font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]">Foto awal</a>}
+                            {field.after_url && <a href={field.after_url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-[11px] font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]">Foto akhir</a>}
+                            <AppLink href="/admin" className="ml-auto text-[11px] font-medium text-[var(--v2-text-accent)] hover:underline">Pesanan</AppLink>
                           </div>
                         </article>
                       );

@@ -39,14 +39,14 @@ function ToolCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5">
+    <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:p-5">
       <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)]">
+        <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--v2-border-base)] text-[var(--v2-text-muted)]">
           <Icon className="size-3.5" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h2>
-          <p className="mt-0.5 text-xs text-[var(--text-muted)]">{description}</p>
+          <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">{title}</h2>
+          <p className="mt-0.5 text-xs text-[var(--v2-text-muted)]">{description}</p>
         </div>
       </div>
       <div className="mt-4 space-y-4">{children}</div>
@@ -56,9 +56,9 @@ function ToolCard({
 
 function ResultRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-[var(--border)] py-1.5 last:border-b-0">
-      <dt className="text-xs text-[var(--text-muted)]">{label}</dt>
-      <dd className="font-mono text-sm text-[var(--text-primary)]">{value}</dd>
+    <div className="flex items-baseline justify-between gap-3 border-b border-[var(--v2-border-base)] py-1.5 last:border-b-0">
+      <dt className="text-xs text-[var(--v2-text-muted)]">{label}</dt>
+      <dd className="font-mono text-sm text-[var(--v2-text-base)]">{value}</dd>
     </div>
   );
 }
@@ -276,7 +276,7 @@ export function AdminDesignToolsPage() {
             </div>
             {conversion ? (
               <>
-                <dl className="rounded-md border border-[var(--border)] px-3">
+                <dl className="rounded-md border border-[var(--v2-border-base)] px-3">
                   <ResultRow label="Milimeter" value={`${conversion.mm} mm`} />
                   <ResultRow label="Sentimeter" value={`${conversion.cm} cm`} />
                   <ResultRow label="Meter" value={`${conversion.m} m`} />
@@ -291,7 +291,7 @@ export function AdminDesignToolsPage() {
                 </Button>
               </>
             ) : (
-              <p className="text-xs text-[var(--danger-fg)]">
+              <p className="text-xs text-[var(--v2-danger-fg)]">
                 Isi nilai lebih dari 0 (maksimal 100 meter).
               </p>
             )}
@@ -314,7 +314,7 @@ export function AdminDesignToolsPage() {
               </FormField>
             </div>
             {plan.error ? (
-              <p className="text-xs text-[var(--danger-fg)]">{plan.error}</p>
+              <p className="text-xs text-[var(--v2-danger-fg)]">{plan.error}</p>
             ) : (
               <>
                 <div className="overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3">
@@ -340,19 +340,19 @@ export function AdminDesignToolsPage() {
                         cx={point.x}
                         cy={point.y}
                         r={Math.max(numberValue(bannerWidth), numberValue(bannerHeight)) * 0.012}
-                        className="fill-[var(--success)]"
+                        className="fill-[var(--v2-success-fg)]"
                       />
                     ))}
                   </svg>
                 </div>
-                <dl className="rounded-md border border-[var(--border)] px-3">
+                <dl className="rounded-md border border-[var(--v2-border-base)] px-3">
                   <ResultRow label="Total titik" value={`${plan.count} mata ayam`} />
                   <ResultRow label="Per sisi" value={`atas ${plan.perEdge.top} · bawah ${plan.perEdge.bottom} · kiri ${plan.perEdge.left} · kanan ${plan.perEdge.right}`} />
                   <ResultRow label="Keliling" value={`${plan.perimeterM} m`} />
                   <ResultRow label="Jarak dipakai" value={`${plan.spacingCm} cm`} />
                 </dl>
                 {plan.warning && (
-                  <p className="text-xs text-[var(--warning-fg)]">{plan.warning}</p>
+                  <p className="text-xs text-[var(--v2-warning-fg)]">{plan.warning}</p>
                 )}
                 <Button variant="secondary" size="sm" onClick={() => copy(eyeletNote)}>
                   <Copy className="size-3.5" /> Salin ringkasan
@@ -387,12 +387,12 @@ export function AdminDesignToolsPage() {
               </FormField>
             </div>
             {imposition.error || !imposition.best ? (
-              <p className="text-xs text-[var(--danger-fg)]">
+              <p className="text-xs text-[var(--v2-danger-fg)]">
                 {imposition.error ?? 'Tidak ada kombinasi yang muat.'}
               </p>
             ) : (
               <>
-                <dl className="rounded-md border border-[var(--border)] px-3">
+                <dl className="rounded-md border border-[var(--v2-border-base)] px-3">
                   <ResultRow label="Paling banyak" value={`${imposition.best.count} pcs`} />
                   <ResultRow
                     label="Susunan"
@@ -423,15 +423,15 @@ export function AdminDesignToolsPage() {
               <Input id="tool-distance" inputMode="decimal" value={distanceM} onChange={(event) => setDistanceM(event.target.value)} />
             </FormField>
             {viewing.error ? (
-              <p className="text-xs text-[var(--danger-fg)]">{viewing.error}</p>
+              <p className="text-xs text-[var(--v2-danger-fg)]">{viewing.error}</p>
             ) : (
               <>
-                <dl className="rounded-md border border-[var(--border)] px-3">
+                <dl className="rounded-md border border-[var(--v2-border-base)] px-3">
                   <ResultRow label="DPI minimum" value={`${viewing.dpi} dpi`} />
                   <ResultRow label="Huruf minimum" value={`${viewing.minTextMm} mm / ${viewing.minTextPt} pt`} />
                   <ResultRow label="Media acuan" value={viewing.mediaHint} />
                 </dl>
-                <p className="text-xs text-[var(--text-muted)]">
+                <p className="text-xs text-[var(--v2-text-muted)]">
                   Acuan: 300 DPI nyaman pada 25 cm, tinggi huruf ±1 inci per 10 kaki jarak baca.
                 </p>
                 <Button variant="secondary" size="sm" onClick={() => copy(viewingNote)}>
@@ -466,19 +466,19 @@ export function AdminDesignToolsPage() {
               </FormField>
             </div>
             {!preflightResult ? (
-              <p className="text-xs text-[var(--danger-fg)]">Isi ukuran dan piksel lebih dari 0.</p>
+              <p className="text-xs text-[var(--v2-danger-fg)]">Isi ukuran dan piksel lebih dari 0.</p>
             ) : (
               <>
-                <div className={preflightResult.status === 'ok' ? 'rounded-md border border-[var(--success)]/30 bg-[var(--success)]/5 px-3 py-2' : preflightResult.status === 'warn' ? 'rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/5 px-3 py-2' : 'rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-3 py-2'}>
+                <div className={preflightResult.status === 'ok' ? 'rounded-md border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-3 py-2' : preflightResult.status === 'warn' ? 'rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-3 py-2' : 'rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2'}>
                   <p className="font-mono text-xs font-semibold">{preflightResult.status === 'ok' ? 'LOLOS PRE-FLIGHT' : preflightResult.status === 'warn' ? 'PERLU DICEK' : 'BERISIKO CETAK'}</p>
-                  <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">DPI efektif {preflightResult.effectiveDpi} · safe area {preflightResult.safeAreaMm} mm</p>
+                  <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">DPI efektif {preflightResult.effectiveDpi} · safe area {preflightResult.safeAreaMm} mm</p>
                 </div>
-                <dl className="rounded-md border border-[var(--border)] px-3">
+                <dl className="rounded-md border border-[var(--v2-border-base)] px-3">
                   <ResultRow label="Piksel wajib" value={preflightResult.requiredWidthPx + ' x ' + preflightResult.requiredHeightPx + ' px'} />
                   <ResultRow label="Dengan bleed" value={preflightResult.bleedWidthPx + ' x ' + preflightResult.bleedHeightPx + ' px'} />
                   <ResultRow label="Status" value={preflightResult.status === 'ok' ? 'Aman' : preflightResult.status === 'warn' ? 'Perlu perbaikan' : 'Jangan cetak'} />
                 </dl>
-                <ul className="space-y-1 text-xs text-[var(--text-secondary)]">
+                <ul className="space-y-1 text-xs text-[var(--v2-text-muted)]">
                   {preflightResult.messages.map((message) => (
                     <li key={message}>• {message}</li>
                   ))}
@@ -571,22 +571,22 @@ export function AdminDesignToolsPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <FormField id="ct-fg" label="Warna teks">
                 <div className="flex gap-2">
-                  <input type="color" value={fgColor} onChange={(event) => setFgColor(event.target.value)} className="h-9 w-10 rounded border border-[var(--border)] bg-transparent" aria-label="Pilih warna teks" />
+                  <input type="color" value={fgColor} onChange={(event) => setFgColor(event.target.value)} className="h-9 w-10 rounded border border-[var(--v2-border-base)] bg-transparent" aria-label="Pilih warna teks" />
                   <Input id="ct-fg" value={fgColor} onChange={(event) => setFgColor(event.target.value)} />
                 </div>
               </FormField>
               <FormField id="ct-bg" label="Warna latar">
                 <div className="flex gap-2">
-                  <input type="color" value={bgColor} onChange={(event) => setBgColor(event.target.value)} className="h-9 w-10 rounded border border-[var(--border)] bg-transparent" aria-label="Pilih warna latar" />
+                  <input type="color" value={bgColor} onChange={(event) => setBgColor(event.target.value)} className="h-9 w-10 rounded border border-[var(--v2-border-base)] bg-transparent" aria-label="Pilih warna latar" />
                   <Input id="ct-bg" value={bgColor} onChange={(event) => setBgColor(event.target.value)} />
                 </div>
               </FormField>
             </div>
-            <div className="rounded-md border border-[var(--border)] p-4 text-center" style={{ backgroundColor: bgColor, color: fgColor }}>
+            <div className="rounded-md border border-[var(--v2-border-base)] p-4 text-center" style={{ backgroundColor: bgColor, color: fgColor }}>
               <p className="text-sm font-semibold">Contoh teks produksi</p>
               <p className="text-xs">Ukuran kecil harus tetap terbaca.</p>
             </div>
-            <dl className="rounded-md border border-[var(--border)] px-3">
+            <dl className="rounded-md border border-[var(--v2-border-base)] px-3">
               <ResultRow label="Rasio kontras" value={ratio ? ratio + ':1' : '-'} />
               <ResultRow label="Level WCAG" value={ratio ? contrastGrade(ratio) : '-'} />
               <ResultRow label="Target teks normal" value="Minimal 4.5:1" />

@@ -47,30 +47,30 @@ const SORT_OPTIONS = [
 type CustomerSortMode = (typeof SORT_OPTIONS)[number]['id'];
 
 const SEGMENT_TONE_CLASS: Record<CustomerSegment, string> = {
-  VIP: 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
-  Repeat: 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success-fg)]',
-  Berisiko: 'border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
-  Baru: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+  VIP: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+  Repeat: 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
+  Berisiko: 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]',
+  Baru: 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
 };
 
 const PRIORITY_TONE_CLASS: Record<CustomerIntel['priority'], string> = {
-  TINGGI: 'border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
-  SEDANG: 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
-  RENDAH: 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]',
+  TINGGI: 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]',
+  SEDANG: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+  RENDAH: 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)]',
 };
 
 const FOLLOW_UP_TONE_CLASS: Record<FollowUpOutcomeTone, string> = {
-  neutral: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-  success: 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success-fg)]',
-  warning: 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
-  danger: 'border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
+  neutral: 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
+  success: 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
+  warning: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+  danger: 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]',
 };
 
 const filterChipClass = (active: boolean) =>
-  `inline-flex min-h-11 items-center gap-1.5 rounded-md  border px-3 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+  `inline-flex min-h-11 items-center gap-1.5 rounded-md  border px-3 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
     active
-      ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent-on-soft)]'
-      : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+      ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+      : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]'
   }`;
 
 export function AdminCustomersPage() {
@@ -287,28 +287,28 @@ export function AdminCustomersPage() {
     <AdminShell active="customers" title="Pelanggan">
       <div className="space-y-6">
         {/* KPI Strip (Geist × Nyx × in.torma ) */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] ">
-          <div className="bg-[var(--bg)] p-4 min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Total Pelanggan</p>
-            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-border-base)] ">
+          <div className="bg-[var(--v2-bg-base)] p-4 min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">Total Pelanggan</p>
+            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-medium tracking-[-0.03em] tabular-nums text-[var(--v2-text-base)]">
               {kpis.total}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-4 min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Pelanggan Repeat (2+)</p>
-            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
+          <div className="bg-[var(--v2-bg-base)] p-4 min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">Pelanggan Repeat (2+)</p>
+            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-medium tracking-[-0.03em] tabular-nums text-[var(--v2-text-base)]">
               {kpis.repeatCount}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-4 min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Total Belanja Lunas</p>
-            <p className="mt-1.5 font-display text-xl sm:text-2xl font-medium tracking-[-0.03em] tabular-nums truncate text-[var(--success-fg)]">
+          <div className="bg-[var(--v2-bg-base)] p-4 min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">Total Belanja Lunas</p>
+            <p className="mt-1.5 font-display text-xl sm:text-2xl font-medium tracking-[-0.03em] tabular-nums truncate text-[var(--v2-success-fg)]">
               {rupiah(kpis.totalSpent)}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
-            <p className="text-xs text-[var(--text-muted)]">Tagihan Tertunda</p>
-            <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate text-[var(--warning-fg)]">
+          <div className="bg-[var(--v2-bg-base)] p-3.5 sm:p-4 min-w-0">
+            <p className="text-xs text-[var(--v2-text-muted)]">Tagihan Tertunda</p>
+            <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate text-[var(--v2-warning-fg)]">
               {rupiah(kpis.totalDue)}
             </p>
           </div>
@@ -317,80 +317,80 @@ export function AdminCustomersPage() {
         {/* Intelijen Pelanggan (RFM · Churn · Follow-up) */}
         <section
           aria-labelledby="customer-intel-title"
-          className="relative overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5"
+          className="relative overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:p-5"
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/80 to-transparent"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--v2-text-accent)]/80 to-transparent"
           />
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-text-muted)]">
                 Customer Intelligence
               </p>
               <h2
                 id="customer-intel-title"
-                className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]"
+                className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-[var(--v2-text-base)]"
               >
-                <Sparkles aria-hidden="true" className="size-4 text-[var(--accent)]" />
+                <Sparkles aria-hidden="true" className="size-4 text-[var(--v2-text-accent)]" />
                 Intelijen Pelanggan
               </h2>
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
+              <p className="mt-1 text-xs text-[var(--v2-text-muted)]">
                 Skor RFM, risiko churn, dan draf follow-up WhatsApp dihitung otomatis dari riwayat
                 pesanan.
               </p>
             </div>
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
               {intelSummary.total} pelanggan
             </span>
           </div>
           <div
-            className={`mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] ${
+            className={`mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-border-base)] ${
               canManageFollowUps ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
             }`}
           >
-            <div className="min-w-0 bg-[var(--bg-subtle)] p-3.5">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+            <div className="min-w-0 bg-[var(--v2-bg-deep)] p-3.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                 Perlu Follow-Up
               </p>
-              <p className="mt-1 font-display text-2xl font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
+              <p className="mt-1 font-display text-2xl font-medium tracking-[-0.03em] tabular-nums text-[var(--v2-text-base)]">
                 {intelSummary.needFollowUp}
               </p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+              <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                 {intelSummary.highPriority} prioritas tinggi
               </p>
             </div>
-            <div className="min-w-0 bg-[var(--bg-subtle)] p-3.5">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+            <div className="min-w-0 bg-[var(--v2-bg-deep)] p-3.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                 Risiko Churn Tinggi
               </p>
-              <p className="mt-1 font-display text-2xl font-medium tracking-[-0.03em] tabular-nums text-[var(--danger-fg)]">
+              <p className="mt-1 font-display text-2xl font-medium tracking-[-0.03em] tabular-nums text-[var(--v2-danger-fg)]">
                 {intelSummary.atRisk}
               </p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+              <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                 belum order &gt; 2 siklus
               </p>
             </div>
-            <div className="min-w-0 bg-[var(--bg-subtle)] p-3.5">
-              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+            <div className="min-w-0 bg-[var(--v2-bg-deep)] p-3.5">
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                 Pelanggan VIP
               </p>
-              <p className="mt-1 font-display text-2xl font-medium tracking-[-0.03em] tabular-nums text-[var(--warning-fg)]">
+              <p className="mt-1 font-display text-2xl font-medium tracking-[-0.03em] tabular-nums text-[var(--v2-warning-fg)]">
                 {intelSummary.vip}
               </p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+              <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                 prioritas retensi
               </p>
             </div>
             {canManageFollowUps && (
-              <div className="min-w-0 bg-[var(--bg-subtle)] p-3.5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+              <div className="min-w-0 bg-[var(--v2-bg-deep)] p-3.5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                   Jurnal Follow-Up
                 </p>
-                <p className="mt-1 font-display text-2xl font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
+                <p className="mt-1 font-display text-2xl font-medium tracking-[-0.03em] tabular-nums text-[var(--v2-text-base)]">
                   {followUpSummary.total}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                   {followUpSummary.overdue} terlambat · {followUpSummary.dueSoon} jatuh tempo
                 </p>
               </div>
@@ -400,29 +400,29 @@ export function AdminCustomersPage() {
 
         {/* Search */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-[var(--text-muted)]">
+          <p className="text-xs text-[var(--v2-text-muted)]">
             Data agregat pelanggan otomatis disusun dari nomor WhatsApp setiap pesanan.
           </p>
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--text-muted)]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--v2-text-muted)]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama atau nomor WhatsApp..."
-              className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="h-9 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] pl-8 pr-3 text-xs text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-muted)] focus:border-[var(--v2-border-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
             />
           </div>
         </div>
 
         {/* Filter segmen & urutan intelijen */}
-        <div className="space-y-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+        <div className="space-y-2.5 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3">
           <div
             role="group"
             aria-label="Filter segmen pelanggan"
             className="flex flex-wrap items-center gap-2"
           >
-            <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+            <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
               Segmen
             </span>
             {SEGMENT_FILTERS.map((option) => {
@@ -448,7 +448,7 @@ export function AdminCustomersPage() {
             aria-label="Urutkan pelanggan"
             className="flex flex-wrap items-center gap-2"
           >
-            <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+            <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
               Urutkan
             </span>
             {SORT_OPTIONS.map((option) => {
@@ -470,8 +470,8 @@ export function AdminCustomersPage() {
 
         {/* Duplikat nomor WA */}
         {duplicates.length > 0 && (
-          <div className="rounded-md border border-[var(--warning-fg)]/40 bg-[var(--warning-fg)]/5 p-3 text-xs text-[var(--text-secondary)]">
-            <p className="font-medium text-[var(--warning-fg)]">
+          <div className="rounded-md border border-[var(--v2-warning-fg)]/40 bg-[var(--v2-warning-fg)]/5 p-3 text-xs text-[var(--v2-text-muted)]">
+            <p className="font-medium text-[var(--v2-warning-fg)]">
               Peringatan: {duplicates.length} nomor WhatsApp terdeteksi duplikat.
             </p>
             <ul className="mt-1.5 space-y-0.5">
@@ -515,14 +515,14 @@ export function AdminCustomersPage() {
                     key={cust.wa}
                     type="button"
                     onClick={() => setSelectedCustomer(cust)}
-                    className="w-full text-left rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-2.5 hover:border-[var(--accent)]/60 cursor-pointer transition-colors"
+                    className="w-full text-left rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 space-y-2.5 hover:border-[var(--v2-border-focus)] cursor-pointer transition-colors"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-medium text-sm text-[var(--text-primary)] truncate">
+                        <p className="font-medium text-sm text-[var(--v2-text-base)] truncate">
                           {cust.name}
                         </p>
-                        <p className="font-mono text-xs text-[var(--text-muted)]">{cust.wa}</p>
+                        <p className="font-mono text-xs text-[var(--v2-text-muted)]">{cust.wa}</p>
                       </div>
                       {intel && (
                         <span
@@ -532,22 +532,22 @@ export function AdminCustomersPage() {
                         </span>
                       )}
                     </div>
-                    <div className="grid grid-cols-2 gap-2 border-t border-[var(--border)] pt-2.5 text-xs">
+                    <div className="grid grid-cols-2 gap-2 border-t border-[var(--v2-border-base)] pt-2.5 text-xs">
                       <div>
-                        <p className="text-[11px] text-[var(--text-muted)]">Belanja Lunas</p>
-                        <p className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+                        <p className="text-[11px] text-[var(--v2-text-muted)]">Belanja Lunas</p>
+                        <p className="font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
                           {rupiah(cust.spent)}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[11px] text-[var(--text-muted)]">{cust.orders} order · Terakhir</p>
-                        <p className="font-mono text-[var(--text-secondary)]">
+                        <p className="text-[11px] text-[var(--v2-text-muted)]">{cust.orders} order · Terakhir</p>
+                        <p className="font-mono text-[var(--v2-text-muted)]">
                           {tanggal(cust.last_at)}
                         </p>
                       </div>
                     </div>
                     {intel && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 text-[10px] text-[var(--text-muted)]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2 text-[10px] text-[var(--v2-text-muted)]">
                         <span className="font-mono tabular-nums">
                           RFM {intel.rfm.total}/15 · Risiko churn {intel.churn.riskScore}%
                         </span>
@@ -564,10 +564,10 @@ export function AdminCustomersPage() {
             </div>
 
             {/* Desktop Customer Table */}
-            <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] ">
+            <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] ">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[var(--border)] text-[11px] font-medium text-[var(--text-muted)]">
+                  <tr className="border-b border-[var(--v2-border-base)] text-[11px] font-medium text-[var(--v2-text-muted)]">
                     <th className="py-3 px-4">Pelanggan</th>
                     <th className="py-3 px-4">WhatsApp</th>
                     <th className="py-3 px-4">Total Pesanan</th>
@@ -578,17 +578,17 @@ export function AdminCustomersPage() {
                     <th className="py-3 px-4 text-right">Riwayat</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border)] text-sm">
+                <tbody className="divide-y divide-[var(--v2-border-base)] text-sm">
                   {visible.map((cust) => {
                     const intel = intelByWa.get(cust.wa);
                     return (
                     <tr
                       key={cust.wa}
                       onClick={() => setSelectedCustomer(cust)}
-                      className="hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
+                      className="hover:bg-[var(--v2-bg-layer-02)] cursor-pointer transition-colors"
                     >
                       <td className="py-3 px-4">
-                        <p className="font-medium text-[var(--text-primary)]">{cust.name}</p>
+                        <p className="font-medium text-[var(--v2-text-base)]">{cust.name}</p>
                         {(() => {
                           const badges = evaluateCustomerBadges(cust);
                           if (badges.length > 0) {
@@ -607,29 +607,29 @@ export function AdminCustomersPage() {
                             );
                           }
                           return cust.orders >= 2 ? (
-                            <p className="text-[11px] text-[var(--success-fg)]">
+                            <p className="text-[11px] text-[var(--v2-success-fg)]">
                               Pelanggan repeat
                             </p>
                           ) : null;
                         })()}
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs text-[var(--text-secondary)]">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs text-[var(--v2-text-muted)]">
                         {cust.wa}
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--text-primary)]">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--v2-text-base)]">
                         {cust.orders} ({cust.paid_orders} lunas)
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--text-primary)]">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--v2-text-base)]">
                         {rupiah(cust.spent)}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums">
                         {cust.due > 0 ? (
-                          <span className="text-[var(--warning-fg)]">{rupiah(cust.due)}</span>
+                          <span className="text-[var(--v2-warning-fg)]">{rupiah(cust.due)}</span>
                         ) : (
-                          <span className="text-[var(--text-muted)]">{rupiah(0)}</span>
+                          <span className="text-[var(--v2-text-muted)]">{rupiah(0)}</span>
                         )}
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap text-xs text-[var(--text-muted)]">
+                      <td className="py-3 px-4 whitespace-nowrap text-xs text-[var(--v2-text-muted)]">
                         {tanggal(cust.last_at)}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
@@ -640,16 +640,16 @@ export function AdminCustomersPage() {
                             >
                               {intel.segment.label}
                             </span>
-                            <p className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                            <p className="font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
                               RFM {intel.rfm.total}/15 · Churn {intel.churn.riskScore}%
                             </p>
                           </div>
                         ) : (
-                          <span className="text-xs text-[var(--text-muted)]">-</span>
+                          <span className="text-xs text-[var(--v2-text-muted)]">-</span>
                         )}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-right">
-                        <span className="text-xs font-medium text-[var(--text-secondary)]">
+                        <span className="text-xs font-medium text-[var(--v2-text-muted)]">
                           Lihat →
                         </span>
                       </td>
@@ -664,7 +664,7 @@ export function AdminCustomersPage() {
                 <button
                   type="button"
                   onClick={() => setShowAll(true)}
-                  className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
+                  className="text-xs font-medium text-[var(--v2-text-accent)] hover:underline cursor-pointer"
                 >
                   Tampilkan semua ({filtered.length})
                 </button>
@@ -684,34 +684,34 @@ export function AdminCustomersPage() {
           }}
           className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs"
         >
-          <div className="w-full max-w-lg bg-[var(--bg)] border-l border-[var(--border)] h-full overflow-y-auto p-6">
-            <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
+          <div className="w-full max-w-lg bg-[var(--v2-bg-base)] border-l border-[var(--v2-border-base)] h-full overflow-y-auto p-6">
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--v2-border-base)] pb-4">
               <div>
-                <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+                <h2 className="text-lg font-semibold text-[var(--v2-text-base)]">
                   {selectedCustomer.name}
                 </h2>
-                <p className="font-mono text-xs text-[var(--text-muted)]">{selectedCustomer.wa}</p>
+                <p className="font-mono text-xs text-[var(--v2-text-muted)]">{selectedCustomer.wa}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedCustomer(null)}
                 aria-label="Tutup detail pelanggan"
-                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] cursor-pointer"
               >
                 <X aria-hidden="true" className="size-4" />
               </button>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--border)] bg-[var(--border)] text-xs">
-              <div className="bg-[var(--bg-subtle)] p-3">
-                <span className="text-[var(--text-muted)]">Total Belanja</span>
+            <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-border-base)] text-xs">
+              <div className="bg-[var(--v2-bg-deep)] p-3">
+                <span className="text-[var(--v2-text-muted)]">Total Belanja</span>
                 <p className="mt-1 font-mono text-sm font-semibold tabular-nums">
                   {rupiah(selectedCustomer.spent)}
                 </p>
               </div>
-              <div className="bg-[var(--bg-subtle)] p-3">
-                <span className="text-[var(--text-muted)]">Tagihan Aktif</span>
-                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-[var(--warning-fg)]">
+              <div className="bg-[var(--v2-bg-deep)] p-3">
+                <span className="text-[var(--v2-text-muted)]">Tagihan Aktif</span>
+                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-[var(--v2-warning-fg)]">
                   {rupiah(selectedCustomer.due)}
                 </p>
               </div>
@@ -720,16 +720,16 @@ export function AdminCustomersPage() {
             {selectedIntel && (
               <section
                 aria-labelledby="customer-intel-drawer-title"
-                className="mt-4 space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4"
+                className="mt-4 space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-text-muted)]">
                       Intelijen Pelanggan
                     </p>
                     <h3
                       id="customer-intel-drawer-title"
-                      className="mt-1 text-sm font-semibold text-[var(--text-primary)]"
+                      className="mt-1 text-sm font-semibold text-[var(--v2-text-base)]"
                     >
                       {selectedIntel.segment.label}
                     </h3>
@@ -742,35 +742,35 @@ export function AdminCustomersPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                  <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                       Skor RFM
                     </p>
-                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)]">
+                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-[var(--v2-text-base)]">
                       {selectedIntel.rfm.total}
-                      <span className="text-xs text-[var(--text-muted)]">/15</span>
+                      <span className="text-xs text-[var(--v2-text-muted)]">/15</span>
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                    <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                       R{selectedIntel.rfm.r} · F{selectedIntel.rfm.f} · M{selectedIntel.rfm.m} ·{' '}
                       {selectedIntel.rfm.label}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                  <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                       Risiko Churn
                     </p>
                     <p
                       className={`mt-1 font-mono text-lg font-semibold tabular-nums ${
                         selectedIntel.churn.band === 'BERISIKO'
-                          ? 'text-[var(--danger-fg)]'
+                          ? 'text-[var(--v2-danger-fg)]'
                           : selectedIntel.churn.band === 'PERHATIAN'
-                            ? 'text-[var(--warning-fg)]'
-                            : 'text-[var(--success-fg)]'
+                            ? 'text-[var(--v2-warning-fg)]'
+                            : 'text-[var(--v2-success-fg)]'
                       }`}
                     >
                       {selectedIntel.churn.riskScore}%
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                    <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                       {selectedIntel.churn.label} · siklus {selectedIntel.avgCycleDays} hari
                     </p>
                   </div>
@@ -778,7 +778,7 @@ export function AdminCustomersPage() {
 
                 <div>
                   <div
-                    className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]"
+                    className="h-1.5 overflow-hidden rounded-full bg-[var(--v2-bg-layer-02)]"
                     role="progressbar"
                     aria-label={`Risiko churn ${selectedCustomer.name}`}
                     aria-valuemin={0}
@@ -788,28 +788,28 @@ export function AdminCustomersPage() {
                     <div
                       className={`h-full rounded-full ${
                         selectedIntel.churn.band === 'BERISIKO'
-                          ? 'bg-[var(--danger)]'
+                          ? 'bg-[var(--v2-danger-fg)]'
                           : selectedIntel.churn.band === 'PERHATIAN'
-                            ? 'bg-[var(--warning)]'
-                            : 'bg-[var(--success)]'
+                            ? 'bg-[var(--v2-warning-fg)]'
+                            : 'bg-[var(--v2-success-fg)]'
                       }`}
                       style={{ width: `${selectedIntel.churn.riskScore}%` }}
                     />
                   </div>
-                  <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  <p className="mt-2 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
                     {selectedIntel.priorityReason} {selectedIntel.segment.actionHint}
                   </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  <p className="mt-1 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
                     {selectedIntel.daysSinceLastOrder} hari sejak order terakhir ·{' '}
                     {selectedIntel.churn.recommendedAction}
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                     Draf Follow-Up WhatsApp
                   </p>
-                  <p className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                     {selectedIntel.followUpMessage}
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -817,7 +817,7 @@ export function AdminCustomersPage() {
                       href={waHref(selectedCustomer.wa, selectedIntel.followUpMessage)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-[image:var(--gradient-brand)] px-3.5 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-[var(--v2-bg-button-contrast)] px-3.5 text-xs font-semibold text-[var(--v2-text-inverse)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
                     >
                       Kirim via WhatsApp
                       <ExternalLink aria-hidden="true" className="size-3" />
@@ -827,7 +827,7 @@ export function AdminCustomersPage() {
                       onClick={() =>
                         void handleCopyFollowUp(selectedCustomer.wa, selectedIntel.followUpMessage)
                       }
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3.5 text-xs font-medium text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] cursor-pointer"
                     >
                       {copiedFollowUp === selectedCustomer.wa ? 'Tersalin!' : 'Salin draf'}
                     </button>
@@ -838,7 +838,7 @@ export function AdminCustomersPage() {
                       : ''}
                   </span>
                   {copyFollowUpError && (
-                    <p role="alert" className="text-[11px] text-[var(--danger-fg)]">
+                    <p role="alert" className="text-[11px] text-[var(--v2-danger-fg)]">
                       {copyFollowUpError}
                     </p>
                   )}
@@ -848,21 +848,21 @@ export function AdminCustomersPage() {
 
             <section
               aria-labelledby="customer-followup-title"
-              className="mt-4 space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4"
+              className="mt-4 space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-text-muted)]">
                     Jurnal Follow-Up
                   </p>
                   <h3
                     id="customer-followup-title"
-                    className="mt-1 text-sm font-semibold text-[var(--text-primary)]"
+                    className="mt-1 text-sm font-semibold text-[var(--v2-text-base)]"
                   >
                     Riwayat Kontak ({selectedFollowUps.length})
                   </h3>
                 </div>
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
                   Tersimpan di server
                 </span>
               </div>
@@ -872,7 +872,7 @@ export function AdminCustomersPage() {
                   <div>
                     <label
                       htmlFor="customer-followup-outcome"
-                      className="block text-[11px] font-medium text-[var(--text-secondary)]"
+                      className="block text-[11px] font-medium text-[var(--v2-text-muted)]"
                     >
                       Hasil follow-up
                     </label>
@@ -880,7 +880,7 @@ export function AdminCustomersPage() {
                       id="customer-followup-outcome"
                       value={followUpOutcome}
                       onChange={(e) => setFollowUpOutcome(e.target.value as CustomerFollowUpOutcome)}
-                      className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      className="mt-1 min-h-11 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)] focus:border-[var(--v2-border-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
                     >
                       {FOLLOW_UP_OUTCOME_OPTIONS.map((option) => (
                         <option key={option.id} value={option.id}>
@@ -892,7 +892,7 @@ export function AdminCustomersPage() {
                   <div>
                     <label
                       htmlFor="customer-followup-note"
-                      className="block text-[11px] font-medium text-[var(--text-secondary)]"
+                      className="block text-[11px] font-medium text-[var(--v2-text-muted)]"
                     >
                       Catatan
                     </label>
@@ -903,9 +903,9 @@ export function AdminCustomersPage() {
                       maxLength={FOLLOW_UP_NOTE_MAX}
                       rows={2}
                       placeholder="Mis. minta dihubungi lagi minggu depan."
-                      className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] p-2.5 text-base sm:text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      className="mt-1 min-h-11 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-2.5 text-base sm:text-xs text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-muted)] focus:border-[var(--v2-border-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
                     />
-                    <p className="mt-1 text-right font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                    <p className="mt-1 text-right font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
                       {followUpNote.length}/{FOLLOW_UP_NOTE_MAX}
                     </p>
                   </div>
@@ -913,7 +913,7 @@ export function AdminCustomersPage() {
                     <div className="min-w-0 flex-1">
                       <label
                         htmlFor="customer-followup-next"
-                        className="block text-[11px] font-medium text-[var(--text-secondary)]"
+                        className="block text-[11px] font-medium text-[var(--v2-text-muted)]"
                       >
                         Jadwal berikutnya (opsional)
                       </label>
@@ -929,22 +929,22 @@ export function AdminCustomersPage() {
                     <button
                       type="submit"
                       disabled={followUpSaving}
-                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)] px-4 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] cursor-pointer"
                     >
                       {followUpSaving ? 'Menyimpan…' : 'Simpan follow-up'}
                     </button>
                   </div>
                   {followUpError && (
-                    <p role="alert" className="text-[11px] text-[var(--danger-fg)]">
+                    <p role="alert" className="text-[11px] text-[var(--v2-danger-fg)]">
                       {followUpError}
                     </p>
                   )}
-                  <span role="status" className="block text-[11px] text-[var(--success-fg)]">
+                  <span role="status" className="block text-[11px] text-[var(--v2-success-fg)]">
                     {followUpSaved ? 'Catatan follow-up tersimpan.' : ''}
                   </span>
                 </form>
               ) : (
-                <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
                   Role Anda dapat melihat halaman ini, tetapi tidak memiliki izin mencatat
                   follow-up pelanggan.
                 </p>
@@ -960,7 +960,7 @@ export function AdminCustomersPage() {
                     return (
                       <li
                         key={entry.id}
-                        className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs"
+                        className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3 text-xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span
@@ -970,21 +970,21 @@ export function AdminCustomersPage() {
                           >
                             {followUpOutcomeLabel(entry.outcome)}
                           </span>
-                          <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                          <span className="font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
                             {tanggalJam(entry.created_at)}
                           </span>
                         </div>
                         {entry.note && (
-                          <p className="mt-1.5 whitespace-pre-wrap break-words leading-relaxed text-[var(--text-secondary)]">
+                          <p className="mt-1.5 whitespace-pre-wrap break-words leading-relaxed text-[var(--v2-text-muted)]">
                             {entry.note}
                           </p>
                         )}
-                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--text-muted)]">
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--v2-text-muted)]">
                           <span>oleh {entry.created_by}</span>
                           {entry.next_follow_up_at && (
                             <span
                               className={`font-mono tabular-nums ${
-                                overdue ? 'text-[var(--danger-fg)]' : 'text-[var(--warning-fg)]'
+                                overdue ? 'text-[var(--v2-danger-fg)]' : 'text-[var(--v2-warning-fg)]'
                               }`}
                             >
                               {overdue ? 'Lewat jadwal ' : 'Berikutnya '}
@@ -997,52 +997,52 @@ export function AdminCustomersPage() {
                   })}
                 </ol>
               ) : (
-                <p className="text-[11px] text-[var(--text-muted)]">
+                <p className="text-[11px] text-[var(--v2-text-muted)]">
                   Belum ada catatan follow-up untuk pelanggan ini.
                 </p>
               )}
             </section>
 
             <div className="mt-6 space-y-3">
-              <h3 className="text-xs font-medium text-[var(--text-muted)]">
+              <h3 className="text-xs font-medium text-[var(--v2-text-muted)]">
                 Riwayat Pesanan ({selectedCustomer.history.length})
               </h3>
-              <div className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
+              <div className="divide-y divide-[var(--v2-border-base)] rounded-md border border-[var(--v2-border-base)]">
                 {selectedCustomer.history.map((o) => (
                   <div
                     key={o.code}
                     className="p-3.5 text-xs space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-medium text-[var(--text-primary)]">
+                      <span className="font-mono font-medium text-[var(--v2-text-base)]">
                         {o.code}
                       </span>
                       <StatusBadge status={o.status} compact />
                     </div>
-                    <p className="font-medium text-[var(--text-primary)]">{o.service_label}</p>
-                    <div className="flex items-center justify-between text-[var(--text-muted)]">
+                    <p className="font-medium text-[var(--v2-text-base)]">{o.service_label}</p>
+                    <div className="flex items-center justify-between text-[var(--v2-text-muted)]">
                       <span>{tanggal(o.created_at)}</span>
-                      <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                      <span className="font-mono tabular-nums text-[var(--v2-text-base)]">
                         {rupiah(o.price)} · {o.paid ? 'Lunas' : 'Belum lunas'}
                       </span>
                     </div>
                     <div className="pt-1 flex items-center gap-3">
                       <AppLink
                         href={`/lacak/${o.code}`}
-                        className="text-[var(--text-secondary)] hover:underline"
+                        className="text-[var(--v2-text-muted)] hover:underline"
                       >
                         Lacak
                       </AppLink>
                       <AppLink
                         href={`/nota/${o.code}`}
-                        className="text-[var(--text-secondary)] hover:underline"
+                        className="text-[var(--v2-text-muted)] hover:underline"
                       >
                         Nota
                       </AppLink>
                       {reorderLinkFor(o) && (
                         <AppLink
                           href={reorderLinkFor(o)!}
-                          className="text-[var(--text-secondary)] hover:underline inline-flex items-center gap-1"
+                          className="text-[var(--v2-text-muted)] hover:underline inline-flex items-center gap-1"
                         >
                           <RotateCw className="size-3" />
                           Pesan Lagi

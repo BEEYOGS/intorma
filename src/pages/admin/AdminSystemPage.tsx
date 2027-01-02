@@ -39,19 +39,19 @@ function StatusDot({ ok }: { ok: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`inline-block size-1.5 rounded-full ${ok ? 'bg-[var(--success)]' : 'bg-[var(--warning)]'}`}
+      className={`inline-block size-1.5 rounded-full ${ok ? 'bg-[var(--v2-success-fg)]' : 'bg-[var(--v2-warning-fg)]'}`}
     />
   );
 }
 
 function Gateway({ label, ok, detail }: { label: string; ok: boolean; detail?: string }) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--border)] px-2.5 py-2">
-      <span className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+    <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--v2-border-base)] px-2.5 py-2">
+      <span className="flex items-center gap-1.5 text-xs text-[var(--v2-text-muted)]">
         <StatusDot ok={ok} />
         {label}
       </span>
-      <span className="text-[11px] text-[var(--text-muted)]">{detail ?? (ok ? 'aktif' : 'nonaktif')}</span>
+      <span className="text-[11px] text-[var(--v2-text-muted)]">{detail ?? (ok ? 'aktif' : 'nonaktif')}</span>
     </div>
   );
 }
@@ -69,15 +69,15 @@ function Metric({
 }) {
   const color =
     tone === 'danger' || danger
-      ? 'text-[var(--danger-fg)]'
+      ? 'text-[var(--v2-danger-fg)]'
       : tone === 'warn'
-        ? 'text-[var(--warning-fg)]'
+        ? 'text-[var(--v2-warning-fg)]'
         : tone === 'ok'
-          ? 'text-[var(--success-fg)]'
-          : 'text-[var(--text-primary)]';
+          ? 'text-[var(--v2-success-fg)]'
+          : 'text-[var(--v2-text-base)]';
   return (
-    <div className="rounded-md border border-[var(--border)] px-2.5 py-2">
-      <p className="text-[11px] text-[var(--text-muted)]">{label}</p>
+    <div className="rounded-md border border-[var(--v2-border-base)] px-2.5 py-2">
+      <p className="text-[11px] text-[var(--v2-text-muted)]">{label}</p>
       <p className={`mt-0.5 font-mono text-sm ${color}`}>{value}</p>
     </div>
   );
@@ -85,9 +85,9 @@ function Metric({
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-[var(--border)] py-1.5 last:border-b-0">
-      <dt className="text-xs text-[var(--text-muted)]">{label}</dt>
-      <dd className="max-w-[60%] truncate text-right font-mono text-xs text-[var(--text-primary)]">{value}</dd>
+    <div className="flex items-baseline justify-between gap-3 border-b border-[var(--v2-border-base)] py-1.5 last:border-b-0">
+      <dt className="text-xs text-[var(--v2-text-muted)]">{label}</dt>
+      <dd className="max-w-[60%] truncate text-right font-mono text-xs text-[var(--v2-text-base)]">{value}</dd>
     </div>
   );
 }
@@ -188,10 +188,10 @@ export function AdminSystemPage() {
 
   const toneClass =
     capacity?.tone === 'padat'
-      ? 'text-[var(--danger-fg)]'
+      ? 'text-[var(--v2-danger-fg)]'
       : capacity?.tone === 'seimbang'
-        ? 'text-[var(--warning-fg)]'
-        : 'text-[var(--success-fg)]';
+        ? 'text-[var(--v2-warning-fg)]'
+        : 'text-[var(--v2-success-fg)]';
 
   return (
     <AdminShell
@@ -214,11 +214,11 @@ export function AdminSystemPage() {
     >
       <div className="mx-auto w-full max-w-5xl space-y-4">
         {error && (
-          <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/5 p-3.5">
-            <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--danger-fg)]" />
+          <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] p-3.5">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-danger-fg)]" />
             <div className="min-w-0 text-xs">
-              <p className="font-medium text-[var(--danger-fg)]">Status sistem gagal dimuat</p>
-              <p className="mt-0.5 text-[var(--text-secondary)]">{error}</p>
+              <p className="font-medium text-[var(--v2-danger-fg)]">Status sistem gagal dimuat</p>
+              <p className="mt-0.5 text-[var(--v2-text-muted)]">{error}</p>
             </div>
           </div>
         )}
@@ -240,13 +240,13 @@ export function AdminSystemPage() {
             >
               {health.ok ? <CheckCircle2 className="size-4" /> : <AlertTriangle className="size-4" />}
               <span className="font-medium">{health.ok ? 'Semua sistem inti sehat' : 'Database sedang tidak sehat'}</span>
-              <span className="text-[var(--text-muted)]">diperiksa {dateTime(health.time)}</span>
+              <span className="text-[var(--v2-text-muted)]">diperiksa {dateTime(health.time)}</span>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+              <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
                 <div className="flex items-center gap-2">
-                  <Cpu className="size-4 text-[var(--text-secondary)]" />
+                  <Cpu className="size-4 text-[var(--v2-text-muted)]" />
                   <h2 className="text-sm font-semibold">Build & runtime</h2>
                 </div>
                 <dl className="mt-3">
@@ -259,9 +259,9 @@ export function AdminSystemPage() {
                 </dl>
               </section>
 
-              <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+              <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
                 <div className="flex items-center gap-2">
-                  <Database className="size-4 text-[var(--text-secondary)]" />
+                  <Database className="size-4 text-[var(--v2-text-muted)]" />
                   <h2 className="text-sm font-semibold">Database & gateway</h2>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
@@ -279,10 +279,10 @@ export function AdminSystemPage() {
                 </div>
               </section>
 
-              <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+              <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Activity className="size-4 text-[var(--text-secondary)]" />
+                    <Activity className="size-4 text-[var(--v2-text-muted)]" />
                     <h2 className="text-sm font-semibold">Kapasitas studio</h2>
                   </div>
                   {capacity && (
@@ -294,9 +294,9 @@ export function AdminSystemPage() {
                     <div className="mt-3 flex items-end justify-between gap-2">
                       <div>
                         <p className="font-mono text-2xl font-semibold leading-none">{capacity.loadPercent}%</p>
-                        <p className="mt-1 text-[11px] text-[var(--text-muted)]">beban dari kapasitas harian</p>
+                        <p className="mt-1 text-[11px] text-[var(--v2-text-muted)]">beban dari kapasitas harian</p>
                       </div>
-                      <p className="text-right text-xs text-[var(--text-secondary)]">
+                      <p className="text-right text-xs text-[var(--v2-text-muted)]">
                         {capacity.active} pesanan aktif<br />
                         {capacity.backlogDays} hari antrean
                       </p>
@@ -319,19 +319,19 @@ export function AdminSystemPage() {
                       <Metric label="3 hari ke depan" value={String(capacity.dueSoon)} />
                       <Metric label="Selesai 14 hari" value={String(capacity.completedRecent)} />
                     </div>
-                    <p className="mt-2 text-[11px] text-[var(--text-muted)]">
+                    <p className="mt-2 text-[11px] text-[var(--v2-text-muted)]">
                       Laju nyata {capacity.throughputPerDay}/hari
                       {capacity.belowPlan ? ' - di bawah rencana, cek beban tim.' : '.'}
                     </p>
                   </>
                 ) : (
-                  <p className="mt-3 text-xs text-[var(--text-muted)]">Data kapasitas belum tersedia.</p>
+                  <p className="mt-3 text-xs text-[var(--v2-text-muted)]">Data kapasitas belum tersedia.</p>
                 )}
               </section>
 
-              <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+              <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
                 <div className="flex items-center gap-2">
-                  <HardDrive className="size-4 text-[var(--text-secondary)]" />
+                  <HardDrive className="size-4 text-[var(--v2-text-muted)]" />
                   <h2 className="text-sm font-semibold">PWA & cache</h2>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
@@ -339,7 +339,7 @@ export function AdminSystemPage() {
                   <Metric label="Cache tersimpan" value={`${cacheKeys.length} entri`} />
                 </div>
                 {cacheKeys.length > 0 && (
-                  <p className="mt-2 truncate font-mono text-[11px] text-[var(--text-muted)]" title={cacheKeys.join(', ')}>
+                  <p className="mt-2 truncate font-mono text-[11px] text-[var(--v2-text-muted)]" title={cacheKeys.join(', ')}>
                     {cacheKeys.slice(0, 3).join(' · ')}
                     {cacheKeys.length > 3 ? ` · +${cacheKeys.length - 3}` : ''}
                   </p>
@@ -352,13 +352,13 @@ export function AdminSystemPage() {
                     <Trash2 className="size-3.5" /> {clearing ? 'Membersihkan...' : 'Bersihkan cache'}
                   </Button>
                 </div>
-                <p className="mt-2 text-[11px] text-[var(--text-muted)]">
+                <p className="mt-2 text-[11px] text-[var(--v2-text-muted)]">
                   Bersihkan cache setelah deploy besar bila aset lama masih tampil.
                 </p>
               </section>
             </div>
 
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--text-muted)]">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--v2-text-muted)]">
               <Wifi className="size-3" />
               Klien {buildInfo.version} ({buildInfo.commit}) dibangun {dateTime(buildInfo.builtAt)}{' '}
               dengan Vite {buildInfo.mode === 'api' ? 'server' : 'web'}.

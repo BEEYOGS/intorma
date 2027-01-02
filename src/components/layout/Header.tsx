@@ -429,7 +429,7 @@ export function Header() {
                 className={cx(
                   'relative flex items-center gap-3 rounded-[6px] px-3 py-2.5 text-sm transition-colors before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[\'\']',
                   location.pathname === '/'
-                    ? 'bg-[var(--text-primary)] font-semibold text-[var(--bg)]'
+                    ? 'bg-[var(--v2-text-base)] font-semibold text-[var(--v2-bg-base)]'
                     : 'font-medium text-[var(--v2-text-base)] hover:bg-[var(--v2-sidebar-hover)]',
                 )}
               >
@@ -476,7 +476,7 @@ export function Header() {
                       <div id={panelId} hidden={!expanded} className="relative ml-6 space-y-0.5 pl-4">
                         <span
                           aria-hidden="true"
-                          className="pointer-events-none absolute bottom-2 left-0 top-2 w-px bg-[var(--border)]"
+                          className="pointer-events-none absolute bottom-2 left-0 top-2 w-px bg-[var(--v2-border-base)]"
                         />
                         {section.links.map((item) => {
                           const Icon = item.icon;

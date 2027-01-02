@@ -74,7 +74,7 @@ test('drawer pelanggan menampilkan RFM, risiko churn, draf follow-up, dan salin 
   const aksiFollowUp = page.slice(page.indexOf('Draf Follow-Up WhatsApp'));
   assert.match(
     aksiFollowUp,
-    /min-h-11[^"]*rounded-md\b[^"]*bg-\[image:var\(--gradient-brand\)\]/,
+    /min-h-11[^"]*rounded-md\b[^"]*bg-\[var\(--v2-bg-button-contrast\)\]/,
     'tombol kirim WhatsApp minimal 44px',
   );
   assert.match(

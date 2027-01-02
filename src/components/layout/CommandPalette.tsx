@@ -111,7 +111,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         className="cmdk-panel relative mx-auto mt-[max(1rem,env(safe-area-inset-top))] w-[calc(100%-24px)] max-w-lg overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] shadow-[var(--v2-elevation-floating)] sm:mt-[10vh]"
       >
         <div className="flex items-center gap-2.5 border-b border-[var(--v2-border-muted)] px-3.5 transition-colors focus-within:border-[var(--v2-border-focus)]">
-          <Search aria-hidden="true" className="size-4 shrink-0 text-[var(--text-muted)]" />
+          <Search aria-hidden="true" className="size-4 shrink-0 text-[var(--v2-text-muted)]" />
           <input
             ref={inputRef}
             autoFocus
@@ -125,16 +125,16 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleInputKey}
-            className="h-11 w-full border-0 bg-transparent text-base sm:text-sm text-[var(--text-primary)] shadow-none outline-none focus:outline-none focus-visible:outline-none! focus-visible:shadow-none! focus-visible:border-transparent! placeholder:text-[var(--text-muted)]"
+            className="h-11 w-full border-0 bg-transparent text-base sm:text-sm text-[var(--v2-text-base)] shadow-none outline-none focus:outline-none focus-visible:outline-none! focus-visible:shadow-none! focus-visible:border-transparent! placeholder:text-[var(--v2-text-muted)]"
           />
-          <kbd className="hidden shrink-0 rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)] sm:block">
+          <kbd className="hidden shrink-0 rounded border border-[var(--v2-border-base)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--v2-text-muted)] sm:block">
             esc
           </kbd>
         </div>
 
         <ul id="admin-command-list" role="listbox" aria-label="Perintah" className="max-h-[52vh] overflow-y-auto p-1.5">
           {results.length === 0 ? (
-            <li className="px-3 py-6 text-center text-xs text-[var(--text-muted)]">
+            <li className="px-3 py-6 text-center text-xs text-[var(--v2-text-muted)]">
               Tidak ada perintah yang cocok dengan “{query}”.
             </li>
           ) : (
@@ -149,12 +149,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     onClick={() => run(entry)}
                     className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-[6px] px-2.5 py-2 text-left text-sm transition-colors ${
                       selected
-                        ? 'bg-[var(--v2-row-hover)] text-[var(--text-primary)]'
-                        : 'text-[var(--text-secondary)]'
+                        ? 'bg-[var(--v2-row-hover)] text-[var(--v2-text-base)]'
+                        : 'text-[var(--v2-text-muted)]'
                     }`}
                   >
                     <span className="truncate">{entry.label}</span>
-                    <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                    <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">
                       {entry.group}
                     </span>
                   </button>
@@ -164,7 +164,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           )}
         </ul>
 
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--v2-border-muted)] px-3.5 py-2 text-[11px] text-[var(--text-muted)]">
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--v2-border-muted)] px-3.5 py-2 text-[11px] text-[var(--v2-text-muted)]">
           <span>↑↓ pilih · ↵ buka</span>
           <span className="font-mono">in.torma console</span>
         </div>

@@ -88,9 +88,9 @@ export function AdminDataConvertPage() {
       <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--text-muted)]">Studio</p>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--text-primary)]">Konversi Data</p>
-            <p className="mt-2 max-w-2xl text-sm text-[var(--text-muted)]">
+            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--v2-text-muted)]">Studio</p>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--v2-text-base)]">Konversi Data</p>
+            <p className="mt-2 max-w-2xl text-sm text-[var(--v2-text-muted)]">
               Ubah berkas apa pun (Excel, CSV, JSON, HTML, Markdown, TSV, TXT) menjadi tabel, lalu unduh sebagai Excel atau CSV.
               Semua diproses di browser.
             </p>
@@ -170,19 +170,19 @@ export function AdminDataConvertPage() {
               <div className="oc-chat-scrollbar mt-4 overflow-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)]">
                 <table className="min-w-full border-collapse text-left text-xs">
                   {pratinjauKolom.length > 0 && (
-                    <thead className="bg-[var(--bg)] text-[var(--text-primary)]">
+                    <thead className="bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
                       <tr>
                         {pratinjauKolom.map((h, i) => (
-                          <th key={i} className="border-b border-[var(--border)] px-3 py-2 font-medium whitespace-nowrap">{h || `Kolom ${i + 1}`}</th>
+                          <th key={i} className="border-b border-[var(--v2-border-base)] px-3 py-2 font-medium whitespace-nowrap">{h || `Kolom ${i + 1}`}</th>
                         ))}
                       </tr>
                     </thead>
                   )}
                   <tbody>
                     {(tabel.header.length ? pratinjauBaris : pratinjauBaris.slice(1)).map((row, ri) => (
-                      <tr key={ri} className="odd:bg-transparent even:bg-[var(--bg)]/40">
+                      <tr key={ri} className="odd:bg-transparent even:bg-[var(--v2-bg-base)]/40">
                         {pratinjauKolom.map((_, ci) => (
-                          <td key={ci} className="border-b border-[var(--border)] px-3 py-2 text-[var(--text-muted)] whitespace-nowrap max-w-[240px] truncate">{row[ci] ?? ''}</td>
+                          <td key={ci} className="border-b border-[var(--v2-border-base)] px-3 py-2 text-[var(--v2-text-muted)] whitespace-nowrap max-w-[240px] truncate">{row[ci] ?? ''}</td>
                         ))}
                       </tr>
                     ))}

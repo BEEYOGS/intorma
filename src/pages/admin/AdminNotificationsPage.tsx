@@ -5,7 +5,7 @@ export function AdminNotificationsPage() {
   return (
     <AdminShell active="notifications" title="Notifikasi studio">
       <div className="mb-4">
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-text-muted)]">
           Kotak masuk studio
         </p>
         <h2 className="mt-1 font-display text-xl font-semibold tracking-[-0.02em]">

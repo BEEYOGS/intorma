@@ -259,16 +259,16 @@ export function AdminInventoryPage() {
           aria-label="Pemeriksaan konsistensi catatan stok"
           className={`rounded-lg border p-4 sm:p-5 ${
             audit.ok
-              ? 'border-[var(--border)] bg-[var(--bg)]'
-              : 'border-[var(--danger)]/40 bg-[var(--danger)]/5'
+              ? 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]'
+              : 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)]'
           }`}
         >
           <div className="flex items-start gap-3">
             <span
               className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md ${
                 audit.ok
-                  ? 'bg-[var(--success)]/10 text-[var(--success)]'
-                  : 'bg-[var(--danger)]/10 text-[var(--danger)]'
+                  ? 'bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                  : 'bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]'
               }`}
             >
               {audit.ok ? <ShieldCheck className="size-4" /> : <CircleAlert className="size-4" />}
@@ -279,7 +279,7 @@ export function AdminInventoryPage() {
                   ? 'Catatan stok konsisten'
                   : `${audit.temuan.length} catatan stok tidak konsisten`}
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="mt-1 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                 {audit.ok
                   ? `${audit.total} transaksi terakhir diperiksa: saldo sebelum + perubahan selalu sama dengan saldo sesudah.`
                   : 'Ada transaksi yang saldo sebelum + perubahannya tidak sama dengan saldo sesudah. Periksa dulu sebelum memakai angka stok untuk laporan.'}
@@ -289,13 +289,13 @@ export function AdminInventoryPage() {
                   {audit.temuan.slice(0, 5).map((temuan) => (
                     <li
                       key={temuan.movement.id}
-                      className="rounded-md border border-[var(--danger)]/25 bg-[var(--bg)] p-3 text-xs"
+                      className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-bg-base)] p-3 text-xs"
                     >
-                      <p className="font-mono font-medium text-[var(--danger-fg)]">{temuan.ringkasan}</p>
-                      <p className="mt-1 leading-relaxed text-[var(--text-muted)]">
+                      <p className="font-mono font-medium text-[var(--v2-danger-fg)]">{temuan.ringkasan}</p>
+                      <p className="mt-1 leading-relaxed text-[var(--v2-text-muted)]">
                         {temuan.errors.join('; ')}
                       </p>
-                      <p className="mt-1 font-mono text-[10px] text-[var(--text-muted)]">
+                      <p className="mt-1 font-mono text-[10px] text-[var(--v2-text-muted)]">
                         {formatDate(temuan.movement.created_at)} · {temuan.movement.actor}
                       </p>
                     </li>
@@ -307,12 +307,12 @@ export function AdminInventoryPage() {
         </section>
 
         {lowStockItems.length > 0 && (
-          <section aria-label="Peringatan stok menipis" className="rounded-lg border border-[var(--warning)]/35 bg-[var(--warning)]/5 p-4 sm:p-5">
+          <section aria-label="Peringatan stok menipis" className="rounded-lg border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] p-4 sm:p-5">
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--warning)]/10 text-[var(--warning)]"><CircleAlert className="size-4" /></span>
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]"><CircleAlert className="size-4" /></span>
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-semibold">Stok perlu diperiksa</h2>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">{lowStockItems.length} bahan berada di atau di bawah batas minimum.</p>
+                <p className="mt-1 text-xs text-[var(--v2-text-muted)]">{lowStockItems.length} bahan berada di atau di bawah batas minimum.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {lowStockItems.slice(0, 8).map((item) => (
                     <button key={item.id} type="button" onClick={() => openMovement(item, 'in')} className="rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-bg-base)] px-2.5 py-1.5 font-mono text-[11px] font-medium text-[var(--v2-warning-fg)] hover:bg-[var(--v2-warning-bg)] cursor-pointer">
@@ -326,15 +326,15 @@ export function AdminInventoryPage() {
         )}
 
         {error ? <ErrorState description={error} onRetry={() => void reload()} /> : (
-          <section className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-            <div className="flex flex-col gap-3 border-b border-[var(--border)] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <section className="overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]">
+            <div className="flex flex-col gap-3 border-b border-[var(--v2-border-base)] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-sm font-semibold">Daftar bahan</h2>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">Saldo berubah lewat transaksi atau stock opname; semua selisih masuk ke riwayat.</p>
+                <p className="mt-1 text-xs text-[var(--v2-text-muted)]">Saldo berubah lewat transaksi atau stock opname; semua selisih masuk ke riwayat.</p>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <label className="relative block min-w-48">
-                  <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                  <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--v2-text-muted)]" />
                   <Input aria-label="Cari bahan" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari bahan…" className="pl-9" />
                 </label>
                 <Select aria-label="Filter kategori" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="sm:w-48">
@@ -343,9 +343,9 @@ export function AdminInventoryPage() {
                 </Select>
               </div>
             </div>
-            <div className="flex gap-1 border-b border-[var(--border)] px-4 pt-2">
+            <div className="flex gap-1 border-b border-[var(--v2-border-base)] px-4 pt-2">
               {([['active', 'Aktif'], ['archived', 'Arsip'], ['all', 'Semua']] as const).map(([value, label]) => (
-                <button key={value} type="button" onClick={() => setStatusFilter(value)} className={`border-b-2 px-3 py-2 text-xs font-medium ${statusFilter === value ? 'border-[var(--text-primary)] text-[var(--text-primary)]' : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}>
+                <button key={value} type="button" onClick={() => setStatusFilter(value)} className={`border-b-2 px-3 py-2 text-xs font-medium ${statusFilter === value ? 'border-[var(--v2-text-base)] text-[var(--v2-text-base)]' : 'border-transparent text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'}`}>
                   {label}
                 </button>
               ))}
@@ -353,7 +353,7 @@ export function AdminInventoryPage() {
             {filteredItems.length === 0 ? (
               <div className="p-4"><EmptyState title={items.length ? 'Tidak ada hasil' : 'Inventaris masih kosong'} description={items.length ? 'Coba ubah kata kunci atau filter yang dipilih.' : 'Tambahkan bahan produksi untuk mulai mencatat saldo dan transaksi stok.'} actionLabel={!items.length ? 'Tambah bahan pertama' : undefined} onAction={!items.length ? openNewItem : undefined} /></div>
             ) : (
-              <div className="divide-y divide-[var(--border)]">
+              <div className="divide-y divide-[var(--v2-border-base)]">
                 {filteredItems.map((item) => {
                   const low = item.active && isLowInventory(item);
                   return (
@@ -365,12 +365,12 @@ export function AdminInventoryPage() {
                           {!item.active && <span className="oc-tag font-sans">Diarsipkan</span>}
                           {low && <span className="inline-flex h-5 items-center rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-1.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">Stok menipis</span>}
                         </div>
-                        <p className="mt-1 text-xs text-[var(--text-muted)]">Batas minimum: {formatStock(item.minimum_quantity)} {item.unit} · Diperbarui {formatDate(item.updated_at)}</p>
+                        <p className="mt-1 text-xs text-[var(--v2-text-muted)]">Batas minimum: {formatStock(item.minimum_quantity)} {item.unit} · Diperbarui {formatDate(item.updated_at)}</p>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
                         <div className="min-w-24 sm:text-right">
-                          <p className={`text-lg font-semibold tabular-nums ${low ? 'text-[var(--warning-fg)]' : ''}`}>{formatStock(item.quantity)} <span className="text-xs font-normal text-[var(--text-secondary)]">{item.unit}</span></p>
-                          <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">Saldo saat ini</p>
+                          <p className={`text-lg font-semibold tabular-nums ${low ? 'text-[var(--v2-warning-fg)]' : ''}`}>{formatStock(item.quantity)} <span className="text-xs font-normal text-[var(--v2-text-muted)]">{item.unit}</span></p>
+                          <p className="text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">Saldo saat ini</p>
                         </div>
                         <div className="flex items-center gap-1">
                           {item.active && <>
@@ -390,26 +390,26 @@ export function AdminInventoryPage() {
           </section>
         )}
 
-        <section className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-          <div className="border-b border-[var(--border)] px-4 py-4 sm:px-5">
+        <section className="overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]">
+          <div className="border-b border-[var(--v2-border-base)] px-4 py-4 sm:px-5">
             <h2 className="text-sm font-semibold">Riwayat pergerakan stok</h2>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">Transaksi terakhir beserta saldo sebelum dan sesudahnya.</p>
+            <p className="mt-1 text-xs text-[var(--v2-text-muted)]">Transaksi terakhir beserta saldo sebelum dan sesudahnya.</p>
           </div>
           {movements.length === 0 ? (
             <div className="p-4"><EmptyState title="Belum ada transaksi" description="Stok akan berubah setelah transaksi masuk atau keluar dicatat." /></div>
           ) : (
-            <div className="divide-y divide-[var(--border)]">
+            <div className="divide-y divide-[var(--v2-border-base)]">
               {movements.slice(0, 30).map((movement) => (
                 <div key={movement.id} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full ${movement.type === 'in' ? 'bg-[var(--success)]/10 text-[var(--success)]' : 'bg-[var(--info)]/10 text-[var(--info)]'}`}>{movement.type === 'in' ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}</span>
+                    <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full ${movement.type === 'in' ? 'bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]' : 'bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]'}`}>{movement.type === 'in' ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}</span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{movement.item_name} <span className={movement.type === 'in' ? 'text-[var(--success-fg)]' : 'text-[var(--info-fg)]'}>{movement.type === 'in' ? '+' : '−'}{formatStock(movement.quantity)}</span></p>
-                      <p className="truncate text-xs text-[var(--text-secondary)]">{movement.note}</p>
+                      <p className="truncate text-sm font-medium">{movement.item_name} <span className={movement.type === 'in' ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-info-fg)]'}>{movement.type === 'in' ? '+' : '−'}{formatStock(movement.quantity)}</span></p>
+                      <p className="truncate text-xs text-[var(--v2-text-muted)]">{movement.note}</p>
                       {movement.order_code && <p className="mt-1 font-mono text-[10px] font-medium tabular-nums text-[var(--v2-text-accent)]">Pesanan terkait: {movement.order_code}</p>}
                     </div>
                   </div>
-                  <div className="pl-10 text-left text-xs text-[var(--text-muted)] sm:pl-0 sm:text-right">
+                  <div className="pl-10 text-left text-xs text-[var(--v2-text-muted)] sm:pl-0 sm:text-right">
                     <p>{formatStock(movement.previous_quantity)} → {formatStock(movement.new_quantity)}</p>
                     <p>{formatDate(movement.created_at)} · {movement.actor}</p>
                   </div>
@@ -422,9 +422,9 @@ export function AdminInventoryPage() {
 
       {itemDialogOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="inventory-item-dialog-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setItemDialogOpen(false); }}>
-          <form onSubmit={saveItem} className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 shadow-[var(--v2-elevation-floating)] sm:p-6">
+          <form onSubmit={saveItem} className="w-full max-w-lg rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-5 shadow-[var(--v2-elevation-floating)] sm:p-6">
             <h2 id="inventory-item-dialog-title" className="text-base font-semibold">{editingItem ? 'Edit data bahan' : 'Tambah bahan'}</h2>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">Saldo awal mulai dari nol. Catat penerimaan pertama sebagai transaksi masuk.</p>
+            <p className="mt-1 text-sm text-[var(--v2-text-muted)]">Saldo awal mulai dari nol. Catat penerimaan pertama sebagai transaksi masuk.</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <FormField id="inventory-name" label="Nama bahan" required className="sm:col-span-2"><Input id="inventory-name" autoFocus required maxLength={100} value={itemForm.name} onChange={(event) => setItemForm((state) => ({ ...state, name: event.target.value }))} placeholder="Contoh: Vinyl putih glossy" /></FormField>
               <FormField id="inventory-category" label="Kategori" required><Select id="inventory-category" value={itemForm.category} onChange={(event) => setItemForm((state) => ({ ...state, category: event.target.value as InventoryCategory }))}>{INVENTORY_CATEGORIES.map((category) => <option key={category.value} value={category.value}>{category.label}</option>)}</Select></FormField>
@@ -438,9 +438,9 @@ export function AdminInventoryPage() {
 
       {stocktakeItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="inventory-stocktake-dialog-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setStocktakeItem(null); }}>
-          <form onSubmit={saveStocktake} className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 shadow-[var(--v2-elevation-floating)] sm:p-6">
+          <form onSubmit={saveStocktake} className="w-full max-w-lg rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-5 shadow-[var(--v2-elevation-floating)] sm:p-6">
             <h2 id="inventory-stocktake-dialog-title" className="text-base font-semibold">Stock opname</h2>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">Hitung jumlah fisik <strong>{stocktakeItem.name}</strong>, lalu masukkan hasilnya. Saldo sistem saat ini {formatStock(stocktakeItem.quantity)} {stocktakeItem.unit}.</p>
+            <p className="mt-1 text-sm text-[var(--v2-text-muted)]">Hitung jumlah fisik <strong>{stocktakeItem.name}</strong>, lalu masukkan hasilnya. Saldo sistem saat ini {formatStock(stocktakeItem.quantity)} {stocktakeItem.unit}.</p>
             <div className="mt-5 space-y-4">
               <FormField id="inventory-stocktake-quantity" label={`Jumlah fisik (${stocktakeItem.unit})`} required hint="Jika berbeda, selisihnya akan dicatat sebagai transaksi masuk atau keluar."><Input id="inventory-stocktake-quantity" type="number" min="0" max="1000000000" step="0.001" required autoFocus value={stocktakeQuantity} onChange={(event) => setStocktakeQuantity(event.target.value)} /></FormField>
               <FormField id="inventory-stocktake-note" label="Catatan pengecekan" required hint="Contoh: hitung fisik rak produksi, 4 Des 2026"><Textarea id="inventory-stocktake-note" required maxLength={200} value={stocktakeNote} onChange={(event) => setStocktakeNote(event.target.value)} placeholder="Tuliskan catatan stock opname" /></FormField>
@@ -452,9 +452,9 @@ export function AdminInventoryPage() {
 
       {movementItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="inventory-movement-dialog-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setMovementItem(null); }}>
-          <form onSubmit={saveMovement} className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 shadow-[var(--v2-elevation-floating)] sm:p-6">
+          <form onSubmit={saveMovement} className="w-full max-w-lg rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-5 shadow-[var(--v2-elevation-floating)] sm:p-6">
             <h2 id="inventory-movement-dialog-title" className="text-base font-semibold">{movementType === 'in' ? 'Catat stok masuk' : 'Catat stok keluar'}</h2>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">{movementItem.name} · saldo sekarang {formatStock(movementItem.quantity)} {movementItem.unit}</p>
+            <p className="mt-1 text-sm text-[var(--v2-text-muted)]">{movementItem.name} · saldo sekarang {formatStock(movementItem.quantity)} {movementItem.unit}</p>
             <div className="mt-5 space-y-4">
               <FormField id="inventory-movement-type" label="Jenis transaksi"><Select id="inventory-movement-type" value={movementType} onChange={(event) => { const nextType = event.target.value as InventoryMovementType; setMovementType(nextType); if (nextType === 'in') setMovementOrderCode(''); }}><option value="in">Stok masuk</option><option value="out">Stok keluar / terpakai</option></Select></FormField>
               {movementType === 'out' && <FormField id="inventory-movement-order" label="Tautkan ke pesanan" hint="Opsional. Referensi ini tampil di riwayat stok."><Select id="inventory-movement-order" value={movementOrderCode} onChange={(event) => setMovementOrderCode(event.target.value)}><option value="">Tidak terkait pesanan</option>{linkableOrders.map((order) => <option key={order.code} value={order.code}>{order.code} · {order.service_label} · {order.name}</option>)}</Select></FormField>}
@@ -484,13 +484,13 @@ function SummaryCard({
   icon, label, value, detail, warning = false,
 }: { icon: React.ReactNode; label: string; value: string; detail: string; warning?: boolean }) {
   return (
-    <div className={`rounded-lg border p-4 ${warning ? 'border-[var(--warning)]/30 bg-[var(--warning)]/5' : 'border-[var(--border)] bg-[var(--bg)]'}`}>
+    <div className={`rounded-lg border p-4 ${warning ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)]' : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]'}`}>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-medium text-[var(--text-secondary)]">{label}</p>
+        <p className="text-xs font-medium text-[var(--v2-text-muted)]">{label}</p>
         <span className={`flex size-8 items-center justify-center rounded-[4px] border-[0.5px] ${warning ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]' : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]'}`}>{icon}</span>
       </div>
       <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
-      <p className="mt-1 text-xs text-[var(--text-muted)]">{detail}</p>
+      <p className="mt-1 text-xs text-[var(--v2-text-muted)]">{detail}</p>
     </div>
   );
 }

@@ -128,14 +128,14 @@ export function AdminOpsExtPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <Boxes className="size-5 text-[var(--accent)]" aria-hidden="true" />
+              <Boxes className="size-5 text-[var(--v2-text-accent)]" aria-hidden="true" />
               Kas, Aset Mesin, Reservasi Stok &amp; Training
             </h2>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
+            <p className="mt-1 text-xs text-[var(--v2-text-muted)]">
               Tutup kas harian beralasan, pantau jadwal perawatan mesin, dan reservasi bahan sebelum cetak.
             </p>
           </div>
-          <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs">
+          <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] px-3 text-xs">
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Muat Ulang
           </button>
         </div>
@@ -150,8 +150,8 @@ export function AdminOpsExtPage() {
               onClick={() => setTab(t.id)}
               className={`min-h-10 cursor-pointer rounded-md border px-3 text-xs font-medium ${
                 tab === t.id
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                  : 'border-[var(--border)] text-[var(--text-secondary)]'
+                  ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                  : 'border-[var(--v2-border-base)] text-[var(--v2-text-muted)]'
               }`}
             >
               {t.label}
@@ -159,8 +159,8 @@ export function AdminOpsExtPage() {
           ))}
         </div>
 
-        {notice && <p role="status" className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)]">{notice}</p>}
-        {error && <p role="alert" className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-xs text-[var(--danger-fg)]">{error}</p>}
+        {notice && <p role="status" className="rounded-md border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] p-3 text-xs text-[var(--v2-success-fg)]">{notice}</p>}
+        {error && <p role="alert" className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] p-3 text-xs text-[var(--v2-danger-fg)]">{error}</p>}
 
         {tab === 'kas' && (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -169,19 +169,19 @@ export function AdminOpsExtPage() {
                 e.preventDefault();
                 void send('/api/admin/ops-ext/cash/accounts', 'POST', { code: accCode, name: accName, accountType: accType, openingBalance: Math.max(0, Number.parseInt(accOpening, 10) || 0) }, `Akun kas ${accName} dibuat.`, () => { setAccCode(''); setAccName(''); });
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2"
             >
               <h3 className="text-sm font-semibold sm:col-span-2">Buat Akun Kas / Bank</h3>
-              <input required value={accCode} onChange={(e) => setAccCode(e.target.value)} placeholder="Kode (KAS1)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
-              <input required value={accName} onChange={(e) => setAccName(e.target.value)} placeholder="Nama akun" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input required value={accCode} onChange={(e) => setAccCode(e.target.value)} placeholder="Kode (KAS1)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs font-mono" />
+              <input required value={accName} onChange={(e) => setAccName(e.target.value)} placeholder="Nama akun" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
               <Select aria-label="Tipe akun" value={accType} onChange={(e) => setAccType(e.target.value as typeof accType)}>
                 <option value="cash">Kas tunai</option>
                 <option value="petty_cash">Kas kecil</option>
                 <option value="bank">Rekening bank</option>
                 <option value="gateway">Saldo gateway bayar</option>
               </Select>
-              <input type="number" min={0} value={accOpening} onChange={(e) => setAccOpening(e.target.value)} placeholder="Saldo awal" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] sm:col-span-2">Tambah Akun</button>
+              <input type="number" min={0} value={accOpening} onChange={(e) => setAccOpening(e.target.value)} placeholder="Saldo awal" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] sm:col-span-2">Tambah Akun</button>
             </form>
 
             <form
@@ -189,7 +189,7 @@ export function AdminOpsExtPage() {
                 e.preventDefault();
                 void send('/api/admin/ops-ext/cash/transactions', 'POST', { accountId: txAccId, txType, category: txCat, amount: Math.max(1, Number.parseInt(txAmount, 10) || 0) }, 'Transaksi kas append-only dicatat.', () => setTxAmount(''));
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2"
             >
               <h3 className="text-sm font-semibold sm:col-span-2">Catat Arus Kas</h3>
               <Select aria-label="Akun transaksi" value={txAccId} onChange={(e) => setTxAccId(e.target.value)}>
@@ -199,9 +199,9 @@ export function AdminOpsExtPage() {
                 <option value="in">Kas masuk</option>
                 <option value="out">Kas keluar</option>
               </Select>
-              <input required value={txCat} onChange={(e) => setTxCat(e.target.value)} placeholder="Kategori" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input required type="number" min={1} value={txAmount} onChange={(e) => setTxAmount(e.target.value)} placeholder="Nominal (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <button disabled={!txAccId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50 sm:col-span-2">Catat Transaksi</button>
+              <input required value={txCat} onChange={(e) => setTxCat(e.target.value)} placeholder="Kategori" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <input required type="number" min={1} value={txAmount} onChange={(e) => setTxAmount(e.target.value)} placeholder="Nominal (Rp)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <button disabled={!txAccId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-50 sm:col-span-2">Catat Transaksi</button>
             </form>
 
             <form
@@ -209,16 +209,16 @@ export function AdminOpsExtPage() {
                 e.preventDefault();
                 void send('/api/admin/ops-ext/cash/close', 'POST', { accountId: closeAccId, closingDate: closeDate, countedBalance: Math.max(0, Number.parseInt(countedBal, 10) || 0), varianceNote }, 'Tutup kas harian disimpan.', () => setVarianceNote(''));
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2"
             >
               <h3 className="text-sm font-semibold sm:col-span-2">Tutup Kas Harian</h3>
               <Select aria-label="Akun tutup kas" value={closeAccId} onChange={(e) => setCloseAccId(e.target.value)}>
                 {(data?.accountBalances ?? []).map((a) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
               </Select>
               <DatePicker aria-label="Tanggal tutup kas" value={closeDate} clearable={false} onChange={setCloseDate} />
-              <input type="number" min={0} value={countedBal} onChange={(e) => setCountedBal(e.target.value)} placeholder="Saldo hitung fisik" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input value={varianceNote} onChange={(e) => setVarianceNote(e.target.value)} placeholder="Catatan selisih (wajib bila ≠ 0)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <button disabled={!closeAccId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50 sm:col-span-2">Tutup Kas</button>
+              <input type="number" min={0} value={countedBal} onChange={(e) => setCountedBal(e.target.value)} placeholder="Saldo hitung fisik" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <input value={varianceNote} onChange={(e) => setVarianceNote(e.target.value)} placeholder="Catatan selisih (wajib bila ≠ 0)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <button disabled={!closeAccId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--v2-border-strong)] px-4 text-xs font-semibold disabled:opacity-50 sm:col-span-2">Tutup Kas</button>
             </form>
 
             <form
@@ -226,10 +226,10 @@ export function AdminOpsExtPage() {
                 e.preventDefault();
                 void send('/api/admin/ops-ext/job-costs', 'POST', { orderCode: jcOrder, costType: jcType, amount: Math.max(0, Number.parseInt(jcAmount, 10) || 0), confidence: jcConf }, `Job cost ${jcOrder} dicatat.`, () => setJcAmount(''));
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2"
             >
               <h3 className="text-sm font-semibold sm:col-span-2">Catat Job Costing</h3>
-              <input required value={jcOrder} onChange={(e) => setJcOrder(e.target.value)} placeholder="Kode order (INT-...)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
+              <input required value={jcOrder} onChange={(e) => setJcOrder(e.target.value)} placeholder="Kode order (INT-...)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs font-mono" />
               <Select aria-label="Tipe biaya" value={jcType} onChange={(e) => setJcType(e.target.value as typeof jcType)}>
                 <option value="material">Bahan baku</option>
                 <option value="ink">Tinta</option>
@@ -240,22 +240,22 @@ export function AdminOpsExtPage() {
                 <option value="rework">Cetak ulang (rework)</option>
                 <option value="overhead">Overhead</option>
               </Select>
-              <input required type="number" min={0} value={jcAmount} onChange={(e) => setJcAmount(e.target.value)} placeholder="Biaya (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input required type="number" min={0} value={jcAmount} onChange={(e) => setJcAmount(e.target.value)} placeholder="Biaya (Rp)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
               <Select aria-label="Tingkat keyakinan" value={jcConf} onChange={(e) => setJcConf(e.target.value as typeof jcConf)}>
                 <option value="estimated">Estimasi awal</option>
                 <option value="partial_actual">Sebagian aktual</option>
                 <option value="actual_complete">Aktual lengkap</option>
               </Select>
-              <button type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold sm:col-span-2">Simpan Biaya</button>
+              <button type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--v2-border-strong)] px-4 text-xs font-semibold sm:col-span-2">Simpan Biaya</button>
             </form>
 
-            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs lg:col-span-2">
+            <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-xs lg:col-span-2">
               <h3 className="font-semibold">Saldo Akun Kas &amp; Riwayat Tutup Kas</h3>
               {(data?.accountBalances ?? []).map((a) => (
-                <div key={a.id} className="flex justify-between border-t border-[var(--border)] pt-2 font-mono"><span>{a.code} — {a.name} ({a.account_type})</span><span>{rupiah(a.currentBalance)}</span></div>
+                <div key={a.id} className="flex justify-between border-t border-[var(--v2-border-base)] pt-2 font-mono"><span>{a.code} — {a.name} ({a.account_type})</span><span>{rupiah(a.currentBalance)}</span></div>
               ))}
               {(data?.cashClosings ?? []).slice(0, 6).map((c) => (
-                <div key={c.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 font-mono text-[var(--text-muted)]">
+                <div key={c.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2 font-mono text-[var(--v2-text-muted)]">
                   <span>Tutup {c.closing_date} · Hitung {rupiah(c.counted_balance)}</span>
                   <span>Selisih {rupiah(c.variance)}{c.variance_note ? ` (${c.variance_note})` : ''}</span>
                 </div>
@@ -271,13 +271,13 @@ export function AdminOpsExtPage() {
                 e.preventDefault();
                 void send('/api/admin/ops-ext/assets', 'POST', { assetCode, name: assetName, hourlyRate: Math.max(0, Number.parseInt(assetRate, 10) || 0) }, `Aset ${assetName} didaftarkan.`, () => { setAssetCode(''); setAssetName(''); });
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2"
             >
               <h3 className="text-sm font-semibold sm:col-span-2">Daftarkan Aset / Mesin</h3>
-              <input required value={assetCode} onChange={(e) => setAssetCode(e.target.value)} placeholder="Kode (UV-01)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
-              <input required value={assetName} onChange={(e) => setAssetName(e.target.value)} placeholder="Nama mesin" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input type="number" min={0} value={assetRate} onChange={(e) => setAssetRate(e.target.value)} placeholder="Tarif/jam (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2" />
-              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] sm:col-span-2">Simpan Aset</button>
+              <input required value={assetCode} onChange={(e) => setAssetCode(e.target.value)} placeholder="Kode (UV-01)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs font-mono" />
+              <input required value={assetName} onChange={(e) => setAssetName(e.target.value)} placeholder="Nama mesin" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <input type="number" min={0} value={assetRate} onChange={(e) => setAssetRate(e.target.value)} placeholder="Tarif/jam (Rp)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs sm:col-span-2" />
+              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] sm:col-span-2">Simpan Aset</button>
             </form>
 
             <form
@@ -285,7 +285,7 @@ export function AdminOpsExtPage() {
                 e.preventDefault();
                 void send('/api/admin/ops-ext/maintenance', 'POST', { assetId: mtAssetId, priority: mtPriority, symptom: mtSymptom }, 'Tiket maintenance dibuka (aset ditandai maintenance/broken).', () => setMtSymptom(''));
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2"
             >
               <h3 className="text-sm font-semibold sm:col-span-2">Buka Tiket Maintenance</h3>
               <Select aria-label="Pilih aset" value={mtAssetId} onChange={(e) => setMtAssetId(e.target.value)}>
@@ -297,17 +297,17 @@ export function AdminOpsExtPage() {
                 <option value="high">Tinggi</option>
                 <option value="critical">Kritis</option>
               </Select>
-              <input required minLength={4} value={mtSymptom} onChange={(e) => setMtSymptom(e.target.value)} placeholder="Gejala kerusakan" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2" />
-              <button disabled={!mtAssetId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--warning)]/40 px-4 text-xs font-semibold text-[var(--warning-fg)] disabled:opacity-50 sm:col-span-2">Buka Tiket</button>
+              <input required minLength={4} value={mtSymptom} onChange={(e) => setMtSymptom(e.target.value)} placeholder="Gejala kerusakan" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs sm:col-span-2" />
+              <button disabled={!mtAssetId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--v2-warning-border)] px-4 text-xs font-semibold text-[var(--v2-warning-fg)] disabled:opacity-50 sm:col-span-2">Buka Tiket</button>
             </form>
 
-            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs lg:col-span-2">
+            <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-xs lg:col-span-2">
               <h3 className="font-semibold">Daftar Aset &amp; Tiket Maintenance</h3>
               {(data?.assets ?? []).map((a) => (
-                <div key={a.id} className="flex justify-between border-t border-[var(--border)] pt-2 font-mono"><span>{a.asset_code} — {a.name}</span><span>{a.status}</span></div>
+                <div key={a.id} className="flex justify-between border-t border-[var(--v2-border-base)] pt-2 font-mono"><span>{a.asset_code} — {a.name}</span><span>{a.status}</span></div>
               ))}
               {(data?.maintenanceTickets ?? []).slice(0, 8).map((t) => (
-                <div key={t.id} className="flex justify-between border-t border-[var(--border)] pt-2 text-[var(--warning-fg)]"><span>[{t.priority}] {t.symptom}</span><span className="font-mono">{t.status}</span></div>
+                <div key={t.id} className="flex justify-between border-t border-[var(--v2-border-base)] pt-2 text-[var(--v2-warning-fg)]"><span>[{t.priority}] {t.symptom}</span><span className="font-mono">{t.status}</span></div>
               ))}
             </div>
           </div>
@@ -320,28 +320,28 @@ export function AdminOpsExtPage() {
                 e.preventDefault();
                 void send('/api/admin/ops-ext/reservations', 'POST', { orderCode: resOrder, inventoryItemId: resItemId, qty: Math.max(0.01, Number(resQty) || 1) }, `Stok direservasi untuk ${resOrder}.`, () => setResOrder(''));
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-4"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-4"
             >
-              <input required value={resOrder} onChange={(e) => setResOrder(e.target.value)} placeholder="Kode order (INT-...)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
+              <input required value={resOrder} onChange={(e) => setResOrder(e.target.value)} placeholder="Kode order (INT-...)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs font-mono" />
               <Select aria-label="Item inventaris" value={resItemId} onChange={(e) => setResItemId(e.target.value)}>
                 {(data?.stockSummary ?? []).map((s) => <option key={s.id} value={s.id}>{s.name} (sisa {s.availableQty} {s.unit})</option>)}
               </Select>
-              <input type="number" step="0.1" min="0.1" value={resQty} onChange={(e) => setResQty(e.target.value)} placeholder="Qty" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <button disabled={!resItemId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">Reservasi Stok</button>
+              <input type="number" step="0.1" min="0.1" value={resQty} onChange={(e) => setResQty(e.target.value)} placeholder="Qty" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
+              <button disabled={!resItemId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-50">Reservasi Stok</button>
             </form>
-            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+            <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-xs">
               <h3 className="font-semibold">Ringkasan Stok (Fisik − Reservasi)</h3>
               {(data?.stockSummary ?? []).map((s) => (
-                <div key={s.id} className="flex justify-between border-t border-[var(--border)] pt-2 font-mono"><span>{s.name}</span><span>tersedia {s.availableQty} / fisik {s.physicalQty} {s.unit} (direservasi {s.reservedQty})</span></div>
+                <div key={s.id} className="flex justify-between border-t border-[var(--v2-border-base)] pt-2 font-mono"><span>{s.name}</span><span>tersedia {s.availableQty} / fisik {s.physicalQty} {s.unit} (direservasi {s.reservedQty})</span></div>
               ))}
               <h3 className="pt-3 font-semibold">Reservasi Aktif</h3>
               {(data?.stockReservations ?? []).map((r) => (
-                <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 font-mono">
+                <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2 font-mono">
                   <span>{r.order_code} · {r.item_name} ×{r.reserved_qty} ({r.status})</span>
                   {r.status === 'reserved' && (
                     <div className="flex gap-2">
-                      <button type="button" onClick={() => void send(`/api/admin/ops-ext/reservations/${encodeURIComponent(r.id)}`, 'PATCH', { status: 'consumed' }, 'Reservasi ditandai terpakai.')} className="min-h-9 cursor-pointer rounded border border-[var(--success)]/40 px-2.5 text-[11px] text-[var(--success-fg)]">Pakai</button>
-                      <button type="button" onClick={() => void send(`/api/admin/ops-ext/reservations/${encodeURIComponent(r.id)}`, 'PATCH', { status: 'released' }, 'Reservasi dilepas kembali ke stok.')} className="min-h-9 cursor-pointer rounded border border-[var(--border-strong)] px-2.5 text-[11px]">Lepas</button>
+                      <button type="button" onClick={() => void send(`/api/admin/ops-ext/reservations/${encodeURIComponent(r.id)}`, 'PATCH', { status: 'consumed' }, 'Reservasi ditandai terpakai.')} className="min-h-9 cursor-pointer rounded border border-[var(--v2-success-border)] px-2.5 text-[11px] text-[var(--v2-success-fg)]">Pakai</button>
+                      <button type="button" onClick={() => void send(`/api/admin/ops-ext/reservations/${encodeURIComponent(r.id)}`, 'PATCH', { status: 'released' }, 'Reservasi dilepas kembali ke stok.')} className="min-h-9 cursor-pointer rounded border border-[var(--v2-border-strong)] px-2.5 text-[11px]">Lepas</button>
                     </div>
                   )}
                 </div>
@@ -357,18 +357,18 @@ export function AdminOpsExtPage() {
                 e.preventDefault();
                 void send('/api/admin/ops-ext/training', 'POST', { code: trnCode, title: trnTitle, target_level: trnLevel }, `Program ${trnTitle} dibuat.`, () => { setTrnCode(''); setTrnTitle(''); });
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2"
             >
               <h3 className="text-sm font-semibold sm:col-span-2">Buat Program Training</h3>
-              <input required value={trnCode} onChange={(e) => setTrnCode(e.target.value)} placeholder="Kode (TRN-UV)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
-              <input required value={trnTitle} onChange={(e) => setTrnTitle(e.target.value)} placeholder="Judul training" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input required value={trnCode} onChange={(e) => setTrnCode(e.target.value)} placeholder="Kode (TRN-UV)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs font-mono" />
+              <input required value={trnTitle} onChange={(e) => setTrnTitle(e.target.value)} placeholder="Judul training" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
               <Select aria-label="Target level" value={trnLevel} onChange={(e) => setTrnLevel(e.target.value as typeof trnLevel)}>
                 <option value="L1">L1</option>
                 <option value="L2">L2</option>
                 <option value="L3">L3</option>
                 <option value="L4">L4</option>
               </Select>
-              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">Simpan Program</button>
+              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)]">Simpan Program</button>
             </form>
 
             <form
@@ -376,11 +376,11 @@ export function AdminOpsExtPage() {
                 e.preventDefault();
                 void send('/api/admin/ops-ext/competencies', 'POST', { employee_id: compEmpId, competency_name: compName, level: compLevel }, `Kompetensi ${compName} (${compLevel}) dicatat.`, () => setCompName(''));
               }}
-              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2"
+              className="grid gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:grid-cols-2"
             >
               <h3 className="text-sm font-semibold sm:col-span-2">Asesmen Kompetensi (L0–L4)</h3>
-              <input required value={compEmpId} onChange={(e) => setCompEmpId(e.target.value)} placeholder="ID / Kode karyawan" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
-              <input required value={compName} onChange={(e) => setCompName(e.target.value)} placeholder="Kompetensi (Operator UV)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input required value={compEmpId} onChange={(e) => setCompEmpId(e.target.value)} placeholder="ID / Kode karyawan" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs font-mono" />
+              <input required value={compName} onChange={(e) => setCompName(e.target.value)} placeholder="Kompetensi (Operator UV)" className="min-h-11 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs" />
               <Select aria-label="Level kompetensi" value={compLevel} onChange={(e) => setCompLevel(e.target.value as typeof compLevel)}>
                 <option value="L0">L0</option>
                 <option value="L1">L1</option>
@@ -388,16 +388,16 @@ export function AdminOpsExtPage() {
                 <option value="L3">L3</option>
                 <option value="L4">L4</option>
               </Select>
-              <button type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold">Simpan Asesmen</button>
+              <button type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--v2-border-strong)] px-4 text-xs font-semibold">Simpan Asesmen</button>
             </form>
 
-            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs lg:col-span-2">
+            <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 text-xs lg:col-span-2">
               <h3 className="font-semibold">Program &amp; Kompetensi Tercatat</h3>
               {(data?.trainingPrograms ?? []).map((p) => (
-                <div key={p.id} className="flex justify-between border-t border-[var(--border)] pt-2 font-mono"><span>{p.code} — {p.title} ({p.duration_hours} jam)</span><span>target {p.target_level}</span></div>
+                <div key={p.id} className="flex justify-between border-t border-[var(--v2-border-base)] pt-2 font-mono"><span>{p.code} — {p.title} ({p.duration_hours} jam)</span><span>target {p.target_level}</span></div>
               ))}
               {(data?.competencies ?? []).map((c) => (
-                <div key={c.id} className="flex justify-between border-t border-[var(--border)] pt-2 font-mono text-[var(--text-muted)]"><span>{c.employee_id} · {c.competency_name}</span><span>{c.level}</span></div>
+                <div key={c.id} className="flex justify-between border-t border-[var(--v2-border-base)] pt-2 font-mono text-[var(--v2-text-muted)]"><span>{c.employee_id} · {c.competency_name}</span><span>{c.level}</span></div>
               ))}
             </div>
           </div>

@@ -39,7 +39,7 @@ const UKURAN_QR_MM = [15, 20, 25, 30, 40];
 const UKURAN_BARCODE_MM = [40, 50, 60, 80];
 
 const KELAS_TOMBOL_MODE =
-  'inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]';
+  'inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]';
 
 /** Buang baris kosong dan spasi berlebih dari kotak teks. */
 export function uraiBarisKode(teks: string): string[] {
@@ -195,7 +195,7 @@ export function AdminQrBarcodePage() {
   return (
     <AdminShell active="qr" title="Alat QR & Barcode">
       <div className="space-y-4">
-        <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
+        <p className="max-w-2xl text-sm leading-relaxed text-[var(--v2-text-muted)]">
           Buat banyak kode sekaligus — satu kode per baris. Hasilnya SVG vektor, jadi aman
           diperbesar dan dibuka di CorelDRAW tanpa bertanya font.
         </p>
@@ -208,8 +208,8 @@ export function AdminQrBarcodePage() {
             className={
               KELAS_TOMBOL_MODE +
               (mode === 'qr'
-                ? ' border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                : ' border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]')
+                ? ' border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                : ' border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]')
             }
           >
             <QrCode className="size-4" aria-hidden="true" />
@@ -222,8 +222,8 @@ export function AdminQrBarcodePage() {
             className={
               KELAS_TOMBOL_MODE +
               (mode === 'barcode'
-                ? ' border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                : ' border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]')
+                ? ' border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                : ' border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]')
             }
           >
             <ScanLine className="size-4" aria-hidden="true" />
@@ -237,7 +237,7 @@ export function AdminQrBarcodePage() {
             value={teks}
             onChange={(e) => setTeks(e.target.value)}
             rows={5}
-            className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
+            className="comfort-target w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 py-2 font-mono text-xs text-[var(--v2-text-base)]"
             placeholder="https://in-torma.vercel.app/hadir/0001"
           />
         </FormField>
@@ -296,7 +296,7 @@ export function AdminQrBarcodePage() {
           )}
         </div>
 
-        <label className="inline-flex min-h-11 items-center gap-2 text-sm text-[var(--text-secondary)]">
+        <label className="inline-flex min-h-11 items-center gap-2 text-sm text-[var(--v2-text-muted)]">
           <input
             type="checkbox"
             checked={garisPotong}
@@ -309,7 +309,7 @@ export function AdminQrBarcodePage() {
         {peringatan && (
           <p
             role="status"
-            className="flex max-w-2xl items-start gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-xs leading-relaxed text-[var(--text-primary)]"
+            className="flex max-w-2xl items-start gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3 text-xs leading-relaxed text-[var(--v2-text-base)]"
           >
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{peringatan}</span>
@@ -319,7 +319,7 @@ export function AdminQrBarcodePage() {
         {gagalBarcode.length > 0 && (
           <p
             role="status"
-            className="max-w-2xl rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-primary)]"
+            className="max-w-2xl rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3 text-xs text-[var(--v2-text-base)]"
           >
             {gagalBarcode.length} baris tidak bisa dikodekan Code 128 (hanya ASCII 32–126 yang didukung):
             {' '}
@@ -327,7 +327,7 @@ export function AdminQrBarcodePage() {
           </p>
         )}
 
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+        <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
           <p className="eyebrow">Pratinjau kode pertama</p>
           {pathPratinjau ? (
             <div className="mt-3 flex justify-center">
@@ -346,7 +346,7 @@ export function AdminQrBarcodePage() {
               </svg>
             </div>
           ) : (
-            <p className="mt-2 text-xs text-[var(--text-muted)]">
+            <p className="mt-2 text-xs text-[var(--v2-text-muted)]">
               {mode === 'qr'
                 ? 'Isi tidak bisa dijadikan QR — mungkin terlalu panjang untuk koreksi galat ini.'
                 : 'Isi tidak bisa dikodekan sebagai Code 128.'}
@@ -359,7 +359,7 @@ export function AdminQrBarcodePage() {
             <Download className="size-4" aria-hidden="true" />
             {sedang ? 'Menyiapkan…' : `Ekspor ${daftar.length} kode`}
           </Button>
-          <span className="text-xs text-[var(--text-muted)]">
+          <span className="text-xs text-[var(--v2-text-muted)]">
             {grid.muat
               ? `${grid.kolom} × ${grid.baris} = ${grid.perLembar} kode per lembar · ${lembarTotal} lembar`
               : 'Ukuran sel lebih besar dari kertas.'}

@@ -45,8 +45,8 @@ test('drawer menampilkan jurnal follow-up dengan formulir berizin dan target sen
   const journal = page.slice(page.indexOf('customer-followup-title'));
   assert.match(
     journal,
-    /min-h-11[^"]*rounded-md\b[^"]*bg-\[image:var\(--gradient-brand\)\][^"]*text-\[var\(--on-accent\)\]/,
-    'tombol simpan follow-up harus 44px, aksen, dan teks kontras',
+    /min-h-11[^"]*rounded-md\b[^"]*bg-\[var\(--v2-bg-button-contrast\)\][^"]*text-\[var\(--v2-text-inverse\)\]/,
+    'tombol simpan follow-up harus 44px, aksen v2, dan teks kontras',
   );
   assert.match(journal, /<select[\s\S]*?min-h-11/);
   assert.match(journal, /<textarea[\s\S]*?min-h-11/);

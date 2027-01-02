@@ -33,14 +33,14 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5">
+    <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4 sm:p-5">
       <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)]">
+        <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--v2-border-base)] text-[var(--v2-text-muted)]">
           <Icon className="size-3.5" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h2>
-          <p className="mt-0.5 text-xs text-[var(--text-muted)]">{description}</p>
+          <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">{title}</h2>
+          <p className="mt-0.5 text-xs text-[var(--v2-text-muted)]">{description}</p>
         </div>
       </div>
       <div className="mt-4 space-y-4">{children}</div>
@@ -50,9 +50,9 @@ function Panel({
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-[var(--border)] py-1.5 last:border-b-0">
-      <dt className="text-xs text-[var(--text-muted)]">{label}</dt>
-      <dd className="font-mono text-sm text-[var(--text-primary)]">{value}</dd>
+    <div className="flex items-baseline justify-between gap-3 border-b border-[var(--v2-border-base)] py-1.5 last:border-b-0">
+      <dt className="text-xs text-[var(--v2-text-muted)]">{label}</dt>
+      <dd className="font-mono text-sm text-[var(--v2-text-base)]">{value}</dd>
     </div>
   );
 }
@@ -136,7 +136,7 @@ function RollDiagram({
         <path d={spiral} fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="0.9" />
         <circle cx={center} cy={center} r={coreRadius} fill="var(--v2-bg-layer-02)" stroke="currentColor" strokeOpacity="0.45" />
       </svg>
-      <p className="mt-1 text-center text-[11px] text-[var(--text-muted)]">Ilustrasi skematis, bukan skala.</p>
+      <p className="mt-1 text-center text-[11px] text-[var(--v2-text-muted)]">Ilustrasi skematis, bukan skala.</p>
     </div>
   );
 }
@@ -281,8 +281,8 @@ export function AdminPhysicsPage() {
     <AdminShell active="physics" title="Lab Fisika Cetak">
       <div className="mx-auto w-full max-w-5xl space-y-4">
         <div className="flex items-start gap-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-3.5">
-          <FlaskConical aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--text-secondary)]" />
-          <p className="text-xs text-[var(--text-secondary)]">
+          <FlaskConical aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-text-muted)]" />
+          <p className="text-xs text-[var(--v2-text-muted)]">
             Model fisik untuk mengecek bahan dan tinta sebelum produksi: kaliber kertas,
             geometri gulungan, volume tinta, dan perkiraan waktu kering. Semua dihitung
             lokal di browser; angka adalah estimasi, verifikasi hasil akhir dengan operator.
@@ -332,7 +332,7 @@ export function AdminPhysicsPage() {
             {stack ? (
               <>
                 <StackDiagram sheets={numberValue(sheets)} heightMm={stack.heightMm} />
-                <dl className="rounded-md border border-[var(--border)] px-3">
+                <dl className="rounded-md border border-[var(--v2-border-base)] px-3">
                   <Row label="Kaliber per lembar" value={`${stack.caliperMicron} mikron`} />
                   <Row label="Tinggi tumpukan" value={`${stack.heightMm} mm / ${stack.heightCm} cm`} />
                   <Row label="Berat total" value={`${stack.weightKg} kg`} />
@@ -343,7 +343,7 @@ export function AdminPhysicsPage() {
                 </Button>
               </>
             ) : (
-              <p className="text-xs text-[var(--danger-fg)]">
+              <p className="text-xs text-[var(--v2-danger-fg)]">
                 Isi jumlah lembar, gramatur, bulk, dan ukuran lebih dari 0.
               </p>
             )}
@@ -378,7 +378,7 @@ export function AdminPhysicsPage() {
                   coreDiameterMm={numberValue(rollCore)}
                   turns={roll.turns}
                 />
-                <dl className="rounded-md border border-[var(--border)] px-3">
+                <dl className="rounded-md border border-[var(--v2-border-base)] px-3">
                   <Row label="Panjang bahan" value={`${roll.lengthM} m`} />
                   <Row label="Luas bahan" value={`${roll.areaM2} m²`} />
                   <Row label="Berat" value={roll.massKg === null ? '-' : `${roll.massKg} kg`} />
@@ -390,7 +390,7 @@ export function AdminPhysicsPage() {
                 </Button>
               </>
             ) : (
-              <p className="text-xs text-[var(--danger-fg)]">
+              <p className="text-xs text-[var(--v2-danger-fg)]">
                 Diameter luar harus lebih besar dari inti; tebal dan lebar lebih dari 0.
               </p>
             )}
@@ -428,9 +428,9 @@ export function AdminPhysicsPage() {
                       style={{ width: `${Math.min(100, numberValue(inkCoverage))}%` }}
                     />
                   </div>
-                  <p className="text-[11px] text-[var(--text-muted)]">{numberValue(inkCoverage)}% area tercetak = {ink.coverageAreaM2} m²</p>
+                  <p className="text-[11px] text-[var(--v2-text-muted)]">{numberValue(inkCoverage)}% area tercetak = {ink.coverageAreaM2} m²</p>
                 </div>
-                <dl className="rounded-md border border-[var(--border)] px-3">
+                <dl className="rounded-md border border-[var(--v2-border-base)] px-3">
                   <Row label="Volume tinta" value={`${ink.volumeMl} ml`} />
                   <Row label="Berat tinta" value={`${ink.massG} g`} />
                   <Row label="Film basah" value={`${ink.filmMicron} mikron`} />
@@ -440,7 +440,7 @@ export function AdminPhysicsPage() {
                 </Button>
               </>
             ) : (
-              <p className="text-xs text-[var(--danger-fg)]">
+              <p className="text-xs text-[var(--v2-danger-fg)]">
                 Luas dan pemakaian acuan harus lebih dari 0; cakupan 0-200%.
               </p>
             )}
@@ -471,16 +471,16 @@ export function AdminPhysicsPage() {
             </div>
             {drying ? (
               <>
-                <div className="flex items-center justify-between rounded-md border border-[var(--border)] px-3 py-2.5">
-                  <span className="text-xs text-[var(--text-muted)]">Perkiraan kering</span>
-                  <span className="font-mono text-lg font-semibold text-[var(--text-primary)]">{dryingLabel}</span>
+                <div className="flex items-center justify-between rounded-md border border-[var(--v2-border-base)] px-3 py-2.5">
+                  <span className="text-xs text-[var(--v2-text-muted)]">Perkiraan kering</span>
+                  <span className="font-mono text-lg font-semibold text-[var(--v2-text-base)]">{dryingLabel}</span>
                 </div>
-                <dl className="rounded-md border border-[var(--border)] px-3">
+                <dl className="rounded-md border border-[var(--v2-border-base)] px-3">
                   <Row label="Faktor suhu" value={`${drying.tempFactor}x`} />
                   <Row label="Faktor kelembapan" value={`${drying.humidityFactor}x`} />
                   <Row label="Faktor aliran udara" value={`${drying.airflowFactor}x`} />
                 </dl>
-                <p className="text-[11px] text-[var(--text-muted)]">
+                <p className="text-[11px] text-[var(--v2-text-muted)]">
                   Heuristik operasional untuk penjadwalan, bukan hasil uji laboratorium.
                 </p>
                 <Button variant="secondary" size="sm" onClick={() => copy(dryingNote)}>
@@ -488,7 +488,7 @@ export function AdminPhysicsPage() {
                 </Button>
               </>
             ) : (
-              <p className="text-xs text-[var(--danger-fg)]">
+              <p className="text-xs text-[var(--v2-danger-fg)]">
                 Suhu -10 sampai 70 C, kelembapan 0-100%, aliran udara 0-20 m/s.
               </p>
             )}
