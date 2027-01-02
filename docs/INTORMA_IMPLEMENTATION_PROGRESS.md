@@ -7,6 +7,24 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaikan Aksesibilitas Input Warna & `type="button"` + Verifikasi Live `e82b0317` (2027-01-02)
+
+Menindaklanjuti audit aksesibilitas pada `src/pages/` dan `src/components/`: `0` `<select>` native mentah, `0` `console.log`/`warn`/`error`, `56` kunci `admin-nav.ts` unik tanpa duplikat, dan menangkap 3 celah minor berikut.
+
+- **`src/pages/admin/AdminImposisiPage.tsx` & `app/admin/imposisi/page.tsx`**: menambahkan `aria-label` pada `<input type="color">` (`"Pilih warna untuk uji risiko CMYK"`) dan `<input value={hex}>` (`"Kode warna hex"`), serta menyelaraskan hex sampel gamut `app/admin/imposisi/page.tsx` (`#FE500D` → `#FF5500`) dengan versi Vite.
+- **`src/pages/customer/HomeVariants.tsx`**: menambahkan `type="button"` pada tombol tab kategori di `HomeVariantA`.
+- **Verifikasi:**
+  - `node scripts/recovery/restore-mutations.mjs --check` → bersih (`tidak ada sisa mutasi.`).
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `src/lib/obsidian-geist-v2.test.ts` → **16/16 lulus**.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+  - **Produksi terverifikasi live (`e82b0317`)**: `GET /api/health` → `ok: true`, `db: "postgres"`, `midtrans: true (production)`, `wa: true (gowa)`, `drive: true`, **`build.commit: "e82b0317"`**.
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi untuk commit perbaikan aksesibilitas ini belum dicek ulang di `/api/health`.
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) belum diuji langsung terhadap perangkat WhatsApp produksi.
+
+---
+
 ## Unit Test `src/lib/seo.test.ts` & Selaraskan OG/Twitter `app/layout.tsx` + Verifikasi Live `3cd51d84` (2027-01-02)
 
 Melengkapi pengujian perilaku dinamis `applyRouteMeta()` serta menyelaraskan metadata Open Graph / Twitter di Next.js `app/layout.tsx` dengan `index.html` produksi Vite.

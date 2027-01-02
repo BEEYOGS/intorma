@@ -196,11 +196,13 @@ export function AdminImposisiPage() {
           <div className="flex flex-wrap items-center gap-4">
             <input
               type="color"
+              aria-label="Pilih warna untuk uji risiko CMYK"
               value={color?.hex ?? '#FF5500'}
               onChange={(e) => setHex(e.target.value)}
               className="h-11 w-16 cursor-pointer rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-1"
             />
             <input
+              aria-label="Kode warna hex"
               value={hex}
               onChange={(e) => setHex(e.target.value)}
               className="oc-input h-10 w-32 rounded-[4px] px-3 font-mono text-sm uppercase"

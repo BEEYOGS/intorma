@@ -171,6 +171,7 @@ export function HomeVariantA() {
               {(['semua', 'design', 'print', 'other'] as const).map((k) => (
                 <button
                   key={k}
+                  type="button"
                   role="tab"
                   aria-selected={kategori === k}
                   onClick={() => setKategori(k)}
