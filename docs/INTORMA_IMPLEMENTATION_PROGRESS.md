@@ -7,6 +7,31 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Polish `/workspace` & Ruang Pemilik (`/admin/pemilik`) (2027-01-02)
+
+Lanjutan audit visual alur masuk admin setelah perombakan `/admin/login` (`a0d4ec6`).
+
+- **Pilih Workspace (`src/pages/WorkspaceSelectorPage.tsx`):**
+  - Diubah dari grid 2 kolom tinggi (memotong baris ke-3 di `1280×800`) menjadi grid 3 kolom (`lg:grid-cols-3`) sehingga seluruh 6 workspace terlihat penuh di atas lipatan layar.
+  - Menyelaraskan ikon divisi dengan `/admin/login` dan sidebar (`Crown`, `ShieldCheck`, `PenTool`, `Printer`, `Boxes`, `Truck`), menambah label rute asli (`ws.href`), header sticky `h-14` + footer satu baris konsisten dengan halaman login.
+- **Ruang Pemilik (`src/pages/admin/AdminOwnerPage.tsx`):**
+  - Item **Fokus hari ini** kini memakai ikon semantik berbeda per jenis risiko (`PenTool` revisi desain, `AlertTriangle` QC rework, `Clock3` lewat deadline, `Boxes` stok menipis, `ClipboardList` verifikasi desain) menggantikan ikon segitiga yang sama di setiap baris.
+  - Keadaan kosong **Agenda nasional** dipusatkan dengan ikon kalender dan penjelasan singkat.
+- **Penjaga regresi (`src/lib/admin-login-badges.test.ts`):**
+  - Menambah tes yang mengunci grid `lg:grid-cols-3` dan keselarasan 6 ikon divisi di `WorkspaceSelectorPage.tsx`.
+  - Uji mutasi atomik (`lg:grid-cols-3` → `lg:grid-cols-2`): tes gagal (`MUTATION_EXIT=1`), lalu dipulihkan bersih.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (7 berkas: `admin-login-badges`, `workspace-login-guard`, `obsidian-geist-v2`, `a11y-focus`, `touch-target-44`, `hig-touch-target`, `studio-console-ronde3`) → **42/42 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata `api/index.js` dikembalikan).
+  - QA screenshot Chrome headless (CDP, data mock lokal) `1280×800` pada `/workspace` dan `/admin/pemilik` → `scrollWidth === clientWidth`, tanpa error konsol pada kedua halaman tersebut, dan screenshot ditinjau langsung.
+- **Belum terbukti / temuan lanjutan:**
+  - `/admin` (`AdminOrdersPage`) gagal dimuat pada mock lokal (`TypeError: Cannot read properties of undefined (reading 'trim')`) karena bentuk mock `order` belum lengkap; perlu verifikasi ulang dengan skema order penuh dari server dev nyata.
+  - Di sidebar `AdminShell`, dua label terpotong (`Lab Warna & K...`, `Batch Jersey & ...`) pada lebar 208px — belum diubah agar tidak menyentuh penjaga navigasi.
+  - Belum diuji terhadap data produksi, browser non-Blink, atau perangkat fisik.
+
+---
+
 ## Redesign Halaman Login Admin (`/admin/login`) — Hapus Visual Wireframe/Slop (2027-01-02)
 
 Menindaklanjuti umpan balik pengguna bahwa panel kiri `/admin/login` terasa "slop" dan kosong.

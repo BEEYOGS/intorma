@@ -39,3 +39,14 @@ test('halaman login bebas dekorasi crop marks dan daftar divisi ganda', () => {
   assert.doesNotMatch(page, /CropMarks|OPS-CONSOLE|CMYK · WIB|STASIUN DIVISI/);
   assert.match(page, /getWorkspaceHome\(selectedRole\)/);
 });
+
+test('selector workspace memakai grid 3 kolom dan ikon divisi selaras dengan login', () => {
+  const workspacePage = fs.readFileSync(
+    path.join(root, 'src', 'pages', 'WorkspaceSelectorPage.tsx'),
+    'utf8',
+  );
+  assert.match(workspacePage, /lg:grid-cols-3/);
+  for (const icon of ['Crown', 'ShieldCheck', 'PenTool', 'Printer', 'Boxes', 'Truck']) {
+    assert.match(workspacePage, new RegExp(icon), `WorkspaceSelectorPage harus memakai ikon ${icon}`);
+  }
+});

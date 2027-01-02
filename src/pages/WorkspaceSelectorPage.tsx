@@ -1,9 +1,18 @@
 import React from 'react';
-import { ArrowRight, Briefcase, Palette, PackageCheck, Shield, Truck, Wrench } from '../components/ui/d2-icons';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Boxes,
+  Crown,
+  PenTool,
+  Printer,
+  ShieldCheck,
+  Truck,
+} from '../components/ui/d2-icons';
 import { AppLink, useApp } from '../lib/router';
 import { api, getAdminToken } from '../lib/api';
 import { BrandLogo } from '../components/ui/BrandLogo';
-import { normalizeRole, ROLE_LABELS, type RoleKey } from '../lib/rbac';
+import { normalizeRole, type RoleKey } from '../lib/rbac';
 import {
   getActiveWorkspaceRole,
   getAvailableWorkspaces,
@@ -13,11 +22,11 @@ import {
 } from '../lib/workspace-session';
 
 const ICONS: Record<RoleKey, React.ComponentType<{ className?: string }>> = {
-  OWNER: Shield,
-  ADMIN: Briefcase,
-  DESIGNER: Palette,
-  PRODUCTION: Wrench,
-  INVENTORY_QC: PackageCheck,
+  OWNER: Crown,
+  ADMIN: ShieldCheck,
+  DESIGNER: PenTool,
+  PRODUCTION: Printer,
+  INVENTORY_QC: Boxes,
   FIELD_TEAM: Truck,
 };
 
@@ -61,25 +70,31 @@ export function WorkspaceSelectorPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-[var(--v2-bg-deep)] px-4 py-10 text-[var(--v2-text-base)]">
-      <div className="mx-auto max-w-4xl">
-        <div className="flex items-center justify-between gap-4">
-          <BrandLogo className="h-6 w-auto" />
-          <AppLink href="/admin" className="text-sm text-[var(--v2-text-faint)] hover:text-[var(--v2-text-base)]">
-            Kembali ke admin
-          </AppLink>
-        </div>
+    <div className="flex min-h-dvh w-full flex-col bg-[var(--v2-bg-deep)] text-[var(--v2-text-base)]">
+      <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)]/95 px-5 backdrop-blur sm:px-8">
+        <AppLink href="/" aria-label="in.torma beranda" className="inline-flex shrink-0 items-center">
+          <BrandLogo className="h-[18px] w-auto" />
+        </AppLink>
+        <AppLink
+          href="/admin"
+          className="oc-btn oc-btn-ghost comfort-target h-9 gap-1.5 px-2.5 text-xs font-medium"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          <span>Kembali ke admin</span>
+        </AppLink>
+      </header>
 
-        <div className="mt-10 max-w-2xl">
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--v2-text-faint)]">Pilih Workspace</p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight">Masuk sesuai peran kerja</h1>
-          <p className="mt-3 text-sm leading-6 text-[var(--v2-text-muted)]">
-            Workspace menentukan menu dan tindakan yang relevan. Izin tetap divalidasi di server;
-            memilih workspace bukan cara mendapatkan akses baru.
+      <main className="mx-auto flex w-full max-w-[960px] flex-1 flex-col justify-center px-5 py-8 sm:px-8 lg:py-10">
+        <div className="max-w-xl">
+          <h1 className="text-[26px] font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[28px]">
+            Pilih ruang kerja
+          </h1>
+          <p className="mt-1.5 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+            Workspace menentukan menu dan tindakan yang tampil. Hak akses tetap divalidasi di server.
           </p>
         </div>
 
-        <div className="mt-8 grid gap-3 sm:grid-cols-2">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {available.map((ws) => {
             const Icon = ICONS[ws.key];
             const selected = active === ws.key;
@@ -88,37 +103,70 @@ export function WorkspaceSelectorPage() {
                 key={ws.key}
                 type="button"
                 onClick={() => choose(ws.key, ws.href)}
-                className={`group cursor-pointer rounded-[6px] border-[0.5px] p-5 text-left transition-colors ${
+                aria-pressed={selected}
+                className={`group flex h-full cursor-pointer flex-col rounded-[8px] border-[0.5px] p-4 text-left transition-colors ${
                   selected
-                    ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-01)] shadow-[var(--v2-elevation-raised)]'
-                    : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-01)]'
+                    ? 'border-[#3b5cf6] bg-[#3b5cf6]/10 text-[var(--v2-text-base)]'
+                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-01)]'
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)]">
-                    <Icon className="size-5 text-[var(--v2-text-muted)]" />
-                  </div>
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span
+                    className={`inline-flex size-8 items-center justify-center rounded-[6px] border-[0.5px] transition-colors ${
+                      selected
+                        ? 'border-[#3b5cf6] bg-[#3b5cf6] text-[#ffffff]'
+                        : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)] group-hover:text-[var(--v2-text-base)]'
+                    }`}
+                  >
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
                   {selected ? (
                     <span className="rounded-[4px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-info-fg)]">
                       Aktif
                     </span>
-                  ) : null}
+                  ) : (
+                    <code className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--v2-text-faint)]">
+                      {ws.href}
+                    </code>
+                  )}
                 </div>
-                <p className="mt-4 text-base font-semibold text-[var(--v2-text-base)]">{ws.label}</p>
-                <p className="mt-1.5 text-sm leading-6 text-[var(--v2-text-muted)]">{ws.description}</p>
-                <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--v2-text-muted)] group-hover:text-[var(--v2-text-base)]">
-                  Buka workspace <ArrowRight className="size-4" aria-hidden="true" />
-                </span>
+
+                <p className="mt-3.5 text-[14px] font-semibold tracking-[-0.015em] text-[var(--v2-text-base)]">
+                  {ws.label}
+                </p>
+                <p className="mt-1 flex-1 text-[12.5px] leading-5 text-[var(--v2-text-muted)]">
+                  {ws.description}
+                </p>
+
+                <div className="mt-4 flex items-center justify-between border-t-[0.5px] border-[var(--v2-border-muted)] pt-3 text-[12px] font-medium">
+                  <span
+                    className={
+                      selected
+                        ? 'text-[var(--v2-text-accent)]'
+                        : 'text-[var(--v2-text-muted)] group-hover:text-[var(--v2-text-base)]'
+                    }
+                  >
+                    Buka workspace
+                  </span>
+                  <ArrowRight
+                    className="size-3.5 text-[var(--v2-text-faint)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--v2-text-base)]"
+                    aria-hidden="true"
+                  />
+                </div>
               </button>
             );
           })}
         </div>
 
-        <p className="mt-6 text-xs text-[var(--v2-text-faint)]">
-          Owner dapat membuka semua workspace divisi; role lain hanya workspace yang dimilikinya.
-          Pilihan workspace hanya mengatur menu yang tampil — izin data tetap divalidasi server.
+        <p className="mt-6 text-[11.5px] text-[var(--v2-text-faint)]">
+          Owner dapat membuka semua divisi; akun lain hanya melihat workspace yang dimiliki.
         </p>
-      </div>
+      </main>
+
+      <footer className="flex h-12 shrink-0 items-center justify-between border-t-[0.5px] border-[var(--v2-border-muted)] px-5 text-[11.5px] text-[var(--v2-text-faint)] sm:px-8">
+        <span>Akses khusus tim internal in.torma</span>
+        <span className="font-mono text-[10px]">v2</span>
+      </footer>
     </div>
   );
 }

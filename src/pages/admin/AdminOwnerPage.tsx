@@ -170,25 +170,31 @@ export function AdminOwnerPage() {
   );
 
   const focus = useMemo(() => {
-    const items: Array<{ title: string; detail: string; href: string; tone: 'danger' | 'warn' | 'info' }> = [];
+    const items: Array<{
+      title: string;
+      detail: string;
+      href: string;
+      tone: 'danger' | 'warn' | 'info';
+      icon: ComponentType<{ className?: string }>;
+    }> = [];
     for (const order of orders) {
       if (order.status === 'selesai' || order.status === 'batal') continue;
       if (order.workflow.design_stage === 'revisi') {
-        items.push({ title: 'Revisi desain ' + order.code, detail: order.name + ' menunggu perbaikan desain', href: '/admin/studio', tone: 'danger' });
+        items.push({ title: 'Revisi desain ' + order.code, detail: order.name + ' menunggu perbaikan desain', href: '/admin/studio', tone: 'danger', icon: PenTool });
       }
       if (order.qc.status === 'rework') {
-        items.push({ title: 'QC rework ' + order.code, detail: order.qc.note || 'Cek alasan rework di panel QC', href: '/admin', tone: 'danger' });
+        items.push({ title: 'QC rework ' + order.code, detail: order.qc.note || 'Cek alasan rework di panel QC', href: '/admin', tone: 'danger', icon: AlertTriangle });
       }
     }
     for (const order of overdue.slice(0, 4)) {
-      items.push({ title: 'Lewat deadline ' + order.code, detail: order.name + ' · ' + order.service_label, href: '/admin', tone: 'warn' });
+      items.push({ title: 'Lewat deadline ' + order.code, detail: order.name + ' · ' + order.service_label, href: '/admin', tone: 'warn', icon: Clock3 });
     }
     for (const item of lowStock.slice(0, 4)) {
-      items.push({ title: 'Stok menipis: ' + item.name, detail: item.quantity + ' ' + item.unit + ' tersisa · minimum ' + item.minimum_quantity, href: '/admin/inventaris', tone: 'warn' });
+      items.push({ title: 'Stok menipis: ' + item.name, detail: item.quantity + ' ' + item.unit + ' tersisa · minimum ' + item.minimum_quantity, href: '/admin/inventaris', tone: 'warn', icon: Boxes });
     }
     for (const order of orders.slice(0, 4)) {
       if (order.workflow.design_stage === 'verifikasi') {
-        items.push({ title: 'Verifikasi desain ' + order.code, detail: order.name + ' · ' + (order.workflow.designer || 'tanpa desainer'), href: '/admin/studio', tone: 'info' });
+        items.push({ title: 'Verifikasi desain ' + order.code, detail: order.name + ' · ' + (order.workflow.designer || 'tanpa desainer'), href: '/admin/studio', tone: 'info', icon: ClipboardList });
       }
     }
     return items.slice(0, 7);
@@ -275,7 +281,9 @@ export function AdminOwnerPage() {
                 </div>
               ) : (
                 <ul className="divide-y divide-[var(--v2-border-muted)]">
-                  {focus.map((item) => (
+                  {focus.map((item) => {
+                    const FocusIcon = item.icon;
+                    return (
                     <li key={item.title + item.detail}>
                       <AppLink
                         href={item.href}
@@ -291,7 +299,7 @@ export function AdminOwnerPage() {
                                 : 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]',
                           )}
                         >
-                          <AlertTriangle aria-hidden="true" className="size-3.5" />
+                          <FocusIcon aria-hidden="true" className="size-3.5" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-xs font-medium text-[var(--v2-text-base)]">
@@ -304,7 +312,8 @@ export function AdminOwnerPage() {
                         <ArrowUpRight aria-hidden="true" className="mt-1 size-3.5 shrink-0 text-[var(--v2-text-faint)]" />
                       </AppLink>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </section>
@@ -322,7 +331,17 @@ export function AdminOwnerPage() {
                 <CalendarDays aria-hidden="true" className="size-4 text-[var(--v2-text-faint)]" />
               </div>
               {events.length === 0 ? (
-                <p className="p-5 text-xs text-[var(--v2-text-muted)]">Tidak ada kampanye dalam periode persiapan.</p>
+                <div className="flex flex-1 flex-col items-center justify-center px-5 py-10 text-center">
+                  <span className="inline-flex size-9 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-faint)]">
+                    <CalendarDays aria-hidden="true" className="size-4" />
+                  </span>
+                  <p className="mt-3 text-[12.5px] font-medium text-[var(--v2-text-base)]">
+                    Belum ada kampanye dekat
+                  </p>
+                  <p className="mt-1 max-w-[240px] text-[11.5px] leading-relaxed text-[var(--v2-text-faint)]">
+                    Agenda 60 hari ke depan akan muncul otomatis di sini.
+                  </p>
+                </div>
               ) : (
                 <ul className="divide-y divide-[var(--v2-border-muted)]">
                   {events.map((event) => (
