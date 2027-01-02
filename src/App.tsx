@@ -431,7 +431,8 @@ function RouteSwitch() {
   if (path === '/admin/batch') return <CreativeToolGuard><AdminBatchGeneratorPage /></CreativeToolGuard>;
   if (path === '/admin/gambar') return <CreativeToolGuard><AdminImageToolPage /></CreativeToolGuard>;
   if (path === '/admin/qr') return <CreativeToolGuard><AdminQrBarcodePage /></CreativeToolGuard>;
-  if (path === '/admin/konversi-data' || path === '/admin/konversi') return <CreativeToolGuard><AdminDataConvertPage /></CreativeToolGuard>;
+  if (path === '/admin/konversi-data') return <CreativeToolGuard><AdminDataConvertPage /></CreativeToolGuard>;
+  if (path === '/admin/konversi') return <CreativeToolGuard><AdminDataConvertPage /></CreativeToolGuard>;
   if (path === '/admin/fisika') return <CreativeToolGuard><AdminPhysicsPage /></CreativeToolGuard>;
   if (path === '/admin/integrations' || path === '/admin/integrasi') return <AdminIntegrationsPage />;
   if (path === '/admin/sistem') return <AdminSystemPage />;

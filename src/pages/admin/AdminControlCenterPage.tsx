@@ -134,9 +134,9 @@ export function AdminControlCenterPage() {
       setData(json);
       setDraftValues((prev) => {
         const next = { ...prev };
-        for (const def of json.definitions) {
+        for (const def of json.definitions ?? []) {
           if (!next[def.key]) {
-            const eff = json.effective[def.key]?.value ?? def.defaultValue;
+            const eff = json.effective?.[def.key]?.value ?? def.defaultValue;
             next[def.key] = {
               value: Array.isArray(eff) ? eff.join(', ') : String(eff ?? ''),
               reason: '',
@@ -160,10 +160,10 @@ export function AdminControlCenterPage() {
   const domains = useMemo(() => {
     if (!data) return [] as Array<{ domain: ConfigDomain; count: number; drafts: number }>;
     const map = new Map<ConfigDomain, { count: number; drafts: number }>();
-    for (const def of data.definitions) {
+    for (const def of data.definitions ?? []) {
       const cur = map.get(def.domain) ?? { count: 0, drafts: 0 };
       cur.count += 1;
-      if (data.versions.some((v) => v.config_key === def.key && v.status === 'draft')) cur.drafts += 1;
+      if ((data.versions ?? []).some((v) => v.config_key === def.key && v.status === 'draft')) cur.drafts += 1;
       map.set(def.domain, cur);
     }
     return Array.from(map.entries()).map(([domain, stats]) => ({ domain, ...stats }));
@@ -180,17 +180,17 @@ export function AdminControlCenterPage() {
       lockedCount: defs.filter((d) => d.lockedGuardrail).length,
       unverifiedUmk: wageRules.filter((r) => r.verification_status !== 'verified').length,
       totalUmk: wageRules.length,
-      auditCount: data?.auditLogs.length ?? 0,
-      unsupportedCount: data?.unsupportedCapabilities.length ?? 0,
+      auditCount: data?.auditLogs?.length ?? 0,
+      unsupportedCount: data?.unsupportedCapabilities?.length ?? 0,
     };
   }, [data, domains.length]);
 
   const filteredDefs = useMemo(() => {
     if (!data) return [];
     const q = query.trim().toLowerCase();
-    return data.definitions.filter((d) => {
+    return (data.definitions ?? []).filter((d) => {
       if (selectedDomain !== 'all' && d.domain !== selectedDomain) return false;
-      if (onlyDrafts && !data.versions.some((v) => v.config_key === d.key && v.status === 'draft')) return false;
+      if (onlyDrafts && !(data.versions ?? []).some((v) => v.config_key === d.key && v.status === 'draft')) return false;
       if (!q) return true;
       return `${d.key} ${d.label} ${d.description} ${DOMAIN_SHORT[d.domain]}`.toLowerCase().includes(q);
     });

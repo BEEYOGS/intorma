@@ -138,7 +138,7 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
       setUnread(page.unread);
       setCursor(page.next_cursor);
       setHasMore(page.has_more);
-      setPreferences(page.preferences);
+      if (page.preferences) setPreferences(page.preferences);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat notifikasi.');
     } finally {

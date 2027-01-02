@@ -7,6 +7,26 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Hardening Null-Safety Sisa 32 Rute Admin & Pulihkan Regresi Regex `/admin/konversi-data` (2027-01-02)
+
+Stress-test respons API kosong/parsial (`verify-empty-admin2.mjs`) terhadap **32 rute admin lainnya** menangkap 2 kegagalan (`control-center` dan `notifikasi`), sekaligus suite penuh `npm test` sebelumnya menangkap 1 regresi regex rute `/admin/konversi-data` akibat penggabungan kondisi `||` di `src/App.tsx`. Seluruhnya telah diperbaiki sehingga **57/57 rute admin** tahan respons kosong dan seluruh suite tes hijau.
+
+- **`AdminControlCenterPage.tsx`**: menjaga `json.definitions ?? []`, `json.effective?.[def.key]?.value`, `data.definitions ?? []`, `(data.versions ?? []).some(...)`, `data?.auditLogs?.length ?? 0`, dan `data?.unsupportedCapabilities?.length ?? 0`.
+- **`NotificationCenter.tsx`**: menjaga `if (page.preferences) setPreferences(page.preferences);` agar respons parsial tanpa `preferences` tidak menimpa state default.
+- **`src/App.tsx`**: memisahkan kondisi alias `/admin/konversi-data` dan `/admin/konversi` menjadi dua baris `if` terpisah agar kedua URL tetap bekerja sekaligus memenuhi kontrak regex `src/lib/konversi/ui-konversi.test.ts`.
+- **Verifikasi:**
+  - `node scripts/recovery/restore-mutations.mjs --check` → `tidak ada sisa mutasi.`
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm test` (suite penuh) → **`1597/1597` lulus (`fail 0`, `68.6s`)**.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan via `git checkout -- api/index.js`).
+  - `verify-empty-admin2.mjs` (`1280×800`, API kosong/parsial): **`ADMIN2_FAILURES=0` (32/32 OK, `sw === cw = 1280`)**.
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi untuk commit baru ini belum dicek ulang di `/api/health` (yang terakhir terverifikasi live adalah `74b0fb16`).
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) belum diuji langsung terhadap perangkat WhatsApp produksi.
+  - Alur tulis checkout Midtrans dan unggah Google Drive E2E belum dijalankan terhadap produksi.
+
+---
+
 ## Hardening Null-Safety 7 Halaman Admin (Stress-Test API Kosong 25/25 Lulus) (2027-01-02)
 
 Stress-test respons API kosong/parsial (`verify-empty-admin.mjs`) terhadap 25 rute admin inti menangkap **7 crash `TypeError` nyata** (`Halaman gagal dimuat`). Seluruhnya telah diperbaiki dengan penjaga optional chaining/fallback minimal tanpa mengubah perilaku data lengkap.
