@@ -7,6 +7,36 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Porting 9 Halaman Publik Pelanggan Batch 1 ke Vite SPA (2027-01-02)
+
+Mem-porting 9 halaman publik bernilai tinggi dari folder Next.js `app/*` ke Vite SPA (`dist/` produksi Vercel) agar dapat diakses langsung di `https://in-torma.vercel.app` tanpa 404.
+
+- **9 halaman baru di `src/pages/customer/`** (memakai `Header` + `main#konten` + `Footer`, `AppLink` dari `src/lib/router`, token `--v2-*`, dan helper `src/lib/*` yang sama):
+  - `AlatPage.tsx` → `/alat` (Hub alat cetak & konverter satuan live)
+  - `PaketPage.tsx` → `/paket` (Paket bundling UMKM & tabel perbandingan bahan)
+  - `BandingkanPaketPage.tsx` → `/bandingkan-paket` (Perbandingan Ekonomis / Standar / Premium)
+  - `EstimasiKilatPage.tsx` → `/estimasi-kilat` (Biaya prioritas & lembar stiker A3+)
+  - `PreflightPage.tsx` → `/preflight` (Cek resolusi DPI file cetak)
+  - `UkuranPage.tsx` → `/ukuran` (Standar ukuran kertas & estimator ongkir Kalbar)
+  - `PanduanDesainPage.tsx` → `/panduan-desain` (Rasio anti-gepeng, tinggi font jarak baca, bleed 3 mm)
+  - `PromoMusimanPage.tsx` → `/promo-musiman` (Simulasi cashback musiman & event)
+  - `RekomendasiPage.tsx` → `/rekomendasi` (Rekomendasi produk pelengkap pintar)
+- **Integrasi routing & SEO:**
+  - `src/App.tsx`: lazy import & route branch untuk 9 rute baru.
+  - `src/lib/route-meta.ts`: metadata SEO publik (terindeks) untuk 9 rute baru.
+- **Verifikasi:**
+  - `node scripts/recovery/restore-mutations.mjs --check` → bersih.
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - Guard subset (`route-meta`, `v2-tokens-complete`, `nav-redesign`, `bundle-contrast`) → **21/21 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata-only `api/index.js` dikembalikan).
+  - Inspeksi visual dari `dist/` (`verify-vite-public9.mjs`, 2× DPR `1280×800`): 9/9 rute `sw === cw = 1280`, judul tab SEO sesuai, **`ERRORS=[]`**.
+- **Belum terbukti / batasan jujur:**
+  - 9 halaman publik tersisa (`/merch`, `/nota-ncr`, `/pajak`, `/loyalitas`, `/jam-buka`, `/penawaran`, `/penawaran-cepat`, `/jadwal-ambil`, `/referral`) — sebagian sudah ditautkan dari `/alat`, `/estimasi-kilat`, dan `/paket` — belum di-porting ke Vite SPA pada ronde ini.
+  - Tautan `/alat` dan halaman baru lainnya belum ditambahkan ke navigasi utama/footer Vite SPA.
+  - Deploy produksi pasca-push untuk `bd68142` maupun commit baru ini perlu diverifikasi ulang melalui `GET /api/health`.
+
+---
+
 ## Porting 3 Rute Admin API-Backed Terakhir + Paritas API GoWA Express & Polish Keuangan/WA Parser (2027-01-02)
 
 Menuntaskan porting halaman admin tersisa dari Next.js `app/admin/*` ke Vite SPA (`dist/`) sekaligus menambahkan endpoint Express `/api/admin/wa/gowa/*` yang sebelumnya hanya ada di `app/api/admin/wa/gowa/*`.

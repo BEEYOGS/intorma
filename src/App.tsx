@@ -64,6 +64,33 @@ const ChatPage = lazy(() =>
 const NotificationsPage = lazy(() =>
   import('./pages/customer/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
 );
+const AlatPage = lazy(() =>
+  import('./pages/customer/AlatPage').then((m) => ({ default: m.AlatPage })),
+);
+const PaketPage = lazy(() =>
+  import('./pages/customer/PaketPage').then((m) => ({ default: m.PaketPage })),
+);
+const BandingkanPaketPage = lazy(() =>
+  import('./pages/customer/BandingkanPaketPage').then((m) => ({ default: m.BandingkanPaketPage })),
+);
+const EstimasiKilatPage = lazy(() =>
+  import('./pages/customer/EstimasiKilatPage').then((m) => ({ default: m.EstimasiKilatPage })),
+);
+const PreflightPage = lazy(() =>
+  import('./pages/customer/PreflightPage').then((m) => ({ default: m.PreflightPage })),
+);
+const UkuranPage = lazy(() =>
+  import('./pages/customer/UkuranPage').then((m) => ({ default: m.UkuranPage })),
+);
+const PanduanDesainPage = lazy(() =>
+  import('./pages/customer/PanduanDesainPage').then((m) => ({ default: m.PanduanDesainPage })),
+);
+const PromoMusimanPage = lazy(() =>
+  import('./pages/customer/PromoMusimanPage').then((m) => ({ default: m.PromoMusimanPage })),
+);
+const RekomendasiPage = lazy(() =>
+  import('./pages/customer/RekomendasiPage').then((m) => ({ default: m.RekomendasiPage })),
+);
 // Varian desain beranda: dimuat hanya saat rute /varian dibuka.
 const HomeVariantA = lazy(() =>
   import('./pages/customer/HomeVariants').then((m) => ({ default: m.HomeVariantA })),
@@ -341,6 +368,15 @@ function RouteSwitch() {
   if (path === '/faq') return <FaqPage />;
   if (path === '/ulasan') return <ReviewsPage />;
   if (path === '/favorit') return <FavoritesPage />;
+  if (path === '/alat') return <AlatPage />;
+  if (path === '/paket') return <PaketPage />;
+  if (path === '/bandingkan-paket') return <BandingkanPaketPage />;
+  if (path === '/estimasi-kilat') return <EstimasiKilatPage />;
+  if (path === '/preflight') return <PreflightPage />;
+  if (path === '/ukuran') return <UkuranPage />;
+  if (path === '/panduan-desain') return <PanduanDesainPage />;
+  if (path === '/promo-musiman') return <PromoMusimanPage />;
+  if (path === '/rekomendasi') return <RekomendasiPage />;
 
   if (path === '/admin/login') return <AdminLoginPage />;
   if (path === '/workspace') return <WorkspaceSelectorPage />;

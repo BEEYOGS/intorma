@@ -87,6 +87,42 @@ const STATIC_ROUTES: Record<string, RouteMeta> = {
     description: 'Layanan in.torma yang Anda simpan untuk dipesan atau dibandingkan nanti.',
     noindex: true,
   },
+  '/alat': {
+    title: `Hub Alat Cetak — ${SITE_NAME}`,
+    description: 'Kumpulan kalkulator, konverter satuan, cek DPI, dan panduan cetak gratis in.torma.',
+  },
+  '/paket': {
+    title: `Paket Bundling UMKM — ${SITE_NAME}`,
+    description: 'Paket cetak hemat untuk UMKM, kafe, dan event lengkap dengan tabel perbandingan bahan.',
+  },
+  '/bandingkan-paket': {
+    title: `Bandingkan 3 Pilihan Cetak — ${SITE_NAME}`,
+    description: 'Bandingkan estimasi Ekonomis, Standar, dan Premium secara transparan berdasarkan ukuran.',
+  },
+  '/estimasi-kilat': {
+    title: `Estimasi Kilat & Stiker A3+ — ${SITE_NAME}`,
+    description: 'Simulasi tambahan biaya ekspres / same-day serta hitung lembar stiker A3+.',
+  },
+  '/preflight': {
+    title: `Cek Resolusi File (DPI) — ${SITE_NAME}`,
+    description: 'Pastikan file gambar dan desain Anda tajam sebelum dikirim ke produksi cetak.',
+  },
+  '/ukuran': {
+    title: `Standar Ukuran & Ongkir — ${SITE_NAME}`,
+    description: 'Daftar ukuran kertas standar dan estimator ongkir Singkawang & Kalimantan Barat.',
+  },
+  '/panduan-desain': {
+    title: `Panduan Desain & Bleed — ${SITE_NAME}`,
+    description: 'Cek rasio spanduk anti-gepeng, tinggi huruf jarak baca, dan ukuran bleed 3 mm.',
+  },
+  '/promo-musiman': {
+    title: `Promo Musiman & Cashback — ${SITE_NAME}`,
+    description: 'Simulasi cashback otomatis promo tahunan dan event studio cetak in.torma.',
+  },
+  '/rekomendasi': {
+    title: `Rekomendasi Paket Pelengkap — ${SITE_NAME}`,
+    description: 'Temukan produk pelengkap cetak terbaik yang paling cocok dengan pesanan utama Anda.',
+  },
   '/chat': {
     title: `Pesan — ${SITE_NAME}`,
     description: 'Percakapan langsung dengan tim studio in.torma.',
