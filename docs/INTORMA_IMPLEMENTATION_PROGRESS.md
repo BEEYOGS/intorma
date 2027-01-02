@@ -7,6 +7,25 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Kecualikan `/sitemap.xml` & `/robots.txt` dari Fallback PWA SW + Verifikasi Live SEO (2027-01-02)
+
+Menindaklanjuti audit Service Worker PWA pasca-penambahan `public/sitemap.xml`: `navigateFallbackDenylist` di `vite.config.ts` sebelumnya hanya mengecualikan `/^\/api\//`, sehingga browser dengan SW terpasang berisiko mencegat `/sitemap.xml` dan `/robots.txt` ke `index.html`.
+
+- **`vite.config.ts`**: memperluas `workbox.navigateFallbackDenylist` menjadi `[/^\/api\//, /^\/sitemap\.xml$/, /^\/robots\.txt$/]`.
+- **Verifikasi:**
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+  - `dist/sw.js` → terkonfirmasi memuat `denylist:[/^\/api\//,/^\/sitemap\.xml$/,/^\/robots\.txt$/]`.
+  - **Produksi terverifikasi (`9a05a5a7`)**:
+    - `GET /api/health` → `ok: true`, `db: "postgres"`, `latencyMs: 48`, `midtrans: true (production)`, `wa: true (gowa)`, `drive: true`, **`build.commit: "9a05a5a7"`**.
+    - `GET /sitemap.xml` → **`HTTP 200`**, `Content-Type: application/xml`, `4508 B` (XML valid).
+    - `GET /robots.txt` → **`HTTP 200`**, `Content-Type: text/plain; charset=utf-8`, memuat `Sitemap: https://in-torma.vercel.app/sitemap.xml`.
+- **Belum terbukti / batasan jujur:**
+  - Rollout produksi Vercel untuk commit `vite.config.ts` ini belum dicek ulang pasca-push.
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) belum diuji langsung terhadap perangkat WhatsApp produksi.
+
+---
+
 ## Perbaiki `/sitemap.xml` Produksi Vite (`public/sitemap.xml`) & Selaraskan `robots.txt` (2027-01-02)
 
 Audit SEO menemukan `GET https://in-torma.vercel.app/sitemap.xml` sebelumnya mengembalikan `index.html` (HTML) karena `public/sitemap.xml` belum tersedia untuk runtime Vite produksi (hanya ada `app/sitemap.ts` khusus Next.js, yang bahkan sempat memuat `/portal` dan `/pesan` yang bertanda `noindex`).

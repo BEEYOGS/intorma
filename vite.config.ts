@@ -55,7 +55,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/, /^\/robots\.txt$/],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           // Kecualikan chunk admin berat dari precache SW agar install awal
           // pelanggan tidak mengunduh alat admin (stiker/mockup/xlsx) yang
