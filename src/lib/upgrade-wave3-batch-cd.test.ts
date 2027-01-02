@@ -25,6 +25,13 @@ test('computeReviewInsights menghitung rata-rata dan persentase kepuasan', () =>
   assert.equal(res.satisfactionPercent, 75);
 });
 
+test('computeReviewInsights mempertahankan rating pecahan dan mengabaikan NaN', () => {
+  const res = computeReviewInsights([5, 4.5, Number.NaN]);
+  assert.equal(res.total, 2);
+  assert.equal(res.average, 4.8);
+  assert.equal(res.satisfactionPercent, 100);
+});
+
 test('summarizePortalOrders mengabaikan pesanan batal dari total belanja', () => {
   const res = summarizePortalOrders([
     { status: 'selesai', price: 100_000, paid: true },

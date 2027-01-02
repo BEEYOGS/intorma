@@ -12,11 +12,12 @@ export function computeReviewInsights(ratings: number[]): ReviewDistribution {
   let total = 0;
 
   for (const raw of ratings) {
-    const r = Math.min(5, Math.max(1, Math.round(raw))) as 1 | 2 | 3 | 4 | 5;
-    if (!Number.isFinite(r)) continue;
-    counts[r] += 1;
-    sum += r;
-    if (r >= 4) positive += 1;
+    if (!Number.isFinite(raw)) continue;
+    const clamped = Math.min(5, Math.max(1, raw));
+    const bucket = Math.round(clamped) as 1 | 2 | 3 | 4 | 5;
+    counts[bucket] += 1;
+    sum += clamped;
+    if (clamped >= 4) positive += 1;
     total += 1;
   }
 

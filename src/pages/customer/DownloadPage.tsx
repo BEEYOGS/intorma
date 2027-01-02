@@ -139,20 +139,6 @@ export function DownloadPage() {
           <div className="shell py-8 md:py-12">
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
               <div className="space-y-5 lg:col-span-7">
-                <div className="hidden items-center gap-3 sm:flex">
-                  <img
-                    src="/icon.svg"
-                    alt="Ikon aplikasi in.torma"
-                    className="size-10 shrink-0 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)]"
-                  />
-                  <div>
-                    <BrandLogo className="h-4 w-auto" />
-                    <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
-                      PWA · Gratis &amp; ringan
-                    </p>
-                  </div>
-                </div>
-
                 <div>
                   <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
                     <AppLink href="/" className="hover:text-[var(--v2-text-base)]">Beranda</AppLink>

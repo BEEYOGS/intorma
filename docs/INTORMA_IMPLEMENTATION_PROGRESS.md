@@ -7,6 +7,28 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## QA Visual Ronde 3 (`/ulasan`, `/faq`, `/download`) & Perbaikan Rata-Rata Rating Pecahan (2027-01-02)
+
+Audit visual halaman pelanggan ronde 3 menemukan dua perbaikan nyata (status produksi `GET https://in-torma.vercel.app/api/health`: `ok:true`, `db:"postgres"`, `latencyMs:2`, `build.commit:"962da9c9"`).
+
+- **Bug matematika rata-rata rating (`src/lib/review-insights.ts`):**
+  - Sebelumnya `sum += r` menjumlahkan nilai bulat (`Math.round(raw)`) sehingga kombinasi `[5, 4.5]` menghasilkan rata-rata palsu `5.0` alih-alih `4.8`.
+  - Diperbaiki agar `NaN`/non-finite dilewati lebih dulu dan `sum += clamped` memakai nilai pecahan asli (sementara `counts[bucket]` tetap memetakan ke kolom 1–5 bintang).
+- **Kerapian header `/download` (`src/pages/customer/DownloadPage.tsx`):**
+  - Menghapus lockup logo `in.torma / PWA` ganda di atas breadcrumb sehingga sejajar dengan `/ulasan` dan `/faq` (logo penuh sudah tampil di header utama).
+- **Tes regresi (`src/lib/upgrade-wave3-batch-cd.test.ts`):**
+  - Menambah tes `computeReviewInsights mempertahankan rating pecahan dan mengabaikan NaN` (`[5, 4.5, NaN]` → `total: 2`, `average: 4.8`, `satisfactionPercent: 100`).
+  - Uji mutasi atomik (`sum += clamped` → `sum += bucket`): tes gagal (`MUTATION_EXIT=1`), lalu dipulihkan.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (3 berkas: `upgrade-wave3-batch-cd`, `studio-console-ronde3`, `ui-ux-hardening`) → **29/29 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata `api/index.js` dikembalikan).
+  - Screenshot Chrome headless CDP (2× DPR) ditinjau langsung — **`ERRORS=[]`**, `scrollWidth === clientWidth`: `/ulasan` (`1280×800` menampilkan `4.8` & `390×844`), `/faq` (`1280×800`), dan `/download` (`1280×800`).
+- **Belum terbukti / batasan jujur:**
+  - Belum diuji terhadap data produksi pasca-push `7d6f7f8`, perangkat fisik, atau browser non-Blink.
+
+---
+
 ## Perbaikan Crash Null-Safety `spk-intelligence` & `spk-engine` + Verifikasi `/admin/studio` (2027-01-02)
 
 Ditemukan saat memotret `/admin/studio`, sidebar diciutkan, dan `/admin` mobile (`390×844`) pada harness mock lokal: pesanan tanpa `workflow.designer`/`folder_url`/`preflight_note`/`design_note` menyebabkan `TypeError: Cannot read properties of undefined (reading 'trim')` yang menjatuhkan seluruh `/admin/studio` ke `ErrorBoundary`.
