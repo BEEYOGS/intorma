@@ -7,6 +7,31 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit Visual Admin (7 Halaman) & Perbaikan `BankLogo` + KPI `AdminCustomersPage` (2027-01-02)
+
+Melanjutkan QA visual halaman operasional admin (Chrome headless CDP 2× DPR, `1280×800`) dan perbaikan yang ditemukan langsung dari render nyata.
+
+- **Perbaikan null-safety `BankLogo` (`src/components/ui/BankLogo.tsx`):**
+  - Mencegah crash `TypeError: Cannot read properties of undefined (reading 'toLowerCase')` di `/admin/pembayaran` saat `settings.bankName` bernilai `undefined`/`null` (mengubah tipe prop ke `bank?: string | null` dan memakai `String(bank ?? '').toLowerCase()`).
+  - Menambah tes penjaga `BankLogo aman terhadap prop bank undefined/null` di `src/lib/admin-nav-and-nullsafe.test.ts`.
+  - Uji mutasi atomik (`String(bank ?? '').toLowerCase()` → `(bank ?? '').toLowerCase()`): gagal sesuai ekspektasi (`MUTATION_EXIT=1`), dipulihkan bersih.
+- **Penyelarasan tipografi KPI (`src/pages/admin/AdminCustomersPage.tsx`):**
+  - Kartu ke-4 (`Tagihan Tertunda`) sebelumnya memakai `p-3.5 sm:p-4`, `text-xs` biasa, dan `font-mono` sehingga tidak seragam dengan tiga kartu pertama (`p-4`, `font-mono text-[10px] uppercase tracking-[0.12em]`, dan `font-display`). Disatukan agar seluruh strip KPI konsisten dengan Studio Console.
+- **QA visual (Chrome headless CDP 2× DPR, `1280×800`):**
+  - Lulus bersih (`scrollWidth === clientWidth`, `ERRORS=[]`) pada mock kontrak API sebenarnya: `/admin/pelanggan`, `/admin/inventaris`, `/admin/pembayaran`, `/admin/layanan`, `/admin/analitik`, `/admin/hr`, `/admin/pengadaan`.
+  - Catatan: `/admin/penagihan` dan `/admin/pengaturan` sempat gagal pada harness mock karena fallback mock tidak menyediakan objek `totals` dan `database.driver`; belum diaudit penuh dengan kontrak API lengkapnya.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (`admin-nav-and-nullsafe`, `v2-tokens-complete`, `admin-v2-tokens`, `customer-intel-ui`, `customer-followup-ui`) → **14/14 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata-only `api/index.js` dikembalikan via `git checkout -- api/index.js`).
+  - `GET https://in-torma.vercel.app/api/health` → `ok: true`, `db: "postgres"` (`2ms`), `midtrans: true (production)`, `wa: true (gowa)`, `drive: true`, `build.commit: "d3442533"`.
+- **Belum terbukti / batasan jujur:**
+  - Audit visual `/admin/penagihan`, `/admin/pengaturan`, serta halaman `app/` (Next.js runtime) belum selesai dengan mock kontrak API lengkapnya.
+  - Tidak ada mutasi/uji tulis terhadap DB atau API produksi (verifikasi produksi GET-only).
+  - Belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Audit Halaman Inti (`/katalog`, `/kalkulator`, `/order`) & Perbaikan `summarizeRatings` (2027-01-02)
 
 Menindaklanjuti audit visual halaman inti pelanggan (status produksi `GET https://in-torma.vercel.app/api/health`: `build.commit:"b4a1f05f"`, `uptimeSec:6`) dan pemindaian pembulatan helper `src/lib/`.

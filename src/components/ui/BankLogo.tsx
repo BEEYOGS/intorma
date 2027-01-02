@@ -11,10 +11,10 @@ export function BankLogo({
   bank,
   className = 'h-5 w-auto',
 }: {
-  bank: string;
+  bank?: string | null;
   className?: string;
 }) {
-  const key = bank.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const key = String(bank ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const found = BANK_LOGOS.find((item) => item.keys.some((k) => key.includes(k)));
   if (!found) return null;
   return <img src={found.src} alt={found.alt} className={className} />;

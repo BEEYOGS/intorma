@@ -306,9 +306,9 @@ export function AdminCustomersPage() {
               {rupiah(kpis.totalSpent)}
             </p>
           </div>
-          <div className="bg-[var(--v2-bg-base)] p-3.5 sm:p-4 min-w-0">
-            <p className="text-xs text-[var(--v2-text-muted)]">Tagihan Tertunda</p>
-            <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate text-[var(--v2-warning-fg)]">
+          <div className="bg-[var(--v2-bg-base)] p-4 min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">Tagihan Tertunda</p>
+            <p className="mt-1.5 font-display text-xl sm:text-2xl font-medium tracking-[-0.03em] tabular-nums truncate text-[var(--v2-warning-fg)]">
               {rupiah(kpis.totalDue)}
             </p>
           </div>

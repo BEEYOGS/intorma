@@ -33,3 +33,8 @@ test('label sidebar admin ringkas (<= 19 karakter) agar tidak terpotong di lebar
   );
   assert.deepEqual(terlaluPanjang, [], `label sidebar terlalu panjang:\n${terlaluPanjang.join('\n')}`);
 });
+
+test('BankLogo aman terhadap prop bank undefined/null', () => {
+  const bankLogo = read('src/components/ui/BankLogo.tsx');
+  assert.match(bankLogo, /String\(bank \?\? ''\)\.toLowerCase\(\)/);
+});
