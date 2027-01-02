@@ -78,6 +78,17 @@ export type AdminNavKey =
   | 'signage-pro'
   | 'milestone-200'
   | 'autopilot'
+  | 'engine'
+  | 'keuangan'
+  | 'target'
+  | 'kalkulator-teknis'
+  | 'katalog-cetak'
+  | 'kertas'
+  | 'mesin'
+  | 'plotter'
+  | 'shift'
+  | 'template-wa'
+  | 'wa-parser'
   | 'integrations'
   | 'system';
 
@@ -165,6 +176,30 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Pemilik',
     icon: Crown,
     keywords: ['wave', '200', 'event bus', 'negosiasi', 'lead scoring', 'runway'],
+  },
+  {
+    key: 'engine',
+    href: '/admin/engine',
+    label: 'High Engine',
+    group: 'Pemilik',
+    icon: Zap,
+    keywords: ['high engine', 'skor', 'otomasi', 'analitik'],
+  },
+  {
+    key: 'keuangan',
+    href: '/admin/keuangan',
+    label: 'Keuangan',
+    group: 'Pemilik',
+    icon: BarChart3,
+    keywords: ['keuangan', 'kas', 'kesehatan', 'stok', 'margin'],
+  },
+  {
+    key: 'target',
+    href: '/admin/target',
+    label: 'Target BEP',
+    group: 'Pemilik',
+    icon: TrendingUp,
+    keywords: ['target', 'bep', 'break even', 'omzet', 'profit'],
   },
   {
     key: 'studio',
@@ -287,6 +322,46 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     keywords: ['signage', 'neon flex', 'car wrap', 'plakat', 'jersey', 'lembur'],
   },
   {
+    key: 'kalkulator-teknis',
+    href: '/admin/kalkulator-teknis',
+    label: 'Kalkulator Teknis',
+    group: 'Produksi',
+    icon: Calculator,
+    keywords: ['teknis', 'gramatur', 'gsm', 'ppi', 'resolusi', 'skala'],
+  },
+  {
+    key: 'katalog-cetak',
+    href: '/admin/katalog-cetak',
+    label: 'Produk & Pajak',
+    group: 'Produksi',
+    icon: FileSpreadsheet,
+    keywords: ['produk', 'komersial', 'pajak', 'ppn', 'pph'],
+  },
+  {
+    key: 'kertas',
+    href: '/admin/kertas',
+    label: 'Offset & Merch',
+    group: 'Produksi',
+    icon: Layers3,
+    keywords: ['kertas', 'offset', 'merch', 'plano', 'potong'],
+  },
+  {
+    key: 'mesin',
+    href: '/admin/mesin',
+    label: 'Biaya Mesin',
+    group: 'Produksi',
+    icon: Factory,
+    keywords: ['mesin', 'prioritas', 'penyusutan', 'listrik', 'tarif'],
+  },
+  {
+    key: 'plotter',
+    href: '/admin/plotter',
+    label: 'Plotter & ICC',
+    group: 'Produksi',
+    icon: Settings2,
+    keywords: ['plotter', 'icc', 'profil', 'tag', 'spk', 'potong'],
+  },
+  {
     key: 'orders',
     href: '/admin',
     label: 'Pesanan',
@@ -317,6 +392,30 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Operasional',
     icon: CheckSquare,
     keywords: ['kasir', 'laci', 'qc', 'checklist', 'sisa roll', 'promo'],
+  },
+  {
+    key: 'shift',
+    href: '/admin/shift',
+    label: 'Checklist Shift',
+    group: 'Operasional',
+    icon: ClipboardList,
+    keywords: ['shift', 'buka', 'tutup', 'checklist', 'harian'],
+  },
+  {
+    key: 'template-wa',
+    href: '/admin/template-wa',
+    label: 'Template WA',
+    group: 'Operasional',
+    icon: MessageSquare,
+    keywords: ['template', 'wa', 'whatsapp', 'balasan', 'cepat'],
+  },
+  {
+    key: 'wa-parser',
+    href: '/admin/wa-parser',
+    label: 'Parser Order WA',
+    group: 'Operasional',
+    icon: MessagesSquare,
+    keywords: ['parser', 'order', 'wa', 'whatsapp', 'ekstrak'],
   },
   {
     key: 'inventory',

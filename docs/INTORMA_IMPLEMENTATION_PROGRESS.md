@@ -7,6 +7,43 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Porting 11 Halaman Alat Admin Batch 2 ke Vite SPA + Perbaikan `textarea.oc-input` (2027-01-02)
+
+Melanjutkan migrasi halaman khusus Next.js `app/admin/*` ke Vite SPA (`dist/` produksi Vercel) agar seluruh alat kalkulator dan utilitas operasional aktif tanpa 404.
+
+- **11 halaman baru di `src/pages/admin/`** (memakai `AdminShell` + modul `src/lib/*` yang sama):
+  - `AdminEnginePage.tsx` → `/admin/engine` (`High Engine`)
+  - `AdminKeuanganPage.tsx` → `/admin/keuangan` (`Keuangan`, diringkas dari `Keuangan & Stok` agar tidak terpotong di sidebar `208px`)
+  - `AdminTargetPage.tsx` → `/admin/target` (`Target BEP`)
+  - `AdminKalkulatorTeknisPage.tsx` → `/admin/kalkulator-teknis`
+  - `AdminKatalogCetakPage.tsx` → `/admin/katalog-cetak`
+  - `AdminKertasPage.tsx` → `/admin/kertas`
+  - `AdminMesinPage.tsx` → `/admin/mesin`
+  - `AdminPlotterPage.tsx` → `/admin/plotter`
+  - `AdminShiftPage.tsx` → `/admin/shift`
+  - `AdminTemplateWaPage.tsx` → `/admin/template-wa`
+  - `AdminWaParserPage.tsx` → `/admin/wa-parser`
+- **Integrasi routing, sidebar, RBAC & SEO:**
+  - `src/App.tsx`: lazy import & route branch untuk 11 rute baru.
+  - `src/components/layout/admin-nav.ts`: tambah 11 `AdminNavKey` & item menu; label `keuangan` diringkas menjadi `Keuangan`.
+  - `src/lib/workspace-session.ts`: `engine`, `keuangan`, `target` khusus `OWNER`; 8 lainnya di `ADMIN`; 5 rute produksi di `PRODUCTION`; `shift` di `INVENTORY_QC`.
+  - `src/lib/route-meta.ts`: metadata `noindex` untuk seluruh 11 rute.
+- **Perbaikan akar `textarea.oc-input` (berdampak pada 9 textarea di `src/` & `app/`):**
+  - `src/index.css` & `app/globals.css`: menambahkan `textarea.oc-input { height: auto; min-height: 2.25rem; padding-block: 0.5rem; }` agar `<textarea rows={...} className="oc-input">` tidak tertekan menjadi 1 baris (`2.25rem`).
+  - `src/lib/v2-tokens-complete.test.ts`: menambahkan penjaga `textarea.oc-input` di kedua stylesheet (uji mutasi menghapus blok di `src/index.css` → `MUTATION_EXIT=1`).
+- **Verifikasi:**
+  - `node scripts/recovery/restore-mutations.mjs --check` → bersih (`tidak ada sisa mutasi.`).
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - Guard subset (`admin-nav-and-nullsafe`, `nav-redesign`, `route-meta`, `v2-tokens-complete`, `workspace-session`) → **26/26 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata-only `api/index.js` dikembalikan dengan `git checkout -- api/index.js`).
+  - Verifikasi visual ulang dari `dist/` (`verify-vite-ported11.mjs`, 2× DPR `1280×800`): 11/11 rute `sw === cw = 1280`, **`ERRORS=[]`**. Inspeksi screenshot ulang `v11-keuangan.png` (`Keuangan` utuh di sidebar) dan `v11-wa-parser.png` (textarea menampilkan 6 baris penuh).
+- **Belum terbukti / batasan jujur:**
+  - Temuan visual minor yang belum diubah pada ronde ini: nilai awal `Target Tenggat Selesai` di `AdminWaParserPage.tsx` (dan `app/admin/wa-parser/page.tsx`) memakai `.toISOString().slice(0, 16)` (UTC), sehingga offset WIB tampil sebagai ~17 jam bukan 24 jam penuh; kartu teratas di `AdminKeuanganPage.tsx` belum diberi nomor `1. ...` sejajar kartu `2.`–`5.`.
+  - 3 rute admin khusus Next.js yang memanggil API (`/admin/deadline`, `/admin/wa-broadcast`, `/admin/wa-inbox`) belum di-porting ke Vite SPA.
+  - Deploy produksi pasca-push (`https://in-torma.vercel.app`) belum diverifikasi pada commit baru ini.
+
+---
+
 ## Porting 8 Halaman Alat Admin ke Vite SPA (`dist/` Produksi Vercel) (2027-01-02)
 
 Menindaklanjuti laporan 404 pada produksi (`https://in-torma.vercel.app`) karena `vercel.json` men-deploy Vite SPA (`dist/`), sementara 8 alat admin tersebut sebelumnya hanya ada di folder Next.js `app/admin/*`.

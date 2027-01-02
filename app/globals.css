@@ -439,6 +439,12 @@ html.dark {
     transition: border-color 150ms var(--ease-out-console), background-color 150ms var(--ease-out-console), box-shadow 150ms var(--ease-out-console);
   }
 
+  textarea.oc-input {
+    height: auto;
+    min-height: 2.25rem;
+    padding-block: 0.5rem;
+  }
+
   .oc-input::placeholder {
     color: var(--v2-text-faint);
   }

@@ -157,9 +157,9 @@ export function canRoleUseCreativeTools(role: RoleKey): boolean {
  * Akses menu tingkat UI per role. Server tetap sumber kebenaran untuk API.
  * Tujuannya menyembunyikan modul yang jelas tidak relevan, bukan memberi izin baru.
  */
-const OWNER_ONLY_NAV = new Set(['owner', 'settings', 'system', 'vendors', 'procurement', 'promos', 'milestone-200', 'autopilot']);
+const OWNER_ONLY_NAV = new Set(['owner', 'settings', 'system', 'vendors', 'procurement', 'promos', 'milestone-200', 'autopilot', 'engine', 'keuangan', 'target']);
 const CREATIVE_NAV = new Set(['core-engine', 'tools', 'stiker', 'batch', 'gambar', 'data', 'qr', 'physics']);
-const ADMINISTRATIVE_NAV = new Set(['orders', 'messages', 'payments', 'inventory', 'customers', 'notifications', 'analytics', 'calendar', 'services', 'promos', 'reviews', 'settings', 'kasir', 'hpp', 'grosir', 'imposisi', 'sablon-uv', 'signage-pro']);
+const ADMINISTRATIVE_NAV = new Set(['orders', 'messages', 'payments', 'inventory', 'customers', 'notifications', 'analytics', 'calendar', 'services', 'promos', 'reviews', 'settings', 'kasir', 'hpp', 'grosir', 'imposisi', 'sablon-uv', 'signage-pro', 'kalkulator-teknis', 'katalog-cetak', 'kertas', 'mesin', 'plotter', 'shift', 'template-wa', 'wa-parser']);
 
 export function canAccessNavKey(role: RoleKey, key: string): boolean {
   if (key === 'absen') return true;
@@ -168,8 +168,8 @@ export function canAccessNavKey(role: RoleKey, key: string): boolean {
   if (OWNER_ONLY_NAV.has(key)) return false;
   if (role === 'ADMIN') return ADMINISTRATIVE_NAV.has(key) || key === 'studio' || key === 'field';
   if (role === 'DESIGNER') return ['studio', 'core-engine', 'tools', 'stiker', 'batch', 'gambar', 'data', 'qr', 'physics', 'orders', 'messages'].includes(key);
-  if (role === 'PRODUCTION') return ['orders', 'messages', 'inventory', 'notifications', 'kasir', 'imposisi', 'sablon-uv', 'signage-pro'].includes(key);
-  if (role === 'INVENTORY_QC') return ['inventory', 'orders', 'messages', 'notifications', 'payments', 'kasir'].includes(key);
+  if (role === 'PRODUCTION') return ['orders', 'messages', 'inventory', 'notifications', 'kasir', 'imposisi', 'sablon-uv', 'signage-pro', 'kalkulator-teknis', 'kertas', 'mesin', 'plotter', 'shift'].includes(key);
+  if (role === 'INVENTORY_QC') return ['inventory', 'orders', 'messages', 'notifications', 'payments', 'kasir', 'shift'].includes(key);
   if (role === 'FIELD_TEAM') return ['field', 'messages', 'notifications'].includes(key);
   return false;
 }

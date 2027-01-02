@@ -116,3 +116,11 @@ test('semua kelas oc-* yang dipakai di src/ dan app/ didefinisikan di kedua styl
   }
   assert.deepEqual([...new Set(missing)], [], `kelas oc-* belum terdefinisi:\n${missing.join('\n')}`);
 });
+
+test('textarea.oc-input membebaskan tinggi otomatis di src/index.css dan app/globals.css', () => {
+  const re = /textarea\.oc-input\s*\{[^}]*height\s*:\s*auto\s*;/;
+  for (const rel of ['src/index.css', 'app/globals.css']) {
+    const css = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.match(css, re, `${rel} harus mendefinisikan textarea.oc-input { height: auto; }`);
+  }
+});

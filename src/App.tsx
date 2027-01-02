@@ -210,6 +210,39 @@ const AdminMilestone200Page = lazy(() =>
 const AdminAutopilotPage = lazy(() =>
   import('./pages/admin/AdminAutopilotPage').then((m) => ({ default: m.AdminAutopilotPage })),
 );
+const AdminEnginePage = lazy(() =>
+  import('./pages/admin/AdminEnginePage').then((m) => ({ default: m.AdminEnginePage })),
+);
+const AdminKeuanganPage = lazy(() =>
+  import('./pages/admin/AdminKeuanganPage').then((m) => ({ default: m.AdminKeuanganPage })),
+);
+const AdminTargetPage = lazy(() =>
+  import('./pages/admin/AdminTargetPage').then((m) => ({ default: m.AdminTargetPage })),
+);
+const AdminKalkulatorTeknisPage = lazy(() =>
+  import('./pages/admin/AdminKalkulatorTeknisPage').then((m) => ({ default: m.AdminKalkulatorTeknisPage })),
+);
+const AdminKatalogCetakPage = lazy(() =>
+  import('./pages/admin/AdminKatalogCetakPage').then((m) => ({ default: m.AdminKatalogCetakPage })),
+);
+const AdminKertasPage = lazy(() =>
+  import('./pages/admin/AdminKertasPage').then((m) => ({ default: m.AdminKertasPage })),
+);
+const AdminMesinPage = lazy(() =>
+  import('./pages/admin/AdminMesinPage').then((m) => ({ default: m.AdminMesinPage })),
+);
+const AdminPlotterPage = lazy(() =>
+  import('./pages/admin/AdminPlotterPage').then((m) => ({ default: m.AdminPlotterPage })),
+);
+const AdminShiftPage = lazy(() =>
+  import('./pages/admin/AdminShiftPage').then((m) => ({ default: m.AdminShiftPage })),
+);
+const AdminTemplateWaPage = lazy(() =>
+  import('./pages/admin/AdminTemplateWaPage').then((m) => ({ default: m.AdminTemplateWaPage })),
+);
+const AdminWaParserPage = lazy(() =>
+  import('./pages/admin/AdminWaParserPage').then((m) => ({ default: m.AdminWaParserPage })),
+);
 
 function CreativeToolGuard({ children }: { children: React.ReactNode }) {
   const role = getEffectiveWorkspaceRole();
@@ -347,6 +380,17 @@ function RouteSwitch() {
   if (path === '/admin/signage-pro') return <AdminSignageProPage />;
   if (path === '/admin/milestone-200') return <AdminMilestone200Page />;
   if (path === '/admin/autopilot') return <AdminAutopilotPage />;
+  if (path === '/admin/engine') return <AdminEnginePage />;
+  if (path === '/admin/keuangan') return <AdminKeuanganPage />;
+  if (path === '/admin/target') return <AdminTargetPage />;
+  if (path === '/admin/kalkulator-teknis') return <AdminKalkulatorTeknisPage />;
+  if (path === '/admin/katalog-cetak') return <AdminKatalogCetakPage />;
+  if (path === '/admin/kertas') return <AdminKertasPage />;
+  if (path === '/admin/mesin') return <AdminMesinPage />;
+  if (path === '/admin/plotter') return <AdminPlotterPage />;
+  if (path === '/admin/shift') return <AdminShiftPage />;
+  if (path === '/admin/template-wa') return <AdminTemplateWaPage />;
+  if (path === '/admin/wa-parser') return <AdminWaParserPage />;
   if (path === '/admin/notifikasi') return <AdminNotificationsPage />;
 
   return (
