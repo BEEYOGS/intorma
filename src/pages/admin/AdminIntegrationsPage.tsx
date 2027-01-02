@@ -866,13 +866,13 @@ export function AdminIntegrationsPage() {
             <p className="mt-1 text-[11.5px] text-[var(--v2-text-muted)]">
               Mesin aturan deterministik sisi server (<span className="font-mono">public/wasm/intorma_core.wasm</span>) sehingga CSP browser tetap ketat tanpa <span className="font-mono">wasm-unsafe-eval</span>.
             </p>
-            {bloodDiag ? (
+            {bloodDiag && bloodDiag.bytes != null ? (
               <div className="mt-3 space-y-2">
                 <p className="font-mono text-[11px] tabular-nums text-[var(--v2-text-base)]">
-                  Ukuran modul: {bloodDiag.bytes.toLocaleString('id-ID')} B · {bloodDiag.exports.length} simbol ekspor
+                  Ukuran modul: {bloodDiag.bytes.toLocaleString('id-ID')} B · {(bloodDiag.exports ?? []).length} simbol ekspor
                 </p>
                 <div className="flex flex-wrap gap-1">
-                  {bloodDiag.exports.map((sym) => (
+                  {(bloodDiag.exports ?? []).map((sym) => (
                     <span
                       key={sym}
                       className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--v2-text-muted)]"
@@ -1000,7 +1000,7 @@ export function AdminIntegrationsPage() {
           {webhookLog && (
             <>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {webhookLog.retryBackoffScheduleSec.map((sec, idx) => (
+                {(webhookLog.retryBackoffScheduleSec ?? []).map((sec, idx) => (
                   <span
                     key={idx}
                     className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2 py-0.5 font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]"
@@ -1026,7 +1026,7 @@ export function AdminIntegrationsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--v2-border-muted)]">
-                      {webhookLog.events.map((ev) => (
+                      {(webhookLog.events ?? []).map((ev) => (
                         <tr key={`${ev.provider}-${ev.event_key}`}>
                           <td className="px-3 py-2 text-[var(--v2-text-base)]">{ev.provider}</td>
                           <td className="px-3 py-2 text-[var(--v2-text-accent)]">{ev.order_code}</td>

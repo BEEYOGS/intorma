@@ -142,19 +142,19 @@ export function AdminReceivablesPage() {
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
             <p className="font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">Total Piutang</p>
-            <p className="mt-1 font-mono text-lg font-semibold">{rupiah(data?.totals.totalOutstanding ?? 0)}</p>
+            <p className="mt-1 font-mono text-lg font-semibold">{rupiah(data?.totals?.totalOutstanding ?? 0)}</p>
           </div>
           <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
             <p className="font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">Overdue</p>
-            <p className="mt-1 font-mono text-lg font-semibold text-[var(--v2-danger-fg)]">{rupiah(data?.totals.overdueAmount ?? 0)}</p>
+            <p className="mt-1 font-mono text-lg font-semibold text-[var(--v2-danger-fg)]">{rupiah(data?.totals?.overdueAmount ?? 0)}</p>
           </div>
           <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
             <p className="font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">Dispute</p>
-            <p className="mt-1 font-mono text-lg font-semibold">{data?.totals.disputedCount ?? 0}</p>
+            <p className="mt-1 font-mono text-lg font-semibold">{data?.totals?.disputedCount ?? 0}</p>
           </div>
           <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-4">
             <p className="font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">Invoice Terbuka</p>
-            <p className="mt-1 font-mono text-lg font-semibold">{data?.totals.count ?? 0}</p>
+            <p className="mt-1 font-mono text-lg font-semibold">{data?.totals?.count ?? 0}</p>
           </div>
         </div>
         <div className="overflow-x-auto rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]">

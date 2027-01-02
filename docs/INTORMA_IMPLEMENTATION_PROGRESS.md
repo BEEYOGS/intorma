@@ -7,6 +7,28 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Hardening Null-Safety 7 Halaman Admin (Stress-Test API Kosong 25/25 Lulus) (2027-01-02)
+
+Stress-test respons API kosong/parsial (`verify-empty-admin.mjs`) terhadap 25 rute admin inti menangkap **7 crash `TypeError` nyata** (`Halaman gagal dimuat`). Seluruhnya telah diperbaiki dengan penjaga optional chaining/fallback minimal tanpa mengubah perilaku data lengkap.
+
+- **`AdminInventoryPage.tsx`**: membungkus `<section>` audit stok dengan `{audit && (...)}`.
+- **`AdminServicesPage.tsx`**: menjaga `pricingAudit?.warnings?.length ?? 0`.
+- **`AdminReceivablesPage.tsx`**: menjaga `data?.totals?.totalOutstanding/overdueAmount/disputedCount/count ?? 0`.
+- **`AdminSettingsPage.tsx`**: menjaga `integrations?.database && integrations?.whatsapp` serta `integrations?.security?.adminPasswordEnabled`.
+- **`AdminSystemPage.tsx`**: menjaga seluruh akses `health?.build?.<field>` dan `health?.gateways?.<field>`.
+- **`AdminOpsExtPage.tsx`**: menjaga `data?.accountBalances/assets/trainingPrograms?.length ?? 0`.
+- **`AdminIntegrationsPage.tsx`**: menjaga `bloodDiag.bytes != null`, `bloodDiag.exports ?? []`, `webhookLog.retryBackoffScheduleSec ?? []`, dan `webhookLog.events ?? []`.
+- **Verifikasi:**
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+  - `verify-empty-admin.mjs` (`1280×800`, API kosong/parsial): **`ADMIN_FAILURES=0` (25/25 OK, `sw === cw = 1280`, 0 error konsol)**.
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi untuk commit hardening ini belum dicek ulang di `/api/health`.
+  - Suite penuh `npm test` (1.590+ tes) belum dijalankan ulang pada ronde ini (yang dijalankan: `lint`, `build`, dan stress-test CDP 25 rute admin).
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) belum diuji langsung terhadap perangkat WhatsApp produksi.
+
+---
+
 ## Perbaiki Crash `option_groups` & Empty State `OrderPage` Saat Layanan Kosong (2027-01-02)
 
 Audit `return null;` di seluruh `src/pages/customer/*.tsx` menemukan `OrderPage.tsx` memiliki bug layar kosong yang bahkan lebih berat dari `CalculatorPage.tsx`: ketika `/api/bootstrap` mengembalikan `services: []`, `OrderPage.tsx:115` memicu `TypeError: Cannot read properties of undefined (reading 'option_groups')` sehingga jatuh ke error boundary (`Halaman gagal dimuat`).

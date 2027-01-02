@@ -170,10 +170,10 @@ export function AdminSystemPage() {
 
   const copyDiagnostics = async () => {
     const text = [
-      `in.torma ${health?.build.version ?? buildInfo.version} (${health?.build.commit ?? buildInfo.commit})`,
-      `mode=${health?.build.mode ?? buildInfo.mode} node=${health?.build.node ?? '-'}`,
+      `in.torma ${health?.build?.version ?? buildInfo.version} (${health?.build?.commit ?? buildInfo.commit})`,
+      `mode=${health?.build?.mode ?? buildInfo.mode} node=${health?.build?.node ?? '-'}`,
       `health.ok=${health?.ok} db=${health?.db} latency=${health?.latencyMs}ms`,
-      `midtrans=${health?.gateways.midtrans} wa=${health?.gateways.wa} drive=${health?.gateways.drive}`,
+      `midtrans=${health?.gateways?.midtrans} wa=${health?.gateways?.wa} drive=${health?.gateways?.drive}`,
       `antrean=${capacity?.active} terlambat=${capacity?.overdue} beban=${capacity?.loadPercent}%`,
       `client=${buildInfo.version}/${buildInfo.commit} ${buildInfo.builtAt}`,
       `sw=${swStatus} cache=${cacheKeys.length}`,
@@ -250,12 +250,12 @@ export function AdminSystemPage() {
                   <h2 className="text-sm font-semibold">Build & runtime</h2>
                 </div>
                 <dl className="mt-3">
-                  <Row label="Versi" value={`${health.build.version} (${health.build.commit})`} />
-                  <Row label="Bundler" value={health.build.bundler} />
-                  <Row label="Mode" value={health.build.mode} />
-                  <Row label="Dibangun" value={dateTime(health.build.builtAt)} />
-                  <Row label="Node" value={health.build.node} />
-                  <Row label="Uptime proses" value={duration(health.build.uptimeSec)} />
+                  <Row label="Versi" value={`${health.build?.version ?? buildInfo.version} (${health.build?.commit ?? buildInfo.commit})`} />
+                  <Row label="Bundler" value={health.build?.bundler ?? 'vite'} />
+                  <Row label="Mode" value={health.build?.mode ?? '—'} />
+                  <Row label="Dibangun" value={health.build?.builtAt ? dateTime(health.build.builtAt) : '—'} />
+                  <Row label="Node" value={health.build?.node ?? '—'} />
+                  <Row label="Uptime proses" value={health.build?.uptimeSec != null ? duration(health.build.uptimeSec) : '—'} />
                 </dl>
               </section>
 
@@ -273,9 +273,9 @@ export function AdminSystemPage() {
                   />
                 </div>
                 <div className="mt-2 space-y-2">
-                  <Gateway label="Midtrans" ok={health.gateways.midtrans} detail={health.gateways.midtransEnv} />
-                  <Gateway label="WhatsApp" ok={health.gateways.wa} detail={health.gateways.waProvider || undefined} />
-                  <Gateway label="Google Drive" ok={health.gateways.drive} />
+                  <Gateway label="Midtrans" ok={Boolean(health.gateways?.midtrans)} detail={health.gateways?.midtransEnv} />
+                  <Gateway label="WhatsApp" ok={Boolean(health.gateways?.wa)} detail={health.gateways?.waProvider || undefined} />
+                  <Gateway label="Google Drive" ok={Boolean(health.gateways?.drive)} />
                 </div>
               </section>
 

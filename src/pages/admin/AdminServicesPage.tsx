@@ -257,7 +257,7 @@ export function AdminServicesPage() {
         </section>
 
         {/* Audit konfigurasi harga — temuan dihitung server dari data terbaru. */}
-        {pricingAudit && pricingAudit.warnings.length > 0 && (
+        {pricingAudit && (pricingAudit.warnings?.length ?? 0) > 0 && (
           <section className="rounded-lg border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] p-4">
             <div className="flex items-start gap-2">
               <AlertTriangle

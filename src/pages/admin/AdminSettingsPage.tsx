@@ -498,7 +498,7 @@ export function AdminSettingsPage() {
                 </button>
               </div>
 
-              {integrations ? (
+              {integrations?.database && integrations?.whatsapp ? (
                 <div className="mt-2 divide-y divide-[var(--v2-border-base)]">
                   <GatewayStatusRow
                     label="Database"
@@ -590,7 +590,7 @@ export function AdminSettingsPage() {
             </section>
 
             <AdminPasswordCard
-              envManaged={Boolean(integrations?.security.adminPasswordEnabled)}
+              envManaged={Boolean(integrations?.security?.adminPasswordEnabled)}
             />
 
             <AdminUserRolesCard />

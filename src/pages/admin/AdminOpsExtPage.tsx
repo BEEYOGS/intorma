@@ -123,10 +123,10 @@ export function AdminOpsExtPage() {
   };
 
   const tabs: Array<{ id: ExtTab; label: string }> = [
-    { id: 'kas', label: `Kas & Costing (${data?.accountBalances.length ?? 0})` },
-    { id: 'aset', label: `Aset & Maintenance (${data?.assets.length ?? 0})` },
+    { id: 'kas', label: `Kas & Costing (${data?.accountBalances?.length ?? 0})` },
+    { id: 'aset', label: `Aset & Maintenance (${data?.assets?.length ?? 0})` },
     { id: 'reservasi', label: `Reservasi Stok (${data?.stockReservations?.length ?? 0})` },
-    { id: 'training', label: `Training & Kompetensi (${data?.trainingPrograms.length ?? 0})` },
+    { id: 'training', label: `Training & Kompetensi (${data?.trainingPrograms?.length ?? 0})` },
   ];
 
   return (

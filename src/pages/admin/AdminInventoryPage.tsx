@@ -255,6 +255,7 @@ export function AdminInventoryPage() {
         </div>
 
         {/* Pemeriksaan konsistensi catatan mutasi stok (stok-audit.ts). */}
+        {audit && (
         <section
           aria-label="Pemeriksaan konsistensi catatan stok"
           className={`rounded-lg border p-4 sm:p-5 ${
@@ -305,6 +306,7 @@ export function AdminInventoryPage() {
             </div>
           </div>
         </section>
+        )}
 
         {lowStockItems.length > 0 && (
           <section aria-label="Peringatan stok menipis" className="rounded-lg border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] p-4 sm:p-5">
