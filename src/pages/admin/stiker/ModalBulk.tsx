@@ -90,17 +90,17 @@ export function ModalBulk({ buka, existingTexts, onTutup, onTerapkan }: Props) {
         aria-modal="true"
         aria-labelledby="st-bulk-judul"
         tabIndex={-1}
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-[var(--v2-elevation-floating)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] shadow-[var(--v2-elevation-floating)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--v2-border-focus)]"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--v2-border-base)] px-4 py-3">
           <div className="min-w-0">
             <h2
               id="st-bulk-judul"
-              className="text-sm font-semibold text-[var(--text-primary)]"
+              className="text-sm font-semibold text-[var(--v2-text-base)]"
             >
               Ketik / Tempel Daftar Nama
             </h2>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
               Semua diproses di browser ini — tidak dikirim ke server.
             </p>
           </div>
@@ -108,7 +108,7 @@ export function ModalBulk({ buka, existingTexts, onTutup, onTerapkan }: Props) {
             type="button"
             onClick={onTutup}
             aria-label="Tutup dialog daftar nama"
-            className="comfort-target inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="comfort-target inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
@@ -118,7 +118,7 @@ export function ModalBulk({ buka, existingTexts, onTutup, onTerapkan }: Props) {
           <div
             role="tablist"
             aria-label="Cara menambah nama"
-            className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-1"
+            className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-1"
           >
             <button
               type="button"
@@ -129,10 +129,10 @@ export function ModalBulk({ buka, existingTexts, onTutup, onTerapkan }: Props) {
                 setGalat(null);
                 requestAnimationFrame(() => areaRef.current?.focus());
               }}
-              className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+              className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
                 tab === 'list'
-                  ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--v2-border-base)]'
+                  : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
               }`}
             >
               <ClipboardList aria-hidden="true" className="size-3.5" />
@@ -147,10 +147,10 @@ export function ModalBulk({ buka, existingTexts, onTutup, onTerapkan }: Props) {
                 setGalat(null);
                 requestAnimationFrame(() => ulangRef.current?.focus());
               }}
-              className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+              className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
                 tab === 'repeat'
-                  ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--v2-border-base)]'
+                  : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
               }`}
             >
               <Repeat2 aria-hidden="true" className="size-3.5" />
@@ -210,10 +210,10 @@ export function ModalBulk({ buka, existingTexts, onTutup, onTerapkan }: Props) {
                       type="button"
                       aria-pressed={aktif}
                       onClick={() => setJumlahUlang(n)}
-                      className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
                         aktif
-                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                          : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                          ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                          : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]'
                       }`}
                     >
                       {n}
@@ -221,45 +221,45 @@ export function ModalBulk({ buka, existingTexts, onTutup, onTerapkan }: Props) {
                   );
                 })}
               </div>
-              <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+              <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
                 Contoh penggunaan: satu halaman berisi label “Terima Kasih” berulang.
               </p>
             </>
           )}
 
           {adaDaftar && (
-            <fieldset className="space-y-1 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-2.5">
-              <legend className="px-1 text-[11px] font-medium text-[var(--text-secondary)]">
+            <fieldset className="space-y-1 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-2.5">
+              <legend className="px-1 text-[11px] font-medium text-[var(--v2-text-muted)]">
                 Daftar saat ini berisi {existingTexts.length} nama
               </legend>
-              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-1 text-xs text-[var(--text-primary)]">
+              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-1 text-xs text-[var(--v2-text-base)]">
                 <input
                   type="radio"
                   name="st-bulk-mode"
                   value="replace"
                   checked={mode === 'replace'}
                   onChange={() => setMode('replace')}
-                  className="mt-0.5 size-4 accent-[var(--accent)]"
+                  className="mt-0.5 size-4 accent-[var(--v2-bg-accent)]"
                 />
                 <span>
                   Ganti daftar saat ini
-                  <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
+                  <span className="mt-0.5 block text-[11px] text-[var(--v2-text-muted)]">
                     {existingTexts.length} nama lama akan diganti.
                   </span>
                 </span>
               </label>
-              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-1 text-xs text-[var(--text-primary)]">
+              <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-1 text-xs text-[var(--v2-text-base)]">
                 <input
                   type="radio"
                   name="st-bulk-mode"
                   value="append"
                   checked={mode === 'append'}
                   onChange={() => setMode('append')}
-                  className="mt-0.5 size-4 accent-[var(--accent)]"
+                  className="mt-0.5 size-4 accent-[var(--v2-bg-accent)]"
                 />
                 <span>
                   Tambahkan ke daftar
-                  <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
+                  <span className="mt-0.5 block text-[11px] text-[var(--v2-text-muted)]">
                     Jadi {existingTexts.length + baris.length} nama sebelum penyaringan duplikat.
                   </span>
                 </span>
@@ -270,15 +270,15 @@ export function ModalBulk({ buka, existingTexts, onTutup, onTerapkan }: Props) {
           {galat && (
             <p
               role="alert"
-              className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger-fg)]"
+              className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2 text-xs text-[var(--v2-danger-fg)]"
             >
               {galat}
             </p>
           )}
         </div>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-[var(--border)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[11px] text-[var(--text-muted)]" aria-live="polite">
+        <div className="flex flex-col-reverse gap-2 border-t border-[var(--v2-border-base)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[11px] text-[var(--v2-text-muted)]" aria-live="polite">
             {baris.length > 0
               ? `Akan diterapkan: ${jumlahTotal} nama`
               : 'Belum ada nama untuk diterapkan.'}

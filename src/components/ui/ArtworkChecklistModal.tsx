@@ -51,12 +51,12 @@ export function ArtworkChecklistModal({ open, onClose }: ArtworkChecklistModalPr
         {/* Progress bar */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-[var(--text-primary)]">
+            <span className="font-medium text-[var(--v2-text-base)]">
               Progres kesiapan ({progress.checked}/{progress.total})
             </span>
             <span
               className={`font-mono font-semibold ${
-                progress.criticalReady ? 'text-[var(--success-fg)]' : 'text-[var(--warning-fg)]'
+                progress.criticalReady ? 'text-[var(--v2-success-fg)]' : 'text-[var(--v2-warning-fg)]'
               }`}
             >
               {progress.percent}%
@@ -76,7 +76,7 @@ export function ArtworkChecklistModal({ open, onClose }: ArtworkChecklistModalPr
             const isChecked = checked.includes(item.id);
             return (
               <li key={item.id}>
-                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--border-strong)]">
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-3 transition-colors hover:border-[var(--v2-border-strong)]">
                   <input
                     type="checkbox"
                     checked={isChecked}
@@ -84,15 +84,15 @@ export function ArtworkChecklistModal({ open, onClose }: ArtworkChecklistModalPr
                     className="mt-0.5"
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
+                    <span className="flex items-center gap-2 text-sm font-medium text-[var(--v2-text-base)]">
                       {item.label}
                       {item.critical && (
-                        <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[var(--accent-on-soft)]">
+                        <span className="rounded-full bg-[var(--v2-bg-layer-02)] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[var(--v2-text-base)]">
                           Wajib
                         </span>
                       )}
                     </span>
-                    <span className="mt-0.5 block text-xs text-[var(--text-muted)]">{item.hint}</span>
+                    <span className="mt-0.5 block text-xs text-[var(--v2-text-muted)]">{item.hint}</span>
                   </span>
                 </label>
               </li>
@@ -101,13 +101,13 @@ export function ArtworkChecklistModal({ open, onClose }: ArtworkChecklistModalPr
         </ul>
 
         {/* Quick DPI Estimator */}
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 space-y-3">
+        <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-              <FileCheck2 aria-hidden="true" className="size-3.5 text-[var(--accent-on-soft)]" />
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--v2-text-base)]">
+              <FileCheck2 aria-hidden="true" className="size-3.5 text-[var(--v2-text-base)]" />
               Cek cepat ketajaman gambar (DPI)
             </p>
-            <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--v2-text-muted)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={largeFormat}
@@ -119,65 +119,65 @@ export function ArtworkChecklistModal({ open, onClose }: ArtworkChecklistModalPr
 
           <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
             <label className="space-y-1">
-              <span className="text-[10px] text-[var(--text-muted)]">Lebar (px)</span>
+              <span className="text-[10px] text-[var(--v2-text-muted)]">Lebar (px)</span>
               <input
                 type="number"
                 value={pixelW}
                 onChange={(e) => setPixelW(e.target.value)}
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono text-base sm:text-xs"
+                className="w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2 py-1.5 font-mono text-base sm:text-xs"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] text-[var(--text-muted)]">Tinggi (px)</span>
+              <span className="text-[10px] text-[var(--v2-text-muted)]">Tinggi (px)</span>
               <input
                 type="number"
                 value={pixelH}
                 onChange={(e) => setPixelH(e.target.value)}
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono text-base sm:text-xs"
+                className="w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2 py-1.5 font-mono text-base sm:text-xs"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] text-[var(--text-muted)]">Cetak L (cm)</span>
+              <span className="text-[10px] text-[var(--v2-text-muted)]">Cetak L (cm)</span>
               <input
                 type="number"
                 value={printW}
                 onChange={(e) => setPrintW(e.target.value)}
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono text-base sm:text-xs"
+                className="w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2 py-1.5 font-mono text-base sm:text-xs"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[10px] text-[var(--text-muted)]">Cetak T (cm)</span>
+              <span className="text-[10px] text-[var(--v2-text-muted)]">Cetak T (cm)</span>
               <input
                 type="number"
                 value={printH}
                 onChange={(e) => setPrintH(e.target.value)}
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono text-base sm:text-xs"
+                className="w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2 py-1.5 font-mono text-base sm:text-xs"
               />
             </label>
           </div>
 
-          <div className="flex items-start gap-2 rounded-md bg-[var(--bg)] px-3 py-2 text-xs">
+          <div className="flex items-start gap-2 rounded-md bg-[var(--v2-bg-base)] px-3 py-2 text-xs">
             {dpiCheck.readyToPrint ? (
-              <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--success)]" />
+              <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-success-fg)]" />
             ) : (
-              <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--warning)]" />
+              <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-warning-fg)]" />
             )}
             <div className="space-y-0.5">
-              <p className="font-medium text-[var(--text-primary)]">
+              <p className="font-medium text-[var(--v2-text-base)]">
                 Hasil: <span className="font-mono">{dpiCheck.effectiveDpi} DPI</span> ({dpiCheck.quality})
               </p>
               {dpiCheck.warnings.length > 0 ? (
-                <p className="text-[11px] text-[var(--text-muted)]">{dpiCheck.warnings[0]}</p>
+                <p className="text-[11px] text-[var(--v2-text-muted)]">{dpiCheck.warnings[0]}</p>
               ) : (
-                <p className="text-[11px] text-[var(--text-muted)]">Aman untuk ukuran cetak yang dimasukkan.</p>
+                <p className="text-[11px] text-[var(--v2-text-muted)]">Aman untuk ukuran cetak yang dimasukkan.</p>
               )}
             </div>
           </div>
         </div>
 
         {/* Quick Text Proofread */}
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 space-y-2">
-          <label htmlFor="artwork-sample-text" className="block text-xs font-semibold text-[var(--text-primary)]">
+        <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3.5 space-y-2">
+          <label htmlFor="artwork-sample-text" className="block text-xs font-semibold text-[var(--v2-text-base)]">
             Cek cepat teks spanduk / undangan (opsional)
           </label>
           <textarea
@@ -186,18 +186,18 @@ export function ArtworkChecklistModal({ open, onClose }: ArtworkChecklistModalPr
             value={sampleText}
             onChange={(e) => setSampleText(e.target.value)}
             placeholder="Tempel teks desain untuk mendeteksi spasi ganda, huruf kapital berlebihan, atau nomor WA kurang digit..."
-            className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 text-base sm:text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            className="w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-2 text-base sm:text-xs text-[var(--v2-text-base)] placeholder:text-[var(--v2-text-muted)]"
           />
           {sampleText.trim().length > 0 && (
             textIssues.length === 0 ? (
-              <p className="flex items-center gap-1.5 text-[11px] text-[var(--success-fg)]">
+              <p className="flex items-center gap-1.5 text-[11px] text-[var(--v2-success-fg)]">
                 <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />
                 Teks terlihat rapi, tidak ada masalah umum terdeteksi.
               </p>
             ) : (
               <ul className="space-y-1">
                 {textIssues.map((issue) => (
-                  <li key={issue.code} className="flex items-start gap-1.5 text-[11px] text-[var(--warning-fg)]">
+                  <li key={issue.code} className="flex items-start gap-1.5 text-[11px] text-[var(--v2-warning-fg)]">
                     <ShieldAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                     <span>{issue.message}</span>
                   </li>

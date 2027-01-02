@@ -321,10 +321,10 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_1fr]">
       {/* Controls */}
-      <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4 sm:p-5">
+      <section className="space-y-4 rounded-xl border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-[var(--accent)]" aria-hidden="true" />
+            <Sparkles className="size-4 text-[var(--v2-text-accent)]" aria-hidden="true" />
             <h3 className="text-sm font-semibold">Mockup Produk ACC Klien</h3>
           </div>
           <button
@@ -338,7 +338,7 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
               setMultiplyBlend(false);
               setWatermark(true);
             }}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11px] hover:bg-[var(--surface-hover)]"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 text-[11px] hover:bg-[var(--v2-bg-layer-02)]"
           >
             <RotateCcw className="size-3" aria-hidden="true" />
             Reset
@@ -346,7 +346,7 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-[var(--text-muted)]">Pilih Produk</p>
+          <p className="text-[11px] font-medium text-[var(--v2-text-muted)]">Pilih Produk</p>
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
             {MOCKUP_TYPES.map((m) => (
               <button
@@ -355,8 +355,8 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
                 onClick={() => setType(m.id)}
                 className={`min-h-12 cursor-pointer rounded-lg border px-2 py-1.5 text-center transition-colors ${
                   type === m.id
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
+                    ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]'
                 }`}
               >
                 <span className="block text-xs font-semibold">{m.label}</span>
@@ -367,7 +367,7 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-[var(--text-muted)]">Warna Dasar Produk</p>
+          <p className="text-[11px] font-medium text-[var(--v2-text-muted)]">Warna Dasar Produk</p>
           <div className="flex flex-wrap gap-1.5">
             {PRODUCT_COLORS.map((c) => (
               <button
@@ -376,8 +376,8 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
                 onClick={() => setColorId(c.id)}
                 className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[11px] ${
                   colorId === c.id
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)]'
+                    ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)]'
                 }`}
               >
                 <span className="size-3 rounded-full border border-white/25" style={{ backgroundColor: c.hex }} />
@@ -387,7 +387,7 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
           </div>
         </div>
 
-        <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3">
+        <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-semibold">Logo / Desain Klien</p>
             <input
@@ -400,7 +400,7 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded border border-[var(--accent)] bg-[var(--accent-soft)] px-2.5 text-[10px] font-semibold text-[var(--accent-on-soft)]"
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded border border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] px-2.5 text-[10px] font-semibold text-[var(--v2-text-base)]"
             >
               <Upload className="size-3" aria-hidden="true" />
               Upload Desain
@@ -414,7 +414,7 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
                 onClick={() => setLogoUrl(a.url)}
                 title={a.title}
                 className={`flex min-h-11 cursor-pointer items-center justify-center rounded border p-1 ${
-                  logoUrl === a.url ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] bg-[#141418]'
+                  logoUrl === a.url ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)]' : 'border-[var(--v2-border-base)] bg-[#141418]'
                 }`}
               >
                 <img src={a.url} alt={a.title} className="max-h-9 max-w-full object-contain" />
@@ -424,7 +424,7 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
         </div>
 
         <div className="space-y-2">
-          <label className="block text-[11px] text-[var(--text-muted)]">
+          <label className="block text-[11px] text-[var(--v2-text-muted)]">
             Ukuran Desain ({Math.round((logoScale / 0.32) * 100)}%)
             <input
               type="range"
@@ -433,10 +433,10 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
               step="0.02"
               value={logoScale}
               onChange={(e) => setLogoScale(Number(e.target.value))}
-              className="mt-0.5 w-full accent-[var(--accent)]"
+              className="mt-0.5 w-full accent-[var(--v2-bg-accent)]"
             />
           </label>
-          <label className="block text-[11px] text-[var(--text-muted)]">
+          <label className="block text-[11px] text-[var(--v2-text-muted)]">
             Geser Atas / Bawah
             <input
               type="range"
@@ -445,10 +445,10 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
               step="0.05"
               value={logoOffsetY}
               onChange={(e) => setLogoOffsetY(Number(e.target.value))}
-              className="mt-0.5 w-full accent-[var(--accent)]"
+              className="mt-0.5 w-full accent-[var(--v2-bg-accent)]"
             />
           </label>
-          <label className="block text-[11px] text-[var(--text-muted)]">
+          <label className="block text-[11px] text-[var(--v2-text-muted)]">
             Opasitas ({Math.round(logoOpacity * 100)}%)
             <input
               type="range"
@@ -457,26 +457,26 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
               step="0.05"
               value={logoOpacity}
               onChange={(e) => setLogoOpacity(Number(e.target.value))}
-              className="mt-0.5 w-full accent-[var(--accent)]"
+              className="mt-0.5 w-full accent-[var(--v2-bg-accent)]"
             />
           </label>
-          <label className="block text-[11px] text-[var(--text-muted)]">
+          <label className="block text-[11px] text-[var(--v2-text-muted)]">
             Label Footer Proof
             <input
               value={clientNote}
               onChange={(e) => setClientNote(e.target.value)}
-              className="mt-1 min-h-10 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)]"
+              className="mt-1 min-h-10 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]"
             />
           </label>
         </div>
 
-        <div className="space-y-1.5 text-xs text-[var(--text-secondary)]">
+        <div className="space-y-1.5 text-xs text-[var(--v2-text-muted)]">
           <label className="flex cursor-pointer items-center gap-2">
             <input
               type="checkbox"
               checked={multiplyBlend}
               onChange={(e) => setMultiplyBlend(e.target.checked)}
-              className="size-4 accent-[var(--accent)]"
+              className="size-4 accent-[var(--v2-bg-accent)]"
             />
             Blend Multiply (realistis untuk bahan putih / kraft)
           </label>
@@ -485,7 +485,7 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
               type="checkbox"
               checked={watermark}
               onChange={(e) => setWatermark(e.target.checked)}
-              className="size-4 accent-[var(--accent)]"
+              className="size-4 accent-[var(--v2-bg-accent)]"
             />
             Tampilkan Watermark DRAFT ACC
           </label>
@@ -494,7 +494,7 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
         <button
           type="button"
           onClick={handleExport}
-          className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]"
+          className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)]"
         >
           <Download className="size-4" aria-hidden="true" />
           Unduh Mockup PNG (Siap Kirim WA)
@@ -502,12 +502,12 @@ export function MockupProdukComposer({ assets }: { assets: readonly ComposerAsse
       </section>
 
       {/* Sticky Preview */}
-      <section className="flex flex-col items-center justify-start rounded-xl border border-[var(--border)] bg-[#0b0b0e] p-4 sm:p-6 lg:sticky lg:top-20 lg:self-start">
-        <div className="mb-3 flex w-full items-center justify-between font-mono text-[11px] text-[var(--text-muted)]">
+      <section className="flex flex-col items-center justify-start rounded-xl border border-[var(--v2-border-base)] bg-[#0b0b0e] p-4 sm:p-6 lg:sticky lg:top-20 lg:self-start">
+        <div className="mb-3 flex w-full items-center justify-between font-mono text-[11px] text-[var(--v2-text-muted)]">
           <span>Mockup Proof · 1080 × 1080 px</span>
           <span>100% Lokal di Browser</span>
         </div>
-        <div className="flex max-h-[72vh] w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--border)] bg-black/50 p-2">
+        <div className="flex max-h-[72vh] w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-black/50 p-2">
           <canvas ref={canvasRef} className="max-h-[68vh] max-w-full rounded object-contain shadow-2xl" />
         </div>
       </section>

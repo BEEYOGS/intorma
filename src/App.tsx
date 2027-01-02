@@ -191,18 +191,18 @@ function CreativeToolGuard({ children }: { children: React.ReactNode }) {
   const role = getEffectiveWorkspaceRole();
   if (canRoleUseCreativeTools(role)) return <>{children}</>;
   return (
-    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] flex items-center justify-center px-6">
+    <div className="min-h-dvh bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] flex items-center justify-center px-6">
       <div className="max-w-md text-center">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--text-muted)]">Akses ditolak</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--v2-text-muted)]">Akses ditolak</p>
         <h1 className="mt-3 text-2xl font-semibold">Workspace ini tidak memiliki akses tools kreatif</h1>
-        <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">
+        <p className="mt-3 text-sm leading-6 text-[var(--v2-text-muted)]">
           Tools desain hanya tersedia untuk Owner / Desainer. Ganti workspace atau hubungi owner untuk izin.
         </p>
         <div className="mt-6 flex items-center justify-center gap-3">
-          <AppLink href="/workspace" className="inline-flex h-10 items-center rounded-md bg-[image:var(--gradient-brand)] px-4 text-sm font-medium text-[var(--on-accent)]">
+          <AppLink href="/workspace" className="inline-flex h-10 items-center rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-sm font-medium text-[var(--v2-text-inverse)]">
             Pilih workspace
           </AppLink>
-          <AppLink href="/admin" className="inline-flex h-10 items-center rounded-md border border-[var(--border)] px-4 text-sm font-medium text-[var(--text-primary)]">
+          <AppLink href="/admin" className="inline-flex h-10 items-center rounded-md border border-[var(--v2-border-base)] px-4 text-sm font-medium text-[var(--v2-text-base)]">
             Kembali
           </AppLink>
         </div>
@@ -216,11 +216,11 @@ function RouteFallback() {
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-[60dvh] items-center justify-center bg-[var(--bg)]"
+      className="flex min-h-[60dvh] items-center justify-center bg-[var(--v2-bg-base)]"
     >
       <div className="space-y-3 px-6 text-center">
-        <p className="font-mono text-xs text-[var(--text-muted)]">Memuat halaman…</p>
-        <div className="mx-auto h-2 w-40 animate-pulse rounded-full bg-[var(--border)]" />
+        <p className="font-mono text-xs text-[var(--v2-text-muted)]">Memuat halaman…</p>
+        <div className="mx-auto h-2 w-40 animate-pulse rounded-full bg-[var(--v2-border-base)]" />
       </div>
     </div>
   );
@@ -318,11 +318,11 @@ function RouteSwitch() {
   if (path === '/admin/notifikasi') return <AdminNotificationsPage />;
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[var(--bg)] px-6 text-center text-[var(--text-primary)]">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[var(--v2-bg-base)] px-6 text-center text-[var(--v2-text-base)]">
       <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
       <div className="surface-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
       <div className="relative flex flex-col items-center">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--v2-text-muted)]">
           Error 404
         </p>
         <p
@@ -334,7 +334,7 @@ function RouteSwitch() {
         <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight">
           Halaman tidak ditemukan
         </h1>
-        <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
+        <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--v2-text-muted)]">
           Alamat yang Anda buka tidak tersedia atau sudah dipindahkan. Coba mulai dari beranda atau
           telusuri katalog layanan kami.
         </p>
@@ -357,7 +357,7 @@ function OfflineBanner() {
   return (
     <div
       role="status"
-      className="no-print fixed bottom-20 left-4 md:bottom-4 z-40 rounded-md border border-[var(--warning)]/40 bg-[var(--warning)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--on-status)] shadow-[var(--v2-elevation-raised)]"
+      className="no-print fixed bottom-20 left-4 md:bottom-4 z-40 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-fg)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--v2-text-inverse)] shadow-[var(--v2-elevation-raised)]"
     >
       Mode Offline — Menampilkan data tersimpan
     </div>

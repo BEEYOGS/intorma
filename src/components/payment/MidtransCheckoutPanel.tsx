@@ -298,11 +298,11 @@ export function MidtransCheckoutPanel({
       {/* Pemilih kanal pembayaran otomatis */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-muted)]">
             Metode otomatis
           </p>
-          <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--text-muted)]">
-            <ShieldCheck aria-hidden="true" className="size-3 text-[var(--success)]" />
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--v2-text-muted)]">
+            <ShieldCheck aria-hidden="true" className="size-3 text-[var(--v2-success-fg)]" />
             Midtrans
           </span>
         </div>
@@ -479,7 +479,7 @@ export function MidtransCheckoutPanel({
                     onClick={() => void handleCopy(midtransCharge.vaNumber || '', 'va', 'Nomor VA')}
                     className="shrink-0"
                   >
-                    {copiedField === 'va' ? <Check className="size-3.5 text-[var(--success)]" /> : <Copy className="size-3.5" />}
+                    {copiedField === 'va' ? <Check className="size-3.5 text-[var(--v2-success-fg)]" /> : <Copy className="size-3.5" />}
                     <span>{copiedField === 'va' ? 'Disalin' : 'Salin'}</span>
                   </Button>
                 </div>
@@ -504,7 +504,7 @@ export function MidtransCheckoutPanel({
                     aria-label="Salin nominal"
                     className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]"
                   >
-                    {copiedField === 'amount' ? <Check className="size-3.5 text-[var(--success)]" /> : <Copy className="size-3.5" />}
+                    {copiedField === 'amount' ? <Check className="size-3.5 text-[var(--v2-success-fg)]" /> : <Copy className="size-3.5" />}
                   </button>
                 </div>
                 <div className="flex items-center justify-between gap-2 sm:border-l sm:border-[var(--v2-border-muted)] sm:pl-3">
@@ -522,7 +522,7 @@ export function MidtransCheckoutPanel({
                     aria-label="Salin ID transaksi"
                     className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)]"
                   >
-                    {copiedField === 'ref' ? <Check className="size-3.5 text-[var(--success)]" /> : <Copy className="size-3.5" />}
+                    {copiedField === 'ref' ? <Check className="size-3.5 text-[var(--v2-success-fg)]" /> : <Copy className="size-3.5" />}
                   </button>
                 </div>
               </div>

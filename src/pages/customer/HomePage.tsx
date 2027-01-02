@@ -46,9 +46,9 @@ const CATEGORY_STYLE: Record<
   ServiceCategory,
   { label: string; color: string; icon: React.ComponentType<{ className?: string }> }
 > = {
-  design: { label: 'Desain', color: 'var(--text-secondary)', icon: Palette },
-  print: { label: 'Cetak', color: 'var(--text-secondary)', icon: Printer },
-  other: { label: 'Lainnya', color: 'var(--text-secondary)', icon: Sparkles },
+  design: { label: 'Desain', color: 'var(--v2-text-muted)', icon: Palette },
+  print: { label: 'Cetak', color: 'var(--v2-text-muted)', icon: Printer },
+  other: { label: 'Lainnya', color: 'var(--v2-text-muted)', icon: Sparkles },
 };
 
 /** Empat pintasan cepat di hero — rutenya sama dengan kartu "Fokus hari ini". */
@@ -128,7 +128,7 @@ function Stars({ value, className = 'size-3.5' }: { value: number; className?: s
     <span className="inline-flex items-center gap-0.5" role="img" aria-label={value.toFixed(1) + ' dari 5'}>
       {isi.map((level, index) => (
         <span key={index} aria-hidden="true" className="relative inline-flex shrink-0">
-          <Star className={className + ' text-[var(--border-strong)]'} />
+          <Star className={className + ' text-[var(--v2-border-strong)]'} />
           {level > 0 && (
             <span
               className="absolute inset-y-0 left-0 overflow-hidden"

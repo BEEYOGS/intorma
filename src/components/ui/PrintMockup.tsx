@@ -249,17 +249,17 @@ function ArtFace({
           <>
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-[5%] rounded-[1px] border border-dashed border-[var(--accent)]/80"
+              className="pointer-events-none absolute inset-[5%] rounded-[1px] border border-dashed border-[var(--v2-border-focus)]"
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-0 h-full w-px bg-[var(--accent)]/25"
+              className="pointer-events-none absolute left-1/2 top-0 h-full w-px bg-[var(--v2-bg-layer-02)]"
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-[var(--accent)]/25"
+              className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-[var(--v2-bg-layer-02)]"
             />
-            <span className="pointer-events-none absolute left-[5%] top-[5%] rounded-sm bg-[var(--accent)]/90 px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-[var(--on-accent)]">
+            <span className="pointer-events-none absolute left-[5%] top-[5%] rounded-sm bg-[var(--v2-bg-layer-02)] px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-[var(--v2-text-inverse)]">
               Area aman
             </span>
           </>
@@ -752,16 +752,16 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
   }
 
   return (
-    <section className="grid gap-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4" aria-label="Mockup siap cetak">
+    <section className="grid gap-3 rounded-xl border border-[var(--v2-border-base)] bg-[var(--card)] p-4" aria-label="Mockup siap cetak">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Pratinjau cetak</h2>
-          <p className="text-xs text-[var(--text-muted)]">Lihat ukuran dan hasil desain Anda sebelum dicetak.</p>
+          <h2 className="text-sm font-semibold text-[var(--v2-text-base)]">Pratinjau cetak</h2>
+          <p className="text-xs text-[var(--v2-text-muted)]">Lihat ukuran dan hasil desain Anda sebelum dicetak.</p>
         </div>
         <button
           type="button"
           onClick={() => setPlayKey((k) => k + 1)}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] px-2.5 py-1.5 text-xs text-[var(--v2-text-muted)] transition-colors hover:text-[var(--v2-text-base)]"
         >
           <RotateCcw className="size-3.5" aria-hidden />
           Putar ulang
@@ -772,7 +772,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
         ref={stageRef}
         role="img"
         aria-label={`Pratinjau ${service.name}, ${formatCm(drawW)} kali ${formatCm(drawH)} cm`}
-        className="relative h-[300px] overflow-hidden rounded-lg border border-[var(--border)] sm:h-[340px]"
+        className="relative h-[300px] overflow-hidden rounded-lg border border-[var(--v2-border-base)] sm:h-[340px]"
         style={{ background: SCENE_STYLE[scene] }}
       >
         {show3d && sizeValid && (
@@ -857,7 +857,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
             type="button"
             aria-expanded={showFxControls}
             onClick={() => setShowFxControls((v) => !v)}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] px-2.5 text-xs font-medium text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]"
           >
             {showFxControls ? 'Sembunyikan kontrol animasi & 3D' : 'Atur animasi & pratinjau 3D'}
           </button>
@@ -884,7 +884,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
         )}
         {profile.kind !== 'shirt' && hasTwoSidedOption && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+            <span className="inline-flex items-center gap-1.5 text-[var(--v2-text-muted)]">
               <FlipHorizontal2 className="size-3.5" aria-hidden />
               Bolak-balik
             </span>
@@ -908,15 +908,15 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
             <span
               className={
                 supportsBack
-                  ? 'rounded-full border border-[var(--success)]/30 bg-[var(--success)]/[0.08] px-2 py-0.5 text-[10px] font-medium text-[var(--success-fg)]'
-                  : 'rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]'
+                  ? 'rounded-full border border-[var(--v2-success-border)] bg-[var(--v2-success-fg)]/[0.08] px-2 py-0.5 text-[10px] font-medium text-[var(--v2-success-fg)]'
+                  : 'rounded-full border border-[var(--v2-border-base)] px-2 py-0.5 text-[10px] font-medium text-[var(--v2-text-muted)]'
               }
             >
               {supportsBack ? '2 sisi aktif' : '1 sisi'}
             </span>
             {!supportsBack && (
-              <span className="basis-full text-[11px] text-[var(--text-muted)]">
-                Pilih opsi <span className="font-medium text-[var(--text-primary)]">2 sisi</span> di kalkulator
+              <span className="basis-full text-[11px] text-[var(--v2-text-muted)]">
+                Pilih opsi <span className="font-medium text-[var(--v2-text-base)]">2 sisi</span> di kalkulator
                 untuk membuka desain belakang.
               </span>
             )}
@@ -924,7 +924,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
         )}
         {showFxControls && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <label className="flex items-center gap-1.5 text-[var(--text-muted)]">
+          <label className="flex items-center gap-1.5 text-[var(--v2-text-muted)]">
             Kecepatan
             <Select
               value={speed}
@@ -939,7 +939,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
               ))}
             </Select>
           </label>
-          <label className="flex items-center gap-1.5 text-[var(--text-muted)]">
+          <label className="flex items-center gap-1.5 text-[var(--v2-text-muted)]">
             Easing
             <Select
               value={ease}
@@ -954,7 +954,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
               ))}
             </Select>
           </label>
-          <label className="flex items-center gap-1.5 text-[var(--text-muted)]">
+          <label className="flex items-center gap-1.5 text-[var(--v2-text-muted)]">
             Latar
             <Select
               value={scene}
@@ -986,11 +986,11 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
         )}
       </div>
 
-      <div className="grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+      <div className="grid gap-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p className="text-xs font-semibold text-[var(--text-primary)]">Penempatan &amp; finishing</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+            <p className="text-xs font-semibold text-[var(--v2-text-base)]">Penempatan &amp; finishing</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
               {artOn
                 ? 'Seret desain langsung di pratinjau, atau atur presisi lewat penggeser.'
                 : 'Pindah ke sisi depan untuk mengatur posisi sablon.'}
@@ -1000,7 +1000,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
             type="button"
             onClick={() => setPlacement(DEFAULT_ART_PLACEMENT)}
             disabled={!artOn}
-            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40"
+            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-1 text-[11px] text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] disabled:opacity-40"
           >
             <RotateCcw className="size-3" aria-hidden />
             Reset
@@ -1008,10 +1008,10 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1.5 text-[11px] text-[var(--text-muted)]">
+          <label className="grid gap-1.5 text-[11px] text-[var(--v2-text-muted)]">
             <span className="flex items-center justify-between gap-2">
               <span>Skala desain</span>
-              <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+              <span className="font-mono tabular-nums text-[var(--v2-text-muted)]">
                 {Math.round(placement.scale * 100)}%
               </span>
             </span>
@@ -1028,13 +1028,13 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
                   scale: Number(event.target.value) / 100,
                 }))
               }
-              className="h-1.5 w-full cursor-pointer accent-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-1.5 w-full cursor-pointer accent-[var(--v2-bg-accent)] disabled:cursor-not-allowed disabled:opacity-40"
             />
           </label>
-          <label className="grid gap-1.5 text-[11px] text-[var(--text-muted)]">
+          <label className="grid gap-1.5 text-[11px] text-[var(--v2-text-muted)]">
             <span className="flex items-center justify-between gap-2">
               <span>Rotasi</span>
-              <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+              <span className="font-mono tabular-nums text-[var(--v2-text-muted)]">
                 {Math.round(placement.rotation)}°
               </span>
             </span>
@@ -1051,13 +1051,13 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
                   rotation: Number(event.target.value),
                 }))
               }
-              className="h-1.5 w-full cursor-pointer accent-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-1.5 w-full cursor-pointer accent-[var(--v2-bg-accent)] disabled:cursor-not-allowed disabled:opacity-40"
             />
           </label>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-0.5 text-[11px] text-[var(--text-muted)]">Muat</span>
+          <span className="mr-0.5 text-[11px] text-[var(--v2-text-muted)]">Muat</span>
           {(['cover', 'contain'] as const).map((fit) => (
             <button
               key={fit}
@@ -1070,8 +1070,8 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
               {fit === 'cover' ? 'Penuhi area' : 'Utuh'}
             </button>
           ))}
-          <span aria-hidden="true" className="mx-1 h-4 w-px bg-[var(--border)]" />
-          <span className="mr-0.5 text-[11px] text-[var(--text-muted)]">Finishing</span>
+          <span aria-hidden="true" className="mx-1 h-4 w-px bg-[var(--v2-border-base)]" />
+          <span className="mr-0.5 text-[11px] text-[var(--v2-text-muted)]">Finishing</span>
           {MOCKUP_FINISHES.map((item) => (
             <button
               key={item.key}
@@ -1086,7 +1086,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
           <span>
             X {Math.round(placement.xPct)}% · Y {Math.round(placement.yPct)}% · {placement.fit === 'cover' ? 'cover' : 'contain'}
           </span>
@@ -1094,7 +1094,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
         </div>
       </div>
 
-      <div className="grid gap-3 border-t border-[var(--border)] pt-3 sm:grid-cols-2">
+      <div className="grid gap-3 border-t border-[var(--v2-border-base)] pt-3 sm:grid-cols-2">
         <div className="grid gap-2">
           {shirtArea ? (
             <div className="grid gap-2">
@@ -1111,18 +1111,18 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
                   </button>
                 ))}
               </div>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="text-xs text-[var(--v2-text-muted)]">
                 Area cetak maksimum {formatCm(drawW)} × {formatCm(drawH)} cm. Desain Anda dipas di dalam area ini.
               </p>
               {!artOn && (
-                <p className="text-xs text-[var(--warning)]">
+                <p className="text-xs text-[var(--v2-warning-fg)]">
                   Sablon hanya di depan (1 titik). Pilih 2 titik di kalkulator untuk sablon belakang.
                 </p>
               )}
             </div>
           ) : isIdCard ? (
             <div className="grid gap-2">
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="text-xs text-[var(--v2-text-muted)]">
                 Kartu CR80 {orientation === 'potret' ? 'potret' : 'lanskap'} {formatCm(drawW)} × {formatCm(drawH)} cm,
                 sudut membulat, tebal 0,76 mm.
               </p>
@@ -1140,14 +1140,14 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[11px] text-[var(--v2-text-muted)]">
                 Orientasi juga tersedia sebagai opsi di kalkulator. Kartu selalu tampil bolak-balik saat opsi 2 sisi dipilih.
               </p>
             </div>
           ) : usesCalcSize ? (
-            <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs">
-              <span className="text-[var(--text-muted)]">Ukuran pratinjau</span>
-              <span className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
+            <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-3 py-2.5 text-xs">
+              <span className="text-[var(--v2-text-muted)]">Ukuran pratinjau</span>
+              <span className="font-mono font-medium tabular-nums text-[var(--v2-text-base)]">
                 {formatCm(drawW)} × {formatCm(drawH)} cm
               </span>
             </div>
@@ -1170,7 +1170,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
                 })}
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <label className="grid gap-1 text-xs text-[var(--text-muted)]">
+                <label className="grid gap-1 text-xs text-[var(--v2-text-muted)]">
                   Lebar (cm)
                   <input
                     type="number"
@@ -1182,7 +1182,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
                     className={selectClass}
                   />
                 </label>
-                <label className="grid gap-1 text-xs text-[var(--text-muted)]">
+                <label className="grid gap-1 text-xs text-[var(--v2-text-muted)]">
                   Tinggi (cm)
                   <input
                     type="number"
@@ -1201,20 +1201,20 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
           <dl className="grid gap-1 text-xs">
             {specs.map((spec) => (
               <div key={spec.label} className="flex gap-2">
-                <dt className="shrink-0 text-[var(--text-muted)]">{spec.label}</dt>
-                <dd className="min-w-0 text-[var(--text-primary)]">{spec.value}</dd>
+                <dt className="shrink-0 text-[var(--v2-text-muted)]">{spec.label}</dt>
+                <dd className="min-w-0 text-[var(--v2-text-base)]">{spec.value}</dd>
               </div>
             ))}
           </dl>
         </div>
 
         <div className="grid content-start gap-2 text-xs">
-          <p className="text-[11px] font-medium text-[var(--text-secondary)]">
+          <p className="text-[11px] font-medium text-[var(--v2-text-muted)]">
             Desain sisi {view === 'depan' ? 'depan' : 'belakang'}
             {view === 'belakang' && !artwork ? ' · opsional' : ''}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-[var(--border)] px-3 py-2 text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-[var(--v2-border-base)] px-3 py-2 text-[var(--v2-text-base)] transition-colors hover:border-[var(--v2-border-focus)]">
               <Upload className="size-3.5" aria-hidden />
               {artwork ? 'Ganti desain' : 'Unggah desain'}
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={handleFile} />
@@ -1223,21 +1223,21 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
               <button
                 type="button"
                 onClick={() => setArtworks((current) => ({ ...current, [view]: null }))}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]"
               >
                 <X className="size-3.5" aria-hidden />
                 Hapus
               </button>
             )}
           </div>
-          {fileError && <p className="text-[var(--danger-fg)]">{fileError}</p>}
+          {fileError && <p className="text-[var(--v2-danger-fg)]">{fileError}</p>}
           {artwork && check ? (
-            <div className="grid gap-1 text-[var(--text-muted)]">
-              <p className="truncate text-[var(--text-primary)]" title={artwork.name}>
+            <div className="grid gap-1 text-[var(--v2-text-muted)]">
+              <p className="truncate text-[var(--v2-text-base)]" title={artwork.name}>
                 {artwork.name} · {artwork.pxW} × {artwork.pxH} px
               </p>
               <p>
-                Resolusi efektif <span className="font-medium text-[var(--text-primary)]">{check.dpi} dpi</span> ·{' '}
+                Resolusi efektif <span className="font-medium text-[var(--v2-text-base)]">{check.dpi} dpi</span> ·{' '}
                 {check.level === 'baik'
                   ? 'sesuai untuk cetak'
                   : check.level === 'cukup'
@@ -1251,14 +1251,14 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
               </p>
             </div>
           ) : (
-            <p className="text-[var(--text-muted)]">
+            <p className="text-[var(--v2-text-muted)]">
               Unggah desain untuk memeriksa resolusi dan rasio. File hanya dibuka di browser ini, tidak diunggah.
             </p>
           )}
         </div>
       </div>
 
-      <p className="text-[11px] text-[var(--text-muted)]">
+      <p className="text-[11px] text-[var(--v2-text-muted)]">
         Pratinjau ini ilustrasi. Warna dan finishing hasil cetak bisa sedikit berbeda.
       </p>
     </section>
@@ -1266,12 +1266,12 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
 }
 
 const selectClass =
-  'h-8 w-full min-w-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]';
+  'h-8 w-full min-w-0 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2 text-xs text-[var(--v2-text-base)] focus:border-[var(--v2-border-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]';
 
 function chipClass(active: boolean): string {
   return `rounded-md border px-2.5 py-1.5 text-xs transition-colors ${
     active
-      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
-      : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+      ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+      : 'border-[var(--v2-border-base)] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
   }`;
 }

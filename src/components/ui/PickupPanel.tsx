@@ -142,16 +142,16 @@ export function PickupPanel({ order, onOrderChange }: PickupPanelProps) {
 
       {saved.history.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-[var(--text-muted)]">Riwayat penyerahan</p>
-          <ul className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
+          <p className="text-[11px] font-medium text-[var(--v2-text-muted)]">Riwayat penyerahan</p>
+          <ul className="divide-y divide-[var(--v2-border-base)] rounded-md border border-[var(--v2-border-base)]">
             {saved.history.map((entry, idx) => (
               <li key={`${entry.at}-${idx}`} className="px-3 py-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono font-semibold">{entry.qty} item</span>
-                  <span className="text-[var(--text-muted)]">{tanggalJam(entry.at)}</span>
+                  <span className="text-[var(--v2-text-muted)]">{tanggalJam(entry.at)}</span>
                 </div>
-                {entry.by && <p className="text-[var(--text-muted)]">oleh {entry.by}</p>}
-                {entry.note && <p className="text-[var(--text-secondary)]">{entry.note}</p>}
+                {entry.by && <p className="text-[var(--v2-text-muted)]">oleh {entry.by}</p>}
+                {entry.note && <p className="text-[var(--v2-text-muted)]">{entry.note}</p>}
               </li>
             ))}
           </ul>

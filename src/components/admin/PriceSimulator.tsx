@@ -108,14 +108,14 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
       aria-labelledby="price-simulator-title"
       className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm sm:items-center"
     >
-      <div className="w-full max-w-3xl rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-[var(--v2-elevation-floating)]">
-        <header className="flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-4">
+      <div className="w-full max-w-3xl rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] shadow-[var(--v2-elevation-floating)]">
+        <header className="flex items-start justify-between gap-4 border-b border-[var(--v2-border-base)] px-5 py-4">
           <div>
-            <h2 id="price-simulator-title" className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <h2 id="price-simulator-title" className="flex items-center gap-2 text-sm font-semibold text-[var(--v2-text-base)]">
               <Calculator aria-hidden="true" className="size-4" />
               Simulator Harga
             </h2>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
+            <p className="mt-1 text-xs text-[var(--v2-text-muted)]">
               Harga dihitung server — angka yang dilihat pelanggan di katalog dan kalkulator.
             </p>
           </div>
@@ -211,13 +211,13 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
           )}
 
           {service && service.option_groups.length > 0 && (
-            <div className="space-y-4 rounded-lg border border-[var(--border)] bg-transparent p-4">
-              <p className="text-xs font-medium text-[var(--text-secondary)]">Opsi terpilih</p>
+            <div className="space-y-4 rounded-lg border border-[var(--v2-border-base)] bg-transparent p-4">
+              <p className="text-xs font-medium text-[var(--v2-text-muted)]">Opsi terpilih</p>
               {service.option_groups.map((group) => (
                 <div key={group.code} className="space-y-2">
-                  <p className="text-xs font-medium text-[var(--text-primary)]">
+                  <p className="text-xs font-medium text-[var(--v2-text-base)]">
                     {group.label}
-                    {group.required && <span className="ml-1 text-[var(--danger)]">*</span>}
+                    {group.required && <span className="ml-1 text-[var(--v2-danger-fg)]">*</span>}
                   </p>
                   {group.select_type === 'single' && (
                     <Select
@@ -238,7 +238,7 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
                   {group.select_type === 'multi' && (
                     <div className="grid gap-1.5 sm:grid-cols-2">
                       {activeOptions(group).map((option) => (
-                        <label key={option.code} className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                        <label key={option.code} className="flex items-center gap-2 text-xs text-[var(--v2-text-muted)]">
                           <input
                             type="checkbox"
                             checked={(selection[group.code] ?? []).includes(option.code)}
@@ -264,7 +264,7 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
                   {group.select_type === 'breakdown' && (
                     <div className="grid gap-1.5 sm:grid-cols-2">
                       {activeOptions(group).map((option) => (
-                        <label key={option.code} className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                        <label key={option.code} className="flex items-center justify-between gap-2 text-xs text-[var(--v2-text-muted)]">
                           <span>{option.label}</span>
                           <Input
                             inputMode="numeric"
@@ -283,7 +283,7 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="text-xs text-[var(--v2-text-muted)]">
               {service ? priceLabel(service) : 'Pilih layanan untuk mulai.'}
             </p>
             <Button onClick={runSimulation} loading={pending} disabled={!service}>
@@ -292,21 +292,21 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
           </div>
 
           {error && (
-            <p role="alert" className="flex items-start gap-2 rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/5 px-3 py-2 text-xs text-[var(--danger)]">
+            <p role="alert" className="flex items-start gap-2 rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2 text-xs text-[var(--v2-danger-fg)]">
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               {error}
             </p>
           )}
 
           {result && (
-            <div className="space-y-3 rounded-lg border border-[var(--border)] bg-transparent p-4">
+            <div className="space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-transparent p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-medium text-[var(--text-secondary)]">Rincian dari server</p>
+                <p className="text-xs font-medium text-[var(--v2-text-muted)]">Rincian dari server</p>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                     priceMismatch
-                      ? 'bg-[var(--warning)]/15 text-[var(--warning-fg)]'
-                      : 'bg-[var(--success)]/15 text-[var(--success-fg)]'
+                      ? 'bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                      : 'bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
                   }`}
                 >
                   {priceMismatch ? (
@@ -322,31 +322,31 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
                   )}
                 </span>
               </div>
-              <p className="text-xs text-[var(--text-muted)]">{result.snapshot.summary}</p>
-              <div className="divide-y divide-[var(--border)] text-xs">
+              <p className="text-xs text-[var(--v2-text-muted)]">{result.snapshot.summary}</p>
+              <div className="divide-y divide-[var(--v2-border-base)] text-xs">
                 {result.lines.map((line, index) => (
                   <div key={`${line.label}-${index}`} className="flex items-start justify-between gap-3 py-1.5">
-                    <span className="text-[var(--text-secondary)]">
+                    <span className="text-[var(--v2-text-muted)]">
                       {line.label}
-                      {line.detail && <span className="block text-[11px] text-[var(--text-muted)]">{line.detail}</span>}
+                      {line.detail && <span className="block text-[11px] text-[var(--v2-text-muted)]">{line.detail}</span>}
                     </span>
-                    <span className="font-mono tabular-nums text-[var(--text-primary)]">{rupiah(line.amount)}</span>
+                    <span className="font-mono tabular-nums text-[var(--v2-text-base)]">{rupiah(line.amount)}</span>
                   </div>
                 ))}
               </div>
-              <div className="space-y-1 border-t border-[var(--border)] pt-2 text-sm">
-                <div className="flex justify-between text-[var(--text-secondary)]">
+              <div className="space-y-1 border-t border-[var(--v2-border-base)] pt-2 text-sm">
+                <div className="flex justify-between text-[var(--v2-text-muted)]">
                   <span>Subtotal</span>
                   <span className="font-mono tabular-nums">{rupiah(result.subtotal)}</span>
                 </div>
                 {result.discount > 0 && (
-                  <div className="flex justify-between text-[var(--success-fg)]">
+                  <div className="flex justify-between text-[var(--v2-success-fg)]">
                     <span>Diskon {result.promoCode}</span>
                     <span className="font-mono tabular-nums">−{rupiah(result.discount)}</span>
                   </div>
                 )}
-                {result.promoError && <p className="text-xs text-[var(--warning-fg)]">{result.promoError}</p>}
-                <div className="flex justify-between font-semibold text-[var(--text-primary)]">
+                {result.promoError && <p className="text-xs text-[var(--v2-warning-fg)]">{result.promoError}</p>}
+                <div className="flex justify-between font-semibold text-[var(--v2-text-base)]">
                   <span>Total</span>
                   <span className="font-mono tabular-nums">{rupiah(result.total)}</span>
                 </div>
@@ -355,7 +355,7 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
           )}
         </div>
 
-        <footer className="flex justify-end gap-2 border-t border-[var(--border)] px-5 py-3">
+        <footer className="flex justify-end gap-2 border-t border-[var(--v2-border-base)] px-5 py-3">
           <Button variant="secondary" size="sm" onClick={onClose}>
             Tutup
           </Button>

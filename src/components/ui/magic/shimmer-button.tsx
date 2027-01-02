@@ -12,10 +12,10 @@ import { cn } from '../../../lib/utils';
 export function shimmerButtonClasses(className?: string) {
   return cn(
     'group relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-md px-5 py-3',
-    'text-sm font-semibold text-[var(--on-accent)]',
-    'bg-[image:var(--gradient-brand)] shadow-[var(--shadow-brand)]',
+    'text-sm font-semibold text-[var(--v2-text-inverse)]',
+    'bg-[var(--v2-bg-button-contrast)] shadow-[var(--v2-elevation-button-contrast)]',
     'transition-transform duration-200 hover:-translate-y-0.5',
-    'hover:shadow-[var(--shadow-brand-soft)] active:translate-y-0',
+    'hover:shadow-[var(--v2-elevation-raised)] active:translate-y-0',
     'disabled:pointer-events-none disabled:opacity-50',
     className,
   );

@@ -24,17 +24,17 @@ interface GeistCalendarProps {
 const TIME_GROUPS = [
   {
     label: 'Pagi',
-    badgeClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+    badgeClass: 'border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
     slots: ['09:00', '10:00'],
   },
   {
     label: 'Siang',
-    badgeClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+    badgeClass: 'border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
     slots: ['13:00', '15:00'],
   },
   {
     label: 'Sore · Malam',
-    badgeClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+    badgeClass: 'border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
     slots: ['17:00', '20:00'],
   },
 ] as const;
@@ -160,18 +160,18 @@ export function GeistCalendar({
     if (value <= tomorrowIso) {
       return {
         label: 'Prioritas Kilat',
-        className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent-on-soft)]',
+        className: 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]',
       };
     }
     if (value === recommendedIso) {
       return {
         label: 'Sesuai Estimasi',
-        className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent-on-soft)]',
+        className: 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]',
       };
     }
     return {
       label: 'Jadwal Terencana',
-      className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent-on-soft)]',
+      className: 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]',
     };
   }, [value, tomorrowIso, recommendedIso]);
 
@@ -245,7 +245,7 @@ export function GeistCalendar({
               type="button"
               onClick={handlePrevMonth}
               aria-label="Bulan sebelumnya"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--v2-border-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] transition-colors cursor-pointer"
             >
               <ChevronLeft className="size-4" />
             </button>
@@ -289,7 +289,7 @@ export function GeistCalendar({
               type="button"
               onClick={handleNextMonth}
               aria-label="Bulan berikutnya"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--v2-border-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] transition-colors cursor-pointer"
             >
               <ChevronRight className="size-4" />
             </button>
@@ -300,7 +300,7 @@ export function GeistCalendar({
             {WEEKDAYS_SHORT_MON_ID.map((day) => (
               <div
                 key={day}
-                className="py-1 text-center font-mono text-[11px] font-medium text-[var(--text-muted)]"
+                className="py-1 text-center font-mono text-[11px] font-medium text-[var(--v2-text-muted)]"
               >
                 {day}
               </div>
@@ -371,11 +371,11 @@ export function GeistCalendar({
         <div className="flex flex-col justify-between gap-4 bg-[var(--v2-bg-layer-01)]/50 p-4 md:col-span-5">
           <div className="space-y-3.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
-                <Clock aria-hidden="true" className="size-3.5 text-[var(--text-muted)]" />
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--v2-text-base)]">
+                <Clock aria-hidden="true" className="size-3.5 text-[var(--v2-text-muted)]" />
                 <span>Jam Selesai (WIB)</span>
               </div>
-              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+              <span className="font-mono text-[11px] text-[var(--v2-text-muted)]">
                 24 Jam
               </span>
             </div>
@@ -383,7 +383,7 @@ export function GeistCalendar({
             <div className="space-y-2.5">
               {TIME_GROUPS.map((grp) => (
                 <div key={grp.label} className="space-y-1.5">
-                  <p className="font-mono text-[11px] font-medium text-[var(--text-muted)]">
+                  <p className="font-mono text-[11px] font-medium text-[var(--v2-text-muted)]">
                     {grp.label}
                   </p>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -410,8 +410,8 @@ export function GeistCalendar({
             </div>
 
             {/* Clean 24-Hour Custom WIB Selector */}
-            <div className="space-y-1.5 border-t border-[var(--border)] pt-2.5">
-              <p className="font-mono text-[11px] text-[var(--text-muted)]">Atur jam khusus (WIB)</p>
+            <div className="space-y-1.5 border-t border-[var(--v2-border-base)] pt-2.5">
+              <p className="font-mono text-[11px] text-[var(--v2-text-muted)]">Atur jam khusus (WIB)</p>
               <div className="flex items-center gap-1.5">
                 <Select
                   size="sm"
@@ -426,7 +426,7 @@ export function GeistCalendar({
                     </option>
                   ))}
                 </Select>
-                <span className="font-mono text-xs text-[var(--text-muted)]">:</span>
+                <span className="font-mono text-xs text-[var(--v2-text-muted)]">:</span>
                 <Select
                   size="sm"
                   aria-label="Menit WIB"
@@ -440,12 +440,12 @@ export function GeistCalendar({
                     </option>
                   ))}
                 </Select>
-                <span className="font-mono text-[11px] text-[var(--text-muted)] pl-1">WIB</span>
+                <span className="font-mono text-[11px] text-[var(--v2-text-muted)] pl-1">WIB</span>
               </div>
             </div>
           </div>
 
-          <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
             Studio buka Senin–Sabtu 09.00–20.00 WIB. Pesanan di luar jam operasional diproses awal hari kerja berikutnya.
           </p>
         </div>

@@ -16,20 +16,20 @@ export function KartuBagian({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3.5 sm:p-4">
+    <section className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3.5 sm:p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2.5">
           {Ikon && (
-            <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+            <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]">
               <Ikon aria-hidden="true" className="size-3.5" />
             </span>
           )}
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
+            <h2 className="text-sm font-semibold tracking-tight text-[var(--v2-text-base)]">
               {judul}
             </h2>
             {keterangan && (
-              <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+              <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                 {keterangan}
               </p>
             )}
@@ -51,9 +51,9 @@ export function BarisRingkas({
   nilai: React.ReactNode;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-[var(--border)] py-2 last:border-b-0">
-      <dt className="min-w-0 text-xs text-[var(--text-muted)]">{label}</dt>
-      <dd className="text-right text-xs font-medium text-[var(--text-primary)]">
+    <div className="flex items-baseline justify-between gap-3 border-b border-[var(--v2-border-base)] py-2 last:border-b-0">
+      <dt className="min-w-0 text-xs text-[var(--v2-text-muted)]">{label}</dt>
+      <dd className="text-right text-xs font-medium text-[var(--v2-text-base)]">
         {nilai}
       </dd>
     </div>
@@ -164,10 +164,10 @@ export function ShapeGlyph({ shape }: { shape: StickerShape }) {
 
 /** Kelas dasar untuk tombol kecil yang tetap memenuhi target sentuh 44px. */
 export const KELAS_TOMBOL_SEGMEN =
-  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer';
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer';
 
 export function kelasAktif(aktif: boolean): string {
   return aktif
-    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]';
+    ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]';
 }

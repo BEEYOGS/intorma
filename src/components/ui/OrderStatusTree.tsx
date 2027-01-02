@@ -26,26 +26,26 @@ const TOTAL_STEPS = 7;
 function markerCls(state: NodeState): string {
   switch (state) {
     case 'done':
-      return 'border-[var(--success)] bg-[var(--success)] text-[var(--on-status)]';
+      return 'border-[var(--v2-success-border)] bg-[var(--v2-success-fg)] text-[var(--v2-text-inverse)]';
     case 'active':
-      return 'border-[var(--accent)] bg-[var(--bg)] text-[var(--accent)]';
+      return 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-base)] text-[var(--v2-text-accent)]';
     case 'cancelled':
-      return 'border-[var(--danger)] bg-[var(--danger)] text-[var(--on-status)]';
+      return 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-fg)] text-[var(--v2-text-inverse)]';
     default:
-      return 'border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text-muted)]';
+      return 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)]';
   }
 }
 
 function stateTextCls(state: NodeState): string {
   switch (state) {
     case 'done':
-      return 'text-[var(--success-fg)]';
+      return 'text-[var(--v2-success-fg)]';
     case 'active':
-      return 'text-[var(--accent)] ';
+      return 'text-[var(--v2-text-accent)] ';
     case 'cancelled':
-      return 'text-[var(--danger-fg)]';
+      return 'text-[var(--v2-danger-fg)]';
     default:
-      return 'text-[var(--text-muted)]';
+      return 'text-[var(--v2-text-muted)]';
   }
 }
 
@@ -83,7 +83,7 @@ function Step({
         <span
           aria-hidden="true"
           className={`absolute left-[15px] top-8 bottom-0 w-0.5 rounded-full ${
-            state === 'done' ? 'bg-[var(--success)]' : 'bg-[var(--border)]'
+            state === 'done' ? 'bg-[var(--v2-success-fg)]' : 'bg-[var(--v2-border-base)]'
           }`}
         />
       )}
@@ -92,7 +92,7 @@ function Step({
         className={`absolute left-0 top-0 inline-flex size-8 items-center justify-center rounded-full border-2 ${markerCls(state)}`}
       >
         {state === 'active' && (
-          <span className="absolute inset-0 rounded-full border-2 border-[var(--success)] opacity-40 motion-safe:animate-ping" />
+          <span className="absolute inset-0 rounded-full border-2 border-[var(--v2-success-border)] opacity-40 motion-safe:animate-ping" />
         )}
         {state === 'done' ? (
           <CheckCircle2 className="size-4" />
@@ -105,30 +105,30 @@ function Step({
       <div
         className={`rounded-lg border p-3 transition-colors ${
           state === 'active'
-            ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)]'
+            ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)]'
             : state === 'cancelled'
-              ? 'border-[var(--danger)]/30 bg-[var(--danger)]/[0.05]'
-              : 'border-[var(--border)] bg-[var(--bg)]'
+              ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-fg)]/[0.05]'
+              : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]'
         }`}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">{code}</p>
+            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">{code}</p>
             <p
               className={`truncate text-xs font-semibold sm:text-sm ${
-                state === 'pending' ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'
+                state === 'pending' ? 'text-[var(--v2-text-muted)]' : 'text-[var(--v2-text-base)]'
               }`}
             >
               {title}
             </p>
           </div>
           <span
-            className={`shrink-0 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[10px] font-medium ${stateTextCls(state)}`}
+            className={`shrink-0 rounded-full bg-[var(--v2-bg-deep)] px-2 py-0.5 font-mono text-[10px] font-medium ${stateTextCls(state)}`}
           >
             {stateLabel(state)}
           </span>
         </div>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">{meta}</p>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">{meta}</p>
       </div>
     </li>
   );
@@ -146,15 +146,15 @@ function Branch({
   children: React.ReactNode;
 }) {
   return (
-    <section className="bg-[var(--bg)] p-4 sm:p-5">
+    <section className="bg-[var(--v2-bg-base)] p-4 sm:p-5">
       <header className="mb-4 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)] ">
+          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] ">
             {icon}
           </span>
-          <span className="truncate text-xs font-semibold text-[var(--text-primary)]">{title}</span>
+          <span className="truncate text-xs font-semibold text-[var(--v2-text-base)]">{title}</span>
         </div>
-        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">{summary}</span>
+        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">{summary}</span>
       </header>
       <ol className="m-0 list-none p-0">{children}</ol>
     </section>
@@ -252,14 +252,14 @@ export function OrderStatusTree({ order }: { order: Order }) {
   const progressPct = isCancelled ? 0 : Math.round((doneCount / TOTAL_STEPS) * 100);
 
   return (
-    <div ref={treeRef} data-testid="order-status-tree" className="mt-6 border-t border-[var(--border)] pt-6">
+    <div ref={treeRef} data-testid="order-status-tree" className="mt-6 border-t border-[var(--v2-border-base)] pt-6">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-            <Workflow aria-hidden="true" className="size-4 text-[var(--accent)]" />
+          <p className="flex items-center gap-2 text-sm font-semibold text-[var(--v2-text-base)]">
+            <Workflow aria-hidden="true" className="size-4 text-[var(--v2-text-accent)]" />
             Alur Pesanan
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Produksi dan pembayaran berjalan bersamaan</p>
+          <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">Produksi dan pembayaran berjalan bersamaan</p>
         </div>
         <div className="flex items-center gap-3">
           <div
@@ -268,35 +268,35 @@ export function OrderStatusTree({ order }: { order: Order }) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={isCancelled ? 0 : progressPct}
-            className="h-1.5 w-28 overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+            className="h-1.5 w-28 overflow-hidden rounded-full bg-[var(--v2-bg-deep)]"
           >
             <div
-              className={`h-full rounded-full transition-[width] duration-500 ${isCancelled ? 'bg-[var(--danger)]' : 'bg-[var(--success)]'}`}
+              className={`h-full rounded-full transition-[width] duration-500 ${isCancelled ? 'bg-[var(--v2-danger-fg)]' : 'bg-[var(--v2-success-fg)]'}`}
               style={{ width: `${isCancelled ? 100 : progressPct}%` }}
             />
           </div>
-          <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+          <span className="font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">
             {isCancelled ? 'Dibatalkan' : `${doneCount}/${TOTAL_STEPS} tahap`}
           </span>
         </div>
       </div>
 
-      <div data-tree-node className="flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3">
-        <img src="/icon.svg" alt="in.torma" className="size-9 shrink-0 rounded-md border border-[var(--border)] object-cover" />
+      <div data-tree-node className="flex items-center gap-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-4 py-3">
+        <img src="/icon.svg" alt="in.torma" className="size-9 shrink-0 rounded-md border border-[var(--v2-border-base)] object-cover" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+          <p className="truncate text-xs font-semibold text-[var(--v2-text-base)]">
             Pesanan terdaftar · {order.service_label}
           </p>
-          <p className="font-mono text-[11px] text-[var(--text-muted)]">Masuk {jam(order.created_at)}</p>
+          <p className="font-mono text-[11px] text-[var(--v2-text-muted)]">Masuk {jam(order.created_at)}</p>
         </div>
-        <span className="shrink-0 rounded-full border border-[var(--success)]/30 bg-[var(--success)]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--success)]">
+        <span className="shrink-0 rounded-full border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-success-fg)]">
           Diterima
         </span>
       </div>
 
-      <div className="mx-auto my-2 h-5 w-px bg-[var(--border-strong)]" aria-hidden="true" />
+      <div className="mx-auto my-2 h-5 w-px bg-[var(--v2-border-strong)]" aria-hidden="true" />
 
-      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-border-base)] lg:grid-cols-2">
         <Branch
           icon={<Hammer className="size-3.5" />}
           title="Jalur Produksi"

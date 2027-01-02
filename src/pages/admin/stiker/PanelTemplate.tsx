@@ -138,7 +138,7 @@ export function PanelTemplate({ settings, onSettingsChange, onTerapkanPengaturan
         </div>
 
         {tersimpan.length > 0 ? (
-          <ul className="divide-y divide-[var(--border)] rounded-[var(--radius-md)] border border-[var(--border)]">
+          <ul className="divide-y divide-[var(--v2-border-base)] rounded-[var(--radius-md)] border border-[var(--v2-border-base)]">
             {tersimpan.map((template) => (
               <li
                 key={`${template.name}-${template.createdAt}`}
@@ -150,10 +150,10 @@ export function PanelTemplate({ settings, onSettingsChange, onTerapkanPengaturan
                   className="min-h-11 min-w-0 flex-1 text-left"
                   title={`Terapkan ${template.name}`}
                 >
-                  <span className="block truncate text-xs font-medium text-[var(--text-primary)]">
+                  <span className="block truncate text-xs font-medium text-[var(--v2-text-base)]">
                     {template.name}
                   </span>
-                  <span className="block truncate font-mono text-[10px] text-[var(--text-muted)]">
+                  <span className="block truncate font-mono text-[10px] text-[var(--v2-text-muted)]">
                     {template.settings.layout.stickerWidthMm}×{template.settings.layout.stickerHeightMm} mm ·{' '}
                     {template.settings.shape} · {template.settings.fontId.replace('geist-', '')}
                   </span>
@@ -165,7 +165,7 @@ export function PanelTemplate({ settings, onSettingsChange, onTerapkanPengaturan
                     onPesan(`Template "${template.name}" dihapus.`, 'info');
                   }}
                   aria-label={`Hapus template ${template.name}`}
-                  className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                  className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
                 >
                   <Trash2 aria-hidden="true" className="size-4" />
                 </button>
@@ -173,7 +173,7 @@ export function PanelTemplate({ settings, onSettingsChange, onTerapkanPengaturan
             ))}
           </ul>
         ) : (
-          <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
             Belum ada template tersimpan di perangkat ini. Mulai dengan mengatur desain, beri nama,
             lalu tekan Simpan.
           </p>

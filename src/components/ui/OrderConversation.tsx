@@ -100,7 +100,7 @@ function MessageAttachmentCard({ attachment }: { attachment: ChatMessageAttachme
           alt={`Pratinjau ${attachment.name}`}
           loading="lazy"
           onError={() => setPreviewBroken(true)}
-          className="max-h-48 w-auto max-w-full rounded-[var(--radius-md)] border border-[var(--border)] object-contain"
+          className="max-h-48 w-auto max-w-full rounded-[var(--radius-md)] border border-[var(--v2-border-base)] object-contain"
         />
       )}
       {isImage && previewBroken && (
@@ -113,12 +113,12 @@ function MessageAttachmentCard({ attachment }: { attachment: ChatMessageAttachme
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`Unduh ${attachment.name} (${formatFileSize(attachment.size)})`}
-        className="relative mt-1.5 inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)]"
+        className="relative mt-1.5 inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-02)]"
         title={`Unduh ${attachment.name}`}
       >
-        <Download aria-hidden="true" className="size-3.5 shrink-0 text-[var(--text-muted)]" />
+        <Download aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-muted)]" />
         <span className="max-w-40 truncate text-[11px] font-medium">{attachment.name}</span>
-        <span className="shrink-0 font-mono text-[9px] text-[var(--text-muted)]">
+        <span className="shrink-0 font-mono text-[9px] text-[var(--v2-text-muted)]">
           {formatFileSize(attachment.size)}
         </span>
       </a>
@@ -356,10 +356,10 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
   };
 
   return (
-    <section className={`rounded-lg border border-[var(--border)] bg-[var(--bg)] ${className}`}>
-      <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] p-4">
+    <section className={`rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] ${className}`}>
+      <div className="flex items-start justify-between gap-3 border-b border-[var(--v2-border-base)] p-4">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)] ">
+          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] ">
             <MessageCircle aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
@@ -368,19 +368,19 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
                 {viewer === 'studio' ? 'Percakapan Pelanggan' : 'Ruang Kerja Pesanan'}
               </h3>
               {unread > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--danger)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--danger)]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--v2-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--v2-danger-fg)]">
                   <span className="live-dot" aria-hidden="true" />
                   {unread} baru
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
               {viewer === 'studio'
                 ? `Balas ${order.name} soal brief, revisi, atau file pesanan ${order.code}. `
                 : 'Diskusikan brief, revisi, dan file langsung dengan studio. Balasan juga dikirim ke WhatsApp Anda. '}
               <AppLink
                 href={viewer === 'studio' ? '/admin/pesan' : '/pesan'}
-                className="font-medium text-[var(--accent)] underline underline-offset-2"
+                className="font-medium text-[var(--v2-text-accent)] underline underline-offset-2"
               >
                 {viewer === 'studio' ? 'Buka semua di Pesan pelanggan' : 'Buka di Pesan studio'}
               </AppLink>
@@ -393,7 +393,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
           aria-label="Muat ulang percakapan"
           title="Muat ulang percakapan"
           disabled={loading}
-          className="comfort-target before:-inset-1 inline-flex size-9 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
+          className="comfort-target before:-inset-1 inline-flex size-9 shrink-0 items-center justify-center rounded-md text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] disabled:opacity-50 cursor-pointer"
         >
           <RefreshCw aria-hidden="true" className={`size-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
@@ -407,19 +407,19 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
           className="max-h-80 space-y-3 overflow-y-auto overscroll-contain p-4"
         >
         {loading && !loaded ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--text-muted)]">
+          <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--v2-text-muted)]">
             <Loader2 aria-hidden="true" className="size-4 animate-spin" />
             <span>Memuat percakapan…</span>
           </div>
         ) : error && !loaded ? (
-          <p role="alert" className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/[0.06] p-3 text-xs text-[var(--danger)]">
+          <p role="alert" className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-fg)]/[0.06] p-3 text-xs text-[var(--v2-danger-fg)]">
             {error}
           </p>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-6 text-center">
-            <Inbox aria-hidden="true" className="size-6 text-[var(--text-muted)]" />
-            <p className="text-sm font-medium text-[var(--text-secondary)]">Belum ada pesan</p>
-            <p className="max-w-xs text-xs leading-relaxed text-[var(--text-muted)]">
+            <Inbox aria-hidden="true" className="size-6 text-[var(--v2-text-muted)]" />
+            <p className="text-sm font-medium text-[var(--v2-text-muted)]">Belum ada pesan</p>
+            <p className="max-w-xs text-xs leading-relaxed text-[var(--v2-text-muted)]">
               {viewer === 'studio'
                 ? 'Mulai percakapan untuk mengonfirmasi brief atau mengirim update produksi.'
                 : 'Tulis pertanyaan atau update revisi pertama Anda di sini.'}
@@ -440,8 +440,8 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
                   <div
                     className={`max-w-full break-words rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
                       mine
-                        ? 'rounded-md bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
-                        : 'rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                        ? 'rounded-md bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)]'
+                        : 'rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-base)]'
                     }`}
                   >
                     {message.body && (
@@ -449,7 +449,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
                     )}
                     {message.attachment && <MessageAttachmentCard attachment={message.attachment} />}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
+                  <div className="flex items-center gap-1.5 text-[10px] text-[var(--v2-text-muted)]">
                     <span className="font-medium">
                       {mine ? 'Anda' : message.sender === 'studio' ? 'Studio in.torma' : order.name}
                     </span>
@@ -482,7 +482,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
           <button
             type="button"
             onClick={() => scrollToBottom('smooth')}
-            className="detail-rise absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-[image:var(--gradient-brand)] px-3 py-1.5 text-[11px] font-semibold text-[var(--on-accent)] shadow-[var(--v2-elevation-raised)] transition-colors hover:bg-[var(--accent-hover)] cursor-pointer"
+            className="detail-rise absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-[var(--v2-bg-button-contrast)] px-3 py-1.5 text-[11px] font-semibold text-[var(--v2-text-inverse)] shadow-[var(--v2-elevation-raised)] transition-colors hover:bg-[var(--v2-bg-accent-hover)] cursor-pointer"
           >
             <ArrowDown aria-hidden="true" className="size-3.5" />
             <span>{newBelow} pesan baru</span>
@@ -490,14 +490,14 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
         )}
       </div>
 
-      <form ref={formRef} onSubmit={handleSubmit} className="space-y-3 border-t border-[var(--border)] p-4">
+      <form ref={formRef} onSubmit={handleSubmit} className="space-y-3 border-t border-[var(--v2-border-base)] p-4">
         <div className="flex flex-wrap gap-1.5">
           {quickRepliesFor(viewer).map((template) => (
             <button
               key={template}
               type="button"
               onClick={() => useTemplate(template)}
-              className="comfort-target before:-inset-y-[9px] rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="comfort-target before:-inset-y-[9px] rounded-full border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-2.5 py-1 text-[11px] text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] cursor-pointer"
             >
               {template}
             </button>
@@ -524,25 +524,25 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
           className="min-h-[84px]"
         />
         {(attaching || attachment) && (
-          <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-1.5">
+          <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-3 py-1.5">
             {attaching ? (
-              <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-[var(--text-muted)]" />
+              <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-[var(--v2-text-muted)]" />
             ) : (
-              <Paperclip aria-hidden="true" className="size-3.5 shrink-0 text-[var(--text-muted)]" />
+              <Paperclip aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-muted)]" />
             )}
-            <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-secondary)]">
+            <span className="min-w-0 flex-1 truncate text-xs text-[var(--v2-text-muted)]">
               {attaching ? 'Mengunggah berkas…' : attachment?.name}
             </span>
             {!attaching && attachment && (
               <>
-                <span className="shrink-0 font-mono text-[9px] text-[var(--text-muted)]">
+                <span className="shrink-0 font-mono text-[9px] text-[var(--v2-text-muted)]">
                   {formatFileSize(attachment.size)}
                 </span>
                 <button
                   type="button"
                   onClick={clearAttachment}
                   aria-label={`Buang lampiran ${attachment.name}`}
-                  className="relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                  className="relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--v2-text-muted)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
                 >
                   <X aria-hidden="true" className="size-3.5" />
                 </button>
@@ -551,7 +551,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
           </div>
         )}
         {error && (
-          <p role="alert" className="text-xs text-[var(--danger-fg)]">
+          <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">
             {error}
           </p>
         )}
@@ -577,7 +577,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
               disabled={attaching || sending}
               aria-label="Lampirkan berkas"
               title="Lampirkan berkas (maks 200 MB)"
-              className="relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-35"
+              className="relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--v2-border-base)] text-[var(--v2-text-muted)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] disabled:cursor-not-allowed disabled:opacity-35"
             >
               {attaching ? (
                 <Loader2 aria-hidden="true" className="size-4 animate-spin" />
@@ -585,7 +585,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
                 <Paperclip aria-hidden="true" className="size-4" />
               )}
             </button>
-            <span className="truncate font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+            <span className="truncate font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">
               {draft.length}/{MESSAGE_BODY_MAX} · Ctrl + Enter
             </span>
           </div>

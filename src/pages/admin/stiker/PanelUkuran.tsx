@@ -119,7 +119,7 @@ export function PanelUkuran({
         </FormField>
 
         <div>
-          <p className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">Orientasi</p>
+          <p className="mb-1.5 text-xs font-medium text-[var(--v2-text-muted)]">Orientasi</p>
           <PilihanSegmen
             label="Orientasi lembar"
             nilai={layout.orientation}
@@ -162,9 +162,9 @@ export function PanelUkuran({
           </FormField>
         </div>
 
-        <p className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+        <p className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-3 py-2 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
           Lembar efektif{' '}
-          <strong className="text-[var(--text-primary)]">
+          <strong className="text-[var(--v2-text-base)]">
             {keSatuan(grid.sheetWidthMm, unit)} × {keSatuan(grid.sheetHeightMm, unit)} {unit}
           </strong>{' '}
           (mengikuti orientasi).
@@ -300,9 +300,9 @@ export function PanelUkuran({
           </div>
         )}
 
-        <p className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+        <p className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-3 py-2 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
           Grid{' '}
-          <strong className="text-[var(--text-primary)]">
+          <strong className="text-[var(--v2-text-base)]">
             {grid.cols} × {grid.rows} = {grid.stickersPerPage} stiker/lembar
           </strong>{' '}
           · margin {keSatuan(grid.marginXMm, unit)} / {keSatuan(grid.marginYMm, unit)} {unit} ·
@@ -324,10 +324,10 @@ export function PanelUkuran({
                 type="button"
                 aria-pressed={aktif}
                 onClick={() => onSettingsChange({ shape: opsi.id })}
-                className={`flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-[10px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                className={`flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-[10px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
                   aktif
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                    ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]'
                 }`}
               >
                 <ShapeGlyph shape={opsi.id} />

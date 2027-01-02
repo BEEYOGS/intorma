@@ -29,7 +29,7 @@ export function CollapsibleSection({
   const panelId = useId();
 
   return (
-    <section className="border-t border-[var(--border)] pt-4">
+    <section className="border-t border-[var(--v2-border-base)] pt-4">
       <button
         type="button"
         aria-expanded={open}
@@ -38,19 +38,19 @@ export function CollapsibleSection({
         className="comfort-target flex w-full items-start justify-between gap-3 text-left"
       >
         <span className="min-w-0">
-          <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+          <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--v2-text-base)]">
             {title}
             {badge}
           </span>
           {hint && (
-            <span className="mt-0.5 block text-xs leading-relaxed text-[var(--text-muted)]">
+            <span className="mt-0.5 block text-xs leading-relaxed text-[var(--v2-text-muted)]">
               {hint}
             </span>
           )}
         </span>
         <ChevronDown
           aria-hidden="true"
-          className={`mt-0.5 size-4 shrink-0 text-[var(--text-muted)] transition-transform ${
+          className={`mt-0.5 size-4 shrink-0 text-[var(--v2-text-muted)] transition-transform ${
             open ? 'rotate-180' : ''
           }`}
         />

@@ -39,16 +39,16 @@ export function VariantIndex() {
   const [ukuran, setUkuran] = useState<Ukuran>('hp');
 
   return (
-    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
-      <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur">
+    <div className="min-h-dvh bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
+      <header className="sticky top-0 z-10 border-b border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)]/95 backdrop-blur">
         <div className="shell flex flex-wrap items-center justify-between gap-3 py-3">
           <div>
             <h1 className="text-[15px] font-semibold">Perbandingan varian beranda</h1>
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="text-xs text-[var(--v2-text-muted)]">
               Tiga arah visual. Beranda asli tidak berubah.
             </p>
           </div>
-          <div className="flex items-center gap-1 rounded-full border border-[var(--border)] p-1">
+          <div className="flex items-center gap-1 rounded-full border border-[var(--v2-border-base)] p-1">
             {(['hp', 'desktop'] as const).map((u) => (
               <button
                 key={u}
@@ -58,8 +58,8 @@ export function VariantIndex() {
                 className={
                   'rounded-full px-3 py-1 text-xs font-medium transition-colors ' +
                   (ukuran === u
-                    ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]')
+                    ? 'bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)]'
+                    : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]')
                 }
               >
                 {u === 'hp' ? 'HP 390px' : 'Desktop 1280px'}
@@ -77,23 +77,23 @@ export function VariantIndex() {
                 <h2 className="text-sm font-semibold">{v.nama}</h2>
                 <AppLink
                   href={`/varian/${v.id}`}
-                  className="shrink-0 text-xs text-[var(--text-muted)] underline hover:text-[var(--text-primary)]"
+                  className="shrink-0 text-xs text-[var(--v2-text-muted)] underline hover:text-[var(--v2-text-base)]"
                 >
                   buka penuh
                 </AppLink>
               </div>
-              <p className="mb-3 text-xs leading-relaxed text-[var(--text-secondary)]">{v.ringkas}</p>
+              <p className="mb-3 text-xs leading-relaxed text-[var(--v2-text-muted)]">{v.ringkas}</p>
               <ul className="mb-3 flex flex-wrap gap-1.5">
                 {v.sifat.map((s) => (
                   <li
                     key={s}
-                    className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]"
+                    className="rounded-full border border-[var(--v2-border-base)] px-2 py-0.5 text-[11px] text-[var(--v2-text-muted)]"
                   >
                     {s}
                   </li>
                 ))}
               </ul>
-              <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+              <div className="overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)]">
                 <iframe
                   src={`/varian/${v.id}`}
                   title={`Pratinjau varian ${v.nama}`}
@@ -114,7 +114,7 @@ export function VariantIndex() {
           ))}
         </div>
 
-        <p className="mt-8 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-muted)]">
+        <p className="mt-8 border-t border-[var(--v2-border-base)] pt-4 text-xs text-[var(--v2-text-muted)]">
           Pilih satu arah, lalu arah itu diterapkan ke seluruh aplikasi lewat token desain —
           bukan dengan menulis ulang setiap halaman.
         </p>

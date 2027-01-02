@@ -84,17 +84,17 @@ export function ModalEdit({
         role="dialog"
         aria-modal="true"
         aria-labelledby={idJudul}
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-[var(--v2-elevation-floating)]"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] shadow-[var(--v2-elevation-floating)]"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--v2-border-base)] px-4 py-3">
           <div className="min-w-0">
             <h2
               id={idJudul}
-              className="text-sm font-semibold text-[var(--text-primary)]"
+              className="text-sm font-semibold text-[var(--v2-text-base)]"
             >
               Edit teks stiker
             </h2>
-            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+            <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
               Stiker #{fitted.item.originalIndex + 1}
               {diubah ? ' · diubah' : ''}
             </p>
@@ -103,14 +103,14 @@ export function ModalEdit({
             type="button"
             onClick={onTutup}
             aria-label="Tutup dialog edit"
-            className="comfort-target inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="comfort-target inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
         </div>
 
         <div className="space-y-3 overflow-y-auto px-4 py-4">
-          <div className="flex min-h-28 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+          <div className="flex min-h-28 items-center justify-center rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3">
             {live.lines.length > 0 ? (
               <MiniStiker
                 fitted={live}
@@ -120,7 +120,7 @@ export function ModalEdit({
                 className="h-auto max-h-32 w-auto max-w-full"
               />
             ) : (
-              <span className="text-xs text-[var(--text-muted)]">
+              <span className="text-xs text-[var(--v2-text-muted)]">
                 Teks kosong — tidak ada yang dicetak.
               </span>
             )}
@@ -145,8 +145,8 @@ export function ModalEdit({
             />
           </FormField>
 
-          <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-            <p className="font-medium text-[var(--text-primary)]">
+          <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
+            <p className="font-medium text-[var(--v2-text-base)]">
               {LABEL_STRATEGI[live.fitStrategy]}
             </p>
             {live.lines.length > 0 ? (
@@ -154,7 +154,7 @@ export function ModalEdit({
                 {live.lines.map((line, i) => (
                   <li key={i} className="flex items-baseline justify-between gap-2">
                     <span className="min-w-0 truncate">{line.text}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                    <span className="shrink-0 font-mono text-[10px] text-[var(--v2-text-muted)]">
                       {line.fontSizePt} pt · {line.widthMm.toFixed(1)} mm
                     </span>
                   </li>
@@ -163,7 +163,7 @@ export function ModalEdit({
             ) : (
               <p className="mt-1">Tidak ada baris teks.</p>
             )}
-            <p className="mt-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+            <p className="mt-1.5 font-mono text-[10px] text-[var(--v2-text-muted)]">
               Area aman: {grid.maxTextWidthMm.toFixed(1)} × {grid.maxTextHeightMm.toFixed(1)} mm
             </p>
           </div>
@@ -171,7 +171,7 @@ export function ModalEdit({
           {live.isWarning && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-3 py-2 text-[11px] leading-relaxed text-[var(--warning-fg)]"
+              className="flex items-start gap-2 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-3 py-2 text-[11px] leading-relaxed text-[var(--v2-warning-fg)]"
             >
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               <span>{live.warningReason ?? 'Teks perlu dicek agar muat di area aman.'}</span>
@@ -179,7 +179,7 @@ export function ModalEdit({
           )}
         </div>
 
-        <div className="space-y-2 border-t border-[var(--border)] px-4 py-3">
+        <div className="space-y-2 border-t border-[var(--v2-border-base)] px-4 py-3">
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="ghost"
@@ -198,7 +198,7 @@ export function ModalEdit({
                 onHapus(fitted.item.id);
                 onTutup();
               }}
-              className="min-h-11 text-xs text-[var(--danger-fg)]"
+              className="min-h-11 text-xs text-[var(--v2-danger-fg)]"
             >
               <Trash2 aria-hidden="true" className="size-3.5" />
               Hapus stiker

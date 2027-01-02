@@ -302,9 +302,9 @@ test('lencana kategori dan chip aktif katalog tidak lagi kontras rendah', () => 
   assert.doesNotMatch(catalog, /tabular-nums opacity-60/);
   assert.match(catalog, /font-mono text-\[10px\] font-medium tabular-nums/);
   assert.doesNotMatch(catalog, /other: \{ label: 'Lainnya', color: 'var\(--brand-4\)'/);
-  assert.match(catalog, /other: \{ label: 'Lainnya', color: 'var\(--text-secondary\)'/);
+  assert.match(catalog, /other: \{ label: 'Lainnya', color: 'var\(--v2-text-muted\)'/);
   assert.doesNotMatch(home, /other: \{ label: 'Lainnya', color: 'var\(--brand-4\)'/);
-  assert.match(home, /other: \{ label: 'Lainnya', color: 'var\(--text-secondary\)'/);
+  assert.match(home, /other: \{ label: 'Lainnya', color: 'var\(--v2-text-muted\)'/);
 });
 
 test('tema terang: text-muted dan aksen di atas accent-soft lolos WCAG AA', () => {

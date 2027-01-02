@@ -103,24 +103,24 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
   return (
     <section
       aria-labelledby="checklist-title"
-      className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4 space-y-3.5"
+      className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-4 space-y-3.5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)] ">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] ">
             <ListChecks aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
-            <h3 id="checklist-title" className="text-sm font-semibold text-[var(--text-primary)]">
+            <h3 id="checklist-title" className="text-sm font-semibold text-[var(--v2-text-base)]">
               Checklist Produksi
             </h3>
-            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
               Tahap yang dicentang ikut tampil di halaman lacak pelanggan.
             </p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[var(--text-secondary)]">
+          <span className="rounded-full border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[var(--v2-text-muted)]">
             {progress.total > 0 ? `${progress.done}/${progress.total}` : 'Belum ada'}
           </span>
           <Button
@@ -139,12 +139,12 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
       </div>
 
       <div>
-        <div className="flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+        <div className="flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">
           <span>Progres</span>
           <span className="tabular-nums">{progress.percent}%</span>
         </div>
         <div
-          className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--border)]"
+          className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--v2-border-base)]"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
@@ -165,14 +165,14 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
           type="button"
           onClick={handleTemplate}
           disabled={saving}
-          className="flex w-full items-start gap-2 rounded-md border border-dashed border-[var(--border-strong)] bg-[var(--bg)] px-3 py-3 text-left transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-50 cursor-pointer"
+          className="flex w-full items-start gap-2 rounded-md border border-dashed border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] px-3 py-3 text-left transition-colors hover:bg-[var(--v2-bg-layer-02)] disabled:opacity-50 cursor-pointer"
         >
-          <Sparkles aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--text-muted)]" />
+          <Sparkles aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-text-muted)]" />
           <span>
-            <span className="block text-sm font-medium text-[var(--text-primary)]">
+            <span className="block text-sm font-medium text-[var(--v2-text-base)]">
               Mulai dari template layanan
             </span>
-            <span className="mt-0.5 block text-xs leading-relaxed text-[var(--text-muted)]">
+            <span className="mt-0.5 block text-xs leading-relaxed text-[var(--v2-text-muted)]">
               Tahap umum {order.service_label} langsung tersusun, bisa diubah sesukamu.
             </span>
           </span>
@@ -184,8 +184,8 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
               key={task.id}
               className={`group flex items-start gap-2 rounded-md border px-2.5 py-2 transition-colors ${
                 task.done
-                  ? 'border-[var(--success)]/20 bg-[var(--success)]/[0.04]'
-                  : 'border-[var(--border)] bg-[var(--bg)]'
+                  ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-fg)]/[0.04]'
+                  : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]'
               }`}
             >
               <button
@@ -196,8 +196,8 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
                 aria-label={`${task.done ? 'Batalkan' : 'Tandai selesai'}: ${task.label}`}
                 className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm border transition-colors cursor-pointer disabled:opacity-50 ${
                   task.done
-                    ? 'border-[var(--success)] bg-[var(--success)] text-[var(--on-status)]'
-                    : 'border-[var(--border-strong)] bg-[var(--bg)] text-transparent hover:border-[var(--accent)]'
+                    ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-fg)] text-[var(--v2-text-inverse)]'
+                    : 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] text-transparent hover:border-[var(--v2-border-focus)]'
                 }`}
               >
                 <Check aria-hidden="true" className="size-3.5" />
@@ -207,14 +207,14 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
                 <p
                   className={`text-sm leading-snug ${
                     task.done
-                      ? 'text-[var(--text-muted)] line-through decoration-[var(--text-muted)]/50'
-                      : 'font-medium text-[var(--text-primary)]'
+                      ? 'text-[var(--v2-text-muted)] line-through decoration-[var(--v2-text-muted)]/50'
+                      : 'font-medium text-[var(--v2-text-base)]'
                   }`}
                 >
                   {task.label}
                 </p>
                 {task.done && task.done_at && (
-                  <p className="mt-0.5 font-mono text-[10px] text-[var(--success-fg)]">
+                  <p className="mt-0.5 font-mono text-[10px] text-[var(--v2-success-fg)]">
                     Selesai {tanggalJam(task.done_at)}
                   </p>
                 )}
@@ -226,7 +226,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
                   onClick={() => void commit(moveProductionTask(tasks, task.id, 'up'))}
                   disabled={saving || index === 0}
                   aria-label={`Naikkan tahap ${task.label}`}
-                  className="rounded-sm p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-25 cursor-pointer"
+                  className="rounded-sm p-1 text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] disabled:opacity-25 cursor-pointer"
                 >
                   <ArrowUp aria-hidden="true" className="size-3.5" />
                 </button>
@@ -235,7 +235,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
                   onClick={() => void commit(moveProductionTask(tasks, task.id, 'down'))}
                   disabled={saving || index === tasks.length - 1}
                   aria-label={`Turunkan tahap ${task.label}`}
-                  className="rounded-sm p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-25 cursor-pointer"
+                  className="rounded-sm p-1 text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] disabled:opacity-25 cursor-pointer"
                 >
                   <ArrowDown aria-hidden="true" className="size-3.5" />
                 </button>
@@ -244,7 +244,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
                   onClick={() => setDeleteTarget(task)}
                   disabled={saving}
                   aria-label={`Hapus tahap ${task.label}`}
-                  className="rounded-sm p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--danger)]/10 hover:text-[var(--danger-fg)] disabled:opacity-25 cursor-pointer"
+                  className="rounded-sm p-1 text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-danger-bg)] hover:text-[var(--v2-danger-fg)] disabled:opacity-25 cursor-pointer"
                 >
                   <Trash2 aria-hidden="true" className="size-3.5" />
                 </button>
@@ -255,7 +255,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
       )}
 
       {progress.complete && (
-        <p className="flex items-start gap-2 rounded-md border border-[var(--success)]/25 bg-[var(--success)]/10 px-3 py-2 text-xs leading-relaxed text-[var(--success)]">
+        <p className="flex items-start gap-2 rounded-md border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-3 py-2 text-xs leading-relaxed text-[var(--v2-success-fg)]">
           <CheckCircle2 aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           <span>Semua tahap beres. Pesanan siap di-QC akhir dan diserahkan ke pelanggan.</span>
         </p>
@@ -284,12 +284,12 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
           </Button>
         </div>
         {labelError && (
-          <p role="alert" className="text-xs text-[var(--danger-fg)]">
+          <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">
             {labelError}
           </p>
         )}
         {saving && (
-          <p className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]" role="status">
+          <p className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--v2-text-muted)]" role="status">
             <Loader2 aria-hidden="true" className="size-3 animate-spin" />
             Menyimpan checklist…
           </p>

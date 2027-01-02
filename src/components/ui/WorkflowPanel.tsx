@@ -214,36 +214,36 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
   return (
     <section
       aria-labelledby="workflow-title"
-      className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4 space-y-3.5"
+      className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-4 space-y-3.5"
     >
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)] ">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] ">
             <ShieldCheck aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
             <h3 id="workflow-title" className="text-sm font-semibold">
               SPK &amp; verifikasi desain
             </h3>
-            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
               Kunci desainer, folder kerja, dan pre-flight sebelum produksi.
             </p>
           </div>
         </div>
-        <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
+        <span className="rounded-full border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--v2-text-muted)]">
           {saved.spk_no}
         </span>
       </div>
 
       <div
-        className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2"
+        className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-2"
         aria-label="Tahap SPK kanonik"
       >
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-          <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+          <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--v2-text-muted)]">
             Tahap SPK
           </p>
-          <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+          <span className="font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
             {mesin.progres}%
           </span>
         </div>
@@ -282,7 +282,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
           ))}
         </ul>
         {mesin.blocker.length > 0 && (
-          <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--warning-fg)]">
+          <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--v2-warning-fg)]">
             Gerbang belum lolos: {mesin.blocker[0]}
           </p>
         )}
@@ -317,10 +317,10 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
               key={`${alert.level}-${alert.message}`}
               className={`flex items-start gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] leading-relaxed ${
                 alert.level === 'kritis'
-                  ? 'border-[var(--danger)]/30 bg-[var(--danger)]/5 text-[var(--danger-fg)]'
+                  ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]'
                   : alert.level === 'peringatan'
-                    ? 'border-[var(--warning)]/30 bg-[var(--warning)]/5 text-[var(--warning-fg)]'
-                    : 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)] '
+                    ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                    : 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] '
               }`}
             >
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
@@ -331,22 +331,22 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
       )}
 
       {latestProofStatus && latestProofStatus !== 'disetujui' && stage === 'siap' && (
-        <p className="flex items-start gap-1.5 rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--warning)]">
+        <p className="flex items-start gap-1.5 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--v2-warning-fg)]">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           Proof pelanggan belum disetujui. Verifikasi internal boleh jalan, tetapi jangan cetak massal sebelum ACC.
         </p>
       )}
 
-      <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2">
-        <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[var(--text-primary)]">
-          <Sparkles aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[var(--accent)]" />
+      <div className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-2">
+        <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[var(--v2-text-base)]">
+          <Sparkles aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[var(--v2-text-accent)]" />
           <span>
             <span className="font-medium">Saran cerdas: {insight.aksi.label}</span>
-            <span className="block text-[var(--text-secondary)]">{insight.aksi.alasan}</span>
+            <span className="block text-[var(--v2-text-muted)]">{insight.aksi.alasan}</span>
           </span>
         </p>
         {insight.faktor.length > 0 && (
-          <p className="mt-1 pl-5 text-[10px] leading-relaxed text-[var(--text-muted)]">
+          <p className="mt-1 pl-5 text-[10px] leading-relaxed text-[var(--v2-text-muted)]">
             Risiko {insight.risiko}/100 ({insight.tingkat}):{' '}
             {insight.faktor.slice(0, 3).map((faktor) => faktor.label).join(' · ')}
           </p>
@@ -358,7 +358,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
           {stageGate.blockers.map((blocker) => (
             <p
               key={blocker}
-              className="flex items-start gap-1.5 rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--danger-fg)]"
+              className="flex items-start gap-1.5 rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--v2-danger-fg)]"
             >
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               {blocker}
@@ -367,7 +367,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
           {stageGate.warnings.map((warning) => (
             <p
               key={warning}
-              className="flex items-start gap-1.5 rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--warning-fg)]"
+              className="flex items-start gap-1.5 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--v2-warning-fg)]"
             >
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               {warning}
@@ -420,7 +420,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
             href={folderLink}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-1.5 text-xs font-medium text-[var(--v2-text-accent)] hover:bg-[var(--v2-bg-layer-02)]"
           >
             <ExternalLink aria-hidden="true" className="size-3.5" />
             Buka folder
@@ -437,7 +437,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
               if (result.ok) showToast('Path folder disalin.', 'success');
               else showToast(copyFailureMessage('path folder', result), 'error');
             }}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-1.5 text-xs font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer"
           >
             <FolderOpen aria-hidden="true" className="size-3.5" />
             Salin path
@@ -446,7 +446,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
         <button
           type="button"
           onClick={() => void copySpk()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-1.5 text-xs font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer"
         >
           <ClipboardCopy aria-hidden="true" className="size-3.5" />
           Salin SPK
@@ -454,7 +454,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
         <button
           type="button"
           onClick={downloadSpk}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-1.5 text-xs font-medium text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer"
         >
           <Download aria-hidden="true" className="size-3.5" />
           Unduh TXT
@@ -492,16 +492,16 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
       </FormField>
 
       {saved.verified_at && (
-        <p className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--success-fg)]">
+        <p className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--v2-success-fg)]">
           <CheckCircle2 aria-hidden="true" className="size-3.5" />
           Diverifikasi {saved.verified_by || 'admin'} · {tanggalJam(saved.verified_at)}
         </p>
       )}
 
-      <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2.5">
+      <div className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3 space-y-2.5">
         <label className="flex items-center justify-between gap-3 text-xs font-medium">
           <span className="inline-flex items-center gap-1.5">
-            <Truck aria-hidden="true" className="size-3.5 text-[var(--text-muted)]" />
+            <Truck aria-hidden="true" className="size-3.5 text-[var(--v2-text-muted)]" />
             Butuh tim lapangan / instalasi
           </span>
           <input
@@ -518,7 +518,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
         </label>
 
         {fieldEnabled && (
-          <div className="space-y-3 border-t border-[var(--border)] pt-3">
+          <div className="space-y-3 border-t border-[var(--v2-border-base)] pt-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <FormField id={`wf-field-status-${order.code}`} label="Status lapangan">
                 <Select
@@ -566,7 +566,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
               <Textarea id={`wf-field-note-${order.code}`} value={fieldNote} disabled={locked} onChange={(event) => setFieldNote(event.target.value)} rows={2} maxLength={400} />
             </FormField>
             {fieldStatus === 'selesai' && saved.field.completed_at && (
-              <p className="font-mono text-[10px] text-[var(--success-fg)]">
+              <p className="font-mono text-[10px] text-[var(--v2-success-fg)]">
                 Selesai {tanggalJam(saved.field.completed_at)} · {fieldStatusLabel(fieldStatus)}
               </p>
             )}
@@ -575,20 +575,20 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
       </div>
 
       {completionBlocker && (
-        <p className="flex items-start gap-1.5 rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--warning)]">
+        <p className="flex items-start gap-1.5 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--v2-warning-fg)]">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           {completionBlocker}
         </p>
       )}
 
       {error && (
-        <p role="alert" className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-3 py-2 text-xs text-[var(--danger)]">
+        <p role="alert" className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2 text-xs text-[var(--v2-danger-fg)]">
           {error}
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--v2-border-base)] pt-3">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[var(--v2-text-muted)]">
           <MapPin aria-hidden="true" className="size-3" />
           {fieldEnabled ? fieldStatusLabel(saved.field.status) : 'Tanpa instalasi'}
         </span>
@@ -610,18 +610,18 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
         </Button>
       </div>
 
-      <section aria-label="Riwayat tahap SPK" className="border-t border-[var(--border)] pt-3">
+      <section aria-label="Riwayat tahap SPK" className="border-t border-[var(--v2-border-base)] pt-3">
         <h4 className="flex items-center gap-1.5 text-xs font-semibold">
-          <History aria-hidden="true" className="size-3.5 text-[var(--text-muted)]" />
+          <History aria-hidden="true" className="size-3.5 text-[var(--v2-text-muted)]" />
           Riwayat tahap
           {(order.workflow?.history?.length ?? 0) > 0 && (
-            <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+            <span className="rounded-full border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-1.5 font-mono text-[10px] text-[var(--v2-text-muted)]">
               {order.workflow?.history?.length ?? 0}
             </span>
           )}
         </h4>
         {riwayat.length === 0 ? (
-          <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
             Belum ada perubahan tahap yang tercatat. Setiap perpindahan tahap dicatat server dengan aktor dan waktu.
           </p>
         ) : (
@@ -633,22 +633,22 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
               >
                 <span
                   aria-hidden="true"
-                  className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[var(--accent)]"
+                  className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[var(--v2-bg-accent)]"
                 />
                 <div className="min-w-0">
-                  <p className="text-[var(--text-secondary)]">
+                  <p className="text-[var(--v2-text-muted)]">
                     {event.from && event.from !== event.to
                       ? `${designStageLabel(event.from)} → `
                       : ''}
-                    <span className="font-medium text-[var(--text-primary)]">
+                    <span className="font-medium text-[var(--v2-text-base)]">
                       {designStageLabel(event.to)}
                     </span>
                   </p>
-                  <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                  <p className="font-mono text-[10px] text-[var(--v2-text-muted)]">
                     {event.actor} · {tanggalJam(event.at)}
                   </p>
                   {event.note && (
-                    <p className="mt-0.5 text-[var(--text-secondary)]">{event.note}</p>
+                    <p className="mt-0.5 text-[var(--v2-text-muted)]">{event.note}</p>
                   )}
                 </div>
               </li>

@@ -46,19 +46,19 @@ interface OrderProofPanelProps {
 
 const TONE_STYLES = {
   wait: {
-    pill: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
-    border: 'border-[var(--warning)]/25',
-    icon: 'bg-[var(--warning)]/10 text-[var(--warning-fg)]',
+    pill: 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+    border: 'border-[var(--v2-warning-border)]',
+    icon: 'bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
   },
   ok: {
-    pill: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
-    border: 'border-[var(--success)]/25',
-    icon: 'bg-[var(--success)]/10 text-[var(--success-fg)]',
+    pill: 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
+    border: 'border-[var(--v2-success-border)]',
+    icon: 'bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
   },
   revise: {
-    pill: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)] ',
-    border: 'border-[var(--accent)]/25',
-    icon: 'bg-[var(--accent-soft)] text-[var(--accent)] ',
+    pill: 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] ',
+    border: 'border-[var(--v2-border-focus)]',
+    icon: 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-accent)] ',
   },
 } as const;
 
@@ -230,10 +230,10 @@ export function OrderProofPanel({
   };
 
   return (
-    <section className={`rounded-lg border border-[var(--border)] bg-[var(--bg)] ${className}`}>
-      <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] p-4">
+    <section className={`rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] ${className}`}>
+      <div className="flex items-start justify-between gap-3 border-b border-[var(--v2-border-base)] p-4">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--success)]/10 text-[var(--success)]">
+          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]">
             <FileCheck2 aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
@@ -243,7 +243,7 @@ export function OrderProofPanel({
               </h3>
               {current && statusPill(current.status)}
             </div>
-            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
               {viewer === 'studio'
                 ? `Kirim file desain untuk ditinjau ${order.name} sebelum produksi ${order.code} dimulai.`
                 : 'Tinjau file desain dari studio, lalu setujui atau minta revisi sebelum produksi.'}
@@ -256,7 +256,7 @@ export function OrderProofPanel({
           aria-label="Muat ulang proof desain"
           title="Muat ulang proof desain"
           disabled={loading}
-          className="comfort-target inline-flex size-9 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
+          className="comfort-target inline-flex size-9 shrink-0 items-center justify-center rounded-md text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] disabled:opacity-50 cursor-pointer"
         >
           <RefreshCw aria-hidden="true" className={`size-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
@@ -264,26 +264,26 @@ export function OrderProofPanel({
 
       <div className="space-y-4 p-4">
         {loading && !loaded ? (
-          <div className="flex items-center justify-center gap-2 py-7 text-xs text-[var(--text-muted)]">
+          <div className="flex items-center justify-center gap-2 py-7 text-xs text-[var(--v2-text-muted)]">
             <Loader2 aria-hidden="true" className="size-4 animate-spin" />
             <span>Memuat proof desain…</span>
           </div>
         ) : error && !loaded ? (
-          <div role="alert" className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/[0.06] p-3">
-            <p className="text-xs text-[var(--danger-fg)]">{error}</p>
+          <div role="alert" className="rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-fg)]/[0.06] p-3">
+            <p className="text-xs text-[var(--v2-danger-fg)]">{error}</p>
             <button
               type="button"
               onClick={() => void load()}
-              className="comfort-target mt-2 text-xs font-semibold text-[var(--danger-fg)] underline underline-offset-2 cursor-pointer"
+              className="comfort-target mt-2 text-xs font-semibold text-[var(--v2-danger-fg)] underline underline-offset-2 cursor-pointer"
             >
               Coba lagi
             </button>
           </div>
         ) : !current ? (
-          <div className="rounded-md border border-dashed border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-6 text-center">
-            <Palette aria-hidden="true" className="mx-auto size-6 text-[var(--text-muted)]" />
-            <p className="mt-2 text-sm font-medium text-[var(--text-secondary)]">Belum ada proof desain</p>
-            <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-[var(--text-muted)]">
+          <div className="rounded-md border border-dashed border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-4 py-6 text-center">
+            <Palette aria-hidden="true" className="mx-auto size-6 text-[var(--v2-text-muted)]" />
+            <p className="mt-2 text-sm font-medium text-[var(--v2-text-muted)]">Belum ada proof desain</p>
+            <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-[var(--v2-text-muted)]">
               {viewer === 'studio'
                 ? finalized
                   ? 'Pesanan sudah ditutup, jadi proof baru tidak bisa dikirim.'
@@ -295,7 +295,7 @@ export function OrderProofPanel({
           <>
             <article
               key={`${current.id}-${current.status}`}
-              className={`detail-rise rounded-lg border bg-[var(--bg-subtle)] p-4 ${tone?.border ?? ''}`}
+              className={`detail-rise rounded-lg border bg-[var(--v2-bg-deep)] p-4 ${tone?.border ?? ''}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-3">
@@ -304,7 +304,7 @@ export function OrderProofPanel({
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold">Proof desain v{current.version}</p>
-                    <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                    <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">
                       {proofTime(current.created_at)} WIB
                     </p>
                   </div>
@@ -313,32 +313,32 @@ export function OrderProofPanel({
                   href={current.file_link}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="comfort-target inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+                  className="comfort-target inline-flex items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-1.5 text-xs font-semibold text-[var(--v2-text-base)] transition-colors hover:border-[var(--v2-border-strong)]"
                 >
                   <Link2 aria-hidden="true" className="size-3.5" />
                   <span>Buka file</span>
                 </a>
               </div>
               {current.note && (
-                <p className="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-[var(--text-secondary)]">
+                <p className="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-[var(--v2-text-muted)]">
                   {current.note}
                 </p>
               )}
               {current.status === 'revisi' && current.feedback && (
-                <div className="mt-3 rounded-md border border-[var(--accent)]/25 bg-[var(--accent-soft)] p-3">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent)] ">
+                <div className="mt-3 rounded-md border border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--v2-text-accent)] ">
                     <MessageSquareWarning aria-hidden="true" className="size-3.5" />
                     <span>Catatan revisi pelanggan</span>
                   </div>
-                  <p className="mt-1 whitespace-pre-line break-words text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="mt-1 whitespace-pre-line break-words text-xs leading-relaxed text-[var(--v2-text-muted)]">
                     {current.feedback}
                   </p>
                 </div>
               )}
               {current.status === 'disetujui' && (
-                <div className="mt-3 flex items-start gap-2 rounded-md border border-[var(--success)]/25 bg-[var(--success)]/[0.06] p-3">
-                  <BadgeCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--success-fg)]" />
-                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                <div className="mt-3 flex items-start gap-2 rounded-md border border-[var(--v2-success-border)] bg-[var(--v2-success-fg)]/[0.06] p-3">
+                  <BadgeCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-success-fg)]" />
+                  <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">
                     {viewer === 'studio'
                       ? 'Pelanggan sudah menyetujui proof ini. Desain siap masuk produksi.'
                       : 'Anda sudah menyetujui proof ini. Studio akan melanjutkan proses produksi.'}
@@ -346,9 +346,9 @@ export function OrderProofPanel({
                 </div>
               )}
               {current.status === 'menunggu' && viewer === 'studio' && (
-                <div className="mt-3 flex items-start gap-2 rounded-md border border-[var(--warning)]/25 bg-[var(--warning)]/[0.06] p-3">
-                  <Loader2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" />
-                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                <div className="mt-3 flex items-start gap-2 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-fg)]/[0.06] p-3">
+                  <Loader2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--v2-warning-fg)]" />
+                  <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">
                     Menunggu keputusan {order.name}. Notifikasi WhatsApp sudah dikirim saat proof ini dipublikasikan.
                   </p>
                 </div>
@@ -383,7 +383,7 @@ export function OrderProofPanel({
                         <span>Minta Revisi</span>
                       </Button>
                     </div>
-                    <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                    <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
                       Setujui hanya jika warna, teks, ukuran, dan posisi sudah sesuai. Revisi akan masuk ke antrean studio.
                     </p>
                   </>
@@ -418,7 +418,7 @@ export function OrderProofPanel({
                       />
                     </FormField>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">
                         {feedback.length}/{PROOF_FEEDBACK_MAX}
                       </span>
                       <div className="flex items-center gap-2">
@@ -448,7 +448,7 @@ export function OrderProofPanel({
                   </form>
                 )}
                 {actionError && (
-                  <p role="alert" className="text-xs text-[var(--danger-fg)]">
+                  <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">
                     {actionError}
                   </p>
                 )}
@@ -456,7 +456,7 @@ export function OrderProofPanel({
             )}
 
             {current.status === 'revisi' && viewer === 'customer' && (
-              <p className="rounded-md border border-[var(--accent)]/20 bg-[var(--accent-soft)] px-3 py-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="rounded-md border border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] px-3 py-2 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                 Studio sudah menerima catatan Anda. Versi proof berikutnya akan muncul di sini dan dikirim lewat WhatsApp.
               </p>
             )}
@@ -464,25 +464,25 @@ export function OrderProofPanel({
         )}
 
         {canPublish && (
-          <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+          <div className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3">
             {!composerOpen ? (
               <button
                 type="button"
                 onClick={() => setComposerOpen(true)}
                 className="comfort-target flex w-full items-center justify-between gap-3 rounded-md px-1 py-1 text-left cursor-pointer"
               >
-                <span className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                  <FileCheck2 aria-hidden="true" className="size-4 text-[var(--success-fg)]" />
+                <span className="flex items-center gap-2 text-sm font-semibold text-[var(--v2-text-base)]">
+                  <FileCheck2 aria-hidden="true" className="size-4 text-[var(--v2-success-fg)]" />
                   <span>{current ? 'Kirim versi baru' : 'Kirim proof pertama'}</span>
                 </span>
-                <ChevronDown aria-hidden="true" className="size-4 text-[var(--text-muted)]" />
+                <ChevronDown aria-hidden="true" className="size-4 text-[var(--v2-text-muted)]" />
               </button>
             ) : (
               <form onSubmit={handlePublish} className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-semibold">Proof v{nextVersion}</p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                    <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                       Link Google Drive, Dropbox, atau URL file desain.
                     </p>
                   </div>
@@ -491,7 +491,7 @@ export function OrderProofPanel({
                       type="button"
                       onClick={() => setComposerOpen(false)}
                       aria-label="Tutup form proof"
-                      className="comfort-target rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                      className="comfort-target rounded-md p-1.5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer"
                     >
                       <ChevronUp aria-hidden="true" className="size-4" />
                     </button>
@@ -540,12 +540,12 @@ export function OrderProofPanel({
                   />
                 </FormField>
                 {actionError && (
-                  <p role="alert" className="text-xs text-[var(--danger-fg)]">
+                  <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">
                     {actionError}
                   </p>
                 )}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                  <span className="font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">
                     {note.length}/{PROOF_NOTE_MAX}
                   </span>
                   <Button
@@ -564,18 +564,18 @@ export function OrderProofPanel({
         )}
 
         {viewer === 'studio' && finalized && (
-          <p className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs leading-relaxed text-[var(--text-muted)]">
+          <p className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-3 py-2 text-xs leading-relaxed text-[var(--v2-text-muted)]">
             Pesanan sudah ditutup. Riwayat proof tetap tersimpan untuk arsip.
           </p>
         )}
 
         {history.length > 0 && (
-          <div className="border-t border-[var(--border)] pt-3">
+          <div className="border-t border-[var(--v2-border-base)] pt-3">
             <button
               type="button"
               onClick={() => setHistoryOpen((open) => !open)}
               aria-expanded={historyOpen}
-              className="comfort-target flex w-full items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="comfort-target flex w-full items-center justify-between gap-2 text-xs font-semibold text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)] cursor-pointer"
             >
               <span>Riwayat versi ({history.length})</span>
               {historyOpen ? (
@@ -589,11 +589,11 @@ export function OrderProofPanel({
                 {history.map((proof) => (
                   <li
                     key={proof.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] px-3 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--v2-border-base)] px-3 py-2"
                   >
                     <div className="min-w-0">
                       <p className="text-xs font-semibold">Proof v{proof.version}</p>
-                      <p className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                      <p className="font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
                         {proofTime(proof.created_at)} WIB
                       </p>
                     </div>
@@ -603,7 +603,7 @@ export function OrderProofPanel({
                         href={proof.file_link}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="comfort-target rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                        className="comfort-target rounded-md p-1.5 text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)]"
                         aria-label={`Buka proof versi ${proof.version}`}
                       >
                         <Link2 aria-hidden="true" className="size-3.5" />

@@ -65,7 +65,7 @@ export function ReviewForm({
     return (
       <p
         role="status"
-        className="rounded-lg border border-[var(--success)]/30 bg-[var(--success)]/[0.08] p-4 text-sm text-[var(--success)]"
+        className="rounded-lg border border-[var(--v2-success-border)] bg-[var(--v2-success-fg)]/[0.08] p-4 text-sm text-[var(--v2-success-fg)]"
       >
         Ulasan terkirim dan menunggu pemeriksaan admin sebelum ditampilkan.
       </p>
@@ -75,11 +75,11 @@ export function ReviewForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className={`rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-4 ${className}`}
+      className={`rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-6 space-y-4 ${className}`}
     >
       <h3 className="font-display text-base font-semibold">{title}</h3>
       <div>
-        <p className="text-xs font-medium text-[var(--text-secondary)]">Nilai pengalamanmu</p>
+        <p className="text-xs font-medium text-[var(--v2-text-muted)]">Nilai pengalamanmu</p>
         <div className="mt-1.5 flex items-center gap-1.5" role="group" aria-label="Pilih rating bintang">
           {[1, 2, 3, 4, 5].map((star) => (
             <button
@@ -94,8 +94,8 @@ export function ReviewForm({
                 aria-hidden="true"
                 className={`size-5 ${
                   star <= rating
-                    ? '[&_path]:fill-[var(--warning)] text-[var(--warning)]'
-                    : 'text-[var(--border-strong)]'
+                    ? '[&_path]:fill-[var(--v2-warning-fg)] text-[var(--v2-warning-fg)]'
+                    : 'text-[var(--v2-border-strong)]'
                 }`}
               />
             </button>

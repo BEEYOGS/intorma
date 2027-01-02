@@ -18,7 +18,7 @@ const baca = (rel: string) =>
 test('warna THREE tidak memakai CSS var langsung', () => {
   const mockup = baca('src/components/ui/Mockup3D.tsx');
   assert.doesNotMatch(mockup, /color:\s*'var\(--/, 'THREE.Color tidak mengenal var(--...)');
-  assert.match(mockup, /resolveThemeColor\('var\(--accent\)', '#fafafa'\)/);
+  assert.match(mockup, /resolveThemeColor\('var\(--v2-bg-button-contrast\)', '#fafafa'\)/);
   assert.equal(
     (mockup.match(/accentColor\(\)/g) ?? []).length,
     4,

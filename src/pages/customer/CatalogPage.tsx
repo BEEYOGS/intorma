@@ -57,9 +57,9 @@ const CATALOG_VIEW_KEY = 'intorma-catalog-view';
 
 /** Token kategori tetap terjaga (kontras AA diuji oleh ui-ux-hardening.test.ts). */
 const CATEGORY_TONE: Record<string, { label: string; color: string }> = {
-  design: { label: 'Desain', color: 'var(--text-secondary)' },
-  print: { label: 'Cetak', color: 'var(--text-secondary)' },
-  other: { label: 'Lainnya', color: 'var(--text-secondary)' },
+  design: { label: 'Desain', color: 'var(--v2-text-muted)' },
+  print: { label: 'Cetak', color: 'var(--v2-text-muted)' },
+  other: { label: 'Lainnya', color: 'var(--v2-text-muted)' },
 };
 
 function serviceIcon(svc: Service): React.ComponentType<{ className?: string }> {

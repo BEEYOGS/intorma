@@ -14,7 +14,7 @@ interface MagicCardProps extends React.HTMLAttributes<HTMLDivElement> {
 export function MagicCard({
   children,
   className,
-  gradientColor = 'var(--accent)',
+  gradientColor = 'var(--v2-text-accent)',
   gradientOpacity = 0.14,
   gradientSize = 260,
   ...props

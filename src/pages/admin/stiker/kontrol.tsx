@@ -88,7 +88,7 @@ export function PemilihWarna({ id, label, nilai, onUbah, prasetel }: PemilihWarn
           value={nilaiSah}
           onChange={(e) => onUbah(e.target.value.toUpperCase())}
           aria-label={`Pilih ${label.toLowerCase()} dengan pemilih warna`}
-          className="h-11 w-11 shrink-0 cursor-pointer rounded-md border border-[var(--border)] bg-[var(--bg)] p-1"
+          className="h-11 w-11 shrink-0 cursor-pointer rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-1"
         />
         <Input
           id={id}
@@ -116,8 +116,8 @@ export function PemilihWarna({ id, label, nilai, onUbah, prasetel }: PemilihWarn
                 onClick={() => onUbah(warna.toUpperCase())}
                 aria-label={`${label} ${warna}`}
                 aria-pressed={aktif}
-                className={`relative inline-flex size-11 cursor-pointer items-center justify-center rounded-md border border-[var(--border-strong)] transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-                  aktif ? 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg)]' : ''
+                className={`relative inline-flex size-11 cursor-pointer items-center justify-center rounded-md border border-[var(--v2-border-strong)] transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
+                  aktif ? 'ring-2 ring-[var(--v2-border-focus)] ring-offset-2 ring-offset-[var(--v2-bg-base)]' : ''
                 }`}
                 style={{ backgroundColor: warna }}
               >
@@ -153,7 +153,7 @@ export function CentangBaris({
 }) {
   return (
     <label
-      className={`flex min-h-11 items-start gap-2.5 py-1 text-xs text-[var(--text-secondary)] ${
+      className={`flex min-h-11 items-start gap-2.5 py-1 text-xs text-[var(--v2-text-muted)] ${
         disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
       }`}
     >
@@ -162,12 +162,12 @@ export function CentangBaris({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]"
+        className="mt-0.5 size-4 shrink-0 accent-[var(--v2-bg-accent)]"
       />
       <span className="min-w-0">
-        <span className="font-medium text-[var(--text-primary)]">{label}</span>
+        <span className="font-medium text-[var(--v2-text-base)]">{label}</span>
         {keterangan && (
-          <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
             {keterangan}
           </span>
         )}
@@ -192,7 +192,7 @@ export function PilihanSegmen<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="grid gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-1"
+      className="grid gap-1 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-1"
       style={{ gridTemplateColumns: `repeat(${opsi.length}, minmax(0, 1fr))` }}
     >
       {opsi.map((opsiItem) => {
@@ -203,10 +203,10 @@ export function PilihanSegmen<T extends string>({
             type="button"
             aria-pressed={aktif}
             onClick={() => onUbah(opsiItem.nilai)}
-            className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+            className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
               aktif
-                ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--v2-border-base)]'
+                : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
             }`}
           >
             {opsiItem.label}

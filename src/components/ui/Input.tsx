@@ -26,22 +26,22 @@ export function FormField({
     <div className={`space-y-1.5 ${className}`}>
       <label
         htmlFor={id}
-        className="flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]"
+        className="flex items-center gap-1 text-xs font-medium text-[var(--v2-text-muted)]"
       >
         <span>{label}</span>
         {required && (
-          <span className="text-[var(--danger)]" aria-hidden="true">
+          <span className="text-[var(--v2-danger-fg)]" aria-hidden="true">
             *
           </span>
         )}
       </label>
       {children}
       {error ? (
-        <p role="alert" className="text-xs text-[var(--danger-fg)]">
+        <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-xs text-[var(--text-muted)]">{hint}</p>
+        <p className="text-xs text-[var(--v2-text-muted)]">{hint}</p>
       ) : null}
     </div>
   );
@@ -58,7 +58,7 @@ export const Input = React.forwardRef<
     <input
       ref={ref}
       className={`${baseInputCls} ${
-        hasError ? 'border-[var(--danger)] focus:border-[var(--danger)] focus-visible:outline-[var(--danger)]' : ''
+        hasError ? 'border-[var(--v2-danger-border)] focus:border-[var(--v2-danger-border)] focus-visible:outline-[var(--v2-danger-fg)]' : ''
       } ${className}`}
       {...rest}
     />
@@ -73,7 +73,7 @@ export const Textarea = React.forwardRef<
     <textarea
       ref={ref}
       className={`${baseInputCls} min-h-24 resize-y ${
-        hasError ? 'border-[var(--danger)] focus:border-[var(--danger)] focus:ring-[var(--danger)]/15' : ''
+        hasError ? 'border-[var(--v2-danger-border)] focus:border-[var(--v2-danger-border)] focus:ring-[var(--v2-danger-fg)]/15' : ''
       } ${className}`}
       {...rest}
     />
@@ -255,17 +255,17 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
         aria-label={ariaLabel}
         onClick={() => !disabled && setOpen((v) => !v)}
         onKeyDown={handleKeyDown}
-        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-[var(--bg)] text-left font-medium text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${paddingCls} ${
+        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-[var(--v2-bg-base)] text-left font-medium text-[var(--v2-text-base)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${paddingCls} ${
           hasError
-            ? 'border-[var(--danger)]'
+            ? 'border-[var(--v2-danger-border)]'
             : open
-              ? 'border-[var(--accent)]'
-              : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+              ? 'border-[var(--v2-border-focus)]'
+              : 'border-[var(--v2-border-base)] hover:border-[var(--v2-border-strong)]'
         }`}
       >
         <span className="flex items-center gap-2 min-w-0 truncate">
           {prefixIcon && (
-            <span aria-hidden="true" className="shrink-0 text-[var(--text-muted)]">
+            <span aria-hidden="true" className="shrink-0 text-[var(--v2-text-muted)]">
               {prefixIcon}
             </span>
           )}
@@ -273,8 +273,8 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
         </span>
         <ChevronDown
           aria-hidden="true"
-          className={`size-4 shrink-0 text-[var(--text-muted)] transition-transform duration-150 ${
-            open ? 'rotate-180 text-[var(--accent)]' : ''
+          className={`size-4 shrink-0 text-[var(--v2-text-muted)] transition-transform duration-150 ${
+            open ? 'rotate-180 text-[var(--v2-text-accent)]' : ''
           }`}
         />
       </button>
@@ -292,7 +292,7 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
               ? { top: position.top, left: position.left, width: position.width }
               : { top: 0, left: 0, visibility: 'hidden' }
           }
-          className="fixed z-[80] max-h-[min(15rem,48dvh)] overflow-y-auto overscroll-contain rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1 shadow-[var(--v2-elevation-floating)]"
+          className="fixed z-[80] max-h-[min(15rem,48dvh)] overflow-y-auto overscroll-contain rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-1 shadow-[var(--v2-elevation-floating)]"
         >
           {parsedOptions.map((opt, idx) => {
             const isSelected = opt.value === currentValue;
@@ -312,10 +312,10 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
                   opt.disabled
                     ? 'opacity-40 cursor-not-allowed'
                     : isSelected
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-on-soft)] font-semibold cursor-pointer'
+                      ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] font-semibold cursor-pointer'
                       : isHighlighted
-                        ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] cursor-pointer'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer'
+                        ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] cursor-pointer'
+                        : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer'
                 }`}
               >
                 <span className="truncate">{opt.label}</span>

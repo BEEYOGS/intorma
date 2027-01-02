@@ -205,7 +205,7 @@ export function PortalPage() {
                     </FormField>
 
                     {authError && (
-                      <p role="alert" className="text-xs text-[var(--danger-fg)]">
+                      <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">
                         {authError}
                       </p>
                     )}

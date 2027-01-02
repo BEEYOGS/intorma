@@ -97,21 +97,21 @@ export function PanelData({
             terimaBerkas(e.dataTransfer.files);
           }}
           disabled={sedangBaca}
-          className={`flex min-h-11 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-wait disabled:opacity-60 cursor-pointer ${
+          className={`flex min-h-11 w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] disabled:cursor-wait disabled:opacity-60 cursor-pointer ${
             seret
-              ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-              : 'border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:border-[var(--accent)] hover:bg-[var(--surface-hover)]'
+              ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)]'
+              : 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] hover:border-[var(--v2-border-focus)] hover:bg-[var(--v2-bg-layer-02)]'
           }`}
         >
           {sedangBaca ? (
-            <Loader2 aria-hidden="true" className="size-5 animate-spin text-[var(--accent)]" />
+            <Loader2 aria-hidden="true" className="size-5 animate-spin text-[var(--v2-text-accent)]" />
           ) : (
-            <Upload aria-hidden="true" className="size-5 text-[var(--text-secondary)]" />
+            <Upload aria-hidden="true" className="size-5 text-[var(--v2-text-muted)]" />
           )}
-          <span className="text-xs font-semibold text-[var(--text-primary)]">
+          <span className="text-xs font-semibold text-[var(--v2-text-base)]">
             {sedangBaca ? 'Membaca berkas…' : 'Pilih atau tarik berkas ke sini'}
           </span>
-          <span className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <span className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
             Format .xlsx, .xls, atau .csv
           </span>
         </button>
@@ -135,16 +135,16 @@ export function PanelData({
           </Button>
         </div>
 
-        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs text-[var(--text-secondary)]">
+        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs text-[var(--v2-text-muted)]">
           <input
             type="checkbox"
             checked={buangDuplikat}
             onChange={(e) => onBuangDuplikatChange(e.target.checked)}
-            className="size-4 accent-[var(--accent)]"
+            className="size-4 accent-[var(--v2-bg-accent)]"
           />
           <span>
             Buang nama kembar saat impor
-            <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
+            <span className="mt-0.5 block text-[11px] text-[var(--v2-text-muted)]">
               Nama yang sama persis (tanpa membedakan huruf besar/kecil) dilewati.
             </span>
           </span>
@@ -153,7 +153,7 @@ export function PanelData({
         {uploadError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2.5 text-xs leading-relaxed text-[var(--danger-fg)]"
+            className="flex items-start gap-2 rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2.5 text-xs leading-relaxed text-[var(--v2-danger-fg)]"
           >
             <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span>{uploadError}</span>
@@ -161,18 +161,18 @@ export function PanelData({
         )}
 
         {parsedSheet && (
-          <div className="space-y-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+          <div className="space-y-2.5 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                <p className="truncate text-xs font-semibold text-[var(--v2-text-base)]">
                   {parsedSheet.fileName}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                   Lembar “{parsedSheet.sheetName}” · {parsedSheet.columns.length} kolom ·{' '}
                   {parsedSheet.rawRows.length} baris
                 </p>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2 py-1 text-[10px] font-medium text-[var(--v2-text-muted)]">
                 <ShieldCheck aria-hidden="true" className="size-3" />
                 Lokal
               </span>
@@ -182,7 +182,7 @@ export function PanelData({
               <div>
                 <label
                   htmlFor="st-kolom-data"
-                  className="mb-1.5 block text-[11px] font-medium text-[var(--text-secondary)]"
+                  className="mb-1.5 block text-[11px] font-medium text-[var(--v2-text-muted)]"
                 >
                   Kolom teks yang dipakai
                 </label>
@@ -204,12 +204,12 @@ export function PanelData({
         )}
 
         {!parsedSheet && totalStickers > 0 && (
-          <div className="flex items-start justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+          <div className="flex items-start justify-between gap-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[var(--text-primary)]">
+              <p className="text-xs font-semibold text-[var(--v2-text-base)]">
                 Daftar manual / contoh sintetis
               </p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+              <p className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">
                 {totalStickers} nama siap diproses di browser ini.
               </p>
             </div>
@@ -217,7 +217,7 @@ export function PanelData({
               type="button"
               onClick={onResetData}
               aria-label="Hapus semua daftar nama"
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--danger)]/50 hover:text-[var(--danger-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] px-2.5 text-xs font-medium text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-danger-border)] hover:text-[var(--v2-danger-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] cursor-pointer"
             >
               <Trash2 aria-hidden="true" className="size-3.5" />
               Hapus
@@ -233,29 +233,29 @@ export function PanelData({
           keterangan={`${totalStickers} stiker · ${totalPages} halaman · ${grid.cols} × ${grid.rows} = ${grid.stickersPerPage} per lembar.`}
         >
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 text-[11px] text-[var(--text-secondary)]">
-              1 Baris <strong className="text-[var(--text-primary)]">{stats.singleLine}</strong>
+            <span className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-2.5 text-[11px] text-[var(--v2-text-muted)]">
+              1 Baris <strong className="text-[var(--v2-text-base)]">{stats.singleLine}</strong>
             </span>
-            <span className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 text-[11px] text-[var(--text-secondary)]">
-              2 Baris <strong className="text-[var(--text-primary)]">{stats.twoLines}</strong>
+            <span className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-2.5 text-[11px] text-[var(--v2-text-muted)]">
+              2 Baris <strong className="text-[var(--v2-text-base)]">{stats.twoLines}</strong>
             </span>
             {stats.warnings > 0 ? (
               <button
                 type="button"
                 onClick={onJumpToNextWarning}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-2.5 text-[11px] font-semibold text-[var(--warning-fg)] transition-colors hover:bg-[var(--warning)]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2.5 text-[11px] font-semibold text-[var(--v2-warning-fg)] transition-colors hover:bg-[var(--v2-warning-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] cursor-pointer"
               >
                 <AlertTriangle aria-hidden="true" className="size-3.5" />
                 Perlu cek: {stats.warnings}
               </button>
             ) : (
-              <span className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-[var(--success)]/30 bg-[var(--success)]/10 px-2.5 text-[11px] font-medium text-[var(--success-fg)]">
+              <span className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-2.5 text-[11px] font-medium text-[var(--v2-success-fg)]">
                 <CheckCircle2 aria-hidden="true" className="size-3.5" />
                 Tanpa peringatan
               </span>
             )}
           </div>
-          <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
             Ukuran teks menyesuaikan otomatis: satu baris dulu hingga 9,5 pt, lalu pecah
             menjadi dua baris bila diperlukan. Peringatan muncul saat font turun di bawah
             9,5 pt atau teks tetap terlalu lebar.

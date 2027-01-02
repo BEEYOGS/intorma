@@ -64,8 +64,8 @@ export function InboxList({
   if (loading) return <LoadingSkeleton rows={4} />;
   if (error) {
     return (
-      <div className="rounded-[var(--radius-md)] border border-[var(--border)] p-6 text-center">
-        <p className="text-sm text-[var(--text-secondary)]">{error}</p>
+      <div className="rounded-[var(--radius-md)] border border-[var(--v2-border-base)] p-6 text-center">
+        <p className="text-sm text-[var(--v2-text-muted)]">{error}</p>
         <Button className="mt-4" onClick={() => load()}>
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
           Muat ulang

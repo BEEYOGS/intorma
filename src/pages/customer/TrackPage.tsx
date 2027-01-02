@@ -565,7 +565,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
       : null;
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="min-h-dvh flex flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
       <Header />
 
       <main id="konten" className="flex-1">
@@ -682,7 +682,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
           </div>
         </section>
 
-        <section className="bg-[var(--bg-subtle)]">
+        <section className="bg-[var(--v2-bg-deep)]">
           <div className="shell py-8 md:py-10">
  {lookupLoading ? (
  <LoadingSkeleton rows={3} />
@@ -770,7 +770,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  />
  </FormField>
  {waProofError && (
- <p role="alert" className="text-xs text-[var(--danger-fg)]">{waProofError}</p>
+ <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">{waProofError}</p>
  )}
  <Button type="submit" loading={loading}>Buka pesanan</Button>
  </form>
@@ -909,7 +909,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                   <ProductionProgressCard order={order} className="mt-5" />
 
                   {deadlineInfo && (
-                    <p className="mt-5 font-mono text-xs text-[var(--text-muted)]">
+                    <p className="mt-5 font-mono text-xs text-[var(--v2-text-muted)]">
                       Target selesai: {tanggalJam(order.deadline_at)} ({deadlineInfo.label})
                     </p>
                   )}

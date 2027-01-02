@@ -18,9 +18,9 @@ import { resolveThemeColor } from '../../lib/theme-color';
 
 /**
  * Warna aksen tema. Diselesaikan saat dipakai: `THREE.Color` tidak mengenal
- * `var(--accent)` dan akan memunculkan peringatan sambil memakai warna default.
+ * `var(--v2-text-accent)` dan akan memunculkan peringatan sambil memakai warna default.
  */
-const accentColor = () => resolveThemeColor('var(--accent)', '#fafafa');
+const accentColor = () => resolveThemeColor('var(--v2-bg-button-contrast)', '#fafafa');
 
 /** Kontrol yang dipakai panel pratinjau untuk menyimpan gambar atau mengatur ulang kamera. */
 export interface Mockup3DHandle {

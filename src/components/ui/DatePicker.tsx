@@ -222,7 +222,7 @@ export function DatePicker({
                 type="button"
                 onClick={() => shiftView(-1)}
                 aria-label="Bulan sebelumnya"
-                className="inline-flex size-8 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="inline-flex size-8 items-center justify-center rounded-md text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] cursor-pointer"
               >
                 <ChevronLeft aria-hidden="true" className="size-4" />
               </button>
@@ -248,14 +248,14 @@ export function DatePicker({
                 type="button"
                 onClick={() => shiftView(1)}
                 aria-label="Bulan berikutnya"
-                className="inline-flex size-8 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer"
+                className="inline-flex size-8 items-center justify-center rounded-md text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] cursor-pointer"
               >
                 <ChevronRight aria-hidden="true" className="size-4" />
               </button>
             </div>
 
             <div>
-              <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-medium uppercase tracking-wide text-[var(--v2-text-muted)]">
                 {WEEKDAYS_SHORT_MON_ID.map((day) => (
                   <span key={day}>{day}</span>
                 ))}
@@ -269,14 +269,14 @@ export function DatePicker({
                 {cells.map((cell) => {
                   const isSelected = cell.iso === value;
                   const cellCls = cell.isDisabled
-                    ? 'cursor-not-allowed text-[var(--text-muted)] opacity-40'
+                    ? 'cursor-not-allowed text-[var(--v2-text-muted)] opacity-40'
                     : isSelected
                       ? 'bg-[var(--v2-bg-accent)] font-semibold text-[#fafafa]'
                       : cell.isToday
-                        ? 'border border-[var(--border-strong)] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer'
+                        ? 'border border-[var(--v2-border-strong)] font-medium text-[var(--v2-text-base)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer'
                         : cell.inMonth
-                          ? 'text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer'
-                          : 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)] cursor-pointer';
+                          ? 'text-[var(--v2-text-base)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer'
+                          : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer';
                   return (
                     <button
                       key={cell.iso}
@@ -298,12 +298,12 @@ export function DatePicker({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
+            <div className="flex items-center justify-between gap-2 border-t border-[var(--v2-border-base)] pt-2.5">
               <button
                 type="button"
                 disabled={!todayAllowed}
                 onClick={() => selectDate(todayIso)}
-                className="rounded-md px-2 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-md px-2 py-1 text-xs font-medium text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-layer-02)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Hari ini
               </button>
@@ -315,7 +315,7 @@ export function DatePicker({
                     onChange('');
                     closePicker(true);
                   }}
-                  className="rounded-md px-2 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                  className="rounded-md px-2 py-1 text-xs font-medium text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-layer-02)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Hapus
                 </button>

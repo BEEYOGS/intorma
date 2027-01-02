@@ -469,7 +469,7 @@ export function OrderPage() {
   if (!service) return null;
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="min-h-dvh flex flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
       <Header />
 
       <main id="konten" className="flex-1">
@@ -705,10 +705,10 @@ export function OrderPage() {
                     return (
                       <div key={group.code} className="space-y-2.5 pt-2">
                         <div>
-                          <p className="text-sm font-medium text-[var(--text-primary)]">
+                          <p className="text-sm font-medium text-[var(--v2-text-base)]">
                             {group.label}
                           </p>
-                          {group.help && <p className="text-xs text-[var(--text-muted)]">{group.help}</p>}
+                          {group.help && <p className="text-xs text-[var(--v2-text-muted)]">{group.help}</p>}
                         </div>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {group.options.map((opt) => {
@@ -881,7 +881,7 @@ export function OrderPage() {
                   </div>
 
                   <div className="space-y-2 pt-1">
-                    <p id="order-deadline-label" className="block text-sm font-medium text-[var(--text-primary)]">
+                    <p id="order-deadline-label" className="block text-sm font-medium text-[var(--v2-text-base)]">
                       Jadwal Target Selesai
                     </p>
                     <div
@@ -889,7 +889,7 @@ export function OrderPage() {
                       tabIndex={-1}
                       aria-labelledby="order-deadline-label"
                       aria-describedby={errors.deadline ? 'order-deadline-error' : undefined}
-                      className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger)]/30"
+                      className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-danger-fg)]/30"
                     >
                     <GeistCalendar
                       value={deadlineDate}
@@ -901,7 +901,7 @@ export function OrderPage() {
                     />
                     </div>
                     {errors.deadline && (
-                      <p id="order-deadline-error" role="alert" className="text-xs text-[var(--danger-fg)]">
+                      <p id="order-deadline-error" role="alert" className="text-xs text-[var(--v2-danger-fg)]">
                         {errors.deadline}
                       </p>
                     )}
@@ -1095,9 +1095,9 @@ export function OrderPage() {
                   {draftSavedAt !== null && (
                     <p
                       aria-live="polite"
-                      className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)]"
+                      className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-muted)]"
                     >
-                      <Check aria-hidden="true" className="size-3 text-[var(--success)]" />
+                      <Check aria-hidden="true" className="size-3 text-[var(--v2-success-fg)]" />
                       Draf tersimpan di perangkat · {formatDraftAge(draftSavedAt)}
                     </p>
                   )}
@@ -1107,7 +1107,7 @@ export function OrderPage() {
                     <ArrowRight className="size-4" />
                   </Button>
 
-                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                  <p className="text-xs text-[var(--v2-text-muted)] leading-relaxed">
                     Setelah dikirim, kamu langsung mendapatkan kode pelacakan dan instruksi transfer
                     bank.
                   </p>

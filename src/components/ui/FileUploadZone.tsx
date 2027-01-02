@@ -306,11 +306,11 @@ export function FileUploadZone({
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor={inputId}
-            className="block text-sm font-medium text-[var(--text-primary)]"
+            className="block text-sm font-medium text-[var(--v2-text-base)]"
           >
             Unggah File Desain / Aset
           </label>
-          <span className="font-mono text-[11px] text-[var(--text-muted)]">
+          <span className="font-mono text-[11px] text-[var(--v2-text-muted)]">
             {driveEnabled
               ? 'Google Drive Aktif · Maks 200 MB'
               : requiresFile
@@ -364,10 +364,10 @@ export function FileUploadZone({
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-[var(--text-primary)]">
+                  <p className="truncate text-sm font-medium text-[var(--v2-text-base)]">
                     {fileName}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                  <p className="mt-0.5 font-mono text-[11px] text-[var(--v2-text-muted)]">
                     {fileSize ? `${fileSize} · ` : ''}
                     {uploadState === 'uploading'
                       ? `Mengunggah ke Google Drive (${uploadProgress}%)...`
@@ -459,7 +459,7 @@ export function FileUploadZone({
                         <Icon aria-hidden="true" className={`mt-0.5 size-3.5 shrink-0 ${colorClass}`} />
                         <div className="min-w-0">
                           <p className={`font-medium ${colorClass}`}>{item.title}</p>
-                          <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                          <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
                             {item.detail}
                           </p>
                         </div>
@@ -518,8 +518,8 @@ export function FileUploadZone({
 
       {/* Inline Google Drive Divider */}
       <div className="flex items-center gap-3 py-1">
-        <div aria-hidden="true" className="h-px flex-1 bg-[var(--border)]" />
-        <div className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+        <div aria-hidden="true" className="h-px flex-1 bg-[var(--v2-border-base)]" />
+        <div className="inline-flex items-center gap-2 text-[var(--v2-text-muted)]">
           <GoogleDriveLogo className="size-3.5 shrink-0" />
           <span className="font-mono text-[11px]">
             {driveEnabled
@@ -527,7 +527,7 @@ export function FileUploadZone({
               : 'atau lewat tautan Google Drive (opsional)'}
           </span>
         </div>
-        <div aria-hidden="true" className="h-px flex-1 bg-[var(--border)]" />
+        <div aria-hidden="true" className="h-px flex-1 bg-[var(--v2-border-base)]" />
       </div>
 
       {/* Secondary Optional Link Input */}
@@ -535,11 +535,11 @@ export function FileUploadZone({
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor={linkInputId}
-            className="block text-xs font-medium text-[var(--text-secondary)]"
+            className="block text-xs font-medium text-[var(--v2-text-muted)]"
           >
             Tautan File Cloud (Opsional)
           </label>
-          <span className="font-mono text-[11px] text-[var(--text-muted)]">Drive · Figma · Dropbox</span>
+          <span className="font-mono text-[11px] text-[var(--v2-text-muted)]">Drive · Figma · Dropbox</span>
         </div>
         <div className="relative flex items-center">
           <Link2
@@ -559,7 +559,7 @@ export function FileUploadZone({
             className="pl-9 text-xs sm:text-sm"
           />
         </div>
-        <p id="order-file-link-hint" className="text-xs text-[var(--text-muted)]">
+        <p id="order-file-link-hint" className="text-xs text-[var(--v2-text-muted)]">
           Isi hanya jika file berukuran besar atau sudah diunggah di cloud.
         </p>
       </div>

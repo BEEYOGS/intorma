@@ -7,6 +7,36 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Penutupan Migrasi Token `--v2-*` Seluruh `src/` (2027-01-02)
+
+Menuntaskan seluruh sisa alias CSS v1 di luar direktori admin/layout agar 100% berkas `.tsx` di `src/` memakai token kanonik **Studio Console (`obsidian-geist-nyx` v2)** — total **1.198 penggantian pada 45 berkas**.
+
+- **Cakupan migrasi:**
+  - `src/components/admin/*.tsx` (4 berkas): `QuickCanvasComposer` (87), `DriveFileVerifier` (59), `MockupProdukComposer` (47), `PriceSimulator` (32).
+  - `src/components/ui/*.tsx` (20 berkas): `PrintMockup` (82), `OrderProofPanel` (84), `WorkflowPanel` (78), `OrderStatusTree` (54), `OrderConversation` (56), `ArtworkChecklistModal` (42), `ProductionChecklist` (45), `PrintGuideModal` (28), `GeistCalendar` (36), `QcPanel` (22), `Input` (28), `FileUploadZone` (11), `DatePicker` (18), `ReviewForm` (9), `PickupPanel` (6), `CollapsibleSection` (4), `InboxList` (2), `Mockup3D` (2), `GeistGrid` (1), `ServiceIllustration` (1).
+  - `src/pages/customer/*.tsx` (8 berkas): `VariantIndex` (19), `OrderPage` (10), `HomePage` (4), `TrackPage` (5), `CatalogPage` (3), `HomeVariants` (2), `CalculatorPage` (2), `PortalPage` (1).
+  - `src/App.tsx` (18), `src/components/payment/MidtransCheckoutPanel.tsx` (6), `src/components/ui/magic/{magic-card,shimmer-button}.tsx` (5), dan `src/pages/admin/stiker/*.tsx` (9 berkas, 304).
+- **Perbaikan kontras & warna nyata:**
+  - Memperbaiki 2 pasangan kontras rendah (`--v2-bg-accent` + `--v2-text-inverse` → `--v2-bg-button-contrast`) di `MockupProdukComposer.tsx` & `QuickCanvasComposer.tsx`.
+  - Mengembalikan `Mockup3D.tsx` `accentColor()` ke `resolveThemeColor('var(--v2-bg-button-contrast)', '#fafafa')` agar aksen 3D tetap netral, bukan biru.
+- **Pengecualian eksplisit:**
+  - `src/pages/customer/NotaPage.tsx`: gaya cetak A4 kertas putih.
+  - `src/components/ui/magic/animated-gradient-text.tsx`: gradien CSS eksplisit (`--gradient-brand/cool/warm`).
+- **Penjaga regresi:**
+  - Tes baru `src/lib/v2-tokens-complete.test.ts` mengunci 0 alias CSS v1 di seluruh `src/**/*.tsx` (di luar 2 pengecualian di atas).
+  - 3 tes penjaga lama diselaraskan: `mockup-console-ui.test.ts`, `order-conversation-attachments.test.ts`, `ui-ux-hardening.test.ts`.
+  - Uji mutasi atomik pada `ReviewForm.tsx` (`var(--v2-border-base)` → `var(--border)`): tes gagal (`MUTATION_EXIT=1`), lalu dipulihkan bersih.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Full `npm test` sebelum perbaikan 3 assertion → **1.570/1.573 lulus** (seluruh 3 gagal hanya karena assertion token v1 lama).
+  - Setelah perbaikan + `v2-tokens-complete.test.ts`: 6 berkas penjaga terdampak → **47/47 lulus**, `MUTATION_EXIT=1`, `npm run lint` exit `0`, `npm run build` exit `0` (`api/index.js` dikembalikan karena hanya metadata timestamp).
+- **Belum terbukti / batasan jujur:**
+  - `npm test` penuh (1.574 tes) belum dijalankan ulang setelah perbaikan 3 assertion; yang dijalankan ulang adalah 6 berkas penjaga terkait.
+  - Audit visual browser per komponen (mis. `OrderProofPanel`, `WorkflowPanel`, `AdminStickerToolPage`) tidak dijalankan pada putaran ini.
+  - Direktori Next.js `app/` berada di luar cakupan `src/` guard ini.
+
+---
+
 ## Upgrade Visual Kartu Bundling (`#paket` & `/paket`) (2027-01-02)
 
 Menindaklanjuti permintaan pengguna ("buat lebih keren") pada seksi **Paket bundling hemat.** agar tidak terlihat datar dan kotak.

@@ -27,12 +27,12 @@ type VerifyState =
 
 function toneClasses(tone: 'ok' | 'warn' | 'bad'): string {
   if (tone === 'ok') {
-    return 'border-[var(--success)]/35 bg-[var(--success)]/[0.07] text-[var(--success-fg)]';
+    return 'border-[var(--v2-success-border)] bg-[var(--v2-success-fg)]/[0.07] text-[var(--v2-success-fg)]';
   }
   if (tone === 'warn') {
-    return 'border-[var(--warning)]/35 bg-[var(--warning)]/[0.07] text-[var(--warning-fg)]';
+    return 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-fg)]/[0.07] text-[var(--v2-warning-fg)]';
   }
-  return 'border-[var(--danger)]/40 bg-[var(--danger)]/[0.07] text-[var(--danger-fg)]';
+  return 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-fg)]/[0.07] text-[var(--v2-danger-fg)]';
 }
 
 function toneIcon(tone: 'ok' | 'warn' | 'bad'): React.ReactNode {
@@ -88,13 +88,13 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
   };
 
   return (
-    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4 space-y-4">
+    <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-4 space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--v2-text-muted)]">
             Verifikasi File Drive
           </p>
-          <p className="mt-0.5 text-sm font-medium text-[var(--text-primary)]">
+          <p className="mt-0.5 text-sm font-medium text-[var(--v2-text-base)]">
             Cek metadata langsung di Google Drive
           </p>
         </div>
@@ -103,7 +103,7 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
             href={order.file_link}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs text-[var(--accent)] hover:underline"
+            className="text-xs text-[var(--v2-text-accent)] hover:underline"
           >
             Buka URL
           </a>
@@ -113,7 +113,7 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
       <div className="space-y-2">
         <label
           htmlFor={`drive-verify-url-${order.code}`}
-          className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]"
+          className="font-mono text-[10px] uppercase tracking-wider text-[var(--v2-text-muted)]"
         >
           URL atau ID file
         </label>
@@ -124,13 +124,13 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
             value={urlInput || order.file_link}
             onChange={(e) => setUrlInput(e.target.value)}
             placeholder="https://drive.google.com/file/d/…/view"
-            className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="comfort-target w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 py-2 font-mono text-xs text-[var(--v2-text-base)] placeholder:font-sans placeholder:text-[var(--v2-text-muted)] focus:border-[var(--v2-border-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
           />
           <button
             type="button"
             onClick={() => runVerify()}
             disabled={!canVerify || state.kind === 'loading'}
-            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[image:var(--gradient-brand)] px-3.5 py-2 text-xs font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer "
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[var(--v2-bg-button-contrast)] px-3.5 py-2 text-xs font-semibold text-[var(--v2-text-inverse)] transition-colors hover:bg-[var(--v2-bg-accent-hover)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer "
           >
             {state.kind === 'loading' ? (
               <Loader2 className="size-3.5 animate-spin" />
@@ -141,8 +141,8 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
           </button>
         </div>
         {order.file_name && (
-          <p className="font-mono text-[11px] text-[var(--text-muted)]">
-            Catatan nama pesanan: <span className="text-[var(--text-primary)]">{order.file_name}</span>
+          <p className="font-mono text-[11px] text-[var(--v2-text-muted)]">
+            Catatan nama pesanan: <span className="text-[var(--v2-text-base)]">{order.file_name}</span>
           </p>
         )}
       </div>
@@ -150,7 +150,7 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
       {state.kind === 'error' && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/[0.07] p-3 text-xs text-[var(--danger)]"
+          className="flex items-start gap-2 rounded-md border border-[var(--v2-danger-border)] bg-[var(--v2-danger-fg)]/[0.07] p-3 text-xs text-[var(--v2-danger-fg)]"
         >
           <XCircle className="size-3.5 shrink-0 mt-0.5" />
           <span>{state.message}</span>
@@ -162,10 +162,10 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
           <div
             className={`flex items-start gap-2 rounded-md border p-3 text-xs ${
               state.result.checks.some((c) => c.tone === 'bad')
-                ? 'border-[var(--danger)]/40 bg-[var(--danger)]/[0.07] text-[var(--danger-fg)]'
+                ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-fg)]/[0.07] text-[var(--v2-danger-fg)]'
                 : state.result.checks.every((c) => c.tone === 'ok')
-                ? 'border-[var(--success)]/35 bg-[var(--success)]/[0.07] text-[var(--success-fg)]'
-                : 'border-[var(--warning)]/35 bg-[var(--warning)]/[0.07] text-[var(--warning-fg)]'
+                ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-fg)]/[0.07] text-[var(--v2-success-fg)]'
+                : 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-fg)]/[0.07] text-[var(--v2-warning-fg)]'
             }`}
           >
             {state.result.checks.some((c) => c.tone === 'bad') ? (
@@ -180,27 +180,27 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
 
           <dl className="space-y-1.5 font-mono text-[11px]">
             <div className="flex items-start gap-2">
-              <Hash className="size-3 mt-1 shrink-0 text-[var(--text-muted)]" />
+              <Hash className="size-3 mt-1 shrink-0 text-[var(--v2-text-muted)]" />
               <div className="min-w-0 flex-1">
-                <dt className="text-[var(--text-muted)]">Nama file</dt>
-                <dd className="truncate font-medium text-[var(--text-primary)]">{state.result.file.name}</dd>
+                <dt className="text-[var(--v2-text-muted)]">Nama file</dt>
+                <dd className="truncate font-medium text-[var(--v2-text-base)]">{state.result.file.name}</dd>
               </div>
             </div>
             <div className="flex items-start gap-2">
-              <Cloud className="size-3 mt-1 shrink-0 text-[var(--text-muted)]" />
+              <Cloud className="size-3 mt-1 shrink-0 text-[var(--v2-text-muted)]" />
               <div className="min-w-0 flex-1">
-                <dt className="text-[var(--text-muted)]">Tipe MIME</dt>
-                <dd className="text-[var(--text-primary)]">{state.result.file.mimeType || '—'}</dd>
+                <dt className="text-[var(--v2-text-muted)]">Tipe MIME</dt>
+                <dd className="text-[var(--v2-text-base)]">{state.result.file.mimeType || '—'}</dd>
               </div>
             </div>
             <div className="flex items-start gap-2">
-              <Folder className="size-3 mt-1 shrink-0 text-[var(--text-muted)]" />
+              <Folder className="size-3 mt-1 shrink-0 text-[var(--v2-text-muted)]" />
               <div className="min-w-0 flex-1">
-                <dt className="text-[var(--text-muted)]">Ukuran</dt>
-                <dd className="text-[var(--text-primary)]">
+                <dt className="text-[var(--v2-text-muted)]">Ukuran</dt>
+                <dd className="text-[var(--v2-text-base)]">
                   {state.result.file.sizeLabel}
                   {state.result.file.md5Checksum ? (
-                    <span className="ml-2 text-[var(--text-muted)]">
+                    <span className="ml-2 text-[var(--v2-text-muted)]">
                       md5 {shortId(state.result.file.md5Checksum)}
                     </span>
                   ) : null}
@@ -208,14 +208,14 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
               </div>
             </div>
             <div className="flex items-start gap-2">
-              <Folder className="size-3 mt-1 shrink-0 text-[var(--text-muted)]" />
+              <Folder className="size-3 mt-1 shrink-0 text-[var(--v2-text-muted)]" />
               <div className="min-w-0 flex-1">
-                <dt className="text-[var(--text-muted)]">Lokasi folder</dt>
+                <dt className="text-[var(--v2-text-muted)]">Lokasi folder</dt>
                 <dd
                   className={
                     state.result.file.inStudioFolder
-                      ? 'text-[var(--success-fg)]'
-                      : 'text-[var(--warning-fg)]'
+                      ? 'text-[var(--v2-success-fg)]'
+                      : 'text-[var(--v2-warning-fg)]'
                   }
                 >
                   {state.result.file.inStudioFolder
@@ -227,10 +227,10 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
               </div>
             </div>
             <div className="flex items-start gap-2">
-              <RefreshCw className="size-3 mt-1 shrink-0 text-[var(--text-muted)]" />
+              <RefreshCw className="size-3 mt-1 shrink-0 text-[var(--v2-text-muted)]" />
               <div className="min-w-0 flex-1">
-                <dt className="text-[var(--text-muted)]">Waktu Drive</dt>
-                <dd className="text-[var(--text-primary)]">
+                <dt className="text-[var(--v2-text-muted)]">Waktu Drive</dt>
+                <dd className="text-[var(--v2-text-base)]">
                   Dibuat {formatDateTime(state.result.file.createdTime)}
                   {state.result.file.modifiedTime &&
                   state.result.file.modifiedTime !== state.result.file.createdTime ? (
@@ -241,10 +241,10 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
             </div>
             {state.result.file.owners.length > 0 && (
               <div className="flex items-start gap-2">
-                <ShieldCheck className="size-3 mt-1 shrink-0 text-[var(--text-muted)]" />
+                <ShieldCheck className="size-3 mt-1 shrink-0 text-[var(--v2-text-muted)]" />
                 <div className="min-w-0 flex-1">
-                  <dt className="text-[var(--text-muted)]">Pemilik</dt>
-                  <dd className="text-[var(--text-primary)]">
+                  <dt className="text-[var(--v2-text-muted)]">Pemilik</dt>
+                  <dd className="text-[var(--v2-text-base)]">
                     {state.result.file.owners
                       .map((o) => o.displayName || o.emailAddress || '—')
                       .filter(Boolean)
@@ -274,7 +274,7 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
               href={state.result.file.webViewLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent)] hover:underline"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--v2-text-accent)] hover:underline"
             >
               Lihat pratinjau di Google Drive →
             </a>

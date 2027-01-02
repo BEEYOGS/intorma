@@ -299,16 +299,16 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_1fr]">
       {/* Controls */}
-      <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4 sm:p-5">
+      <section className="space-y-4 rounded-xl border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-[var(--accent)]" aria-hidden="true" />
+            <Sparkles className="size-4 text-[var(--v2-text-accent)]" aria-hidden="true" />
             <h3 className="text-sm font-semibold">Kanvas Mini Studio Pro</h3>
           </div>
           <button
             type="button"
             onClick={resetAll}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11px] hover:bg-[var(--surface-hover)]"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 text-[11px] hover:bg-[var(--v2-bg-layer-02)]"
           >
             <RotateCcw className="size-3" aria-hidden="true" />
             Reset
@@ -316,7 +316,7 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-[var(--text-muted)]">Ukuran Kanvas</p>
+          <p className="text-[11px] font-medium text-[var(--v2-text-muted)]">Ukuran Kanvas</p>
           <div className="flex flex-wrap gap-1.5">
             {FORMATS.map((f) => (
               <button
@@ -325,8 +325,8 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
                 onClick={() => setFormatId(f.id)}
                 className={`min-h-9 cursor-pointer rounded-md border px-2.5 text-[11px] ${
                   formatId === f.id
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)]'
+                    ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)]'
                 }`}
               >
                 {f.label}
@@ -336,7 +336,7 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
         </div>
 
         {/* Upload Foto Latar */}
-        <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3">
+        <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-semibold">Foto Latar Sendiri</p>
             {bgPhotoUrl && (
@@ -359,13 +359,13 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
           <button
             type="button"
             onClick={() => bgInputRef.current?.click()}
-            className="inline-flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-[var(--border)] bg-[var(--bg-subtle)] px-3 text-[11px] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+            className="inline-flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-3 text-[11px] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-focus)] hover:text-[var(--v2-text-base)]"
           >
             <Upload className="size-3.5" aria-hidden="true" />
             {bgPhotoUrl ? 'Ganti Foto Latar' : 'Upload Foto / Mockup Latar'}
           </button>
           {bgPhotoUrl && (
-            <label className="block text-[10px] text-[var(--text-muted)]">
+            <label className="block text-[10px] text-[var(--v2-text-muted)]">
               Gelapkan Latar ({Math.round(overlayDarkness * 100)}%)
               <input
                 type="range"
@@ -374,14 +374,14 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
                 step="0.05"
                 value={overlayDarkness}
                 onChange={(e) => setOverlayDarkness(Number(e.target.value))}
-                className="mt-0.5 w-full accent-[var(--accent)]"
+                className="mt-0.5 w-full accent-[var(--v2-bg-accent)]"
               />
             </label>
           )}
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-[var(--text-muted)]">Tema Warna &amp; Aksen</p>
+          <p className="text-[11px] font-medium text-[var(--v2-text-muted)]">Tema Warna &amp; Aksen</p>
           <div className="flex flex-wrap gap-1.5">
             {BG_THEMES.map((t) => (
               <button
@@ -390,8 +390,8 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
                 onClick={() => setThemeId(t.id)}
                 className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[11px] ${
                   themeId === t.id
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)]'
+                    ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)]'
                 }`}
               >
                 <span className="size-2.5 rounded-full border border-white/20" style={{ backgroundColor: t.accent }} />
@@ -402,7 +402,7 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-[var(--text-muted)]">Gaya Font Judul</p>
+          <p className="text-[11px] font-medium text-[var(--v2-text-muted)]">Gaya Font Judul</p>
           <div className="flex flex-wrap gap-1.5">
             {FONT_STYLES.map((f) => (
               <button
@@ -411,8 +411,8 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
                 onClick={() => setFontId(f.id)}
                 className={`min-h-9 cursor-pointer rounded-md border px-2.5 text-[11px] ${
                   fontId === f.id
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)]'
+                    ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)]'
                 }`}
               >
                 {f.label}
@@ -422,31 +422,31 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
         </div>
 
         <div className="space-y-2.5">
-          <label className="block text-[11px] text-[var(--text-muted)]">
+          <label className="block text-[11px] text-[var(--v2-text-muted)]">
             Judul Utama
             <input
               value={headline}
               onChange={(e) => setHeadline(e.target.value)}
-              className="mt-1 min-h-10 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)]"
+              className="mt-1 min-h-10 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]"
             />
           </label>
-          <label className="block text-[11px] text-[var(--text-muted)]">
+          <label className="block text-[11px] text-[var(--v2-text-muted)]">
             Subjudul
             <input
               value={subtext}
               onChange={(e) => setSubtext(e.target.value)}
-              className="mt-1 min-h-10 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)]"
+              className="mt-1 min-h-10 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]"
             />
           </label>
-          <label className="block text-[11px] text-[var(--text-muted)]">
+          <label className="block text-[11px] text-[var(--v2-text-muted)]">
             Footer / Kontak
             <input
               value={footer}
               onChange={(e) => setFooter(e.target.value)}
-              className="mt-1 min-h-10 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)]"
+              className="mt-1 min-h-10 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs text-[var(--v2-text-base)]"
             />
           </label>
-          <label className="block text-[11px] text-[var(--text-muted)]">
+          <label className="block text-[11px] text-[var(--v2-text-muted)]">
             Skala Teks ({Math.round(fontScale * 100)}%)
             <input
               type="range"
@@ -455,7 +455,7 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
               step="0.05"
               value={fontScale}
               onChange={(e) => setFontScale(Number(e.target.value))}
-              className="mt-1 w-full accent-[var(--accent)]"
+              className="mt-1 w-full accent-[var(--v2-bg-accent)]"
             />
           </label>
         </div>
@@ -463,7 +463,7 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
         {/* Sticker / Custom Logo Upload */}
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-medium text-[var(--text-muted)]">Stiker PNG / Logo Kustom</p>
+            <p className="text-[11px] font-medium text-[var(--v2-text-muted)]">Stiker PNG / Logo Kustom</p>
             <input
               ref={logoInputRef}
               type="file"
@@ -474,18 +474,18 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
             <button
               type="button"
               onClick={() => logoInputRef.current?.click()}
-              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded border border-[var(--accent)] bg-[var(--accent-soft)] px-2 text-[10px] font-semibold text-[var(--accent-on-soft)]"
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded border border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] px-2 text-[10px] font-semibold text-[var(--v2-text-base)]"
             >
               <Upload className="size-3" aria-hidden="true" />
               Upload Logo
             </button>
           </div>
-          <div className="grid max-h-36 grid-cols-4 gap-1.5 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2">
+          <div className="grid max-h-36 grid-cols-4 gap-1.5 overflow-y-auto rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-2">
             <button
               type="button"
               onClick={() => setStampUrl('')}
               className={`min-h-12 cursor-pointer rounded border px-1 text-[10px] ${
-                !stampUrl ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]' : 'border-[var(--border)] text-[var(--text-muted)]'
+                !stampUrl ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]' : 'border-[var(--v2-border-base)] text-[var(--v2-text-muted)]'
               }`}
             >
               Tanpa
@@ -497,7 +497,7 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
                 onClick={() => setStampUrl(a.url)}
                 title={a.title}
                 className={`flex min-h-12 cursor-pointer items-center justify-center rounded border p-1 ${
-                  stampUrl === a.url ? 'border-[var(--accent)] bg-[var(--accent-soft)]' : 'border-[var(--border)] bg-[#141418]'
+                  stampUrl === a.url ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)]' : 'border-[var(--v2-border-base)] bg-[#141418]'
                 }`}
               >
                 <img src={a.url} alt={a.title} className="max-h-10 max-w-full object-contain" />
@@ -505,8 +505,8 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
             ))}
           </div>
           {stampUrl && (
-            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5">
-              <p className="text-[10px] text-[var(--text-muted)]">
+            <div className="space-y-2 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-2.5">
+              <p className="text-[10px] text-[var(--v2-text-muted)]">
                 Tip: <strong>geser langsung stiker di kanvas kanan</strong> dengan mouse/sentuh!
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -522,8 +522,8 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
                     onClick={() => setStampPos(p.id)}
                     className={`min-h-8 cursor-pointer rounded border px-2 text-[10px] ${
                       stampPos === p.id
-                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                        : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                        ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                        : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]'
                     }`}
                   >
                     {p.label}
@@ -531,7 +531,7 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
                 ))}
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <label className="block text-[10px] text-[var(--text-muted)]">
+                <label className="block text-[10px] text-[var(--v2-text-muted)]">
                   Ukuran ({Math.round(stampScale * 100)}%)
                   <input
                     type="range"
@@ -540,10 +540,10 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
                     step="0.02"
                     value={stampScale}
                     onChange={(e) => setStampScale(Number(e.target.value))}
-                    className="mt-0.5 w-full accent-[var(--accent)]"
+                    className="mt-0.5 w-full accent-[var(--v2-bg-accent)]"
                   />
                 </label>
-                <label className="block text-[10px] text-[var(--text-muted)]">
+                <label className="block text-[10px] text-[var(--v2-text-muted)]">
                   Opasitas ({Math.round(stampOpacity * 100)}%)
                   <input
                     type="range"
@@ -552,7 +552,7 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
                     step="0.05"
                     value={stampOpacity}
                     onChange={(e) => setStampOpacity(Number(e.target.value))}
-                    className="mt-0.5 w-full accent-[var(--accent)]"
+                    className="mt-0.5 w-full accent-[var(--v2-bg-accent)]"
                   />
                 </label>
               </div>
@@ -560,12 +560,12 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
           )}
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--v2-text-muted)]">
           <input
             type="checkbox"
             checked={showGuides}
             onChange={(e) => setShowGuides(e.target.checked)}
-            className="size-4 accent-[var(--accent)]"
+            className="size-4 accent-[var(--v2-bg-accent)]"
           />
           Garis area aman (disembunyikan saat ekspor)
         </label>
@@ -574,7 +574,7 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
           <button
             type="button"
             onClick={handleExportPng}
-            className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]"
+            className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)]"
           >
             <Download className="size-4" aria-hidden="true" />
             Ekspor PNG ({format.w}×{format.h})
@@ -582,7 +582,7 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
           <button
             type="button"
             onClick={() => void handleCopySpec()}
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 text-xs font-medium hover:bg-[var(--v2-bg-layer-02)]"
             title="Salin spesifikasi desain"
           >
             <Copy className="size-3.5" aria-hidden="true" />
@@ -592,12 +592,12 @@ export function QuickCanvasComposer({ assets }: { assets: readonly ComposerAsset
       </section>
 
       {/* Sticky Live Preview Canvas */}
-      <section className="flex flex-col items-center justify-start rounded-xl border border-[var(--border)] bg-[#0b0b0e] p-4 sm:p-6 lg:sticky lg:top-20 lg:self-start">
-        <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[var(--text-muted)]">
+      <section className="flex flex-col items-center justify-start rounded-xl border border-[var(--v2-border-base)] bg-[#0b0b0e] p-4 sm:p-6 lg:sticky lg:top-20 lg:self-start">
+        <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[var(--v2-text-muted)]">
           <span>Pratinjau Live · {format.w} × {format.h} px</span>
           <span>{stampUrl ? 'Seret stiker langsung di kanvas' : '100% Lokal di Browser'}</span>
         </div>
-        <div className="flex max-h-[72vh] w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--border)] bg-black/50 p-2">
+        <div className="flex max-h-[72vh] w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--v2-border-base)] bg-black/50 p-2">
           <canvas
             ref={canvasRef}
             onPointerDown={(e) => {

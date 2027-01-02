@@ -53,7 +53,7 @@ export function PrintGuideModal({ open, onClose, onSelectService }: PrintGuideMo
       <div className="space-y-5">
         {/* Step 1: Category */}
         <div>
-          <p className="mb-2 text-xs font-medium text-[var(--text-secondary)]">
+          <p className="mb-2 text-xs font-medium text-[var(--v2-text-muted)]">
             1. Mau cetak apa?
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -67,12 +67,12 @@ export function PrintGuideModal({ open, onClose, onSelectService }: PrintGuideMo
                   aria-pressed={active}
                   className={`comfort-target flex flex-col items-start rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer ${
                     active
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                      : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                      ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                      : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] hover:border-[var(--v2-border-strong)]'
                   }`}
                 >
                   <span className="text-sm font-semibold">{item.label}</span>
-                  <span className="mt-0.5 text-[11px] text-[var(--text-muted)]">{item.hint}</span>
+                  <span className="mt-0.5 text-[11px] text-[var(--v2-text-muted)]">{item.hint}</span>
                 </button>
               );
             })}
@@ -82,7 +82,7 @@ export function PrintGuideModal({ open, onClose, onSelectService }: PrintGuideMo
         {/* Step 2 & 3 */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <p className="mb-2 text-xs font-medium text-[var(--text-secondary)]">
+            <p className="mb-2 text-xs font-medium text-[var(--v2-text-muted)]">
               2. Lokasi pemakaian
             </p>
             <div className="flex gap-2">
@@ -107,7 +107,7 @@ export function PrintGuideModal({ open, onClose, onSelectService }: PrintGuideMo
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-medium text-[var(--text-secondary)]">
+            <p className="mb-2 text-xs font-medium text-[var(--v2-text-muted)]">
               3. Prioritas anggaran
             </p>
             <div className="flex gap-1.5">
@@ -134,22 +134,22 @@ export function PrintGuideModal({ open, onClose, onSelectService }: PrintGuideMo
         </div>
 
         {/* Recommendation Result */}
-        <div className="rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)]/50 p-4 space-y-3">
+        <div className="rounded-lg border border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)]/50 p-4 space-y-3">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[var(--accent-on-soft)]">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[var(--v2-text-base)]">
                 <Sparkles aria-hidden="true" className="size-3" />
                 Rekomendasi studio
               </p>
-              <h3 className="mt-1 font-display text-base font-semibold text-[var(--text-primary)]">
+              <h3 className="mt-1 font-display text-base font-semibold text-[var(--v2-text-base)]">
                 {recommendation.material}
               </h3>
             </div>
             <span
               className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium ${
                 recommendation.waterproof
-                  ? 'bg-[var(--success)]/15 text-[var(--success-fg)]'
-                  : 'bg-[var(--warning)]/15 text-[var(--warning-fg)]'
+                  ? 'bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                  : 'bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
               }`}
             >
               {recommendation.waterproof ? (
@@ -161,25 +161,25 @@ export function PrintGuideModal({ open, onClose, onSelectService }: PrintGuideMo
             </span>
           </div>
 
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+          <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">
             {recommendation.summary}
           </p>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-md bg-[var(--bg)]/80 px-2.5 py-2">
-              <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Finishing</p>
-              <p className="mt-0.5 font-medium text-[var(--text-primary)]">{recommendation.finish}</p>
+            <div className="rounded-md bg-[var(--v2-bg-base)]/80 px-2.5 py-2">
+              <p className="font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">Finishing</p>
+              <p className="mt-0.5 font-medium text-[var(--v2-text-base)]">{recommendation.finish}</p>
             </div>
-            <div className="rounded-md bg-[var(--bg)]/80 px-2.5 py-2">
-              <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Daya tahan</p>
-              <p className="mt-0.5 font-medium text-[var(--text-primary)]">{recommendation.durability}</p>
+            <div className="rounded-md bg-[var(--v2-bg-base)]/80 px-2.5 py-2">
+              <p className="font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">Daya tahan</p>
+              <p className="mt-0.5 font-medium text-[var(--v2-text-base)]">{recommendation.durability}</p>
             </div>
           </div>
 
           <ul className="space-y-1.5 pt-1">
             {recommendation.tips.map((tip) => (
-              <li key={tip} className="flex items-start gap-2 text-xs text-[var(--text-secondary)]">
-                <Check aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[var(--accent-on-soft)]" />
+              <li key={tip} className="flex items-start gap-2 text-xs text-[var(--v2-text-muted)]">
+                <Check aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[var(--v2-text-base)]" />
                 <span>{tip}</span>
               </li>
             ))}

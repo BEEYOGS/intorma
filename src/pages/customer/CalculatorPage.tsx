@@ -168,7 +168,7 @@ export function CalculatorPage() {
   if (!service) return null;
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="min-h-dvh flex flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
       <Header />
 
       <main id="konten" className="flex-1">

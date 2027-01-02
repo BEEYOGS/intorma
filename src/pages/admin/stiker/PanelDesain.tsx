@@ -91,10 +91,10 @@ export function PanelDesain({
                     outlineColor: tema.outlineColor,
                   })
                 }
-                className={`flex min-h-16 cursor-pointer items-center gap-2.5 rounded-lg border p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                className={`flex min-h-16 cursor-pointer items-center gap-2.5 rounded-lg border p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
                   aktif
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                    : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)]'
+                    ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)]'
+                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] hover:border-[var(--v2-border-strong)]'
                 }`}
               >
                 <span
@@ -109,10 +109,10 @@ export function PanelDesain({
                   Aa
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-xs font-medium text-[var(--text-primary)]">
+                  <span className="block truncate text-xs font-medium text-[var(--v2-text-base)]">
                     {tema.name}
                   </span>
-                  <span className="mt-0.5 block font-mono text-[10px] text-[var(--text-muted)]">
+                  <span className="mt-0.5 block font-mono text-[10px] text-[var(--v2-text-muted)]">
                     {tema.canvasColor}
                   </span>
                 </span>
@@ -162,7 +162,7 @@ export function PanelDesain({
             ))}
           </Select>
         </FormField>
-        <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+        <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
           {settings.pdfCanvasMode === 'text-only'
             ? 'Hanya teks (kurva) yang digambar; tanpa latar berbentuk stiker. Berguna bila Anda ingin menambahkan bentuk sendiri di CorelDRAW.'
             : settings.pdfCanvasMode === 'canvas-with-outline'
@@ -225,11 +225,11 @@ export function PanelDesain({
           <div className="mb-1 flex items-center justify-between gap-2">
             <label
               htmlFor="st-ukuran-font"
-              className="text-xs font-medium text-[var(--text-secondary)]"
+              className="text-xs font-medium text-[var(--v2-text-muted)]"
             >
               Ukuran font dasar
             </label>
-            <span className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--text-primary)]">
+            <span className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--v2-text-base)]">
               {settings.baseFontSizePt.toFixed(2).replace(/\.00$/, '')} pt
             </span>
           </div>
@@ -243,7 +243,7 @@ export function PanelDesain({
             onChange={(e) =>
               onSettingsChange({ baseFontSizePt: Number(e.target.value) })
             }
-            className="h-11 w-full cursor-pointer accent-[var(--accent)]"
+            className="h-11 w-full cursor-pointer accent-[var(--v2-bg-accent)]"
           />
           <div className="grid grid-cols-4 gap-1.5">
             {FONT_SIZE_PRESETS.map((pt) => {
@@ -254,10 +254,10 @@ export function PanelDesain({
                   type="button"
                   aria-pressed={aktif}
                   onClick={() => onSettingsChange({ baseFontSizePt: pt })}
-                  className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                  className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
                     aktif
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                      : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                      ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                      : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]'
                   }`}
                 >
                   {String(pt).replace('.', ',')} pt
@@ -282,16 +282,16 @@ export function PanelDesain({
         judul="Ringkasan & peringatan"
         keterangan={`${totalStickers} stiker · ${totalPages} lembar · ${grid.cols} × ${grid.rows} = ${grid.stickersPerPage} per lembar.`}
       >
-        <dl className="rounded-md border border-[var(--border)] px-3">
+        <dl className="rounded-md border border-[var(--v2-border-base)] px-3">
           <BarisRingkas label="Satu baris" nilai={`${stats.singleLine} stiker`} />
           <BarisRingkas label="Dua baris" nilai={`${stats.twoLines} stiker`} />
           <BarisRingkas
             label="Perlu dicek"
             nilai={
               stats.warnings > 0 ? (
-                <span className="text-[var(--warning-fg)]">{stats.warnings} stiker</span>
+                <span className="text-[var(--v2-warning-fg)]">{stats.warnings} stiker</span>
               ) : (
-                <span className="text-[var(--success-fg)]">Tidak ada</span>
+                <span className="text-[var(--v2-success-fg)]">Tidak ada</span>
               )
             }
           />
@@ -302,16 +302,16 @@ export function PanelDesain({
         </dl>
 
         {peringatan.length === 0 ? (
-          <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <p className="flex items-start gap-2 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
             <CheckCircle2
               aria-hidden="true"
-              className="mt-0.5 size-3.5 shrink-0 text-[var(--success-fg)]"
+              className="mt-0.5 size-3.5 shrink-0 text-[var(--v2-success-fg)]"
             />
             Semua nama muat minimal 9,5 pt pada area aman tanpa peringatan.
           </p>
         ) : (
           <div className="space-y-1.5">
-            <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+            <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
               Pilih peringatan untuk melompat ke stiker tersebut di pratinjau:
             </p>
             <ul className="space-y-1">
@@ -320,7 +320,7 @@ export function PanelDesain({
                   <button
                     type="button"
                     onClick={() => onJumpToSticker(p.id)}
-                    className="flex min-h-11 w-full cursor-pointer items-start gap-2 rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-2.5 py-2 text-left text-[11px] leading-snug text-[var(--warning-fg)] transition-colors hover:bg-[var(--warning)]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    className="flex min-h-11 w-full cursor-pointer items-start gap-2 rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2.5 py-2 text-left text-[11px] leading-snug text-[var(--v2-warning-fg)] transition-colors hover:bg-[var(--v2-warning-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)]"
                   >
                     <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                     <span className="min-w-0">
@@ -328,7 +328,7 @@ export function PanelDesain({
                         #{p.index + 1} · {p.text}
                       </span>
                       {p.reason && (
-                        <span className="mt-0.5 block text-[var(--text-secondary)]">
+                        <span className="mt-0.5 block text-[var(--v2-text-muted)]">
                           {p.reason}
                         </span>
                       )}
@@ -338,7 +338,7 @@ export function PanelDesain({
               ))}
             </ul>
             {peringatan.length > 8 && (
-              <p className="text-[11px] text-[var(--text-muted)]">
+              <p className="text-[11px] text-[var(--v2-text-muted)]">
                 dan {peringatan.length - 8} peringatan lain.
               </p>
             )}

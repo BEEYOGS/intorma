@@ -259,7 +259,7 @@ export function ServiceIllustration({
       strokeLinecap="round"
       strokeLinejoin="round"
       className={
-        (framed ? 'h-full w-full p-2.5 text-[var(--text-primary)]' : className) + ' ink-art'
+        (framed ? 'h-full w-full p-2.5 text-[var(--v2-text-base)]' : className) + ' ink-art'
       }
     >
       <g vectorEffect="non-scaling-stroke">{artwork(service.id, palette.main, palette.accent)}</g>

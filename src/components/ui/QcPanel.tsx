@@ -34,12 +34,12 @@ type ReadinessTone = 'ok' | 'warn' | 'muted';
 
 function ReadinessIcon({ tone }: { tone: ReadinessTone }) {
   if (tone === 'ok') {
-    return <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0 text-[var(--success-fg)]" />;
+    return <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-success-fg)]" />;
   }
   if (tone === 'warn') {
-    return <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-[var(--warning-fg)]" />;
+    return <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-warning-fg)]" />;
   }
-  return <Circle aria-hidden="true" className="size-3.5 shrink-0 text-[var(--text-muted)]" />;
+  return <Circle aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-muted)]" />;
 }
 
 export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProps) {
@@ -179,30 +179,30 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 py-2.5 text-[11px]">
         <span className="flex min-w-0 items-center gap-1.5">
           <ReadinessIcon tone={proofTone} />
-          <span className="truncate text-[var(--text-muted)]">Proof</span>
+          <span className="truncate text-[var(--v2-text-muted)]">Proof</span>
           <span className="ml-auto truncate font-medium">{proofValue}</span>
         </span>
         <span className="flex min-w-0 items-center gap-1.5">
           <ReadinessIcon tone={order.paid ? 'ok' : 'warn'} />
-          <span className="truncate text-[var(--text-muted)]">Bayar</span>
+          <span className="truncate text-[var(--v2-text-muted)]">Bayar</span>
           <span className="ml-auto truncate font-medium">{order.paid ? 'Lunas' : 'Belum'}</span>
         </span>
         <span className="flex min-w-0 items-center gap-1.5">
           <ReadinessIcon tone={progress.complete ? 'ok' : 'warn'} />
-          <span className="truncate text-[var(--text-muted)]">Checklist</span>
+          <span className="truncate text-[var(--v2-text-muted)]">Checklist</span>
           <span className="ml-auto truncate font-medium">
             {progress.total === 0 ? 'Kosong' : `${progress.done}/${progress.total}`}
           </span>
         </span>
         <span className="flex min-w-0 items-center gap-1.5">
           <ReadinessIcon tone={qcOk ? 'ok' : 'warn'} />
-          <span className="truncate text-[var(--text-muted)]">QC</span>
+          <span className="truncate text-[var(--v2-text-muted)]">QC</span>
           <span className="ml-auto truncate font-medium">{QC_STATUS_META[status].short}</span>
         </span>
       </div>
 
       {savedQc.status === 'tidak_wajib' && (
-        <p className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+        <p className="rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 py-2 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
           Pesanan lama ini tidak memiliki gerbang QC. Pilih <strong>Lolos</strong> atau{' '}
           <strong>Rework</strong> untuk mengaktifkan pencatatan QC.
         </p>
@@ -305,13 +305,13 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
       </div>
 
       {daftarRework.length > 0 && (
-        <div className="space-y-2 rounded-md border border-[var(--border)] bg-[var(--bg)] p-3">
+        <div className="space-y-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-xs font-semibold">
-              <RotateCcw aria-hidden="true" className="size-3.5 text-[var(--danger-fg)]" />
+              <RotateCcw aria-hidden="true" className="size-3.5 text-[var(--v2-danger-fg)]" />
               Tugas rework
             </p>
-            <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+            <span className="font-mono text-[10px] tabular-nums text-[var(--v2-text-muted)]">
               {reworkAktif} terbuka · {daftarRework.length} total
             </span>
           </div>
@@ -341,8 +341,8 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
                         {REWORK_STATUS_LABEL[tugas.status]}
                       </span>
                     </div>
-                    <p className="mt-1 text-[var(--text-primary)]">{tugas.alasan}</p>
-                    <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                    <p className="mt-1 text-[var(--v2-text-base)]">{tugas.alasan}</p>
+                    <p className="mt-0.5 text-[10px] text-[var(--v2-text-muted)]">
                       Dibuat {tanggalJam(tugas.createdAt)} · {tugas.riwayat.length} riwayat
                       {tugas.status === 'done' && tugas.updatedAt !== tugas.createdAt
                         ? ` · ditutup ${tanggalJam(tugas.updatedAt)}`
@@ -356,13 +356,13 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
       )}
 
       {error && (
-        <p role="alert" className="text-xs text-[var(--danger-fg)]">
+        <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">
           {error}
         </p>
       )}
 
       {locked && (
-        <p className="rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/[0.06] px-3 py-2 text-[11px] leading-relaxed text-[var(--warning)]">
+        <p className="rounded-md border border-[var(--v2-warning-border)] bg-[var(--v2-warning-fg)]/[0.06] px-3 py-2 text-[11px] leading-relaxed text-[var(--v2-warning-fg)]">
           {order.status === 'selesai'
             ? 'Pesanan sudah selesai. Buka status ke Dikerjakan dulu bila perlu QC ulang.'
             : 'Pesanan dibatalkan; catatan QC tidak dapat diubah.'}
@@ -370,7 +370,7 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] text-[var(--text-muted)]">
+        <p className="text-[11px] text-[var(--v2-text-muted)]">
           {savedQc.checked_at ? `Terakhir dicek ${tanggalJam(savedQc.checked_at)}` : 'Belum pernah dicek'}
           {savedQc.rework_count > 0 && ` · ${savedQc.rework_count}× rework`}
         </p>
@@ -387,7 +387,7 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
         </Button>
       </div>
       {saving && (
-        <p className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]" role="status">
+        <p className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--v2-text-muted)]" role="status">
           <Loader2 aria-hidden="true" className="size-3 animate-spin" />
           Menyimpan hasil QC…
         </p>

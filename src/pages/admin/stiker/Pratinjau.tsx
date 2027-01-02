@@ -188,15 +188,15 @@ export function Pratinjau({
 
   if (stickers.length === 0) {
     return (
-      <section className="flex min-h-[420px] flex-col items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-6 text-center">
-        <div className="max-w-md rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-[var(--v2-elevation-raised)]">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+      <section className="flex min-h-[420px] flex-col items-center justify-center rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-6 text-center">
+        <div className="max-w-md rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-6 shadow-[var(--v2-elevation-raised)]">
+          <span className="mx-auto flex size-12 items-center justify-center rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]">
             <FileSpreadsheet aria-hidden="true" className="size-6" />
           </span>
-          <h2 className="mt-4 text-base font-semibold tracking-tight text-[var(--text-primary)]">
+          <h2 className="mt-4 text-base font-semibold tracking-tight text-[var(--v2-text-base)]">
             Studio Stiker &amp; Label
           </h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <p className="mt-1.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
             Unggah XLSX/XLS/CSV, tempel daftar nama, atau muat contoh sintetis untuk
             membuat stiker berbagai ukuran, bentuk, dan warna. Semua diproses di
             browser ini.
@@ -211,7 +211,7 @@ export function Pratinjau({
               Muat Contoh Sintetis
             </Button>
           </div>
-          <p className="mt-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <p className="mt-3 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
             Ingin mengunggah berkas? Buka tab <strong>Data</strong>.
           </p>
         </div>
@@ -233,22 +233,22 @@ export function Pratinjau({
 
   return (
     <section className="min-w-0 space-y-3" aria-label="Pratinjau stiker">
-      <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 sm:p-4">
+      <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3 sm:p-4">
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <div
               role="group"
               aria-label="Mode tampilan pratinjau"
-              className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-1"
+              className="inline-flex rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-1"
             >
               <button
                 type="button"
                 aria-pressed={tampilan === 'sheet'}
                 onClick={() => setTampilan('sheet')}
-                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
                   tampilan === 'sheet'
-                    ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--v2-border-base)]'
+                    : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                 }`}
               >
                 <ScrollText aria-hidden="true" className="size-3.5" />
@@ -258,10 +258,10 @@ export function Pratinjau({
                 type="button"
                 aria-pressed={tampilan === 'cards'}
                 onClick={() => setTampilan('cards')}
-                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${
                   tampilan === 'cards'
-                    ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--v2-border-base)]'
+                    : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                 }`}
               >
                 <LayoutGrid aria-hidden="true" className="size-3.5" />
@@ -272,7 +272,7 @@ export function Pratinjau({
             <div className="relative min-w-[180px] flex-1">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--v2-text-muted)]"
               />
               <Input
                 value={searchQuery}
@@ -294,7 +294,7 @@ export function Pratinjau({
                 type="button"
                 onClick={onNextMatch}
                 disabled={searchMatchesCount === 0}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 text-[11px] font-medium text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-focus)] hover:text-[var(--v2-text-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {searchMatchesCount > 0
                   ? `${searchMatchesCount} cocok · berikutnya`
@@ -332,7 +332,7 @@ export function Pratinjau({
               >
                 <ChevronRight aria-hidden="true" className="size-4" />
               </IconButton>
-              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+              <span className="font-mono text-[11px] text-[var(--v2-text-muted)]">
                 {halamanStiker.length} stiker
               </span>
             </div>
@@ -378,7 +378,7 @@ export function Pratinjau({
                   </IconButton>
                   <span
                     aria-live="polite"
-                    className="min-w-[4ch] text-right font-mono text-[11px] text-[var(--text-muted)]"
+                    className="min-w-[4ch] text-right font-mono text-[11px] text-[var(--v2-text-muted)]"
                   >
                     {persenZoom}%
                   </span>
@@ -388,7 +388,7 @@ export function Pratinjau({
                 type="button"
                 aria-pressed={showSafeGuides}
                 onClick={() => onToggleSafeGuides(!showSafeGuides)}
-                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${kelasAktif(
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${kelasAktif(
                   showSafeGuides,
                 )}`}
               >
@@ -425,7 +425,7 @@ export function Pratinjau({
             <p
               role="status"
               aria-live="polite"
-              className="text-[11px] text-[var(--text-muted)] lg:hidden"
+              className="text-[11px] text-[var(--v2-text-muted)] lg:hidden"
             >
               Memproses halaman {exportProgress.currentPage} dari{' '}
               {exportProgress.totalPages}…
@@ -435,10 +435,10 @@ export function Pratinjau({
       </div>
 
       {tampilan === 'sheet' ? (
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 sm:p-4">
+        <div className="rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3 sm:p-4">
           <div
             ref={wadahRef}
-            className="max-h-[72vh] overflow-auto rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 sm:p-4"
+            className="max-h-[72vh] overflow-auto rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-3 sm:p-4"
           >
             <div className="flex min-w-0">
               <div
@@ -544,7 +544,7 @@ export function Pratinjau({
                             width={grid.maxTextWidthMm}
                             height={grid.maxTextHeightMm}
                             fill="none"
-                            stroke="var(--info)"
+                            stroke="var(--v2-info-fg)"
                             strokeWidth={0.22}
                             strokeDasharray="1 1"
                           />
@@ -558,7 +558,7 @@ export function Pratinjau({
                             height={grid.stickerHeightMm + 0.9}
                             rx={1.2}
                             fill="none"
-                            stroke="var(--success)"
+                            stroke="var(--v2-success-fg)"
                             strokeWidth={0.32}
                           />
                         )}
@@ -582,7 +582,7 @@ export function Pratinjau({
                             height={grid.stickerHeightMm + 1.8}
                             rx={1.6}
                             fill="none"
-                            stroke="var(--accent)"
+                            stroke="var(--v2-text-accent)"
                             strokeWidth={0.7}
                           />
                         )}
@@ -652,7 +652,7 @@ export function Pratinjau({
               </div>
             </div>
           </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[var(--v2-text-muted)]">
             <p>
               Lembar {keSatuanTeks(grid.sheetWidthMm / 10)} ×{' '}
               {keSatuanTeks(grid.sheetHeightMm / 10)} cm · {grid.cols} × {grid.rows} ={' '}
@@ -662,7 +662,7 @@ export function Pratinjau({
           </div>
         </div>
       ) : (
-        <div className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 sm:p-4">
+        <div className="space-y-3 rounded-lg border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-3 sm:p-4">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter kartu">
             {(
               [
@@ -676,7 +676,7 @@ export function Pratinjau({
                 type="button"
                 aria-pressed={filterKartu === f.id}
                 onClick={() => setFilterKartu(f.id)}
-                className={`inline-flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${kelasAktif(
+                className={`inline-flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] ${kelasAktif(
                   filterKartu === f.id,
                 )}`}
               >
@@ -684,14 +684,14 @@ export function Pratinjau({
               </button>
             ))}
             {filterKartu !== 'all' && (
-              <span className="text-[11px] text-[var(--text-muted)]">
+              <span className="text-[11px] text-[var(--v2-text-muted)]">
                 menampilkan {kartuHalaman.length} dari {halamanStiker.length} kartu di halaman ini
               </span>
             )}
           </div>
 
           {kartuHalaman.length === 0 ? (
-            <p className="rounded-md border border-dashed border-[var(--border)] px-4 py-8 text-center text-xs text-[var(--text-muted)]">
+            <p className="rounded-md border border-dashed border-[var(--v2-border-base)] px-4 py-8 text-center text-xs text-[var(--v2-text-muted)]">
               {q
                 ? 'Tidak ada kartu yang cocok dengan pencarian di halaman ini. Tekan Enter untuk melompat ke halaman kecocokan.'
                 : 'Tidak ada kartu yang sesuai filter di halaman ini.'}
@@ -708,31 +708,31 @@ export function Pratinjau({
                 return (
                   <article
                     key={fitted.item.id}
-                    className={`flex min-w-0 flex-col rounded-lg border bg-[var(--bg)] p-3 ${
+                    className={`flex min-w-0 flex-col rounded-lg border bg-[var(--v2-bg-base)] p-3 ${
                       disorot
-                        ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/30'
-                        : 'border-[var(--border)]'
+                        ? 'border-[var(--v2-border-focus)] ring-2 ring-[var(--v2-border-focus)]/30'
+                        : 'border-[var(--v2-border-base)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                      <span className="font-mono text-[11px] text-[var(--v2-text-muted)]">
                         #{indeks + 1}
                       </span>
                       <span className="flex flex-wrap items-center justify-end gap-1">
                         {diubah && (
-                          <span className="rounded-full border border-[var(--success)]/30 bg-[var(--success)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--success-fg)]">
+                          <span className="rounded-full border border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--v2-success-fg)]">
                             Diubah
                           </span>
                         )}
                         {fitted.isWarning && (
-                          <span className="rounded-full border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--warning-fg)]">
+                          <span className="rounded-full border border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--v2-warning-fg)]">
                             Perlu cek
                           </span>
                         )}
                       </span>
                     </div>
 
-                    <div className="mt-2 flex min-h-24 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-2">
+                    <div className="mt-2 flex min-h-24 items-center justify-center rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-2">
                       <MiniStiker
                         fitted={fitted}
                         lebarMm={grid.stickerWidthMm}
@@ -742,15 +742,15 @@ export function Pratinjau({
                       />
                     </div>
 
-                    <p className="mt-2 line-clamp-2 min-h-8 break-words text-xs font-medium text-[var(--text-primary)]">
+                    <p className="mt-2 line-clamp-2 min-h-8 break-words text-xs font-medium text-[var(--v2-text-base)]">
                       {fitted.lines.map((l) => l.text).join(' / ') || '(kosong)'}
                     </p>
-                    <p className="mt-0.5 text-[10px] leading-relaxed text-[var(--text-muted)]">
+                    <p className="mt-0.5 text-[10px] leading-relaxed text-[var(--v2-text-muted)]">
                       {LABEL_STRATEGI[fitted.fitStrategy]}
                       {fitted.lines.length > 0 ? ` · ${minPt} pt` : ''}
                     </p>
                     {fitted.isWarning && fitted.warningReason && (
-                      <p className="mt-1 text-[10px] leading-relaxed text-[var(--warning-fg)]">
+                      <p className="mt-1 text-[10px] leading-relaxed text-[var(--v2-warning-fg)]">
                         {fitted.warningReason}
                       </p>
                     )}
@@ -770,7 +770,7 @@ export function Pratinjau({
                         size="sm"
                         onClick={() => onDelete(fitted.item.id)}
                         aria-label={`Hapus stiker ${indeks + 1}`}
-                        className="min-h-11 text-xs text-[var(--danger-fg)]"
+                        className="min-h-11 text-xs text-[var(--v2-danger-fg)]"
                       >
                         <Trash2 aria-hidden="true" className="size-3.5" />
                         Hapus
