@@ -133,7 +133,7 @@ export default function PajakPage() {
               </label>
               <label className="text-xs text-[var(--v2-text-faint)]">
                 Instansi / Usaha
-                <input value={vcOrg} onChange={(e) => setVcOrg(e.target.value)} placeholder="Nama instansi atau usaha" className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]" />
+                <input value={vcOrg} onChange={(e) => setVcOrg(e.target.value)} placeholder="Nama instansi / usaha" className="mt-1 min-h-11 w-full rounded-[4px] border border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-sm text-[var(--v2-text-base)]" />
               </label>
               <label className="text-xs text-[var(--v2-text-faint)]">
                 Nomor Telepon

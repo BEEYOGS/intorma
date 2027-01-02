@@ -6,7 +6,9 @@ import { BrandLogo } from '../ui/BrandLogo';
 
 const SERVICE_LINKS = [
   { href: '/katalog', label: 'Katalog lengkap' },
+  { href: '/paket', label: 'Paket bundling' },
   { href: '/kalkulator', label: 'Kalkulator cetak' },
+  { href: '/alat', label: 'Hub alat cetak' },
   { href: '/order', label: 'Buat pesanan' },
   { href: '/lacak', label: 'Lacak pesanan' },
 ] as const;

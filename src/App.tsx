@@ -91,6 +91,33 @@ const PromoMusimanPage = lazy(() =>
 const RekomendasiPage = lazy(() =>
   import('./pages/customer/RekomendasiPage').then((m) => ({ default: m.RekomendasiPage })),
 );
+const MerchPage = lazy(() =>
+  import('./pages/customer/MerchPage').then((m) => ({ default: m.MerchPage })),
+);
+const NotaNcrPage = lazy(() =>
+  import('./pages/customer/NotaNcrPage').then((m) => ({ default: m.NotaNcrPage })),
+);
+const PajakPage = lazy(() =>
+  import('./pages/customer/PajakPage').then((m) => ({ default: m.PajakPage })),
+);
+const LoyalitasPage = lazy(() =>
+  import('./pages/customer/LoyalitasPage').then((m) => ({ default: m.LoyalitasPage })),
+);
+const JamBukaPage = lazy(() =>
+  import('./pages/customer/JamBukaPage').then((m) => ({ default: m.JamBukaPage })),
+);
+const PenawaranPage = lazy(() =>
+  import('./pages/customer/PenawaranPage').then((m) => ({ default: m.PenawaranPage })),
+);
+const PenawaranCepatPage = lazy(() =>
+  import('./pages/customer/PenawaranCepatPage').then((m) => ({ default: m.PenawaranCepatPage })),
+);
+const JadwalAmbilPage = lazy(() =>
+  import('./pages/customer/JadwalAmbilPage').then((m) => ({ default: m.JadwalAmbilPage })),
+);
+const ReferralPage = lazy(() =>
+  import('./pages/customer/ReferralPage').then((m) => ({ default: m.ReferralPage })),
+);
 // Varian desain beranda: dimuat hanya saat rute /varian dibuka.
 const HomeVariantA = lazy(() =>
   import('./pages/customer/HomeVariants').then((m) => ({ default: m.HomeVariantA })),
@@ -377,6 +404,15 @@ function RouteSwitch() {
   if (path === '/panduan-desain') return <PanduanDesainPage />;
   if (path === '/promo-musiman') return <PromoMusimanPage />;
   if (path === '/rekomendasi') return <RekomendasiPage />;
+  if (path === '/merch') return <MerchPage />;
+  if (path === '/nota-ncr') return <NotaNcrPage />;
+  if (path === '/pajak') return <PajakPage />;
+  if (path === '/loyalitas') return <LoyalitasPage />;
+  if (path === '/jam-buka') return <JamBukaPage />;
+  if (path === '/penawaran') return <PenawaranPage />;
+  if (path === '/penawaran-cepat') return <PenawaranCepatPage />;
+  if (path === '/jadwal-ambil') return <JadwalAmbilPage />;
+  if (path === '/referral') return <ReferralPage />;
 
   if (path === '/admin/login') return <AdminLoginPage />;
   if (path === '/workspace') return <WorkspaceSelectorPage />;

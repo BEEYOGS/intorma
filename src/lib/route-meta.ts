@@ -123,6 +123,42 @@ const STATIC_ROUTES: Record<string, RouteMeta> = {
     title: `Rekomendasi Paket Pelengkap — ${SITE_NAME}`,
     description: 'Temukan produk pelengkap cetak terbaik yang paling cocok dengan pesanan utama Anda.',
   },
+  '/merch': {
+    title: `Foto, Tote Bag, ID Card & Label Roll — ${SITE_NAME}`,
+    description: 'Kalkulator cepat cetak foto bingkai, tote bag custom, pin/ganci, ID card PVC, dan label roll.',
+  },
+  '/nota-ncr': {
+    title: `Nota NCR & Jersey Tim — ${SITE_NAME}`,
+    description: 'Simulasi harga buku nota NCR 1–4 ply dan jersey full print sublimasi tim.',
+  },
+  '/pajak': {
+    title: `Simulasi PPN/PPh 23 & vCard — ${SITE_NAME}`,
+    description: 'Hitung rincian faktur pajak pengadaan instansi dan buat payload vCard 3.0 kartu nama digital.',
+  },
+  '/loyalitas': {
+    title: `Tier Member & Simulasi DP — ${SITE_NAME}`,
+    description: 'Cek poin loyalitas pelanggan dan atur skema pembayaran DP serta pelunasan.',
+  },
+  '/jam-buka': {
+    title: `Jam Buka Studio (WIB) — ${SITE_NAME}`,
+    description: 'Status buka live dan jadwal operasional in.torma Singkawang dalam waktu WIB.',
+  },
+  '/penawaran': {
+    title: `Generator Surat Penawaran — ${SITE_NAME}`,
+    description: 'Susun surat penawaran harga cetak resmi lengkap dengan PPN opsional dan siap cetak PDF.',
+  },
+  '/penawaran-cepat': {
+    title: `Penawaran Instan Transparan — ${SITE_NAME}`,
+    description: 'Smart Quote Engine publik dengan diskon grosir, finishing, prioritas, PPN, dan DP.',
+  },
+  '/jadwal-ambil': {
+    title: `Jadwal Ambil & Antar — ${SITE_NAME}`,
+    description: 'Cek ketersediaan slot pengambilan di studio dan pengiriman kurir lokal Singkawang.',
+  },
+  '/referral': {
+    title: `Bonus Referral & FAQ Cepat — ${SITE_NAME}`,
+    description: 'Simulasi bonus ajak teman 5% dan pencarian jawaban cepat seputar pemesanan cetak.',
+  },
   '/chat': {
     title: `Pesan — ${SITE_NAME}`,
     description: 'Percakapan langsung dengan tim studio in.torma.',

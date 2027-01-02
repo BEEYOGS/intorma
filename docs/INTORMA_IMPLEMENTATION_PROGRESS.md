@@ -7,6 +7,38 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Porting 9 Halaman Publik Terakhir ke Vite SPA (Paritas Publik 100%) + Tautan Footer (2027-01-02)
+
+Menuntaskan porting seluruh halaman publik tersisa dari `app/*` ke Vite SPA (`dist/` produksi Vercel) sehingga tidak ada lagi rute publik khusus Next.js yang 404 di produksi (`UNPORTED_PUBLIC_COUNT=0`).
+
+- **9 halaman baru di `src/pages/customer/`** (`Header` + `main#konten` + `Footer`, `AppLink`, token `--v2-*`, dan helper `src/lib/*`):
+  - `MerchPage.tsx` → `/merch`
+  - `NotaNcrPage.tsx` → `/nota-ncr`
+  - `PajakPage.tsx` → `/pajak` (placeholder `Instansi / Usaha` diringkas ke `"Nama instansi / usaha"` di `PajakPage.tsx` & `app/pajak/page.tsx` agar tidak terpotong di grid 2 kolom)
+  - `LoyalitasPage.tsx` → `/loyalitas`
+  - `JamBukaPage.tsx` → `/jam-buka`
+  - `PenawaranPage.tsx` → `/penawaran`
+  - `PenawaranCepatPage.tsx` → `/penawaran-cepat`
+  - `JadwalAmbilPage.tsx` → `/jadwal-ambil`
+  - `ReferralPage.tsx` → `/referral`
+- **Routing, SEO & navigasi:**
+  - `src/App.tsx`: lazy import & route branch untuk 9 rute baru.
+  - `src/lib/route-meta.ts`: metadata SEO publik (terindeks) untuk 9 rute baru.
+  - `src/components/layout/Footer.tsx`: menambah tautan `Paket bundling` (`/paket`) dan `Hub alat cetak` (`/alat`) pada kolom `Layanan` (seimbang 6–6 dengan kolom `Akses & info`).
+- **Verifikasi:**
+  - `node scripts/recovery/restore-mutations.mjs --check` → bersih.
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - Guard subset (`route-meta`, `v2-tokens-complete`, `nav-redesign`, `bundle-contrast`) → **21/21 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata-only `api/index.js` dikembalikan dengan `git checkout -- api/index.js`).
+  - Paritas direktori `app/`: **`UNPORTED_PUBLIC_COUNT=0`**.
+  - Inspeksi visual dari `dist/` (`verify-vite-public-b2.mjs`, 2× DPR `1280×800`): 9/9 rute `sw === cw = 1280`, **`ERRORS=[]`**, plus verifikasi ulang `pubb2-pajak.png` (`"Nama instansi / usaha"` utuh).
+- **Belum terbukti / batasan jujur:**
+  - Jawaban FAQ di halaman `/referral` (`src/lib/faq-search.ts`) memuat nomor rekening hardcoded (`BCA 8171 7002 13`) — sengaja tidak diubah tanpa konfirmasi pemilik karena berkaitan dengan data bisnis.
+  - Deploy produksi pasca-push (`13bd2ea` dan commit baru ini) perlu diverifikasi ulang via `GET /api/health`.
+  - Suite penuh `npm test` (1.580+ tes) belum dijalankan ulang sejak porting batch Vite SPA ini; yang dijalankan adalah subset penjaga + RBAC + WA yang relevan.
+
+---
+
 ## Porting 9 Halaman Publik Pelanggan Batch 1 ke Vite SPA (2027-01-02)
 
 Mem-porting 9 halaman publik bernilai tinggi dari folder Next.js `app/*` ke Vite SPA (`dist/` produksi Vercel) agar dapat diakses langsung di `https://in-torma.vercel.app` tanpa 404.
