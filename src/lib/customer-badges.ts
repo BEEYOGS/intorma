@@ -26,11 +26,13 @@ export const PERHATIAN_MIN_ORDERS = 3;
 
 export const BADGE_TONE_CLASS: Record<CustomerBadgeTone, string> = {
   neutral:
-    'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+    'border-[var(--v2-border-strong)] bg-[var(--v2-bg-deep)] text-[var(--v2-text-muted)]',
   emerald:
-    'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success-fg)]',
-  amber: 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
-  rose: 'border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
+    'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]',
+  amber:
+    'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]',
+  rose:
+    'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]',
 };
 
 export type BadgeCustomerInput = Pick<

@@ -75,3 +75,23 @@ test('tidak ada teks --v2-text-inverse pada permukaan gelap --v2-bg-base/deep/la
   }
   assert.deepEqual(hits, [], `teks gelap di permukaan gelap ditemukan:\n${hits.join('\n')}`);
 });
+
+test('helper runtime src/lib/*.ts bebas alias token CSS v1', () => {
+  const dir = path.join(root, 'src/lib');
+  const files = fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts') && entry.name !== 'theme-color.ts')
+    .map((entry) => `src/lib/${entry.name}`);
+  const hits: string[] = [];
+  for (const rel of files) {
+    const lines = fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n').split('\n');
+    for (const [idx, line] of lines.entries()) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('*') || trimmed.startsWith('//')) continue;
+      if (LEGACY_TOKEN_RE.test(line)) {
+        hits.push(`${rel}:${idx + 1}: ${trimmed.slice(0, 120)}`);
+      }
+    }
+  }
+  assert.deepEqual(hits, [], `token CSS v1 ditemukan di src/lib/*.ts:\n${hits.join('\n')}`);
+});

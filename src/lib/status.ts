@@ -27,7 +27,7 @@ export const STATUS_META: Record<
   menunggu: {
     label: 'Menunggu konfirmasi',
     short: 'Menunggu',
-    color: 'var(--warning)',
+    color: 'var(--v2-warning-fg)',
     printColor: '#96590a',
     bgClass: 'bg-[var(--v2-warning-bg)]',
     textClass: 'text-[var(--v2-warning-fg)]',
@@ -39,7 +39,7 @@ export const STATUS_META: Record<
   dikerjakan: {
     label: 'Sedang dikerjakan',
     short: 'Dikerjakan',
-    color: 'var(--accent)',
+    color: 'var(--v2-text-accent)',
     printColor: '#0a0a0a',
     bgClass: 'bg-[var(--v2-info-bg)]',
     textClass: 'text-[var(--v2-info-fg)]',
@@ -50,7 +50,7 @@ export const STATUS_META: Record<
   revisi: {
     label: 'Revisi',
     short: 'Revisi',
-    color: 'var(--accent)',
+    color: 'var(--v2-text-accent)',
     printColor: '#0a0a0a',
     bgClass: 'bg-[var(--v2-bg-layer-02)]',
     textClass: 'text-[var(--v2-text-base)]',
@@ -61,7 +61,7 @@ export const STATUS_META: Record<
   selesai: {
     label: 'Selesai',
     short: 'Selesai',
-    color: 'var(--success)',
+    color: 'var(--v2-success-fg)',
     printColor: '#08754a',
     bgClass: 'bg-[var(--v2-success-bg)]',
     textClass: 'text-[var(--v2-success-fg)]',
@@ -72,7 +72,7 @@ export const STATUS_META: Record<
   batal: {
     label: 'Dibatalkan',
     short: 'Batal',
-    color: 'var(--danger)',
+    color: 'var(--v2-danger-fg)',
     printColor: '#a71f16',
     bgClass: 'bg-[var(--v2-danger-bg)]',
     textClass: 'text-[var(--v2-danger-fg)]',

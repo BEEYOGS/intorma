@@ -7,6 +7,28 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Migrasi Tuntas Token `--v2-*` di Helper `src/lib/*.ts` & Verifikasi `next:build` 78/78 (2027-01-02)
+
+Menyapu sisa alias CSS v1 di berkas runtime non-test `src/lib/*.ts` dan memverifikasi ulang build Next.js setelah seluruh perbaikan sesi ini.
+
+- **Migrasi token (`src/lib/customer-badges.ts`, `src/lib/qc.ts`, `src/lib/status.ts`):**
+  - `customer-badges.ts`: `BADGE_TONE_CLASS` pindah ke `--v2-border-strong`, `--v2-bg-deep`, `--v2-text-muted`, `--v2-success-*`, `--v2-warning-*`, `--v2-danger-*`.
+  - `qc.ts`: `QC_STATUS_META` pindah ke `--v2-warning-*`, `--v2-success-*`, `--v2-danger-*`, `--v2-bg-layer-02`, `--v2-text-muted`, `--v2-border-base`.
+  - `status.ts`: 5 properti `color` di `STATUS_META` pindah ke `--v2-warning-fg`, `--v2-text-accent`, `--v2-success-fg`, `--v2-danger-fg`.
+- **Penjaga regresi (`src/lib/v2-tokens-complete.test.ts`):**
+  - Menambah tes `helper runtime src/lib/*.ts bebas alias token CSS v1` (uji mutasi atomik pada `src/lib/qc.ts`: `MUTATION_EXIT=1`, dipulihkan bersih).
+  - Kini seluruh `src/**/*.tsx`, `app/**/*.tsx`, dan helper `src/lib/*.ts` dijaga otomatis bebas token CSS v1.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (`v2-tokens-complete`, `customer-badges`, `qc`, `qc-rework-ui`) → **30/30 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js` ikut diregenerasi karena `qc.ts` & `status.ts` dibundle server-side).
+  - `npm run next:build` → exit `0` (**78/78 halaman statis**).
+- **Belum terbukti / batasan jujur:**
+  - Audit visual browser langsung untuk halaman runtime Next.js (`app/`) belum dilakukan (baru terverifikasi lewat `next:build` 78/78).
+  - Tidak ada uji tulis ke DB/API produksi (GET-only) dan belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Perbaikan Bintang Pecahan `AdminReviewsPage` & Migrasi Token `EVENT_TYPE_META` (2027-01-02)
 
 Menindaklanjuti dua temuan minor dari audit batch 4 tanpa mengarang data libur SKB 2027.
