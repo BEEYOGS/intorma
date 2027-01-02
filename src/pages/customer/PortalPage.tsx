@@ -123,8 +123,8 @@ export function PortalPage() {
   }, [orders, statusFilter, query]);
 
   const reorderLink = (order: Order): string | null => {
-    if (!bootstrap.settings.reorderEnabled) return null;
-    const service = bootstrap.services.find((entry) => entry.id === order.service_id);
+    if (!bootstrap.settings?.reorderEnabled) return null;
+    const service = (bootstrap.services ?? []).find((entry) => entry.id === order.service_id);
     return service ? buildReorderHref(service, order) : null;
   };
 

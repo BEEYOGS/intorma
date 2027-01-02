@@ -58,9 +58,9 @@ export function AdminVendorsPage() {
     setError('');
     try {
       const [procurement, stock] = await Promise.all([api.adminGetProcurement(), api.adminGetInventory()]);
-      setSuppliers(procurement.suppliers);
-      setOrders(procurement.purchaseOrders);
-      setInventory(stock.items);
+      setSuppliers(procurement.suppliers ?? []);
+      setOrders(procurement.purchaseOrders ?? []);
+      setInventory(stock.items ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data vendor.');
     } finally {

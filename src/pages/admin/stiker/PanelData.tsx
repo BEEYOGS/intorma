@@ -76,6 +76,7 @@ export function PanelData({
           ref={inputRef}
           type="file"
           accept=".xlsx,.xls,.csv,.json,.html,.htm,.md,.txt,.tsv"
+          aria-label="Pilih berkas data nama stiker"
           className="sr-only"
           onChange={(e) => {
             terimaBerkas(e.target.files);

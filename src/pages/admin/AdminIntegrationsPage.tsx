@@ -767,6 +767,7 @@ export function AdminIntegrationsPage() {
               rows={3}
               value={rosterInput}
               onChange={(e) => setRosterInput(e.target.value)}
+              aria-label="Daftar roster pemain untuk ekstraksi"
               className="mt-3 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] p-2.5 font-mono text-[11.5px] text-[var(--v2-text-base)] focus:border-[var(--v2-border-focus)] focus-visible:outline-none"
             />
             <button

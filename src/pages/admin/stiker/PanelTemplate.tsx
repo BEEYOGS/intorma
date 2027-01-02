@@ -129,6 +129,7 @@ export function PanelTemplate({ settings, onSettingsChange, onTerapkanPengaturan
             ref={inputRef}
             type="file"
             accept=".json,application/json"
+            aria-label="Pilih berkas JSON template stiker"
             className="sr-only"
             onChange={(e) => {
               void muatDariBerkas(e.target.files?.[0] ?? null);

@@ -7,6 +7,34 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit Mobile `390×844` & A11y 118 Rute: Fix Crash `/admin/vendor`, Guard `PortalPage`, dan 7 `aria-label` Input (2027-01-02)
+
+Sweep CDP mobile (`390×844`) dengan respons API kosong/parsial sekaligus audit a11y dasar (`h1`, overflow horizontal, `alt` gambar, tombol/input tanpa label) menangkap 1 crash nyata pada `/admin/vendor` (`TypeError: Cannot read properties of undefined (reading 'map')` saat API tidak mengirim `suppliers`/`purchaseOrders`/`items`), 1 akses berisiko di `PortalPage`, dan 7 input/textarea tanpa nama aksesibel.
+
+- **`AdminVendorsPage.tsx` & `AdminProcurementPage.tsx`**: menjaga `suppliers`, `purchaseOrders`, dan `items` dengan fallback `?? []`.
+- **`PortalPage.tsx`**: menjaga `bootstrap.settings?.reorderEnabled` dan `bootstrap.services ?? []` agar tidak gagal bila `/api/bootstrap` parsial.
+- **Aksesibilitas (`aria-label`)**:
+  - `src/pages/admin/AdminMilestone200Page.tsx` & `app/admin/milestone-200/page.tsx` (`<textarea>` WhatsApp Lead Scoring).
+  - `src/pages/admin/AdminIntegrationsPage.tsx` (`<textarea>` Parser Draft Roster Jersey).
+  - `src/pages/admin/AdminBatchGeneratorPage.tsx` (2 `<input type="file" className="sr-only">`).
+  - `src/pages/admin/stiker/PanelData.tsx` & `PanelTemplate.tsx` (2 `<input type="file" className="sr-only">`).
+- **Produksi terverifikasi**: `GET https://in-torma.vercel.app/api/health` → `build.commit: "42e9e91b"`, `ok: true`, `db: "postgres"`, `latencyMs: 74`.
+- **Verifikasi:**
+  - `node scripts/recovery/restore-mutations.mjs --check` → `tidak ada sisa mutasi.`
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan via `git checkout -- api/index.js`).
+  - `npm run next:build` → exit `0` (`78/78` halaman statis).
+  - Guard terarah (`obsidian-geist-v2`, `clipboard`, `admin-headings`, `route-parity`, `procurement`) → **`40/40` lulus**.
+  - `verify-mobile-and-a11y.mjs` (`390×844`, 51 rute) → **`TOTAL_ROUTES=51 TOTAL_ISSUES=0`**.
+  - `verify-mobile-and-a11y-rest.mjs` (`390×844`, 44 rute, API parsial) → **`TOTAL_ROUTES=44 TOTAL_ISSUES=0`**.
+  - `verify-mobile-admin-core.mjs` (`390×844`, 23 rute admin inti terautentikasi) → **`CORE_ADMIN_ROUTES=23 ISSUES=0`**.
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi untuk commit baru ini belum dicek ulang di `/api/health` (terakhir terverifikasi live: `42e9e91b`).
+  - Suite penuh `npm test` (1.597 tes) belum dijalankan ulang pada ronde ini (yang dijalankan: 40 tes penjaga terarah + `lint` + `build` + `next:build` + 3 sweep CDP mobile/a11y).
+  - Pengujian perangkat GoWA live serta alur tulis checkout Midtrans dan unggah Google Drive E2E belum dijalankan di produksi.
+
+---
+
 ## Hardening Null-Safety Sisa 32 Rute Admin & Pulihkan Regresi Regex `/admin/konversi-data` (2027-01-02)
 
 Stress-test respons API kosong/parsial (`verify-empty-admin2.mjs`) terhadap **32 rute admin lainnya** menangkap 2 kegagalan (`control-center` dan `notifikasi`), sekaligus suite penuh `npm test` sebelumnya menangkap 1 regresi regex rute `/admin/konversi-data` akibat penggabungan kondisi `||` di `src/App.tsx`. Seluruhnya telah diperbaiki sehingga **57/57 rute admin** tahan respons kosong dan seluruh suite tes hijau.

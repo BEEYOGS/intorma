@@ -251,6 +251,7 @@ export function AdminBatchGeneratorPage() {
                 ref={jerseyFileRef}
                 type="file"
                 accept=".csv,.tsv,.txt,.xlsx,.xls"
+                aria-label="Pilih berkas CSV atau Excel jersey"
                 className="sr-only"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -416,6 +417,7 @@ export function AdminBatchGeneratorPage() {
                 ref={rosterFileRef}
                 type="file"
                 accept=".csv,.tsv,.txt,.xlsx,.xls"
+                aria-label="Pilih berkas CSV atau Excel roster"
                 className="sr-only"
                 onChange={(e) => {
                   const file = e.target.files?.[0];

@@ -193,6 +193,7 @@ export function AdminMilestone200Page() {
               rows={2}
               value={leadMsg}
               onChange={(e) => setLeadMsg(e.target.value)}
+              aria-label="Pesan WhatsApp prospek untuk dinilai"
               className="oc-input w-full rounded-[4px] p-2.5 text-xs"
             />
             <div className="flex items-center justify-between gap-2">

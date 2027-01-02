@@ -856,9 +856,9 @@ export function AdminProcurementPage() {
         api.adminGetProcurement(),
         api.adminGetInventory(),
       ]);
-      setSuppliers(procurement.suppliers);
-      setOrders(procurement.purchaseOrders);
-      setItems(inventory.items);
+      setSuppliers(procurement.suppliers ?? []);
+      setOrders(procurement.purchaseOrders ?? []);
+      setItems(inventory.items ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data pengadaan.');
     } finally {
