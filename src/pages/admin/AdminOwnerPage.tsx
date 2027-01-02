@@ -105,7 +105,7 @@ export function AdminOwnerPage() {
     api
       .adminGetInventory()
       .then((res) => {
-        if (alive) setInventory(res.items);
+        if (alive) setInventory(res.items ?? []);
       })
       .catch(() => {});
     adminFetch('/api/admin/ops/receivables', undefined, onUnauth)

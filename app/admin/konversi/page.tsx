@@ -159,6 +159,7 @@ export default function AdminKonversiPage() {
             rows={12}
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            aria-label="Data sumber untuk dikonversi"
             className="oc-input oc-chat-scrollbar w-full rounded-[6px] p-3 font-mono text-xs"
           />
         </div>
@@ -170,6 +171,7 @@ export default function AdminKonversiPage() {
             rows={12}
             readOnly
             value={output}
+            aria-label="Hasil konversi data"
             className="oc-chat-scrollbar w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] p-3 font-mono text-xs text-[var(--v2-text-muted)]"
           />
         </div>

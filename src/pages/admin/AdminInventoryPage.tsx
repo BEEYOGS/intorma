@@ -67,8 +67,8 @@ export function AdminInventoryPage() {
     setError('');
     try {
       const response = await api.adminGetInventory();
-      setItems(response.items);
-      setMovements(response.movements);
+      setItems(response.items ?? []);
+      setMovements(response.movements ?? []);
       setAudit(response.audit);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat inventaris.');

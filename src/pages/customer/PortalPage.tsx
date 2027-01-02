@@ -65,7 +65,7 @@ export function PortalPage() {
       const res = await api.customerAuth(wa);
       setCustomer(res.customer);
       setSavedCustomer(res.customer);
-      setOrders(res.orders);
+      setOrders(res.orders ?? []);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Gagal memuat portal.');
     } finally {
@@ -91,8 +91,8 @@ export function PortalPage() {
  try {
  const res = await api.customerAuth(cleanWa);
  setCustomer(res.customer);
- setSavedCustomer(res.customer.wa ? res.customer : null);
- setOrders(res.orders);
+ setSavedCustomer(res.customer?.wa ? res.customer : null);
+ setOrders(res.orders ?? []);
  if (res.notice) {
  showToast(res.notice, 'info');
  } else {

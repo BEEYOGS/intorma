@@ -7,6 +7,29 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit `setState` Parsial, Label `app/admin/konversi`, Smoke Test Live, & Suite Penuh 1.597/1.597 (2027-01-02)
+
+Audit lanjutan `setX(res.arr)` di seluruh `src/pages/**/*.tsx`, textarea `app/admin/**/*.tsx`, serta smoke test GET produksi menemukan 4 celah fallback `?? []` di `AdminInventoryPage`, `AdminOwnerPage`, dan `PortalPage`, plus 2 `<textarea>` tanpa `aria-label` di `app/admin/konversi/page.tsx`.
+
+- **`AdminInventoryPage.tsx`**: menjaga `response.items ?? []` dan `response.movements ?? []`.
+- **`AdminOwnerPage.tsx`**: menjaga `res.items ?? []`.
+- **`PortalPage.tsx`**: menjaga `res.orders ?? []` (2 lokasi) dan `res.customer?.wa ? res.customer : null`.
+- **`app/admin/konversi/page.tsx`**: menambahkan `aria-label` pada kedua `<textarea>` (data sumber & hasil konversi).
+- **Smoke test GET produksi (`in-torma.vercel.app`)**:
+  - `GET /api/health` → `build.commit: "c6c4cae2"`, `ok: true`, `db: "postgres"`, `latencyMs: 98ms`.
+  - Seluruh 9 endpoint publik/SEO/PWA/API (`/`, `/alat`, `/paket`, `/order`, `/kalkulator`, `/sitemap.xml`, `/robots.txt`, `/manifest.webmanifest`, `/api/bootstrap`) → **`200 OK`**.
+- **Verifikasi:**
+  - `node scripts/recovery/restore-mutations.mjs --check` → `tidak ada sisa mutasi.`
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm test` (suite penuh) → **`1597/1597` lulus (`fail 0`, `69.1s`)**.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+  - `npm run next:build` → exit `0` (`78/78` halaman statis).
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi untuk commit baru ini belum dicek ulang di `/api/health` (terakhir terverifikasi live: `c6c4cae2`).
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) serta alur tulis checkout Midtrans dan unggah Google Drive E2E belum diuji di produksi.
+
+---
+
 ## Audit Mobile `390×844` & A11y 118 Rute: Fix Crash `/admin/vendor`, Guard `PortalPage`, dan 7 `aria-label` Input (2027-01-02)
 
 Sweep CDP mobile (`390×844`) dengan respons API kosong/parsial sekaligus audit a11y dasar (`h1`, overflow horizontal, `alt` gambar, tombol/input tanpa label) menangkap 1 crash nyata pada `/admin/vendor` (`TypeError: Cannot read properties of undefined (reading 'map')` saat API tidak mengirim `suppliers`/`purchaseOrders`/`items`), 1 akses berisiko di `PortalPage`, dan 7 input/textarea tanpa nama aksesibel.
