@@ -224,6 +224,11 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
     description: 'Ubah berkas XLSX/XLS, CSV, JSON, HTML, Markdown, TSV, atau TXT menjadi tabel lalu unduh Excel/CSV langsung di browser.',
     noindex: true,
   },
+  '/admin/konversi': {
+    title: `Konversi Data — Admin ${SITE_NAME}`,
+    description: 'Ubah berkas XLSX/XLS, CSV, JSON, HTML, Markdown, TSV, atau TXT menjadi tabel lalu unduh Excel/CSV langsung di browser.',
+    noindex: true,
+  },
   '/admin/batch': {
     title: `Batch Jersey & Roster — Admin ${SITE_NAME}`,
     description: 'Generator batch roster Jersey (plugjrsy, toleransi susut press ±2 cm) dan mapping CSV/Excel ID Card atau stiker nama.',

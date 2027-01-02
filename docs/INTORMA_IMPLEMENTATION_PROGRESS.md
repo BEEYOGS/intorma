@@ -7,6 +7,29 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Penjaga Permanen Paritas Rute `app/` vs Vite `src/App.tsx` + Alias `/admin/konversi` (2027-01-02)
+
+Mencegah terulangnya kasus halaman hanya ada di `app/` sementara produksi Vercel men-deploy Vite SPA (`dist/`).
+
+- **`src/lib/route-parity.test.ts`**: menambahkan 3 tes penjaga permanen:
+  1. Seluruh halaman publik `app/*/page.tsx` ter-route di `src/App.tsx`.
+  2. Seluruh halaman admin `app/admin/*/page.tsx` (selain alias Next.js `desain`/`owner` dan dinamis `pesanan`) ter-route di `src/App.tsx`.
+  3. Seluruh 18 tautan kartu di `AlatPage.tsx` (`PUBLIC_TOOLS`) menunjuk ke rute valid di `src/App.tsx`.
+- **Temuan nyata yang langsung tertangkap**: `/admin/konversi` ada di `app/admin/konversi/page.tsx` namun di Vite baru tersedia sebagai `/admin/konversi-data`.
+  - `src/App.tsx`: menambahkan alias `path === '/admin/konversi'` → `AdminDataConvertPage`.
+  - `src/lib/route-meta.ts`: menambahkan metadata `noindex` untuk `/admin/konversi` (ditangkap oleh `route-meta.test.ts`).
+- **Verifikasi:**
+  - Uji mutasi (menghapus `'/paket'` dari `src/App.tsx`) → **`MUTATION_EXIT=1`**, dipulihkan dan `node scripts/recovery/restore-mutations.mjs --check` → bersih.
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `src/lib/route-parity.test.ts` + `src/lib/route-meta.test.ts` → **10/10 lulus**.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+  - **Produksi (`GET https://in-torma.vercel.app/api/health`)**: `ok: true`, `db: "postgres"`, `latencyMs: 48`, `midtrans: true (production)`, `wa: true (gowa)`, `drive: true`, **`build.commit: "a001f576"`**.
+- **Belum terbukti / batasan jujur:**
+  - Commit baru ini belum diverifikasi ulang di `/api/health` produksi.
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) belum diuji langsung terhadap perangkat WhatsApp produksi.
+
+---
+
 ## Migrasi 7 Pemanggilan Clipboard `app/admin/*` ke `copyText()` & Perluasan Penjaga (2027-01-02)
 
 Menutup sisa 7 pemanggilan `navigator.clipboard.writeText()` langsung pada folder Next.js `app/admin/*` agar seluruh repo (`src/` dan `app/`) memakai satu jalur aman `copyText()` dari `src/lib/clipboard.ts`.
