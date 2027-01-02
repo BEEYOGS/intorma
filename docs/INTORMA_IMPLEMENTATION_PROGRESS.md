@@ -7,6 +7,28 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit Visual Alat Produksi (8 Halaman) & Perbaikan Kontras `AdminImageToolPage` (2027-01-02)
+
+Melanjutkan QA visual Chrome headless CDP (2× DPR, `1280×800`) untuk seluruh alat produksi: `/admin/tools`, `/admin/stiker`, `/admin/batch`, `/admin/gambar`, `/admin/qr`, `/admin/fisika`, `/admin/core-engine`, dan `/admin/konversi-data`.
+
+- **Perbaikan kontras state kosong (`src/pages/admin/AdminImageToolPage.tsx`):**
+  - Panel pratinjau sebelumnya selalu menampilkan pola checkerboard terang (`#d4d4d4` / `#f5f5f5`) bahkan saat belum ada gambar, sehingga teks `--v2-text-muted` (`Unggah gambar untuk mulai.`) nyaris tak terbaca.
+  - Diperbaiki agar state kosong memakai bingkai gelap `border-dashed border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]` selaras dengan Studio Console (`AdminDataConvertPage`), dan checkerboard transparansi hanya aktif ketika `pratinjau` sudah ada.
+- **Penjaga regresi (`src/lib/gambar/ui-gambar.test.ts`):**
+  - Menambah tes `checkerboard terang hanya tampil setelah ada pratinjau agar kontras state kosong terjaga`.
+  - Uji mutasi atomik (`pratinjau` → `true` pada `style={...}`): gagal sesuai ekspektasi (`MUTATION_EXIT=1`), dipulihkan bersih.
+- **Verifikasi:**
+  - `npm run lint` → exit `0`.
+  - Guard subset (`gambar/ui-gambar`, `gambar/operasi`, `v2-tokens-complete`) → **24/24 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata-only `api/index.js` dikembalikan).
+  - Screenshot Chrome headless CDP (2× DPR, `1280×800`, `sw === cw`, `ERRORS=[]`): `/admin/tools`, `/admin/stiker`, `/admin/batch`, `/admin/gambar`, `/admin/qr`, `/admin/fisika`, `/admin/core-engine`, `/admin/konversi-data`.
+- **Belum terbukti / batasan jujur:**
+  - Interaksi unggah gambar nyata di `/admin/gambar` (untuk menguji visual checkerboard saat `pratinjau` aktif) dan ekspor PDF/SVG belum diotomatisasi dalam harness CDP ini.
+  - Halaman runtime Next.js (`app/`) dan sisa rute admin (`/admin/pengaturan/control-center`, `/admin/rules-spk`, `/admin/integrations`, `/admin/lapangan`) belum diaudit visual pada sesi ini.
+  - Tidak ada uji tulis ke DB/API produksi (GET-only) dan belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Audit Visual Admin Batch 4 (6 Halaman) & Label Bahasa Indonesia `AdminOpsExtPage` (2027-01-02)
 
 Melanjutkan QA visual Chrome headless CDP (2× DPR, `1280×800`) untuk `/admin/kalender`, `/admin/ulasan`, `/admin/notifikasi`, `/admin/pesan`, `/admin/absen`, dan `/admin/aset-training`.

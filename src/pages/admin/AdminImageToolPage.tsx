@@ -331,14 +331,22 @@ export function AdminImageToolPage() {
               </div>
             </div>
             <div
-              className="mt-4 flex min-h-[320px] items-center justify-center overflow-auto rounded-[var(--radius-md)] border border-[var(--v2-border-base)] p-4"
-              style={{
-                backgroundImage:
-                  'linear-gradient(45deg, #d4d4d4 25%, transparent 25%), linear-gradient(-45deg, #d4d4d4 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d4d4d4 75%), linear-gradient(-45deg, transparent 75%, #d4d4d4 75%)',
-                backgroundSize: '20px 20px',
-                backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
-                backgroundColor: '#f5f5f5',
-              }}
+              className={`mt-4 flex min-h-[320px] items-center justify-center overflow-auto rounded-[var(--radius-md)] border p-4 ${
+                pratinjau
+                  ? 'border-[var(--v2-border-base)]'
+                  : 'border-dashed border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)]'
+              }`}
+              style={
+                pratinjau
+                  ? {
+                      backgroundImage:
+                        'linear-gradient(45deg, #d4d4d4 25%, transparent 25%), linear-gradient(-45deg, #d4d4d4 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d4d4d4 75%), linear-gradient(-45deg, transparent 75%, #d4d4d4 75%)',
+                      backgroundSize: '20px 20px',
+                      backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
+                      backgroundColor: '#f5f5f5',
+                    }
+                  : undefined
+              }
             >
               {pratinjau ? (
                 <img

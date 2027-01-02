@@ -38,3 +38,8 @@ test('halaman alat gambar: terdaftar di rute, nav, dan meta', () => {
   assert.match(meta, /'\/admin\/gambar'/);
   assert.match(meta, /noindex: true/);
 });
+
+test('halaman alat gambar: checkerboard terang hanya tampil setelah ada pratinjau agar kontras state kosong terjaga', () => {
+  assert.match(halaman, /style=\{\s*pratinjau\s*\?/);
+  assert.match(halaman, /bg-\[var\(--v2-bg-deep\)\]/);
+});
