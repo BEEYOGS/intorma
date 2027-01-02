@@ -186,6 +186,30 @@ const AdminChatPage = lazy(() =>
 const AdminNotificationsPage = lazy(() =>
   import('./pages/admin/AdminNotificationsPage').then((m) => ({ default: m.AdminNotificationsPage })),
 );
+const AdminKasirPage = lazy(() =>
+  import('./pages/admin/AdminKasirPage').then((m) => ({ default: m.AdminKasirPage })),
+);
+const AdminHppPage = lazy(() =>
+  import('./pages/admin/AdminHppPage').then((m) => ({ default: m.AdminHppPage })),
+);
+const AdminGrosirPage = lazy(() =>
+  import('./pages/admin/AdminGrosirPage').then((m) => ({ default: m.AdminGrosirPage })),
+);
+const AdminImposisiPage = lazy(() =>
+  import('./pages/admin/AdminImposisiPage').then((m) => ({ default: m.AdminImposisiPage })),
+);
+const AdminSablonUvPage = lazy(() =>
+  import('./pages/admin/AdminSablonUvPage').then((m) => ({ default: m.AdminSablonUvPage })),
+);
+const AdminSignageProPage = lazy(() =>
+  import('./pages/admin/AdminSignageProPage').then((m) => ({ default: m.AdminSignageProPage })),
+);
+const AdminMilestone200Page = lazy(() =>
+  import('./pages/admin/AdminMilestone200Page').then((m) => ({ default: m.AdminMilestone200Page })),
+);
+const AdminAutopilotPage = lazy(() =>
+  import('./pages/admin/AdminAutopilotPage').then((m) => ({ default: m.AdminAutopilotPage })),
+);
 
 function CreativeToolGuard({ children }: { children: React.ReactNode }) {
   const role = getEffectiveWorkspaceRole();
@@ -315,6 +339,14 @@ function RouteSwitch() {
   if (path === '/admin/insiden') return <AdminIncidentsPage />;
   if (path === '/admin/aset-training') return <AdminOpsExtPage />;
   if (path === '/admin/rules-spk') return <AdminV4MetaPage />;
+  if (path === '/admin/kasir') return <AdminKasirPage />;
+  if (path === '/admin/hpp') return <AdminHppPage />;
+  if (path === '/admin/grosir') return <AdminGrosirPage />;
+  if (path === '/admin/imposisi') return <AdminImposisiPage />;
+  if (path === '/admin/sablon-uv') return <AdminSablonUvPage />;
+  if (path === '/admin/signage-pro') return <AdminSignageProPage />;
+  if (path === '/admin/milestone-200') return <AdminMilestone200Page />;
+  if (path === '/admin/autopilot') return <AdminAutopilotPage />;
   if (path === '/admin/notifikasi') return <AdminNotificationsPage />;
 
   return (

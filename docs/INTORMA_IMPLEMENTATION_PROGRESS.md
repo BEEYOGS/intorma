@@ -7,6 +7,35 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Porting 8 Halaman Alat Admin ke Vite SPA (`dist/` Produksi Vercel) (2027-01-02)
+
+Menindaklanjuti laporan 404 pada produksi (`https://in-torma.vercel.app`) karena `vercel.json` men-deploy Vite SPA (`dist/`), sementara 8 alat admin tersebut sebelumnya hanya ada di folder Next.js `app/admin/*`.
+
+- **8 halaman baru di `src/pages/admin/`** (memakai `AdminShell` + modul kalkulator `src/lib/*` yang sama, termasuk perbaikan label `HPP (Rp)` di `AdminAutopilotPage` dan grid 2 kolom `Standing Banner` di `AdminSablonUvPage`):
+  - `AdminKasirPage.tsx` → `/admin/kasir` (`Tutup Kasir & QC`)
+  - `AdminHppPage.tsx` → `/admin/hpp` (`Kalkulator HPP`)
+  - `AdminGrosirPage.tsx` → `/admin/grosir` (`Kalkulator Grosir`)
+  - `AdminImposisiPage.tsx` → `/admin/imposisi` (`Imposisi & Roll`)
+  - `AdminSablonUvPage.tsx` → `/admin/sablon-uv` (`Sablon, DTF & UV`)
+  - `AdminSignageProPage.tsx` → `/admin/signage-pro` (`Signage & Lembur`)
+  - `AdminMilestone200Page.tsx` → `/admin/milestone-200` (`Wave 200 Hub`)
+  - `AdminAutopilotPage.tsx` → `/admin/autopilot` (`Autopilot v2`, memakai `getAdminToken()` dari `src/lib/api.ts`)
+- **Integrasi routing, sidebar, RBAC & SEO:**
+  - `src/App.tsx`: lazy import & route branch untuk 8 path baru.
+  - `src/components/layout/admin-nav.ts`: tambah 8 `AdminNavKey` & item menu (seluruh label `<= 17` karakter).
+  - `src/lib/workspace-session.ts`: `milestone-200` & `autopilot` khusus `OWNER`; 6 kalkulator operasional masuk `ADMIN`, 4 relevan ke `PRODUCTION`, dan `kasir` ke `INVENTORY_QC`.
+  - `src/lib/route-meta.ts`: metadata `noindex` untuk seluruh 8 rute.
+- **Verifikasi:**
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - Guard subset (`admin-nav-and-nullsafe`, `nav-redesign`, `route-meta`, `v2-tokens-complete`, `workspace-session`) → **25/25 lulus**.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js`; diff metadata-only `api/index.js` dikembalikan).
+  - Screenshot langsung dari bundle produksi Vite `dist/` (Chrome headless CDP 2× DPR, `1280×800`, `sw === cw`): seluruh 8 rute merender konten asli tanpa 404 maupun overflow horizontal. *(Catatan jujur: 1 error konsol di log CDP muncul saat harness membuka `/` dengan mock `settings: {}` kosong — bukan pada 8 rute admin yang di-porting.)*
+- **Belum terbukti / batasan jujur:**
+  - Rute `app/admin/*` dan publik lainnya yang masih hanya ada di `app/` (mis. `/admin/deadline`, `/admin/engine`, `/admin/keuangan`, `/paket`, `/bandingkan-paket`, dll.) belum di-porting ke Vite SPA pada ronde ini.
+  - Verifikasi produksi pasca-push (`GET /api/health` dan cek HTTP/visual produksi) belum dijalankan sampai deploy Vercel selesai.
+
+---
+
 ## Polish Label `HPP (Rp)` `/admin/autopilot` & Grid Select `/admin/sablon-uv` (2027-01-02)
 
 Menindaklanjuti dua catatan visual minor dari audit 8 alat admin khusus Next.js.

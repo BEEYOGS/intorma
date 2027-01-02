@@ -4,19 +4,23 @@ import {
   BarChart3,
   Bell,
   Boxes,
+  Calculator,
   CalendarDays,
+  CheckSquare,
   ClipboardList,
   Crown,
   Factory,
   FileSpreadsheet,
   FlaskConical,
   Layers3,
+  LayoutGrid,
   Link2,
   MapPinned,
   MessageSquare,
   MessageSquareQuote,
   MessagesSquare,
   PenTool,
+  Percent,
   QrCode,
   Settings2,
   Shirt,
@@ -66,6 +70,14 @@ export type AdminNavKey =
   | 'incidents'
   | 'aset-training'
   | 'rules-spk'
+  | 'kasir'
+  | 'hpp'
+  | 'grosir'
+  | 'imposisi'
+  | 'sablon-uv'
+  | 'signage-pro'
+  | 'milestone-200'
+  | 'autopilot'
   | 'integrations'
   | 'system';
 
@@ -137,6 +149,22 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Pemilik',
     icon: Crown,
     keywords: ['yogi', 'owner', 'omzet', 'ringkasan', 'keputusan'],
+  },
+  {
+    key: 'autopilot',
+    href: '/admin/autopilot',
+    label: 'Autopilot v2',
+    group: 'Pemilik',
+    icon: Sparkles,
+    keywords: ['autopilot', 'sla', 'rfm', 'margin', 'digest', 'kapasitas'],
+  },
+  {
+    key: 'milestone-200',
+    href: '/admin/milestone-200',
+    label: 'Wave 200 Hub',
+    group: 'Pemilik',
+    icon: Crown,
+    keywords: ['wave', '200', 'event bus', 'negosiasi', 'lead scoring', 'runway'],
   },
   {
     key: 'studio',
@@ -219,6 +247,46 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     keywords: ['fisika', 'kertas', 'gulungan', 'tinta', 'kering', 'kaliber'],
   },
   {
+    key: 'hpp',
+    href: '/admin/hpp',
+    label: 'Kalkulator HPP',
+    group: 'Produksi',
+    icon: Percent,
+    keywords: ['hpp', 'margin', 'laba', 'modal', 'harga jual'],
+  },
+  {
+    key: 'grosir',
+    href: '/admin/grosir',
+    label: 'Kalkulator Grosir',
+    group: 'Produksi',
+    icon: Tag,
+    keywords: ['grosir', 'diskon', 'kuantitas', 'finishing', 'mata ayam', 'tinta'],
+  },
+  {
+    key: 'imposisi',
+    href: '/admin/imposisi',
+    label: 'Imposisi & Roll',
+    group: 'Produksi',
+    icon: LayoutGrid,
+    keywords: ['imposisi', 'a3', 'a4', 'roll', 'cmyk', 'waste'],
+  },
+  {
+    key: 'sablon-uv',
+    href: '/admin/sablon-uv',
+    label: 'Sablon, DTF & UV',
+    group: 'Produksi',
+    icon: Shirt,
+    keywords: ['sablon', 'dtf', 'uv', 'flatbed', 'standing banner', 'roll-up'],
+  },
+  {
+    key: 'signage-pro',
+    href: '/admin/signage-pro',
+    label: 'Signage & Lembur',
+    group: 'Produksi',
+    icon: Calculator,
+    keywords: ['signage', 'neon flex', 'car wrap', 'plakat', 'jersey', 'lembur'],
+  },
+  {
     key: 'orders',
     href: '/admin',
     label: 'Pesanan',
@@ -241,6 +309,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Operasional',
     icon: Wallet,
     keywords: ['bayar', 'midtrans', 'invoice'],
+  },
+  {
+    key: 'kasir',
+    href: '/admin/kasir',
+    label: 'Tutup Kasir & QC',
+    group: 'Operasional',
+    icon: CheckSquare,
+    keywords: ['kasir', 'laci', 'qc', 'checklist', 'sisa roll', 'promo'],
   },
   {
     key: 'inventory',
