@@ -21,16 +21,17 @@ Port murni dengan **paritas 100%** terhadap aturan bisnis inti **BEEYOGS/intorma
 ## Hasil Benchmark Native `-O3` (Windows x86-64, Clang 23.1.7 + xwin)
 | Benchmark | Median (ns/iter) | p95 (ns/iter) | Peak RSS |
 |---|---:|---:|---:|
-| `intorma_core.bench_wa_receipt` | `1.76` | `1.93` | `3.7 MiB` |
-| `intorma_core.bench_thr_allowance` | `1.88` | `2.09` | `3.7 MiB` |
-| `intorma_core.bench_preflight_dpi` | `2.30` | `2.41` | `3.7 MiB` |
-| `intorma_core.bench_cashflow_runway` | `2.54` | `2.80` | `3.7 MiB` |
-| `intorma_core.bench_express_quote` | `2.63` | `2.80` | `3.7 MiB` |
-| `intorma_core.bench_tax_invoice` | `2.65` | `2.85` | `3.7 MiB` |
-| `intorma_core.bench_rfm_score` | `3.35` | `3.46` | `3.7 MiB` |
-| `intorma_core.bench_churn_risk` | `3.57` | `3.76` | `3.7 MiB` |
-| `intorma_core.bench_impose_sheet` | `6.31` | `6.72` | `3.7 MiB` |
-| `intorma_core.bench_spk_risk` | `6.42` | `6.95` | `3.7 MiB` |
+| `intorma_core.bench_wa_receipt` | `1.75` | `2.16` | `3.7 MiB` |
+| `intorma_core.bench_thr_allowance` | `1.85` | `2.32` | `3.7 MiB` |
+| `intorma_core.bench_preflight_dpi` | `2.30` | `2.35` | `3.7 MiB` |
+| `intorma_core.bench_cashflow_runway` | `2.54` | `2.59` | `3.7 MiB` |
+| `intorma_core.bench_express_quote` | `2.62` | `2.65` | `3.7 MiB` |
+| `intorma_core.bench_tax_invoice` | `2.76` | `2.88` | `3.7 MiB` |
+| `intorma_core.bench_rfm_score` | `3.37` | `3.49` | `3.7 MiB` |
+| `intorma_core.bench_churn_risk` | `3.57` | `3.63` | `3.7 MiB` |
+| `intorma_core.bench_sticker_sheet` | `6.23` | `6.30` | `3.7 MiB` |
+| `intorma_core.bench_impose_sheet` | `6.29` | `6.79` | `3.7 MiB` |
+| `intorma_core.bench_spk_risk` | `6.35` | `8.86` | `3.7 MiB` |
 
 ## Verifikasi & Build
 ```powershell

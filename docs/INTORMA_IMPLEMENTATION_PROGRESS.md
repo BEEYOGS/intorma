@@ -7,6 +7,24 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Verifikasi Penuh Milestone 40/40 Blood WASM Live (`8a31c704`), 11 Benchmark `-O3`, & 1.611/1.611 Tes (2027-01-02)
+
+Mengonfirmasi deploy produksi **`8a31c704`** (40/40 simbol WASM + 19 operasi live `/api/integrations/blood/compute`) sudah aktif, mengeksekusi seluruh 11 benchmark native `-O3` (termasuk `bench_sticker_sheet`), serta lulus suite penuh `npm test` dan `next:build`.
+
+- **`blood/README.md`**: memperbarui tabel hasil benchmark native `-O3` ke 11 benchmark (`bench_sticker_sheet`: **`6.23` ns/iter**, p95 `6.30`, seluruhnya **`3.7 MiB` peak RSS**).
+- **Produksi terverifikasi live (`8a31c704`)**: `GET /api/health` → `ok: true`, `db: "postgres"`, `latencyMs: 47ms`.
+- **Verifikasi:**
+  - `blood bench --samples 15 --warmup-ms 100 --min-ms 250` → **11 benchmark `-O3` lulus** (`1.75`–`6.35` ns/iter median, `3.7 MiB` peak RSS).
+  - `node scripts/recovery/restore-mutations.mjs --check` → `tidak ada sisa mutasi.`
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm test` (suite penuh) → **`1.611/1.611` lulus (`fail 0`, `66.7s`)**.
+  - `npm run next:build` → exit `0` (`78/78` halaman statis).
+- **Belum terbukti / batasan jujur:**
+  - Endpoint terautentikasi `/api/admin/blood-status` di produksi belum dipanggil langsung (membutuhkan token admin).
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) serta alur tulis checkout Midtrans dan unggah Google Drive E2E belum diuji di produksi.
+
+---
+
 ## Blood Lang `production_math.blood`: Milestone 40/40 Simbol WASM & 19 Operasi Live API (2027-01-02)
 
 Menambahkan modul **`blood/src/production_math.blood`** (paritas `sticker-sheet.ts`, `margin-check.ts`, dan `cashback-promo.ts`, 0 temuan `blood lint` setelah `unwired_export` `evaluate_margin_health`/`margin_status_code` langsung diekspor), mencapai milestone **40/40 simbol `@export` WASM** (`11.828 B`), **19 operasi live** di `POST /api/integrations/blood/compute` (`api/index.js` `1.115,17 kB`), dan **19 operasi** pada dropdown `/admin/integrations`.
