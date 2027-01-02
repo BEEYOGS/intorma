@@ -7,6 +7,25 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Audit Visual 4 Rute Admin Terakhir & Suite Tes Penuh 1.583/1.583 Lulus (2027-01-02)
+
+Menuntaskan sapuan QA visual Chrome headless CDP (2× DPR, `1280×800`) untuk seluruh rute admin tersisa (`/admin/pengaturan/control-center`, `/admin/rules-spk`, `/admin/integrations`, `/admin/lapangan`) sekaligus verifikasi suite tes penuh setelah rangkaian perbaikan UI/UX, null-safety, dan kontras.
+
+- **QA visual (Chrome headless CDP 2× DPR, `1280×800`, `sw === cw`, `ERRORS=[]`):**
+  - `/admin/pengaturan/control-center` (`Pusat Kebijakan & UMK`) — rapi, badge risiko/versi & nilai `50 %` konsisten.
+  - `/admin/rules-spk` (`Multi-SPK, Custom Fields & Rules`) — layout 2×2 tajam tanpa overflow.
+  - `/admin/integrations` (`Integrasi & API`) — kartu 3 kolom provider (`PostgreSQL`, `WhatsApp (GOWA)`, `Midtrans Core API`), panel keamanan webhook, dan widget diagnostik tampil bersih.
+  - `/admin/lapangan` (`Tim Lapangan`) — metrik status, estimasi jarak, dan kartu tugas instalasi kontras tinggi.
+- **Verifikasi penuh:**
+  - `npm test` → **1.583/1.583 lulus (0 gagal)**, durasi `75.6s` (unit, PGlite SQL, RBAC, CSP, kontras `--v2-*`, dan penjaga UI).
+  - Tidak ada perubahan kode sumber aplikasi pada ronde ini (hanya catatan progres).
+- **Belum terbukti / batasan jujur:**
+  - Halaman runtime Next.js (`app/`) belum diaudit ulang secara visual di browser pada sesi ini (terakhir `next:build` 78/78 halaman statis lulus di commit `749fb90`).
+  - Interaksi tulis/mutasi nyata (unggah gambar, simpan form, ekspor PDF/SVG) belum diotomatisasi terhadap backend produksi (verifikasi produksi tetap GET-only).
+  - Belum diuji di perangkat fisik atau browser non-Blink.
+
+---
+
 ## Audit Visual Alat Produksi (8 Halaman) & Perbaikan Kontras `AdminImageToolPage` (2027-01-02)
 
 Melanjutkan QA visual Chrome headless CDP (2× DPR, `1280×800`) untuk seluruh alat produksi: `/admin/tools`, `/admin/stiker`, `/admin/batch`, `/admin/gambar`, `/admin/qr`, `/admin/fisika`, `/admin/core-engine`, dan `/admin/konversi-data`.
