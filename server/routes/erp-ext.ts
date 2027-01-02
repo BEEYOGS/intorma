@@ -16,11 +16,14 @@ import {
   bloodExpressQuote,
   bloodImposeSheets,
   bloodLoyaltySummary,
+  bloodMarginMinPrice,
   bloodPrintPreflight,
   bloodRfmTotal,
   bloodRoundPrettyPrice,
   bloodRunwayTenths,
+  bloodSeasonalCashback,
   bloodSpandukAreaTotal,
+  bloodStickerSheetA3,
   bloodTaxInvoice,
   bloodThrAllowance,
   bloodWebhookBackoffSec,
@@ -211,6 +214,28 @@ export function mountErpExtRoutes(app: express.Express): void {
       case 'loyalty_points': {
         const r = await bloodLoyaltySummary(num('totalSpendRupiah'));
         return res.json({ ok: true, op, result: r.pointsEarned, detail: r, engine: r.engine });
+      }
+      case 'sticker_sheets': {
+        const r = await bloodStickerSheetA3(
+          num('itemWidthCm', 5),
+          num('itemHeightCm', 5),
+          num('qty', 100),
+          num('gapCm', 0.3),
+        );
+        return res.json({ ok: true, op, result: r.sheetsNeeded, detail: r, engine: r.engine });
+      }
+      case 'margin_min_price': {
+        const r = await bloodMarginMinPrice(num('hpp'));
+        return res.json({ ok: true, op, result: r.recommendedMinPrice, engine: r.engine });
+      }
+      case 'seasonal_cashback': {
+        const r = await bloodSeasonalCashback(
+          num('amount'),
+          num('minOrder'),
+          num('cashbackPercent'),
+          num('maxCashback'),
+        );
+        return res.json({ ok: true, op, result: r.cashback, engine: r.engine });
       }
       default:
         return res.status(400).json({ error: 'Operasi Blood WASM tidak dikenali.' });

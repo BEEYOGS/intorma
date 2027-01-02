@@ -98,6 +98,21 @@ interface BloodWasmExports {
   ) => bigint;
   intorma_loyalty_tier_code?: (totalSpend: bigint) => bigint;
   intorma_loyalty_points?: (totalSpend: bigint) => bigint;
+  intorma_sticker_per_sheet?: (itemWMm: bigint, itemHMm: bigint, gapMm: bigint) => bigint;
+  intorma_sticker_sheets_needed?: (
+    itemWMm: bigint,
+    itemHMm: bigint,
+    gapMm: bigint,
+    qty: bigint,
+  ) => bigint;
+  intorma_margin_min_price?: (hpp: bigint) => bigint;
+  intorma_margin_status_code?: (hpp: bigint, sellingPrice: bigint) => bigint;
+  intorma_seasonal_cashback?: (
+    amount: bigint,
+    minOrder: bigint,
+    pct: bigint,
+    maxCashback: bigint,
+  ) => bigint;
 }
 
 let cachedExports: BloodWasmExports | null | undefined;
@@ -833,6 +848,91 @@ export async function bloodLoyaltySummary(totalSpendRupiah: number): Promise<{
     tier: tierNames[tierCode],
     pointsEarned,
     redeemableRupiah: pointsEarned * 100,
+    engine: 'ts-fallback',
+  };
+}
+
+/** Yield lembar stiker A3+ (area cetak 31×47 cm) via Blood WASM (paritas `sticker-sheet.ts`). */
+export async function bloodStickerSheetA3(
+  itemWidthCm: number,
+  itemHeightCm: number,
+  qty: number,
+  gapCm = 0.3,
+): Promise<{ perSheet: number; sheetsNeeded: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const iwMm = Math.max(5, Math.round((Number(itemWidthCm) || 0.5) * 10));
+  const ihMm = Math.max(5, Math.round((Number(itemHeightCm) || 0.5) * 10));
+  const gapMm = Math.max(0, Math.round((Number(gapCm) || 0) * 10));
+  const safeQty = Math.max(1, toSafeInt(qty));
+  const wasm = await loadBloodWasm();
+  if (
+    wasm &&
+    typeof wasm.intorma_sticker_per_sheet === 'function' &&
+    typeof wasm.intorma_sticker_sheets_needed === 'function'
+  ) {
+    const perSheet = Number(wasm.intorma_sticker_per_sheet(BigInt(iwMm), BigInt(ihMm), BigInt(gapMm)));
+    const sheetsNeeded = Number(
+      wasm.intorma_sticker_sheets_needed(BigInt(iwMm), BigInt(ihMm), BigInt(gapMm), BigInt(safeQty)),
+    );
+    return { perSheet, sheetsNeeded, engine: 'blood-wasm' };
+  }
+  const fit = (w: number, h: number) =>
+    Math.max(0, Math.floor((310 + gapMm) / (w + gapMm))) *
+    Math.max(0, Math.floor((470 + gapMm) / (h + gapMm)));
+  const perSheet = Math.max(fit(iwMm, ihMm), fit(ihMm, iwMm));
+  const sheetsNeeded = Math.ceil(safeQty / Math.max(1, perSheet));
+  return { perSheet, sheetsNeeded, engine: 'ts-fallback' };
+}
+
+/** Harga jual minimal target margin 35% (kelipatan Rp500) via Blood WASM (paritas `margin-check.ts`). */
+export async function bloodMarginMinPrice(
+  hpp: number,
+  sellingPrice?: number,
+): Promise<{
+  recommendedMinPrice: number;
+  statusCode?: 0 | 1 | 2;
+  engine: 'blood-wasm' | 'ts-fallback';
+}> {
+  const cost = Math.max(0, toSafeInt(hpp));
+  const hasPrice = sellingPrice != null && Number.isFinite(sellingPrice);
+  const price = hasPrice ? Math.max(0, toSafeInt(sellingPrice)) : 0;
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_margin_min_price === 'function') {
+    const recommendedMinPrice = Number(wasm.intorma_margin_min_price(BigInt(cost)));
+    const statusCode =
+      hasPrice && typeof wasm.intorma_margin_status_code === 'function'
+        ? (Number(wasm.intorma_margin_status_code(BigInt(cost), BigInt(price))) as 0 | 1 | 2)
+        : undefined;
+    return { recommendedMinPrice, statusCode, engine: 'blood-wasm' };
+  }
+  return {
+    recommendedMinPrice: cost === 0 ? 0 : Math.ceil((cost / 0.65) / 500) * 500,
+    engine: 'ts-fallback',
+  };
+}
+
+/** Cashback promo musiman (batas min order & cap) via Blood WASM (paritas `cashback-promo.ts`). */
+export async function bloodSeasonalCashback(
+  amount: number,
+  minOrder: number,
+  cashbackPercent: number,
+  maxCashback: number,
+): Promise<{ cashback: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const amt = Math.max(0, toSafeInt(amount));
+  const minOrd = Math.max(0, toSafeInt(minOrder));
+  const pct = Math.max(0, toSafeInt(cashbackPercent));
+  const cap = Math.max(0, toSafeInt(maxCashback));
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_seasonal_cashback === 'function') {
+    return {
+      cashback: Number(
+        wasm.intorma_seasonal_cashback(BigInt(amt), BigInt(minOrd), BigInt(pct), BigInt(cap)),
+      ),
+      engine: 'blood-wasm',
+    };
+  }
+  if (amt < minOrd || pct <= 0 || cap <= 0) return { cashback: 0, engine: 'ts-fallback' };
+  return {
+    cashback: Math.min(cap, Math.round((amt * Math.min(50, pct)) / 100)),
     engine: 'ts-fallback',
   };
 }

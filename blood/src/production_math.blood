@@ -1,0 +1,159 @@
+namespace intorma_core
+
+// Pure zero-allocation integer business rules for print production & promos:
+// 1. A3+ sticker sheet yield & rotation — parity with src/lib/sticker-sheet.ts
+// 2. Margin health & 35% target price — parity with src/lib/margin-check.ts
+// 3. Seasonal cashback promo cap — parity with src/lib/cashback-promo.ts
+
+@derive(Copy)
+pub struct StickerYieldResult {
+    pub cols: i64,
+    pub rows: i64,
+    pub per_sheet: i64,
+    pub sheets_needed: i64,
+    pub rotated: bool,
+}
+
+priv fn fit_grid_count(sheet_w: i64, sheet_h: i64, item_w: i64, item_h: i64, gap: i64) -> i64 {
+    let denom_w = item_w + gap
+    let denom_h = item_h + gap
+    if denom_w <= 0 || denom_h <= 0 {
+        return 0
+    }
+    let cols = (sheet_w + gap) / denom_w
+    let rows = (sheet_h + gap) / denom_h
+    if cols <= 0 || rows <= 0 { 0 } else { cols * rows }
+}
+
+// Printable A3+ default area: 310 x 470 mm (31 x 47 cm), gap in mm (default 3 mm).
+pub fn compute_sticker_sheet_a3(item_w_mm: i64, item_h_mm: i64, gap_mm: i64, qty: i64) -> StickerYieldResult {
+    let iw = if item_w_mm < 5 { 5 } else { item_w_mm }
+    let ih = if item_h_mm < 5 { 5 } else { item_h_mm }
+    let gap = if gap_mm < 0 { 0 } else { gap_mm }
+    let safe_qty = if qty < 1 { 1 } else { qty }
+    let sw: i64 = 310
+    let sh: i64 = 470
+
+    let normal_count = fit_grid_count(sw, sh, iw, ih, gap)
+    let rot_count = fit_grid_count(sw, sh, ih, iw, gap)
+    let use_rot = rot_count > normal_count
+    let best_count = if use_rot { rot_count } else { normal_count }
+    let cols = if use_rot { (sw + gap) / (ih + gap) } else { (sw + gap) / (iw + gap) }
+    let rows = if use_rot { (sh + gap) / (iw + gap) } else { (sh + gap) / (ih + gap) }
+    let safe_cols = if cols < 0 { 0 } else { cols }
+    let safe_rows = if rows < 0 { 0 } else { rows }
+    let per_sheet_div = if best_count < 1 { 1 } else { best_count }
+    let sheets = (safe_qty + per_sheet_div - 1) / per_sheet_div
+
+    StickerYieldResult {
+        cols: safe_cols,
+        rows: safe_rows,
+        per_sheet: best_count,
+        sheets_needed: sheets,
+        rotated: use_rot,
+    }
+}
+
+@derive(Copy)
+pub enum MarginStatus {
+    Rugi,
+    Tipis,
+    Sehat,
+}
+
+pub fn margin_status_code(status: MarginStatus) -> i64 {
+    match status {
+        .Rugi => 0,
+        .Tipis => 1,
+        .Sehat => 2,
+    }
+}
+
+@derive(Copy)
+pub struct MarginHealthResult {
+    pub profit: i64,
+    pub margin_x10: i64,
+    pub status: MarginStatus,
+    pub recommended_min_price: i64,
+}
+
+// Target minimal margin 35%: ceil((cost / 0.65) / 500) * 500
+// Exact integer formula: ((cost * 20 + 6499) / 6500) * 500
+pub fn recommended_min_price_for_hpp(hpp: i64) -> i64 {
+    let cost = if hpp > 0 { hpp } else { 0 }
+    if cost == 0 {
+        return 0
+    }
+    ((cost * 20 + 6499) / 6500) * 500
+}
+
+pub fn evaluate_margin_health(hpp: i64, selling_price: i64) -> MarginHealthResult {
+    let cost = if hpp > 0 { hpp } else { 0 }
+    let price = if selling_price > 0 { selling_price } else { 0 }
+    let profit = price - cost
+    let margin_x10 = if price <= 0 {
+        0
+    } else if profit >= 0 {
+        (profit * 1000 + price / 2) / price
+    } else {
+        -(((-profit) * 1000 + price / 2) / price)
+    }
+    let status = if profit <= 0 {
+        MarginStatus.Rugi
+    } else if margin_x10 < 250 {
+        MarginStatus.Tipis
+    } else {
+        MarginStatus.Sehat
+    }
+    MarginHealthResult {
+        profit: profit,
+        margin_x10: margin_x10,
+        status: status,
+        recommended_min_price: recommended_min_price_for_hpp(cost),
+    }
+}
+
+pub fn compute_seasonal_cashback(amount: i64, min_order: i64, cashback_pct: i64, max_cashback: i64) -> i64 {
+    if amount <= 0 || amount < min_order || cashback_pct <= 0 || max_cashback <= 0 {
+        return 0
+    }
+    let pct = if cashback_pct > 50 { 50 } else { cashback_pct }
+    let raw = (amount * pct + 50) / 100
+    if raw > max_cashback { max_cashback } else { raw }
+}
+
+test "production_math: sticker sheet A3+ matches sticker-sheet.ts" {
+    // 5x5 cm (50x50 mm) with 3 mm gap on 310x470 mm
+    let r = compute_sticker_sheet_a3(50, 50, 3, 100)
+    assert r.per_sheet == 40
+    assert r.sheets_needed == 3
+
+    // 90x55 mm card rotated vs normal
+    let card = compute_sticker_sheet_a3(90, 55, 3, 100)
+    assert card.per_sheet >= 24
+    assert card.sheets_needed * card.per_sheet >= 100
+}
+
+test "production_math: margin health matches margin-check.ts" {
+    assert recommended_min_price_for_hpp(0) == 0
+    assert recommended_min_price_for_hpp(65000) == 100000
+    assert recommended_min_price_for_hpp(10000) == 15500
+
+    let sehat = evaluate_margin_health(65000, 100000)
+    assert sehat.profit == 35000
+    assert sehat.margin_x10 == 350
+    assert margin_status_code(sehat.status) == 2
+
+    let tipis = evaluate_margin_health(80000, 100000)
+    assert margin_status_code(tipis.status) == 1
+
+    let rugi = evaluate_margin_health(120000, 100000)
+    assert margin_status_code(rugi.status) == 0
+}
+
+test "production_math: seasonal cashback matches cashback-promo.ts" {
+    // Cap Go Meh: min 300k, 10%, max 75k
+    assert compute_seasonal_cashback(250000, 300000, 10, 75000) == 0
+    assert compute_seasonal_cashback(400000, 300000, 10, 75000) == 40000
+    assert compute_seasonal_cashback(1000000, 300000, 10, 75000) == 75000
+}

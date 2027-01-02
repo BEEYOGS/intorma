@@ -155,3 +155,17 @@ pub fn bench_preflight_dpi(mut b: std.perf.Bencher) -> u64 {
     }
     acc.black_box()
 }
+
+pub fn bench_sticker_sheet(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    let step: i64 = 0
+    while b.step() {
+        let s = step.black_box()
+        let iw = 20 + (s % 80)
+        let ih = 20 + ((s * 3) % 80)
+        let qty = 20 + (s % 300)
+        acc = acc.wrapping_add(compute_sticker_sheet_a3(iw, ih, 3, qty).sheets_needed.to_u64())
+        step = step + 1
+    }
+    acc.black_box()
+}

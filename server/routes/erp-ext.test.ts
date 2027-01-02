@@ -183,6 +183,9 @@ test('endpoint /api/integrations/sla-estimate, maps/route, dan accurate/preview-
     { op: 'bulk_discount', args: { unitPrice: 10_000, qty: 100 }, expected: 820_000 },
     { op: 'preflight_dpi', args: { pixelWidth: 3543, pixelHeight: 4724, targetWidthCm: 30, targetHeightCm: 40, usage: 'indoor_a3' }, expected: 300 },
     { op: 'loyalty_points', args: { totalSpendRupiah: 3_030_000 }, expected: 455 },
+    { op: 'sticker_sheets', args: { itemWidthCm: 5, itemHeightCm: 5, qty: 100, gapCm: 0.3 }, expected: 3 },
+    { op: 'margin_min_price', args: { hpp: 65_000 }, expected: 100_000 },
+    { op: 'seasonal_cashback', args: { amount: 400_000, minOrder: 300_000, cashbackPercent: 10, maxCashback: 75_000 }, expected: 40_000 },
   ];
   for (const item of liveOps) {
     const r = await fetch(`${baseUrl}/api/integrations/blood/compute`, {

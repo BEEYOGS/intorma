@@ -38,6 +38,11 @@ Package {
             "intorma_preflight_grade",
             "intorma_loyalty_tier_code",
             "intorma_loyalty_points",
+            "intorma_sticker_per_sheet",
+            "intorma_sticker_sheets_needed",
+            "intorma_margin_min_price",
+            "intorma_margin_status_code",
+            "intorma_seasonal_cashback",
         ],
     },
 }

@@ -73,3 +73,18 @@ pub fn zero_alloc_preflight_dpi(pw: i64, ph: i64, tw_x100: i64, th_x100: i64, us
 pub fn zero_alloc_loyalty_points(total_spend: i64) -> i64 {
     evaluate_loyalty_summary(total_spend).points_earned
 }
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_sticker_sheets(item_w_mm: i64, item_h_mm: i64, gap_mm: i64, qty: i64) -> i64 {
+    compute_sticker_sheet_a3(item_w_mm, item_h_mm, gap_mm, qty).sheets_needed
+}
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_margin_min_price(hpp: i64) -> i64 {
+    recommended_min_price_for_hpp(hpp)
+}
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_seasonal_cashback(amount: i64, min_order: i64, pct: i64, max_cb: i64) -> i64 {
+    compute_seasonal_cashback(amount, min_order, pct, max_cb)
+}

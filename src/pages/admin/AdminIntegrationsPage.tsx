@@ -160,6 +160,9 @@ export function AdminIntegrationsPage() {
     | 'bulk_discount'
     | 'preflight_dpi'
     | 'loyalty_points'
+    | 'sticker_sheets'
+    | 'margin_min_price'
+    | 'seasonal_cashback'
   >('thr_allowance');
   const [bloodBusy, setBloodBusy] = useState(false);
   const [bloodCalcOut, setBloodCalcOut] = useState<{ op: string; result: number; engine: string } | null>(null);
@@ -187,6 +190,9 @@ export function AdminIntegrationsPage() {
       bulk_discount: { unitPrice: 10_000, qty: 100 },
       preflight_dpi: { pixelWidth: 3543, pixelHeight: 4724, targetWidthCm: 30, targetHeightCm: 40, usage: 'indoor_a3' },
       loyalty_points: { totalSpendRupiah: 3_030_000 },
+      sticker_sheets: { itemWidthCm: 5, itemHeightCm: 5, qty: 100, gapCm: 0.3 },
+      margin_min_price: { hpp: 65_000 },
+      seasonal_cashback: { amount: 400_000, minOrder: 300_000, cashbackPercent: 10, maxCashback: 75_000 },
     };
     setBloodBusy(true);
     try {
@@ -932,6 +938,9 @@ export function AdminIntegrationsPage() {
                     <option value="bulk_discount">bulk_discount (grosir 100 pcs)</option>
                     <option value="preflight_dpi">preflight_dpi (A3+ 3543×4724 px)</option>
                     <option value="loyalty_points">loyalty_points (belanja Rp3,03 jt)</option>
+                    <option value="sticker_sheets">sticker_sheets (100 stiker 5×5 cm)</option>
+                    <option value="margin_min_price">margin_min_price (HPP Rp65.000)</option>
+                    <option value="seasonal_cashback">seasonal_cashback (Cap Go Meh 10%)</option>
                   </select>
                   <button
                     type="button"

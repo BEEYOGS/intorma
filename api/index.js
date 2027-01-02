@@ -3904,6 +3904,62 @@ async function bloodLoyaltySummary(totalSpendRupiah) {
 		engine: "ts-fallback"
 	};
 }
+/** Yield lembar stiker A3+ (area cetak 31×47 cm) via Blood WASM (paritas `sticker-sheet.ts`). */
+async function bloodStickerSheetA3(itemWidthCm, itemHeightCm, qty, gapCm = .3) {
+	const iwMm = Math.max(5, Math.round((Number(itemWidthCm) || .5) * 10));
+	const ihMm = Math.max(5, Math.round((Number(itemHeightCm) || .5) * 10));
+	const gapMm = Math.max(0, Math.round((Number(gapCm) || 0) * 10));
+	const safeQty = Math.max(1, toSafeInt(qty));
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_sticker_per_sheet === "function" && typeof wasm.intorma_sticker_sheets_needed === "function") return {
+		perSheet: Number(wasm.intorma_sticker_per_sheet(BigInt(iwMm), BigInt(ihMm), BigInt(gapMm))),
+		sheetsNeeded: Number(wasm.intorma_sticker_sheets_needed(BigInt(iwMm), BigInt(ihMm), BigInt(gapMm), BigInt(safeQty))),
+		engine: "blood-wasm"
+	};
+	const fit = (w, h) => Math.max(0, Math.floor((310 + gapMm) / (w + gapMm))) * Math.max(0, Math.floor((470 + gapMm) / (h + gapMm)));
+	const perSheet = Math.max(fit(iwMm, ihMm), fit(ihMm, iwMm));
+	return {
+		perSheet,
+		sheetsNeeded: Math.ceil(safeQty / Math.max(1, perSheet)),
+		engine: "ts-fallback"
+	};
+}
+/** Harga jual minimal target margin 35% (kelipatan Rp500) via Blood WASM (paritas `margin-check.ts`). */
+async function bloodMarginMinPrice(hpp, sellingPrice) {
+	const cost = Math.max(0, toSafeInt(hpp));
+	const hasPrice = sellingPrice != null && Number.isFinite(sellingPrice);
+	const price = hasPrice ? Math.max(0, toSafeInt(sellingPrice)) : 0;
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_margin_min_price === "function") return {
+		recommendedMinPrice: Number(wasm.intorma_margin_min_price(BigInt(cost))),
+		statusCode: hasPrice && typeof wasm.intorma_margin_status_code === "function" ? Number(wasm.intorma_margin_status_code(BigInt(cost), BigInt(price))) : void 0,
+		engine: "blood-wasm"
+	};
+	return {
+		recommendedMinPrice: cost === 0 ? 0 : Math.ceil(cost / .65 / 500) * 500,
+		engine: "ts-fallback"
+	};
+}
+/** Cashback promo musiman (batas min order & cap) via Blood WASM (paritas `cashback-promo.ts`). */
+async function bloodSeasonalCashback(amount, minOrder, cashbackPercent, maxCashback) {
+	const amt = Math.max(0, toSafeInt(amount));
+	const minOrd = Math.max(0, toSafeInt(minOrder));
+	const pct = Math.max(0, toSafeInt(cashbackPercent));
+	const cap = Math.max(0, toSafeInt(maxCashback));
+	const wasm = await loadBloodWasm();
+	if (wasm && typeof wasm.intorma_seasonal_cashback === "function") return {
+		cashback: Number(wasm.intorma_seasonal_cashback(BigInt(amt), BigInt(minOrd), BigInt(pct), BigInt(cap))),
+		engine: "blood-wasm"
+	};
+	if (amt < minOrd || pct <= 0 || cap <= 0) return {
+		cashback: 0,
+		engine: "ts-fallback"
+	};
+	return {
+		cashback: Math.min(cap, Math.round(amt * Math.min(50, pct) / 100)),
+		engine: "ts-fallback"
+	};
+}
 async function getBloodWasmDiagnostics() {
 	const wasm = await loadBloodWasm();
 	const filePath = findWasmPath();
@@ -17677,8 +17733,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "f145ca58",
-		builtAt: "2027-01-02T07:35:07.168Z",
+		commit: "e3fd8f72",
+		builtAt: "2027-01-02T07:40:03.097Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -23664,6 +23720,34 @@ function mountErpExtRoutes(app) {
 					op,
 					result: r.pointsEarned,
 					detail: r,
+					engine: r.engine
+				});
+			}
+			case "sticker_sheets": {
+				const r = await bloodStickerSheetA3(num("itemWidthCm", 5), num("itemHeightCm", 5), num("qty", 100), num("gapCm", .3));
+				return res.json({
+					ok: true,
+					op,
+					result: r.sheetsNeeded,
+					detail: r,
+					engine: r.engine
+				});
+			}
+			case "margin_min_price": {
+				const r = await bloodMarginMinPrice(num("hpp"));
+				return res.json({
+					ok: true,
+					op,
+					result: r.recommendedMinPrice,
+					engine: r.engine
+				});
+			}
+			case "seasonal_cashback": {
+				const r = await bloodSeasonalCashback(num("amount"), num("minOrder"), num("cashbackPercent"), num("maxCashback"));
+				return res.json({
+					ok: true,
+					op,
+					result: r.cashback,
 					engine: r.engine
 				});
 			}

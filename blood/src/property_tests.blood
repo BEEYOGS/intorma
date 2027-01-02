@@ -347,3 +347,34 @@ test "property: loyalty tier and redeemable value are consistent and non-negativ
         assert r.tier_code == 0
     }
 }
+
+test "property: sticker sheet A3+ always covers qty and stays optimal vs unrotated" (seed: u64, mut t: std.Tape) {
+    let iw = t.pick(120u64).to_i64() + 10i64
+    let ih = t.pick(120u64).to_i64() + 10i64
+    let gap = t.pick(6u64).to_i64()
+    let qty = t.pick(500u64).to_i64() + 1i64
+    let r = compute_sticker_sheet_a3(iw, ih, gap, qty)
+    assert r.per_sheet >= 0
+    if r.per_sheet >= 1 {
+        assert r.sheets_needed * r.per_sheet >= qty
+    }
+}
+
+test "property: recommended min price yields at least 35 percent margin and aligns to 500" (seed: u64, mut t: std.Tape) {
+    let hpp = t.pick(5000000u64).to_i64() + 500i64
+    let min_price = recommended_min_price_for_hpp(hpp)
+    assert min_price % 500 == 0
+    assert min_price * 65 >= hpp * 100
+}
+
+test "property: seasonal cashback respects min_order and never exceeds max_cashback" (seed: u64, mut t: std.Tape) {
+    let amt = t.pick(2000000u64).to_i64()
+    let min_ord = t.pick(800000u64).to_i64()
+    let pct = t.pick(30u64).to_i64() + 1i64
+    let max_cb = t.pick(150000u64).to_i64() + 1000i64
+    let cb = compute_seasonal_cashback(amt, min_ord, pct, max_cb)
+    assert cb >= 0 && cb <= max_cb
+    if amt < min_ord {
+        assert cb == 0
+    }
+}

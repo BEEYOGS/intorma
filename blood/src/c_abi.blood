@@ -203,3 +203,28 @@ pub fn c_loyalty_tier_code(total_spend: i64) -> i64 {
 pub fn c_loyalty_points(total_spend: i64) -> i64 {
     evaluate_loyalty_summary(total_spend).points_earned
 }
+
+@export("intorma_sticker_per_sheet")
+pub fn c_sticker_per_sheet(item_w_mm: i64, item_h_mm: i64, gap_mm: i64) -> i64 {
+    compute_sticker_sheet_a3(item_w_mm, item_h_mm, gap_mm, 1).per_sheet
+}
+
+@export("intorma_sticker_sheets_needed")
+pub fn c_sticker_sheets_needed(item_w_mm: i64, item_h_mm: i64, gap_mm: i64, qty: i64) -> i64 {
+    compute_sticker_sheet_a3(item_w_mm, item_h_mm, gap_mm, qty).sheets_needed
+}
+
+@export("intorma_margin_min_price")
+pub fn c_margin_min_price(hpp: i64) -> i64 {
+    recommended_min_price_for_hpp(hpp)
+}
+
+@export("intorma_margin_status_code")
+pub fn c_margin_status_code(hpp: i64, selling_price: i64) -> i64 {
+    margin_status_code(evaluate_margin_health(hpp, selling_price).status)
+}
+
+@export("intorma_seasonal_cashback")
+pub fn c_seasonal_cashback(amount: i64, min_order: i64, pct: i64, max_cashback: i64) -> i64 {
+    compute_seasonal_cashback(amount, min_order, pct, max_cashback)
+}

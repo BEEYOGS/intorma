@@ -7,6 +7,35 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Blood Lang `production_math.blood`: Milestone 40/40 Simbol WASM & 19 Operasi Live API (2027-01-02)
+
+Menambahkan modul **`blood/src/production_math.blood`** (paritas `sticker-sheet.ts`, `margin-check.ts`, dan `cashback-promo.ts`, 0 temuan `blood lint` setelah `unwired_export` `evaluate_margin_health`/`margin_status_code` langsung diekspor), mencapai milestone **40/40 simbol `@export` WASM** (`11.828 B`), **19 operasi live** di `POST /api/integrations/blood/compute` (`api/index.js` `1.115,17 kB`), dan **19 operasi** pada dropdown `/admin/integrations`.
+
+- **`blood/src/production_math.blood`** (baru): `compute_sticker_sheet_a3` (presisi mm, rotasi optimal pada area cetak A3+ `310×470 mm`), `evaluate_margin_health`, `recommended_min_price_for_hpp` (target margin 35% ceil Rp500), enum `@derive(Copy) MarginStatus`, dan `compute_seasonal_cashback`.
+- **`blood/src/contracts.blood`**: 3 bukti `@budget(max_heap_allocs: 0)` (`zero_alloc_sticker_sheets`, `zero_alloc_margin_min_price`, `zero_alloc_seasonal_cashback`).
+- **`blood/src/property_tests.blood`**: 3 properti `std.Tape` (total 22 properti × 250 = **`5.500` kasus fuzz**).
+- **`blood/src/c_abi.blood` & `blood/package.blood`**: ekspor 5 simbol `@export` baru (`intorma_sticker_per_sheet`, `intorma_sticker_sheets_needed`, `intorma_margin_min_price`, `intorma_margin_status_code`, `intorma_seasonal_cashback`).
+- **`blood/src/benchmarks.blood`**: tambah `bench_sticker_sheet` (total 11 benchmark didefinisikan).
+- **`server/lib/blood-wasm.ts`**, **`server/routes/erp-ext.ts`**, & **`api/index.js`**: tambah `bloodStickerSheetA3`, `bloodMarginMinPrice` (dengan `statusCode`), `bloodSeasonalCashback`, serta wiring `sticker_sheets`, `margin_min_price`, `seasonal_cashback` ke `POST /api/integrations/blood/compute`.
+- **`src/pages/admin/AdminIntegrationsPage.tsx`**: memperluas dropdown uji langsung menjadi seluruh **19 operasi live Blood WASM**.
+- **`src/lib/production-blood-parity.test.ts`** (baru) & **`server/routes/erp-ext.test.ts`**: tes paritas TS ↔ WASM dan HTTP API langsung.
+- **Produksi terverifikasi live (`e3fd8f72`)**: `GET /api/health` → `ok: true`, `db: "postgres"`, `latencyMs: 50ms`.
+- **Verifikasi:**
+  - `blood check` → `ok: check`; `blood lint` → **`ok: 0 lint findings`**.
+  - `blood test --engine native --release` → **`70/70` lulus (`fail 0`)**.
+  - `blood test --engine vm --fuzz 250 -k property:` → **`22/22` properti × 250 = `5.500` kasus fuzz lulus**.
+  - `blood build --release --target wasm32-unknown-unknown --emit cdylib` → `public/wasm/intorma_core.wasm` (**`11.828 B`**).
+  - `npx tsx --test production-blood-parity print-loyalty-blood-parity finance-blood-parity ui-features-blood-parity server/routes/erp-ext.test.ts` → **`20/20` lulus** (`engine: 'blood-wasm'`).
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js` `1.115,17 kB`).
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi commit ini (40 simbol WASM + 19 op live) belum dicek ulang di `/api/health` atau `/api/admin/blood-status`.
+  - Benchmark `bench_sticker_sheet` baru ditambahkan dan belum dieksekusi ulang dengan `blood bench`.
+  - Suite penuh `npm test` (1.610+ tes) belum dijalankan ulang pada ronde ini.
+  - Endpoint GoWA live serta alur tulis checkout Midtrans dan unggah Google Drive E2E belum diuji di produksi.
+
+---
+
 ## Benchmark Blood `-O3` (10 Benchmark), Guard `app/admin/integrations`, & Suite Penuh 1.607/1.607 (2027-01-02)
 
 Menambahkan 3 benchmark native `-O3` untuk modul Blood Lang terbaru (`bench_tax_invoice`, `bench_express_quote`, `bench_preflight_dpi`), menyamakan null-safety Blood WASM di `app/admin/integrations/page.tsx`, serta menjalankan suite penuh `npm test` dan `next:build` untuk mengonfirmasi seluruh perubahan terakhir (CDN immutable, JSON-LD, Blood 35 simbol + 16 op live) bebas regresi.
