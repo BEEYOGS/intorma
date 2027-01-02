@@ -165,7 +165,33 @@ export function CalculatorPage() {
     navigate(`/order?${params.toString()}`);
   };
 
-  if (!service) return null;
+  if (!service) {
+    return (
+      <div className="min-h-dvh flex flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
+        <Header />
+        <main id="konten" className="shell flex flex-1 flex-col items-center justify-center py-16 text-center">
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-text-faint)]">
+            Kalkulator biaya
+          </p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)]">
+            Daftar layanan belum tersedia
+          </h1>
+          <p className="mt-2 max-w-md text-[13px] text-[var(--v2-text-muted)]">
+            Muat ulang halaman beberapa saat lagi, atau gunakan kalkulator cetak cepat dan panduan di Hub Alat Cetak.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <AppLink href="/alat" className="oc-btn oc-btn-primary h-10 px-4 text-xs font-semibold">
+              Buka Hub Alat Cetak
+            </AppLink>
+            <AppLink href="/katalog" className="oc-btn oc-btn-neutral h-10 px-4 text-xs font-medium">
+              Lihat katalog
+            </AppLink>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-dvh flex flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
@@ -535,6 +561,37 @@ export function CalculatorPage() {
                   </Button>
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="shell pb-28 pt-2 md:pb-12">
+          <div className="border-t-[0.5px] border-[var(--v2-border-muted)] pt-6">
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--v2-text-faint)]">
+              Alat bantu sebelum memesan
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { href: '/preflight', label: 'Cek Resolusi (DPI)', desc: 'Pastikan file tajam & tidak pecah.' },
+                { href: '/panduan-desain', label: 'Panduan Bleed 3 mm', desc: 'Cek rasio & tinggi huruf jarak baca.' },
+                { href: '/penawaran-cepat', label: 'Penawaran Instan + DP', desc: 'Diskon grosir, PPN 11%, & skema DP.' },
+                { href: '/alat', label: 'Hub 18 Alat Cetak', desc: 'Ukuran, ongkir, nota NCR, & lainnya.' },
+              ].map((item) => (
+                <AppLink
+                  key={item.href}
+                  href={item.href}
+                  className="oc-card group flex items-center justify-between gap-3 p-4 transition-colors hover:border-[var(--v2-border-strong)]"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[var(--v2-text-base)]">{item.label}</p>
+                    <p className="mt-0.5 text-[11px] leading-4 text-[var(--v2-text-muted)]">{item.desc}</p>
+                  </div>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-[var(--v2-text-faint)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--v2-text-base)]"
+                  />
+                </AppLink>
+              ))}
             </div>
           </div>
         </section>

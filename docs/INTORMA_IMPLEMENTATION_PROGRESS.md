@@ -7,6 +7,25 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Strip Tautan Alat Bantu di `/katalog` & `/kalkulator` + Empty State `CalculatorPage` (2027-01-02)
+
+Audit keterjangkauan menemukan pelanggan di halaman bertrafik tinggi (`/katalog` dan `/kalkulator`) belum memiliki jalur menuju 18 alat/paket baru yang sudah di-porting, serta menemukan `CalculatorPage.tsx` mengembalikan `null` (layar hitam kosong) saat daftar layanan kosong.
+
+- **`src/pages/customer/CatalogPage.tsx`**: menambahkan strip 3 kartu ringkas (`Paket Bundling UMKM`, `Bandingkan 3 Pilihan Cetak`, `Hub Alat Cetak`) di bawah kartu `Custom & Proyek Gabungan`.
+- **`src/pages/customer/CalculatorPage.tsx`**:
+  - Menambahkan strip 4 kartu `Alat bantu sebelum memesan` (`Cek Resolusi (DPI)`, `Panduan Bleed 3 mm`, `Penawaran Instan + DP`, `Hub 18 Alat Cetak`) dengan `pb-28 md:pb-12` agar aman dari bilah sticky mobile.
+  - Mengganti `if (!service) return null;` menjadi empty state informatif (`Header` + pesan `Daftar layanan belum tersedia` + tautan `/alat` & `/katalog` + `Footer`).
+- **Verifikasi:**
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `route-parity.test.ts` + `v2-tokens-complete.test.ts` → **10/10 lulus**.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+  - QA visual desktop `1280×800` & mobile `390×844` (2× DPR, `verify-crosslinks.mjs` dengan mock `Service` lengkap): **`ERRORS=[]`**, `sw === cw`, strip 3 kolom `/katalog`, strip 4 kolom `/kalkulator`, dan empty state `/kalkulator` tampil rapi.
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi untuk commit baru ini belum dicek ulang di `/api/health`.
+  - Endpoint GoWA live (`/api/admin/wa/gowa/chats` & `/send`) belum diuji langsung terhadap perangkat WhatsApp produksi.
+
+---
+
 ## Perbaikan Aksesibilitas Input Warna & `type="button"` + Verifikasi Live `e82b0317` (2027-01-02)
 
 Menindaklanjuti audit aksesibilitas pada `src/pages/` dan `src/components/`: `0` `<select>` native mentah, `0` `console.log`/`warn`/`error`, `56` kunci `admin-nav.ts` unik tanpa duplikat, dan menangkap 3 celah minor berikut.

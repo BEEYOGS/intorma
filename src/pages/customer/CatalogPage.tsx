@@ -801,6 +801,28 @@ export function CatalogPage() {
               <ArrowRight aria-hidden="true" className="size-3.5" />
             </AppLink>
           </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {[
+              { href: '/paket', label: 'Paket Bundling UMKM', desc: 'Lebih hemat hingga 22% untuk toko, kafe, & event.' },
+              { href: '/bandingkan-paket', label: 'Bandingkan 3 Pilihan Cetak', desc: 'Cek opsi Ekonomis, Standar, & Premium berdampingan.' },
+              { href: '/alat', label: 'Hub Alat Cetak', desc: '18 kalkulator, cek DPI, ongkir, & panduan siap cetak.' },
+            ].map((item) => (
+              <AppLink
+                key={item.href}
+                href={item.href}
+                className="oc-card group flex items-center justify-between gap-3 p-4 transition-colors hover:border-[var(--v2-border-strong)]"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[var(--v2-text-base)]">{item.label}</p>
+                  <p className="mt-0.5 text-[11px] leading-4 text-[var(--v2-text-muted)]">{item.desc}</p>
+                </div>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-[var(--v2-text-faint)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--v2-text-base)]"
+                />
+              </AppLink>
+            ))}
+          </div>
         </section>
       </main>
 
