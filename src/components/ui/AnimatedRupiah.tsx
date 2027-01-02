@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  clampAnimationProgress,
+  easeOutCubicValue,
+  normalizeZero,
+} from '../../lib/animation-math';
 import { rupiah } from '../../lib/format';
 
 const DURATION_MS = 450;
@@ -32,9 +37,8 @@ export function AnimatedRupiah({
     let frame = 0;
     const start = performance.now();
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / DURATION_MS);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const next = Math.round(from + (to - from) * eased);
+      const t = clampAnimationProgress(now, start, DURATION_MS);
+      const next = normalizeZero(Math.round(easeOutCubicValue(from, to, t)));
       shownRef.current = next;
       setShown(next);
       if (t < 1) frame = requestAnimationFrame(tick);
@@ -43,5 +47,5 @@ export function AnimatedRupiah({
     return () => cancelAnimationFrame(frame);
   }, [value]);
 
-  return <span className={className}>{rupiah(shown)}</span>;
+  return <span className={className}>{rupiah(shown == null ? null : normalizeZero(shown))}</span>;
 }

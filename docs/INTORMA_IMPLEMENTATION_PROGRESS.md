@@ -7,6 +7,27 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaiki Bug Visual `-0` pada Animasi Counter KPI (`requestAnimationFrame` vs `performance.now()`) (2027-01-02)
+
+Uji visual langsung di produksi (`/admin/pesanan`, tangkapan layar `step_26_shot_1.png`) menangkap angka **`-0`** sekilas di kartu **`Total Pesanan`** dan **`Menunggu Konfirmasi`** sebelum selesai di angka **`1`**. Akar masalah: callback `requestAnimationFrame(tick)` di Chromium dapat mengirim timestamp `now` sedikit lebih kecil daripada `performance.now()` sebelum penjadwalan frame; karena progres `t` hanya dijepit di batas atas (`Math.min(1, ...)`), nilai `t` negatif menghasilkan easing kubik negatif dan `Math.round(-0.01)` = `-0` (dirender V8 sebagai `"-0"` oleh `toLocaleString('id-ID')`).
+
+- **`src/lib/animation-math.ts`** (baru): `clampAnimationProgress` (menjepit `[0, 1]`), `normalizeZero` (`-0` → `+0`), dan `easeOutCubicValue`.
+- **`src/components/ui/AnimatedNumber.tsx`**, **`AnimatedRupiah.tsx`**, & **`magic/number-ticker.tsx`**: seluruhnya memakai helper baru sehingga tidak pernah menghasilkan progres negatif atau `"-0"`.
+- **`src/lib/animation-math.test.ts`** (baru): uji unit `now < start` dan normalisasi `-0`.
+- **Verifikasi live sebelumnya (`985b61ce`)**: `https://in-torma.vercel.app/admin/integrations` terkonfirmasi menjalankan **`blood-wasm` · `9.748 B` · `40 simbol ekspor`** (Blood `v0.0.30`) dengan 19 operasi live (`tax_invoice → 1.090.000`, `express_quote → 150.000`, `preflight_dpi → 300`, `sticker_sheets → 3`, `margin_min_price → 100.000`) dan `/admin/wa-inbox` `GOWA · READY` (`72` total chat tersinkron).
+- **Verifikasi perbaikan:**
+  - Audit regex `Math.min(1, (now - start)` di seluruh `src/` & `app/` → 0 sisa pola rentan.
+  - Uji mutasi `src/lib/animation-math.ts` (hapus batas bawah `raw <= 0`): `MUTATION_EXIT=1` (dikembalikan).
+  - `node scripts/recovery/restore-mutations.mjs --check` → `tidak ada sisa mutasi.`
+  - `npx tsx --test src/lib/animation-math.test.ts` → **`2/2` lulus**.
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm run build` → exit `0` (diff metadata-only `api/index.js` dikembalikan).
+- **Belum terbukti / batasan jujur:**
+  - Commit perbaikan `-0` ini belum dicek ulang di layar `/admin/pesanan` produksi pasca-deploy Vercel.
+  - Suite penuh `npm test` (1.613 tes) belum dijalankan ulang pada ronde ini.
+
+---
+
 ## Upgrade Toolchain ke Blood `v0.0.30` & Rebuild WASM (`11.828 B` → `9.748 B`, `-17,6%`) (2027-01-02)
 
 Menginstal **Blood `v0.0.30` (`#29ac5249`, store vintage `#0a10e4f8`)** menggunakan installer resmi dengan verifikasi SHA-256 (`cd2afe5aeeb4a63d72cf7800b27bb349a99b069ddbae7592852778dbf9fddbec`) secara berdampingan di `C:\Users\Deskprint\.blood-0.0.30` (`v0.0.26` tetap aman di `.blood` karena tidak tercatat di manifest installer lama) dan membangun ulang **`public/wasm/intorma_core.wasm`** dengan `v0.0.30`.

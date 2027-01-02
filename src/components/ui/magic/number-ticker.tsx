@@ -1,4 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  clampAnimationProgress,
+  easeOutCubicValue,
+  normalizeZero,
+} from '../../../lib/animation-math';
 import { cn } from '../../../lib/utils';
 
 /**
@@ -38,13 +43,12 @@ export function NumberTicker({
     const from = 0;
     const start = performance.now();
     const tick = (now: number) => {
-      const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(from + (value - from) * eased);
+      const progress = clampAnimationProgress(now, start, duration);
+      setDisplay(easeOutCubicValue(from, value, progress));
       if (progress < 1) {
         frame.current = requestAnimationFrame(tick);
       } else {
-        setDisplay(value);
+        setDisplay(normalizeZero(value));
       }
     };
     frame.current = requestAnimationFrame(tick);
@@ -53,7 +57,7 @@ export function NumberTicker({
     };
   }, [value, duration]);
 
-  const formatted = display.toLocaleString('id-ID', {
+  const formatted = normalizeZero(display).toLocaleString('id-ID', {
     minimumFractionDigits: decimalPlaces,
     maximumFractionDigits: decimalPlaces,
   });

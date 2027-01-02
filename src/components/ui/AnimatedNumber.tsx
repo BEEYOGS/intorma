@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  clampAnimationProgress,
+  easeOutCubicValue,
+  normalizeZero,
+} from '../../lib/animation-math';
 
 const DURATION_MS = 520;
 
@@ -34,9 +39,8 @@ export function AnimatedNumber({
     let frame = 0;
     const start = performance.now();
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / DURATION_MS);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const next = Math.round(from + (target - from) * eased);
+      const t = clampAnimationProgress(now, start, DURATION_MS);
+      const next = normalizeZero(Math.round(easeOutCubicValue(from, target, t)));
       shownRef.current = next;
       setShown(next);
       if (t < 1) frame = requestAnimationFrame(tick);
@@ -49,7 +53,7 @@ export function AnimatedNumber({
 
   return (
     <span className={className}>
-      {shown.toLocaleString('id-ID')}
+      {normalizeZero(shown).toLocaleString('id-ID')}
       {suffix}
     </span>
   );
