@@ -1,0 +1,117 @@
+namespace intorma_core
+
+// Pure zero-allocation integer business rules for Indonesian studio finance:
+// 1. Faktur pajak instansi (PPN & PPh 23) — parity with src/lib/tax-invoice.ts
+// 2. Skema pembayaran DP & pelunasan (ceil Rp1.000) — parity with src/lib/dp-split.ts
+// 3. Pembulatan harga jual cantik (kelipatan Rp500/1.000/5.000) — parity with src/lib/price-tier.ts
+
+@derive(Copy)
+pub enum PpnMode {
+    Exclude,
+    Include,
+}
+
+@derive(Copy)
+pub enum Pph23Mode {
+    Exempt,
+    Apply2Pct,
+}
+
+@derive(Copy)
+pub struct TaxInvoiceResult {
+    pub dpp: i64,
+    pub ppn_amount: i64,
+    pub gross_total: i64,
+    pub pph23_amount: i64,
+    pub net_payable: i64,
+}
+
+pub fn compute_tax_invoice(
+    amount: i64,
+    ppn_rate_pct: i64,
+    ppn_mode: PpnMode,
+    pph_mode: Pph23Mode,
+) -> TaxInvoiceResult {
+    let raw = if amount > 0 { amount } else { 0 }
+    let rate = if ppn_rate_pct < 0 { 0 } else if ppn_rate_pct > 50 { 50 } else { ppn_rate_pct }
+    let dpp = match ppn_mode {
+        .Include => {
+            let denom = 100 + rate
+            (raw * 100 + denom / 2) / denom
+        }
+        .Exclude => raw,
+    }
+    let ppn = (dpp * rate + 50) / 100
+    let gross = dpp + ppn
+    let pph23 = match pph_mode {
+        .Apply2Pct => (dpp * 2 + 50) / 100,
+        .Exempt => 0,
+    }
+    let net = if gross > pph23 { gross - pph23 } else { 0 }
+    TaxInvoiceResult {
+        dpp: dpp,
+        ppn_amount: ppn,
+        gross_total: gross,
+        pph23_amount: pph23,
+        net_payable: net,
+    }
+}
+
+pub fn compute_dp_split_amount(total_amount: i64, dp_percent: i64) -> i64 {
+    let total = if total_amount > 0 { total_amount } else { 0 }
+    let pct = checked_clamp_pct(dp_percent)
+    if pct >= 100 || total == 0 {
+        return total
+    }
+    if pct <= 0 {
+        return 0
+    }
+    // ceil((total * pct / 100) / 1000) * 1000 using exact integer math.
+    let dp = ((total * pct + 99999) / 100000) * 1000
+    if dp > total { total } else { dp }
+}
+
+pub fn compute_pretty_price(value: i64, step: i64) -> i64 {
+    if value <= 0 || step <= 0 {
+        return 0
+    }
+    ((value + step - 1) / step) * step
+}
+
+test "finance_utils: tax invoice matches tax-invoice.ts" {
+    let ex = compute_tax_invoice(1000000, 11, PpnMode.Exclude, Pph23Mode.Apply2Pct)
+    assert ex.dpp == 1000000
+    assert ex.ppn_amount == 110000
+    assert ex.gross_total == 1110000
+    assert ex.pph23_amount == 20000
+    assert ex.net_payable == 1090000
+
+    let inc = compute_tax_invoice(1110000, 11, PpnMode.Include, Pph23Mode.Exempt)
+    assert inc.dpp == 1000000
+    assert inc.ppn_amount == 110000
+    assert inc.gross_total == 1110000
+    assert inc.pph23_amount == 0
+    assert inc.net_payable == 1110000
+
+    let zero = compute_tax_invoice(-50000, 11, PpnMode.Exclude, Pph23Mode.Apply2Pct)
+    assert zero.dpp == 0
+    assert zero.net_payable == 0
+}
+
+test "finance_utils: dp split matches dp-split.ts" {
+    assert compute_dp_split_amount(0, 50) == 0
+    assert compute_dp_split_amount(100000, 100) == 100000
+    assert compute_dp_split_amount(105000, 50) == 53000
+    assert compute_dp_split_amount(123456, 30) == 38000
+    assert compute_dp_split_amount(500, 30) == 500
+    assert compute_dp_split_amount(250000, 70) == 175000
+}
+
+test "finance_utils: pretty price matches price-tier.ts" {
+    assert compute_pretty_price(0, 1000) == 0
+    assert compute_pretty_price(-100, 1000) == 0
+    assert compute_pretty_price(12340, 500) == 12500
+    assert compute_pretty_price(12340, 1000) == 13000
+    assert compute_pretty_price(12340, 5000) == 15000
+    assert compute_pretty_price(15000, 5000) == 15000
+}

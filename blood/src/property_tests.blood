@@ -256,3 +256,41 @@ test "property: wa_receipt_code pendings win, peer read wins, and codes stay 0..
         assert code == 1
     }
 }
+
+test "property: tax invoice maintains gross = dpp + ppn and net <= gross" (seed: u64, mut t: std.Tape) {
+    let amount = t.pick(50000000u64).to_i64()
+    let rate = t.pick(20u64).to_i64()
+    let ppn_mode = if t.pick(2u64) == 1u64 { PpnMode.Include } else { PpnMode.Exclude }
+    let pph_mode = if t.pick(2u64) == 1u64 { Pph23Mode.Apply2Pct } else { Pph23Mode.Exempt }
+    let r = compute_tax_invoice(amount, rate, ppn_mode, pph_mode)
+    assert r.dpp >= 0
+    assert r.ppn_amount >= 0
+    assert r.gross_total == r.dpp + r.ppn_amount
+    assert r.pph23_amount >= 0
+    assert r.net_payable >= 0 && r.net_payable <= r.gross_total
+}
+
+test "property: dp split stays within 0..total and rounds up to 1000 when under total" (seed: u64, mut t: std.Tape) {
+    let total = t.pick(20000000u64).to_i64()
+    let pct = t.pick(101u64).to_i64()
+    let dp = compute_dp_split_amount(total, pct)
+    assert dp >= 0 && dp <= total
+    if pct == 100 || total == 0 {
+        assert dp == total
+    } else if pct == 0 {
+        assert dp == 0
+    } else if dp < total {
+        assert dp % 1000 == 0
+        assert dp * 100 >= total * pct
+    }
+}
+
+test "property: pretty price rounds up to exact multiple of step" (seed: u64, mut t: std.Tape) {
+    let val = t.pick(5000000u64).to_i64() + 1i64
+    let step_idx = t.pick(3u64)
+    let step = if step_idx == 0u64 { 500i64 } else if step_idx == 1u64 { 1000i64 } else { 5000i64 }
+    let rounded = compute_pretty_price(val, step)
+    assert rounded >= val
+    assert rounded % step == 0
+    assert rounded - val < step
+}

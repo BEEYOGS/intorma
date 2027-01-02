@@ -24,6 +24,12 @@ Package {
             "intorma_bca_account_valid",
             "intorma_qris_checkout_mode",
             "intorma_qris_urgency_level",
+            "intorma_tax_dpp",
+            "intorma_tax_ppn",
+            "intorma_tax_pph23",
+            "intorma_tax_net_payable",
+            "intorma_dp_split_amount",
+            "intorma_round_pretty_price",
         ],
     },
 }

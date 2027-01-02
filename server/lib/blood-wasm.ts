@@ -68,6 +68,17 @@ interface BloodWasmExports {
   intorma_bca_account_valid?: (digitCount: bigint) => bigint;
   intorma_qris_checkout_mode?: (hasQr: bigint, hasVa: bigint, hasRedirect: bigint) => bigint;
   intorma_qris_urgency_level?: (secondsLeft: bigint) => bigint;
+  intorma_tax_dpp?: (amount: bigint, ppnRatePct: bigint, ppnIncluded: bigint) => bigint;
+  intorma_tax_ppn?: (amount: bigint, ppnRatePct: bigint, ppnIncluded: bigint) => bigint;
+  intorma_tax_pph23?: (amount: bigint, ppnRatePct: bigint, ppnIncluded: bigint) => bigint;
+  intorma_tax_net_payable?: (
+    amount: bigint,
+    ppnRatePct: bigint,
+    ppnIncluded: bigint,
+    applyPph23: bigint,
+  ) => bigint;
+  intorma_dp_split_amount?: (totalAmount: bigint, dpPercent: bigint) => bigint;
+  intorma_round_pretty_price?: (value: bigint, step: bigint) => bigint;
 }
 
 let cachedExports: BloodWasmExports | null | undefined;
@@ -546,6 +557,99 @@ export async function bloodQrisUrgencyLevel(
   }
   const fallback = sec <= 0 ? 2 : sec < 300 ? 1 : 0;
   return { level: fallback as 0 | 1 | 2, engine: 'ts-fallback' };
+}
+
+/** Perhitungan faktur pajak PPN & PPh 23 via Blood WASM (paritas `tax-invoice.ts`). */
+export async function bloodTaxInvoice(input: {
+  amount: number;
+  ppnRatePercent?: number;
+  ppnIncluded?: boolean;
+  applyPph23?: boolean;
+}): Promise<{
+  dpp: number;
+  ppnAmount: number;
+  grossTotal: number;
+  pph23Amount: number;
+  netPayable: number;
+  engine: 'blood-wasm' | 'ts-fallback';
+}> {
+  const raw = Math.max(0, toSafeInt(input.amount));
+  const rate = Math.min(50, Math.max(0, toSafeInt(input.ppnRatePercent ?? 11)));
+  const inc = input.ppnIncluded ? 1n : 0n;
+  const pph = input.applyPph23 ? 1n : 0n;
+  const wasm = await loadBloodWasm();
+  if (
+    wasm &&
+    typeof wasm.intorma_tax_dpp === 'function' &&
+    typeof wasm.intorma_tax_ppn === 'function' &&
+    typeof wasm.intorma_tax_pph23 === 'function' &&
+    typeof wasm.intorma_tax_net_payable === 'function'
+  ) {
+    const dpp = Number(wasm.intorma_tax_dpp(BigInt(raw), BigInt(rate), inc));
+    const ppnAmount = Number(wasm.intorma_tax_ppn(BigInt(raw), BigInt(rate), inc));
+    const pph23Amount = input.applyPph23
+      ? Number(wasm.intorma_tax_pph23(BigInt(raw), BigInt(rate), inc))
+      : 0;
+    const netPayable = Number(wasm.intorma_tax_net_payable(BigInt(raw), BigInt(rate), inc, pph));
+    return {
+      dpp,
+      ppnAmount,
+      grossTotal: dpp + ppnAmount,
+      pph23Amount,
+      netPayable,
+      engine: 'blood-wasm',
+    };
+  }
+  const rateDec = rate / 100;
+  const dpp = input.ppnIncluded ? Math.round(raw / (1 + rateDec)) : raw;
+  const ppnAmount = Math.round(dpp * rateDec);
+  const grossTotal = dpp + ppnAmount;
+  const pph23Amount = input.applyPph23 ? Math.round(dpp * 0.02) : 0;
+  return {
+    dpp,
+    ppnAmount,
+    grossTotal,
+    pph23Amount,
+    netPayable: Math.max(0, grossTotal - pph23Amount),
+    engine: 'ts-fallback',
+  };
+}
+
+/** Nominal DP (dibulatkan ke atas kelipatan Rp1.000) via Blood WASM (paritas `dp-split.ts`). */
+export async function bloodDpSplit(
+  totalAmount: number,
+  dpPercent = 50,
+): Promise<{ dpAmount: number; remainingAmount: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const total = Math.max(0, toSafeInt(totalAmount));
+  const pct = Math.min(100, Math.max(0, toSafeInt(dpPercent)));
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_dp_split_amount === 'function') {
+    const dpAmount = Number(wasm.intorma_dp_split_amount(BigInt(total), BigInt(pct)));
+    return { dpAmount, remainingAmount: Math.max(0, total - dpAmount), engine: 'blood-wasm' };
+  }
+  const dpAmount =
+    pct >= 100 || total === 0
+      ? total
+      : pct <= 0
+        ? 0
+        : Math.min(total, Math.ceil(((total * pct) / 100) / 1000) * 1000);
+  return { dpAmount, remainingAmount: Math.max(0, total - dpAmount), engine: 'ts-fallback' };
+}
+
+/** Pembulatan harga jual cantik (kelipatan 500/1.000/5.000) via Blood WASM (paritas `price-tier.ts`). */
+export async function bloodRoundPrettyPrice(
+  value: number,
+  step: 500 | 1000 | 5000 = 1000,
+): Promise<{ price: number; engine: 'blood-wasm' | 'ts-fallback' }> {
+  const clean = Math.max(0, toSafeInt(value));
+  const wasm = await loadBloodWasm();
+  if (wasm && typeof wasm.intorma_round_pretty_price === 'function') {
+    return {
+      price: Number(wasm.intorma_round_pretty_price(BigInt(clean), BigInt(step))),
+      engine: 'blood-wasm',
+    };
+  }
+  return { price: clean === 0 ? 0 : Math.ceil(clean / step) * step, engine: 'ts-fallback' };
 }
 
 export async function getBloodWasmDiagnostics(): Promise<{

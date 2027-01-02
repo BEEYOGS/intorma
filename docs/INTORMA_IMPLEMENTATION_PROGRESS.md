@@ -7,6 +7,39 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Modul Blood Lang `finance_utils.blood` (+6 Simbol WASM: PPN/PPh 23, DP Split, Harga Cantik) (2027-01-02)
+
+Mengimplementasikan logika finansial inti (`tax-invoice.ts`, `dp-split.ts`, `price-tier.ts`) dalam **Blood Lang `v0.0.26`** murni tanpa alokasi heap, mengekspor 6 simbol `@export` baru ke **`public/wasm/intorma_core.wasm`** (total **27/27 simbol**, `8.062 B`), dan menghubungkannya ke bridge Node.js `server/lib/blood-wasm.ts`.
+
+- **`blood/src/finance_utils.blood`** (baru):
+  - Enum bertipe `@derive(Copy)` `PpnMode` (`Exclude`/`Include`) dan `Pph23Mode` (`Exempt`/`Apply2Pct`) untuk menghilangkan risiko tertukarnya flag boolean (0 temuan `blood lint`).
+  - Struct `@derive(Copy)` `TaxInvoiceResult`, `compute_tax_invoice`, `compute_dp_split_amount` (ceil kelipatan Rp1.000 dengan aritmetika integer presisi), dan `compute_pretty_price` (kelipatan Rp500/1.000/5.000).
+- **`blood/src/contracts.blood`**: menambah 3 bukti `@budget(max_heap_allocs: 0)` (`zero_alloc_tax_net`, `zero_alloc_dp_split`, `zero_alloc_pretty_price`).
+- **`blood/src/property_tests.blood`**: menambah 3 properti `std.Tape` (total 15 properti × 250 = **`3.750` kasus fuzz**).
+- **`blood/src/c_abi.blood` & `blood/package.blood`**: menambah 6 simbol `@export` (`intorma_tax_dpp`, `intorma_tax_ppn`, `intorma_tax_pph23`, `intorma_tax_net_payable`, `intorma_dp_split_amount`, `intorma_round_pretty_price`).
+- **`server/lib/blood-wasm.ts`**: menambah `bloodTaxInvoice`, `bloodDpSplit`, `bloodRoundPrettyPrice` dan rebuild `api/index.js`.
+- **`src/lib/finance-blood-parity.test.ts`** (baru): tes paritas TS ↔ Blood WASM (`engine === 'blood-wasm'`) dan diagnostik 27 simbol.
+- **`blood/README.md`**: disinkronkan ke 31 modul, 27 simbol WASM (`8.062 B`), dan 15 properti fuzz (`3.750` kasus).
+- **Produksi terverifikasi live (`693dcc19`)**:
+  - `GET /api/health` → `build.commit: "693dcc19"`, `ok: true`, `db: "postgres"`, `latencyMs: 57ms`.
+  - `HEAD /assets/index-BetHCk6d.js` → **`Cache-Control: public, max-age=31536000, immutable`**.
+  - `HEAD /sitemap.xml` → `Cache-Control: public, max-age=3600, stale-while-revalidate=86400`.
+- **Verifikasi:**
+  - `blood check` → `ok: check`.
+  - `blood lint` → **`ok: 0 lint findings`**.
+  - `blood test --engine native --release` → **`56/56` lulus (`fail 0`)**.
+  - `blood test --engine vm --fuzz 250 -k property:` → **`15/15` properti × 250 = `3.750` kasus fuzz lulus**.
+  - `blood build --release --target wasm32-unknown-unknown --emit cdylib` → `public/wasm/intorma_core.wasm` (**`8.062 B`**).
+  - `npx tsx --test src/lib/finance-blood-parity.test.ts src/lib/ui-features-blood-parity.test.ts` → **`8/8` lulus** (`engine: 'blood-wasm'`).
+  - `npm run lint` (`tsc --noEmit`) → exit `0`.
+  - `npm run build` → exit `0` (`dist/` + `api/index.js` ikut di-commit karena `server/lib/blood-wasm.ts` berubah).
+- **Belum terbukti / batasan jujur:**
+  - Deploy produksi untuk commit Blood WASM baru ini (`8.062 B`, 27 simbol) belum dicek ulang di `/api/admin/blood-status` atau `/api/health`.
+  - Suite penuh `npm test` (1.600+ tes) belum dijalankan ulang pada ronde ini.
+  - Endpoint GoWA live serta alur tulis checkout Midtrans dan unggah Google Drive E2E belum diuji di produksi.
+
+---
+
 ## Cache `immutable` Aset Vite & Structured Data `LocalBusiness` JSON-LD (CSP-Safe) (2027-01-02)
 
 Audit header HTTP produksi (`in-torma.vercel.app`) menemukan seluruh bundel Vite ber-hash (`/assets/*.js`, CSS, WOFF2) masih dikirim dengan `Cache-Control: public, max-age=0, must-revalidate`, sehingga kunjungan ulang selalu memvalidasi ulang setiap aset. Selain itu, Vite SPA belum memiliki JSON-LD `LocalBusiness` seperti `app/layout.tsx`.

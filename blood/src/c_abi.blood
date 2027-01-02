@@ -127,3 +127,38 @@ pub fn c_qris_checkout_mode(has_qr: i64, has_va: i64, has_redirect: i64) -> i64 
 pub fn c_qris_urgency_level(seconds_left: i64) -> i64 {
     qris_urgency_level(seconds_left)
 }
+
+@export("intorma_tax_dpp")
+pub fn c_tax_dpp(amount: i64, ppn_rate_pct: i64, ppn_included: i64) -> i64 {
+    let mode = if ppn_included != 0 { PpnMode.Include } else { PpnMode.Exclude }
+    compute_tax_invoice(amount, ppn_rate_pct, mode, Pph23Mode.Exempt).dpp
+}
+
+@export("intorma_tax_ppn")
+pub fn c_tax_ppn(amount: i64, ppn_rate_pct: i64, ppn_included: i64) -> i64 {
+    let mode = if ppn_included != 0 { PpnMode.Include } else { PpnMode.Exclude }
+    compute_tax_invoice(amount, ppn_rate_pct, mode, Pph23Mode.Exempt).ppn_amount
+}
+
+@export("intorma_tax_pph23")
+pub fn c_tax_pph23(amount: i64, ppn_rate_pct: i64, ppn_included: i64) -> i64 {
+    let mode = if ppn_included != 0 { PpnMode.Include } else { PpnMode.Exclude }
+    compute_tax_invoice(amount, ppn_rate_pct, mode, Pph23Mode.Apply2Pct).pph23_amount
+}
+
+@export("intorma_tax_net_payable")
+pub fn c_tax_net_payable(amount: i64, ppn_rate_pct: i64, ppn_included: i64, apply_pph23: i64) -> i64 {
+    let ppn_mode = if ppn_included != 0 { PpnMode.Include } else { PpnMode.Exclude }
+    let pph_mode = if apply_pph23 != 0 { Pph23Mode.Apply2Pct } else { Pph23Mode.Exempt }
+    compute_tax_invoice(amount, ppn_rate_pct, ppn_mode, pph_mode).net_payable
+}
+
+@export("intorma_dp_split_amount")
+pub fn c_dp_split_amount(total_amount: i64, dp_percent: i64) -> i64 {
+    compute_dp_split_amount(total_amount, dp_percent)
+}
+
+@export("intorma_round_pretty_price")
+pub fn c_round_pretty_price(value: i64, step: i64) -> i64 {
+    compute_pretty_price(value, step)
+}

@@ -38,3 +38,18 @@ pub fn zero_alloc_thr(tenure_months: i64, fixed_wage: i64) -> i64 {
 pub fn zero_alloc_spk_score(inp: view SpkRiskInput) -> i64 {
     score_spk_risk(inp).score
 }
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_tax_net(amount: i64, ppn_rate_pct: i64, ppn_mode: PpnMode, pph_mode: Pph23Mode) -> i64 {
+    compute_tax_invoice(amount, ppn_rate_pct, ppn_mode, pph_mode).net_payable
+}
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_dp_split(total_amount: i64, dp_percent: i64) -> i64 {
+    compute_dp_split_amount(total_amount, dp_percent)
+}
+
+@budget(max_heap_allocs: 0)
+pub fn zero_alloc_pretty_price(value: i64, step: i64) -> i64 {
+    compute_pretty_price(value, step)
+}
